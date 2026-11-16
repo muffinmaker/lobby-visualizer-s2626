@@ -1325,7 +1325,8 @@ export class SettingsPanel {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'section-reset';
-    button.textContent = 'Reset';
+    button.textContent = '↻';
+    button.setAttribute('aria-label', 'Reset this section to defaults');
     button.title = 'Reset this section to defaults';
     const stop = (event) => event.stopPropagation();
     button.addEventListener('pointerdown', stop);

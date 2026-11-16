@@ -143,7 +143,7 @@ export function mountTransportBar(guiElement, handlers) {
   bindBtn(presetBtn, handlers.onPresetNext);
 
   const driftAll = createBtn(
-    '↻',
+    'Drift all',
     'Drift all parameters — toggle slow random blends',
     'transport-btn drift-all-btn',
   );
