@@ -19,7 +19,7 @@ The scheduled task's prompt only says "follow qa/NIGHTLY.md", so change the rule
 3. **Before.** Run `npm run qa -- --update-baseline` on the untouched branch. This records tonight's FPS on this machine and the list of checks that already fail. Commit `qa/baseline.json` as the first commit on the branch.
 4. **Pick the work.**
    - **Sunday: performance scan.** Look for one or two safe wins in FPS, memory, startup time or smoothness (profile with the QA FPS numbers, look for per-frame allocations, redundant uniform updates, oversized render targets, needless re-renders). Never lower visual quality or change how a mode looks without asking.
-   - **Other days:** take the first item in **Up next** in `IMPROVEMENTS.md` that can be done inside this folder and has no `nightly/*` branch yet. Skip items that are merges, deploys or live-site checks, and say in the report that they need Captain J.
+   - **Other days:** take the first item in **Up next** in `IMPROVEMENTS.md` that can be done inside this folder and has no `nightly/*` or `claude/*` branch yet and isn't marked *in progress*. Skip items that are merges, deploys or live-site checks, and say in the report that they need Captain J.
 5. **Do it** in small commits with clear messages. Update the item's status and notes in `IMPROVEMENTS.md` on the branch.
 6. **After.** Run `npm run qa`. Compare with step 3: no new failures, no shader more than 20% slower. If something broke and can't be fixed in the run, say so plainly in the report and leave the branch as it is.
 7. **Finish.** Leave the branch committed and unpushed.

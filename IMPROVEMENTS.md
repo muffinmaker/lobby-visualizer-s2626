@@ -11,7 +11,8 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
 2. **Smoke-test the live site** after that deploy (P0 #1, #2).
-3. **Wake Lock** (P4 #24): a few lines, so the lobby screen doesn't sleep.
+3. **Wake Lock** (P4 #24): *in progress in its own thread (branch `claude/wake-lock`). Nightly runs skip it.*
+   - **Pause when the tab is hidden or inactive**: *also in progress in its own thread (branch `claude/pause-when-inactive`). Nightly runs skip it.*
 4. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
 5. **Share preset via URL** (P2 #13).
 
