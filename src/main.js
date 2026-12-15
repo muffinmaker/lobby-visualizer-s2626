@@ -1050,21 +1050,52 @@ async function start() {
     }
   });
 
-  let running = true;
+  // ---- Pause when not active ----
+  // The loop always stops when the tab is hidden (browsers throttle it anyway).
+  // With "Pause when not active" on, it also stops when the window loses focus,
+  // e.g. you clicked into your code editor. Off = keeps running on a second screen.
+  let rafId = 0;
+  let paused = false;
+  const pausedBadge = document.createElement('div');
+  pausedBadge.id = 'paused-badge';
+  pausedBadge.textContent = 'Paused · click to resume';
+  pausedBadge.hidden = true;
+  document.body.appendChild(pausedBadge);
 
-  document.addEventListener('visibilitychange', () => {
-    running = !document.hidden;
-    if (running) {
-      visualizer.clock.getDelta();
-      requestAnimationFrame(tick);
+  function shouldRun() {
+    if (document.hidden) return false;
+    if (settings.state.pauseWhenInactive && !document.hasFocus()) return false;
+    return true;
+  }
+
+  function updateRunState() {
+    const run = shouldRun();
+    if (run && paused) {
+      paused = false;
+      pausedBadge.hidden = true;
+      musicMode.setPaused(false);
+      visualizer.clock.getDelta(); // skip the time that passed while paused
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    } else if (!run && !paused) {
+      paused = true;
+      pausedBadge.hidden = document.hidden;
+      musicMode.setPaused(true);
+      cancelAnimationFrame(rafId);
+      rafId = 0;
     }
-  });
+  }
+
+  document.addEventListener('visibilitychange', updateRunState);
+  window.addEventListener('blur', updateRunState);
+  window.addEventListener('focus', updateRunState);
+  settings.onPauseWhenInactiveChange = updateRunState;
 
   let perfFrames = 0;
   let perfAccum = 0;
 
   function tick() {
-    if (!running) return;
+    rafId = 0;
+    if (paused) return;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
     perfFrames += 1;
@@ -1120,7 +1151,7 @@ async function start() {
 
     gamepad.update();
 
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
 
   const desktopHint = 'P · performance  |  M · MIDI  |  pinch · zoom  |  H · fps';
@@ -1415,7 +1446,12 @@ async function start() {
     };
   }
 
-  requestAnimationFrame(tick);
+  // Draw the first frame even if the window starts in the background,
+  // then let updateRunState decide whether to keep going.
+  rafId = requestAnimationFrame(() => {
+    tick();
+    updateRunState();
+  });
 
   console.info(
     '%cLobby Visualizer',
