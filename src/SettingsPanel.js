@@ -940,6 +940,9 @@ export class SettingsPanel {
     menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-cycle');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
+    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby start)');
+    this.kioskCtrl.domElement.classList.add('drift-all-wide');
+    this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');
     menu.add(this.state, 'performanceInterval', 8, 60, 1).name('Performance interval').onChange((value) => {
       savePerformancePrefs(this.state);
       if (this.performanceLive) {

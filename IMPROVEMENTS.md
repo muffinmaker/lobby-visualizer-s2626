@@ -11,8 +11,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
 2. **Smoke-test the live site** after that deploy (P0 #1, #2).
-3. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
-4. **Share preset via URL** (P2 #13).
+3. **Share preset via URL** (P2 #13).
 
 ---
 
@@ -47,7 +46,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | 12 | `[x]` **Export / import presets** | Download and upload of preset JSON (`SavedPresetStore.js`). |
 | 13 | `[ ]` **Share preset via URL** | Encode preset + mode in the URL hash for one-link lobby setups. |
 | 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |
-| 15 | `[~]` **Kiosk / lobby mode** | Fullscreen exists, and Performance mode runs hands-free. Still todo: hide cursor after idle, a one-switch “lobby start”. |
+| 15 | `[x]` **Kiosk / lobby mode** | Done 2026-12-15 on branch `claude/project-thread-3nuv2p` (built on `claude/wake-lock`, so merge that first). Pointer hides after 3 still seconds over the picture. K key / Kiosk button / `?kiosk` URL: fullscreen + Performance + menu hidden + Pause when not active off (wake lock stays on); K again restores everything. |
 | 16 | `[~]` **Keyboard shortcut sheet** | Full list is in the README. Still todo: show it in the in-app tutorial. |
 | 17 | `[~]` **Settings panel on small screens** | Phones and tablets now get their own bottom bar and gestures. Check the full settings menu on a tablet. |
 

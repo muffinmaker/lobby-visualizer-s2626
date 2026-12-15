@@ -67,6 +67,7 @@ import {
 } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
+import { createIdleCursor } from './idleCursor.js';
 
 const hint = document.getElementById('hint');
 
@@ -755,6 +756,7 @@ async function start() {
   }
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
+  document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
   document.addEventListener('lobby-tutorial', () => tutorial.toggle());
@@ -1343,6 +1345,58 @@ async function start() {
     document.getElementById('perf-readout')?.classList.toggle('is-hidden', perfHidden);
   }
 
+  // ---- Kiosk mode: one switch for a lobby screen ----
+  // On: fullscreen, Performance mode, menu and hint hidden, "Pause when not active"
+  // turned off (so the wake lock stays on), mouse pointer hides when still.
+  // Off: puts each of those back the way it was before.
+  const idleCursor = createIdleCursor({ isUiTarget: (target) => !isMenuGestureTarget(target) });
+  const kiosk = { on: false, performanceWas: false, pauseWas: false };
+
+  // Browsers only allow fullscreen right after a click or key press. If the first
+  // try is refused (e.g. the page was opened with ?kiosk), try again on the next one.
+  function enterFullscreenSoon() {
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    const retry = () => {
+      window.removeEventListener('pointerdown', retry, true);
+      window.removeEventListener('keydown', retry, true);
+      if (kiosk.on && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    };
+    document.documentElement.requestFullscreen().catch(() => {
+      window.addEventListener('pointerdown', retry, true);
+      window.addEventListener('keydown', retry, true);
+    });
+  }
+
+  function setPauseWhenInactiveLive(enabled) {
+    settings.state.pauseWhenInactive = enabled; // not saved: your own choice comes back after kiosk
+    settings.pauseWhenInactiveCtrl?.updateDisplay();
+    settings.onPauseWhenInactiveChange?.(enabled);
+  }
+
+  function setKioskMode(on) {
+    if (on === kiosk.on) return;
+    kiosk.on = on;
+    document.body.classList.toggle('kiosk', on);
+    if (on) {
+      kiosk.performanceWas = performance.on;
+      kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
+      setPauseWhenInactiveLive(false);
+      setPerformanceMode(true);
+      setUiHidden(true);
+      hintHidden = true;
+      hint.classList.add('hidden');
+      enterFullscreenSoon();
+      showGamepadToast('Kiosk on · K to leave');
+    } else {
+      setPauseWhenInactiveLive(kiosk.pauseWas);
+      if (!kiosk.performanceWas) setPerformanceMode(false);
+      setUiHidden(false);
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      showGamepadToast('Kiosk off');
+    }
+    settings.setControlActive(settings.kioskCtrl, on);
+  }
+
   const DOUBLE_SPACE_MS = 400;
   let lastSpacePressAt = 0;
 
@@ -1395,6 +1449,9 @@ async function start() {
       document.getElementById('perf-readout')?.classList.toggle('is-hidden', hide);
     }
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
+    if (e.code === 'KeyK' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      setKioskMode(!kiosk.on);
+    }
     if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       const label = settings.cycleMenuPosition();
       if (label) showGamepadToast(`Menu: ${label}`);
@@ -1446,6 +1503,12 @@ async function start() {
       get wakeLockHeld() {
         return wakeLock.held;
       },
+      get kioskOn() {
+        return kiosk.on;
+      },
+      get cursorHidden() {
+        return idleCursor.hidden;
+      },
       get tutorialOpen() {
         return tutorial.isOpen();
       },
@@ -1460,11 +1523,15 @@ async function start() {
     updateRunState();
   });
 
+  // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode.
+  // Fullscreen then kicks in on the first click or key press (a browser rule).
+  if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
+
   console.info(
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: slide for rotate/speed, pinch to zoom, two-finger drag to look around',
   );
 }

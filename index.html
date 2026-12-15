@@ -65,6 +65,12 @@
         font: 500 0.72rem/1.2 system-ui, sans-serif;
       }
 
+      /* Pointer hidden after a few still seconds (src/idleCursor.js). */
+      html.cursor-idle,
+      html.cursor-idle * {
+        cursor: none !important;
+      }
+
       #paused-badge {
         position: fixed;
         top: 50%;

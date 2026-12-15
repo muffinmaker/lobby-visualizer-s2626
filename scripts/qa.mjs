@@ -9,7 +9,7 @@
  * Steps: vite build → vite preview → headless Chrome:
  *   1. every shader loads with no console errors, one screenshot each
  *   2. FPS per shader, compared with the saved baseline
- *   3. keyboard shortcuts, MIDI (fake controller) and Performance mode smoke tests
+ *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests
  * Writes qa-output/<timestamp>/report.md, report.json and screenshots/.
  * Exit code 0 = pass, 1 = a check failed.
  *
@@ -271,6 +271,40 @@ try {
   const perfErrors = takeErrors();
   check('P turns Performance mode on and off', perfOn && perfOff);
   check('Performance mode renders with no errors', perfFps > 0 && perfErrors.length === 0, `${perfFps.toFixed(1)} fps ${perfErrors.slice(0, 2).join(' | ')}`);
+
+  // ---------- Kiosk mode + idle cursor ----------
+  await page.mouse.move(400, 300);
+  await sleep(200);
+  const cursorShown = !(await qa(() => window.__lobbyQA.cursorHidden));
+  await sleep(3400);
+  const cursorHid = await qa(() => window.__lobbyQA.cursorHidden);
+  await page.mouse.move(420, 320);
+  await sleep(100);
+  const cursorBack = !(await qa(() => window.__lobbyQA.cursorHidden));
+  check('Mouse pointer hides after 3 still seconds and comes back on move', cursorShown && cursorHid && cursorBack);
+  const pauseBefore = await qa(() => window.__lobbyQA.state.pauseWhenInactive);
+  await page.keyboard.press('KeyK');
+  await sleep(400);
+  const kioskState = await qa(() => ({
+    on: window.__lobbyQA.kioskOn,
+    perf: window.__lobbyQA.performanceOn,
+    pause: window.__lobbyQA.state.pauseWhenInactive,
+    menu: window.__lobbyQA.menuVisible,
+  }));
+  await page.keyboard.press('KeyK');
+  await sleep(400);
+  const kioskAfter = await qa(() => ({
+    on: window.__lobbyQA.kioskOn,
+    perf: window.__lobbyQA.performanceOn,
+    pause: window.__lobbyQA.state.pauseWhenInactive,
+  }));
+  const kioskErrors = takeErrors();
+  check(
+    'K turns Kiosk on (Performance on, never pause, menu hidden) and off again',
+    kioskState.on && kioskState.perf && kioskState.pause === false && !kioskState.menu
+      && !kioskAfter.on && !kioskAfter.perf && kioskAfter.pause === pauseBefore && kioskErrors.length === 0,
+    `${JSON.stringify(kioskState)} -> ${JSON.stringify(kioskAfter)} ${kioskErrors.slice(0, 2).join(' | ')}`,
+  );
 
   // ---------- MIDI ----------
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-midi-on')));
