@@ -9,6 +9,7 @@ The scheduled task's prompt only says "follow qa/NIGHTLY.md", so change the rule
 - Exactly one item per run. If an item is unclear, needs a choice Captain J should make, or needs something outside this folder (Netlify, GitHub settings, the live site), stop and ask in the report instead of guessing.
 - Don't break existing features. A run is only "done" if `npm run qa` has no failures that weren't already failing on the starting commit.
 - Never touch the person's uncommitted work. If the main working copy has uncommitted changes, leave them alone (the task runs in its own worktree).
+- Routine commands (git, npm, npx, node, editing and deleting files in this folder) are pre-approved in `.claude/settings.json`. Pushes to `main`, force pushes, `push.sh`, `netlify ... --prod` and deleting outside the folder still ask. If a run hits one of those prompts, it is doing something it shouldn't: stop and say so in the report.
 - If it's later than 23:00 when the run starts (a catch-up run after sleep), don't start new work: write a one-line report saying the run was skipped.
 
 ## Steps

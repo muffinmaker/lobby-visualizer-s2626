@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Edit(/**)",
+      "Bash(git *)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(node *)",
+      "Bash(./viz.sh *)",
+      "Bash(rm *)",
+      "Bash(rmdir *)",
+      "Bash(mv *)",
+      "Bash(cp *)",
+      "Bash(mkdir *)",
+      "Bash(touch *)",
+      "Bash(lsof *)"
+    ],
+    "ask": [
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push -f*)",
+      "Bash(git push *+*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(./push.sh*)",
+      "Bash(bash push.sh*)",
+      "Bash(sh push.sh*)",
+      "Bash(netlify *--prod*)",
+      "Bash(npx netlify *--prod*)",
+      "Bash(rm /*)",
+      "Bash(rm * /*)",
+      "Bash(rm ~*)",
+      "Bash(rm * ~*)",
+      "Bash(rm *..*)",
+      "Bash(mv * /*)",
+      "Bash(mv * ~*)",
+      "Bash(mv *..*)"
+    ],
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(rm -rf ~)",
+      "Bash(rm -rf ~/)"
+    ]
+  }
+}
