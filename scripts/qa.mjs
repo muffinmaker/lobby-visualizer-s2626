@@ -4,6 +4,7 @@
  *
  *   npm run qa                     # build, test, compare FPS with qa/baseline.json
  *   npm run qa -- --update-baseline  # same, then save this run's FPS as the new baseline
+ *   npm run qa -- --skip-build       # reuse dist/ from the last build
  *
  * Steps: vite build → vite preview → headless Chrome:
  *   1. every shader loads with no console errors, one screenshot each
@@ -318,9 +319,10 @@ function finish() {
   }
   writeFileSync(join(OUT, 'report.md'), `${lines.join('\n')}\n`);
 
-  if (UPDATE_BASELINE && !failed && Object.keys(results.fps).length) {
+  // FPS is saved even when another check failed, so a known failure doesn't block a fresh baseline.
+  if (UPDATE_BASELINE && Object.keys(results.fps).length) {
     mkdirSync(dirname(BASELINE_PATH), { recursive: true });
-    writeFileSync(BASELINE_PATH, JSON.stringify({ savedAt: results.finishedAt, machine: machineId(), browser: results.browser, fps: results.fps }, null, 2));
+    writeFileSync(BASELINE_PATH, JSON.stringify({ savedAt: results.finishedAt, machine: machineId(), browser: results.browser, checksPassed: !failed, fps: results.fps }, null, 2));
     console.log(`Saved FPS baseline to ${BASELINE_PATH}`);
   }
   console.log(`\n${failed ? 'FAILED' : 'PASSED'} · report: ${join(OUT, 'report.md')}`);
