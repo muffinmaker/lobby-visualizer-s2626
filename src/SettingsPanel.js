@@ -16,6 +16,7 @@ import {
   MIDI_NOTE_ACTIONS,
   defaultMidiMap,
   loadMidiMap,
+  midiChoiceLabel,
   saveMidiMap,
 } from './midiInput.js';
 import { BASE_PALETTE_OPTIONS, SPIRO_PALETTE_OPTIONS } from './uniformSpecs.js';
@@ -34,6 +35,7 @@ import {
   snapshotLiteRestoreFields,
 } from './liteMode.js';
 import { showGamepadToast } from './GamepadController.js';
+import { createMixerFaders } from './mixerFaders.js';
 import {
   applyMenuPosition as setMenuPositionOnElement,
   loadMenuPosition,
@@ -115,10 +117,11 @@ function loadOverlayPrefs() {
   };
   try {
     const raw = JSON.parse(localStorage.getItem(OVERLAY_KEY) || 'null');
-    const base = raw ? { ...fallback, ...raw } : fallback;
+    const base = raw ? { ...fallback, ...raw, overlayOn: false } : fallback;
     const mixers = Array.isArray(raw?.mixers) ? raw.mixers : [];
+    // Start with only the main shader running: saved layers come back with their channel off.
     base.mixers = mixers.slice(0, MAX_MIXER_SLOTS).map((slot) => ({
-      on: Boolean(slot?.on),
+      on: false,
       shader: slot?.shader || 'kaleido',
       mix: Number.isFinite(slot?.mix) ? slot.mix : 45,
       blend: slot?.blend || 'Mix',
@@ -909,6 +912,8 @@ export class SettingsPanel {
 
     const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Shader').onChange((id) => {
       this.setShader(id);
+      // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
+      fire('lobby-shader-changed');
     });
     this.stepIfDropdown(menu, shaderCtrl, 'shader');
     this.presetController = menu
@@ -924,8 +929,6 @@ export class SettingsPanel {
       .add({ resetPreset: () => pm.resetToOriginals() }, 'resetPreset')
       .name('Reset preset');
 
-    menu.add({ previousShader: () => fire('lobby-shader-prev') }, 'previousShader').name('◀');
-    menu.add({ nextShader: () => fire('lobby-shader-next') }, 'nextShader').name('▶');
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Cycle preset');
     menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save preset');
     menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Upload preset');
@@ -942,15 +945,15 @@ export class SettingsPanel {
         this.state.cycleInterval = value;
       }
     });
-    menu.add(this.state, 'performanceIncludeOverlay').name('Performance overlay').onChange(() => savePerformancePrefs(this.state));
+    menu.add(this.state, 'performanceIncludeOverlay').name('Performance overlay').onChange(() => {
+      savePerformancePrefs(this.state);
+      if (this.performanceLive) fire('lobby-performance-overlay');
+    });
     menu.add(this.state, 'performanceSkipHeavy').name('Skip heavy on Lite').onChange(() => savePerformancePrefs(this.state));
     this.midiCtrl = menu.add({ midi: () => fire('lobby-midi') }, 'midi').name('MIDI');
     this.midiCtrl.domElement.classList.add('drift-all-wide');
     this.midiCtrl.domElement.dataset.help = MIDI_MAP_NOTE;
-    this.state.midiMap = MIDI_MAP_NOTE;
-    this.midiMapCtrl = menu.add(this.state, 'midiMap').name('MIDI map');
-    this.midiMapCtrl.disable();
-    this.midiMapCtrl.domElement.dataset.help = MIDI_MAP_NOTE;
+    this.setMidiActive(false);
     this.buildMidiMapFolder(menu);
     menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial');
     menu.add({ help: () => fire('lobby-help') }, 'help').name('Help');
@@ -968,7 +971,17 @@ export class SettingsPanel {
       },
     }, 'collapse').name('Collapse shaders');
     collapseShaders.domElement.classList.add('collapse-shaders');
-    overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add shader');
+    const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add shader');
+    this.mixerFaders = createMixerFaders({
+      getSlots: () => this.state.mixers,
+      getLabel: (id) => getShaderLabel(id),
+      onChange: (_index, final) => {
+        this.pushOverlay();
+        this.syncMixerFolders();
+        if (final) saveOverlayPrefs(this.state);
+      },
+    });
+    addCtrl.domElement.after(this.mixerFaders.el);
     this.rebuildMixerSlots();
     this.pushOverlay();
   }
@@ -979,6 +992,7 @@ export class SettingsPanel {
     const used = new Set([this.state.shader, ...this.state.mixers.map((slot) => slot.shader)]);
     const shader = choices.find((id) => !used.has(id)) || choices[0] || 'kaleido';
     this.state.mixers.push({ on: true, shader, mix: 40, blend: 'Mix', audio: false });
+    this.overlayFolder?.open();
     this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
@@ -1026,15 +1040,18 @@ export class SettingsPanel {
         saveOverlayPrefs(this.state);
         this.pushOverlay();
       };
-      folder.add(slot, 'on').name('On').onChange(sync);
+      const faderSync = () => {
+        this.mixerFaders?.update();
+        sync();
+      };
+      folder.add(slot, 'on').name('On').onChange(faderSync);
       const modeCtrl = folder.add(slot, 'shader', choices).name('Mode').onChange((id) => {
         folder.title(getShaderLabel(id));
         this.pinShaderRemove(folder, index);
-        sync();
+        faderSync();
         this.paintFolderHeaders();
       });
       this.stepIfDropdown(folder, modeCtrl, 'mode');
-      folder.add(slot, 'mix', 0, 100, 1).name('Mix').onChange(sync);
       const blendCtrl = folder
         .add(slot, 'blend', { Mix: 'Mix', Add: 'Add', Multiply: 'Multiply' })
         .name('Blend')
@@ -1049,8 +1066,59 @@ export class SettingsPanel {
         slot.frozen = Boolean(freeze.checked);
         saveOverlayPrefs(this.state);
       });
-      folder.domElement.dataset.help = `${getShaderLabel(slot.shader)}. Mixer ${index + 2} of ${totalShaders}. The lock keeps Music and Drift from changing this slot.`;
+      folder.domElement.dataset.help = `${getShaderLabel(slot.shader)}. Mixer ${index + 2} of ${totalShaders}. Its opacity is the fader above. The lock keeps Music and Drift from changing this slot.`;
     });
+    this.mixerFaders?.refresh();
+  }
+
+  /** Keep the layer folders' On boxes in step after a fader or channel button changes a layer. */
+  syncMixerFolders() {
+    for (const folder of this.mixerFolders ?? []) {
+      for (const controller of folder.controllers) controller.updateDisplay();
+    }
+  }
+
+  /**
+   * Set the first mixer layer from MIDI or Performance mode, creating it if there is none yet.
+   * Pass only the fields to change.
+   */
+  setFirstLayer({ on, shader, mix } = {}) {
+    let rebuild = false;
+    if (!this.state.mixers.length) {
+      const fallback = Object.values(getShaderChoices()).find((id) => id !== this.state.shader) || 'kaleido';
+      this.state.mixers.push({ on: false, shader: shader || fallback, mix: 40, blend: 'Mix', audio: false });
+      rebuild = true;
+    }
+    const slot = this.state.mixers[0];
+    if (on !== undefined) slot.on = Boolean(on);
+    if (shader && slot.shader !== shader) {
+      slot.shader = shader;
+      rebuild = true;
+    }
+    if (mix !== undefined) slot.mix = Math.max(0, Math.min(100, Math.round(mix)));
+    if (rebuild) {
+      this.rebuildMixerSlots();
+      this.paintFolderHeaders?.();
+    } else {
+      this.mixerFaders?.update();
+      this.syncMixerFolders();
+    }
+    saveOverlayPrefs(this.state);
+    this.pushOverlay();
+  }
+
+  /** Snapshot and restore of the layers, so Performance mode can put them back as they were. */
+  getMixerSnapshot() {
+    return JSON.parse(JSON.stringify(this.state.mixers || []));
+  }
+
+  restoreMixerSnapshot(snapshot) {
+    if (!Array.isArray(snapshot)) return;
+    this.state.mixers = JSON.parse(JSON.stringify(snapshot.slice(0, MAX_MIXER_SLOTS)));
+    this.rebuildMixerSlots();
+    this.paintFolderHeaders?.();
+    saveOverlayPrefs(this.state);
+    this.pushOverlay();
   }
 
   swapOverlayLayers() {
@@ -1063,6 +1131,7 @@ export class SettingsPanel {
     this.setShader(layerId);
     saveOverlayPrefs(this.state);
     this.pushOverlay();
+    this.mixerFaders?.update();
     this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
   }
 
@@ -1075,7 +1144,8 @@ export class SettingsPanel {
         mix = Math.max(0, Math.min(1, mix * 0.3 + beat * 0.8 + energy * 0.45));
       }
       return {
-        enabled: Boolean(slot.on),
+        // A closed fader means the layer is out, even with Audio mix on, and skips its render pass.
+        enabled: Boolean(slot.on) && (slot.mix ?? 0) > 0 && mix > 0.001,
         shaderId: slot.shader,
         mix,
         mode: { Mix: 0, Add: 1, Multiply: 2 }[slot.blend] ?? 0,
@@ -1366,7 +1436,7 @@ export class SettingsPanel {
       smoothTransitions: 'Cross-fade between presets.',
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',
-      shader: 'Main shader. Previous and next arrows step the list.',
+      shader: 'Main shader. The ◀ ▶ beside it (or ← → while hovering) step the list.',
       preset: 'Saved look for the current shader.',
       textEnabled: 'Show or hide notepad text on the picture.',
       logoPack: 'Logo pack. None hides the pack.',
@@ -2432,96 +2502,233 @@ export class SettingsPanel {
     }
   }
 
+  /** Inline ◀ [dropdown] ▶ on one row so options can be stepped without opening the list. */
   addOptionStepper(folder, controller, label) {
-    if (controller.domElement) controller.domElement.dataset.stepped = '1';
-    const step = (delta) => {
-      const values = controller._values;
-      if (!Array.isArray(values) || values.length < 2) return;
-      const current = controller.getValue();
-      let index = values.findIndex((value) => String(value) === String(current));
-      if (index < 0) index = 0;
-      controller.setValue(values[(index + delta + values.length) % values.length]);
+    const el = controller?.domElement;
+    if (!el) return;
+    el.dataset.stepped = '1';
+    if (el.dataset.inlineStepper) return;
+    // Rows that already rearranged their own widget (e.g. MIDI map rows) keep their layout.
+    if (controller.$select?.parentElement !== controller.$widget) return;
+    el.dataset.inlineStepper = '1';
+    el.classList.add('has-option-stepper');
+    const field = document.createElement('div');
+    field.className = 'option-field';
+    field.append(controller.$select, controller.$display);
+    const makeBtn = (text, delta, title) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-step';
+      btn.textContent = text;
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.stepOption(controller, delta);
+      });
+      return btn;
     };
-    const prevCtrl = folder.add({ prev: () => step(-1) }, 'prev').name('◀');
-    const nextCtrl = folder.add({ next: () => step(1) }, 'next').name('▶');
-    prevCtrl.domElement.title = `Previous ${label}`;
-    nextCtrl.domElement.title = `Next ${label}`;
-    const anchor = controller.domElement;
-    const parent = anchor?.parentElement;
-    if (parent && prevCtrl.domElement && nextCtrl.domElement) {
-      parent.insertBefore(nextCtrl.domElement, anchor.nextSibling);
-      parent.insertBefore(prevCtrl.domElement, anchor.nextSibling);
-    }
+    controller.$widget.replaceChildren(
+      makeBtn('◀', -1, `Previous ${label}`),
+      field,
+      makeBtn('▶', 1, `Next ${label}`),
+    );
+    // lil-gui stops keydown at each controller, so keys pressed while the dropdown or its
+    // arrows have focus never reach the window handler: step here instead.
+    controller.$widget.addEventListener('keydown', (event) => {
+      if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return;
+      event.preventDefault();
+      this.stepOption(controller, event.code === 'ArrowRight' ? 1 : -1);
+    });
+    el.addEventListener('pointerenter', () => {
+      this.hoveredOptionController = controller;
+    });
+    el.addEventListener('pointerleave', () => {
+      if (this.hoveredOptionController === controller) this.hoveredOptionController = null;
+    });
   }
 
+  stepOption(controller, delta) {
+    if (!controller || controller._disabled) return false;
+    const values = controller._values;
+    if (!Array.isArray(values) || values.length < 2) return false;
+    const current = controller.getValue();
+    let index = values.findIndex((value) => String(value) === String(current));
+    if (index < 0) index = 0;
+    controller.setValue(values[(index + delta + values.length) % values.length]);
+    controller._callOnFinishChange?.();
+    return true;
+  }
+
+  /**
+   * Left/Right arrow keys step the dropdown that has keyboard focus, or the one under the pointer.
+   * Returns false when no visible stepped dropdown is targeted, so the caller keeps its own arrow action.
+   */
+  stepActiveOption(delta) {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return false;
+    let controller = null;
+    if (focused instanceof HTMLSelectElement) {
+      controller = this.gui.controllersRecursive().find((c) => c.$select === focused) ?? null;
+    }
+    if (!controller) controller = this.hoveredOptionController;
+    const el = controller?.domElement;
+    if (!el?.dataset.inlineStepper || !el.isConnected || el.offsetParent === null) return false;
+    return this.stepOption(controller, delta);
+  }
+
+  /** Show MIDI on or off on its menu button. */
+  setMidiActive(active) {
+    this.midiActive = Boolean(active);
+    this.setControlActive(this.midiCtrl, this.midiActive);
+    this.midiCtrl?.name(this.midiActive ? 'MIDI · on' : 'MIDI · off');
+  }
+
+  /**
+   * Called for every MIDI message. Shows it in "Last heard" and, while a row is learning,
+   * assigns it to that row. Returns true when the message was used for learning, so the
+   * caller skips its normal action.
+   */
   noteIncomingMidi({ cc, note } = {}) {
-    if (cc != null) {
-      this.lastHeardCc = cc;
-      this.state.midiHeard = `Last CC ${cc}`;
-    } else if (note != null) {
-      this.lastHeardNote = note;
-      this.state.midiHeard = `Last note ${note}`;
-    }
+    const kind = cc != null ? 'cc' : note != null ? 'note' : null;
+    if (!kind) return false;
+    const number = Number(kind === 'cc' ? cc : note);
+    if (kind === 'cc') this.lastHeardCc = number;
+    else this.lastHeardNote = number;
+    const learn = this.midiLearn;
+    const learned = Boolean(learn && learn.kind === kind);
+    if (learned) this.assignMidiLearn(learn, number);
+    this.state.midiHeard = this.describeMidi(kind, number);
     this.midiHeardCtrl?.updateDisplay();
+    return learned;
   }
 
-  captureHeardMidi() {
-    if (this.lastHeardCc == null || !this.midiMap?.cc?.[0]) return;
-    this.midiMap.cc[0].cc = this.lastHeardCc;
-    this.state.midiCc0 = this.lastHeardCc;
-    saveMidiMap(this.midiMap);
-    this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
-  }
-
-  fillMidiMapState() {
-    this.midiMap.cc.forEach((row, index) => {
-      this.state[`midiCc${index}`] = row.cc;
-      this.state[`midiCcTarget${index}`] = row.target;
-    });
-    this.midiMap.notes.forEach((row, index) => {
-      this.state[`midiNote${index}`] = row.note;
-      this.state[`midiNoteAction${index}`] = row.action;
-    });
+  /** "CC 21 → Zoom", "Note 36 → Invert", or what an unmapped one does. */
+  describeMidi(kind, number) {
+    if (kind === 'cc') {
+      const row = this.midiMap?.cc.find((entry) => entry.cc != null && Number(entry.cc) === number);
+      return `CC ${number} → ${row?.target ? midiChoiceLabel(MIDI_CC_TARGETS, row.target) : 'not mapped'}`;
+    }
+    const row = this.midiMap?.notes.find((entry) => entry.note != null && Number(entry.note) === number);
+    return `Note ${number} → ${midiChoiceLabel(MIDI_NOTE_ACTIONS, row?.action || 'next')}`;
   }
 
   buildMidiMapFolder(menu) {
     this.midiMap = loadMidiMap();
-    const folder = menu.addFolder('MIDI map');
-    folder.add({
-      reset: () => {
-        this.midiMap = defaultMidiMap();
-        saveMidiMap(this.midiMap);
-        this.fillMidiMapState();
-        this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
-      },
-    }, 'reset').name('Reset to FLX4 / Launchkey');
-    this.state.midiHeard = 'Move a knob or pad';
-    this.midiHeardCtrl = folder.add(this.state, 'midiHeard').name('Heard');
+    this.midiRows = [];
+    this.midiLearn = null;
+    const folder = menu.addFolder('MIDI mapping');
+    folder.close();
+    this.midiMapFolder = folder;
+    folder.domElement.classList.add('midi-map');
+    folder.domElement.dataset.help =
+      'Each row is one knob or pad on your controller. The left side is the knob or pad, the list is what it does. To move a row to another knob or pad, press Learn and then touch that knob or pad.';
+
+    this.state.midiHeard = 'Nothing yet';
+    this.midiHeardCtrl = folder.add(this.state, 'midiHeard').name('Last heard');
     this.midiHeardCtrl.disable();
-    folder.add({
-      capture: () => this.captureHeardMidi(),
-    }, 'capture').name('Put last CC in slot 1');
-    this.fillMidiMapState();
-    this.midiMap.cc.forEach((_row, index) => {
-      folder.add(this.state, `midiCc${index}`, 0, 127, 1).name(`CC slot ${index + 1}`).onChange((value) => {
-        this.midiMap.cc[index].cc = Math.round(value);
-        saveMidiMap(this.midiMap);
-      });
-      folder.add(this.state, `midiCcTarget${index}`, MIDI_CC_TARGETS).name(`CC ${index + 1} controls`).onChange((value) => {
-        this.midiMap.cc[index].target = value;
-        saveMidiMap(this.midiMap);
-      });
+    this.midiHeardCtrl.domElement.classList.add('midi-readout');
+    this.midiHeardCtrl.domElement.dataset.help = 'The last knob (CC) or pad (note) your controller sent, and what it does now.';
+
+    this.midiKnobFolder = folder.addFolder('Knobs & faders');
+    this.midiKnobFolder.domElement.dataset.help = 'Knobs and faders send CC numbers. Pick which setting each one moves.';
+    this.midiPadFolder = folder.addFolder('Pads & keys');
+    this.midiPadFolder.domElement.dataset.help = 'Pads and keys send note numbers. Pick what each one does. Pads that are not listed go to the next preset.';
+    this.buildMidiRows();
+
+    const reset = folder.add({ reset: () => this.resetMidiMap() }, 'reset').name('Reset to defaults');
+    reset.domElement.classList.add('drift-all-wide');
+    reset.domElement.dataset.help = 'Back to the built-in layout for a Launchkey Mini and a DDJ-FLX4.';
+  }
+
+  resetMidiMap() {
+    this.midiMap = defaultMidiMap();
+    saveMidiMap(this.midiMap);
+    this.buildMidiRows();
+    showGamepadToast('MIDI mapping reset');
+  }
+
+  buildMidiRows() {
+    this.midiLearn = null;
+    for (const row of this.midiRows ?? []) row.controller.destroy();
+    this.midiOtherPadsCtrl?.destroy();
+    this.midiRows = [];
+    const ccChoices = { Nothing: '', ...MIDI_CC_TARGETS };
+    this.midiMap.cc.forEach((_entry, index) => this.addMidiRow(this.midiKnobFolder, 'cc', index, ccChoices));
+    this.midiMap.notes.forEach((_entry, index) => this.addMidiRow(this.midiPadFolder, 'note', index, MIDI_NOTE_ACTIONS));
+    this.midiOtherPadsCtrl = this.midiPadFolder.add({ other: 'Next preset' }, 'other').name('Any other pad');
+    this.midiOtherPadsCtrl.disable();
+    this.midiOtherPadsCtrl.domElement.classList.add('midi-readout');
+  }
+
+  /** One mapping row: [CC 21] [What it does ▾] [Learn]. */
+  addMidiRow(folder, kind, index, choices) {
+    const list = kind === 'cc' ? this.midiMap.cc : this.midiMap.notes;
+    const field = kind === 'cc' ? 'target' : 'action';
+    const holder = { value: list[index][field] ?? '' };
+    const controller = folder.add(holder, 'value', choices).onChange((value) => {
+      list[index][field] = value;
+      saveMidiMap(this.midiMap);
     });
-    this.midiMap.notes.forEach((_row, index) => {
-      folder.add(this.state, `midiNote${index}`, 0, 127, 1).name(`Note slot ${index + 1}`).onChange((value) => {
-        this.midiMap.notes[index].note = Math.round(value);
-        saveMidiMap(this.midiMap);
-      });
-      folder.add(this.state, `midiNoteAction${index}`, MIDI_NOTE_ACTIONS).name(`Note ${index + 1} does`).onChange((value) => {
-        this.midiMap.notes[index].action = value;
-        saveMidiMap(this.midiMap);
-      });
+    const learn = document.createElement('button');
+    learn.type = 'button';
+    learn.className = 'midi-learn';
+    const row = { kind, index, controller, learn };
+    learn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.toggleMidiLearn(row);
     });
+    const dropdown = document.createElement('div');
+    dropdown.className = 'midi-field';
+    dropdown.append(controller.$select, controller.$display);
+    controller.$widget.replaceChildren(dropdown, learn);
+    controller.domElement.classList.add('midi-row');
+    // The row has its own Learn button, so it skips the ◀ ▶ steppers other dropdowns get.
+    controller.domElement.dataset.stepped = '1';
+    controller.domElement.dataset.help =
+      kind === 'cc'
+        ? 'Pick what this knob or fader moves. Learn, then turn a knob, to put a different knob on this row.'
+        : 'Pick what this pad does. Learn, then hit a pad, to put a different pad on this row.';
+    this.midiRows.push(row);
+    this.labelMidiRow(row);
+  }
+
+  labelMidiRow(row) {
+    const entry = (row.kind === 'cc' ? this.midiMap.cc : this.midiMap.notes)[row.index];
+    const number = row.kind === 'cc' ? entry?.cc : entry?.note;
+    const learning = this.midiLearn === row;
+    let label;
+    if (learning) label = row.kind === 'cc' ? 'Move a knob…' : 'Hit a pad…';
+    else if (number == null || number === '') label = 'Not set';
+    else label = `${row.kind === 'cc' ? 'CC' : 'Note'} ${number}`;
+    row.controller.name(label);
+    row.learn.textContent = learning ? 'Cancel' : 'Learn';
+    row.learn.title = learning ? 'Stop learning' : `Learn: press, then ${row.kind === 'cc' ? 'move a knob or fader' : 'hit a pad'}`;
+    row.controller.domElement.classList.toggle('is-learning', learning);
+  }
+
+  toggleMidiLearn(row) {
+    const previous = this.midiLearn;
+    this.midiLearn = previous === row ? null : row;
+    if (previous) this.labelMidiRow(previous);
+    if (!this.midiLearn) return;
+    this.labelMidiRow(row);
+    // Learning needs MIDI listening; turn it on if it is off.
+    if (!this.midiActive) document.dispatchEvent(new CustomEvent('lobby-midi-on'));
+  }
+
+  assignMidiLearn(row, number) {
+    const list = row.kind === 'cc' ? this.midiMap.cc : this.midiMap.notes;
+    const key = row.kind === 'cc' ? 'cc' : 'note';
+    // One knob or pad belongs to one row: a row that had it before becomes "Not set".
+    list.forEach((entry, index) => {
+      if (index !== row.index && entry[key] != null && Number(entry[key]) === number) entry[key] = null;
+    });
+    list[row.index][key] = number;
+    saveMidiMap(this.midiMap);
+    this.midiLearn = null;
+    this.midiRows.forEach((each) => this.labelMidiRow(each));
+    showGamepadToast(this.describeMidi(row.kind, number));
   }
 
   rebuildAudioLinks() {

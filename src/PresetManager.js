@@ -78,7 +78,7 @@ const PRESET_LIST = [
     name: 'J04 Spocks',
     shader: 'spocks',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 11,
       uComplexity: 40,
       uBrightness: 50,
@@ -107,7 +107,7 @@ const PRESET_LIST = [
     name: 'Spocks Drift',
     shader: 'spocks',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 40,
       uBrightness: 55,
@@ -136,7 +136,7 @@ const PRESET_LIST = [
     name: 'Calm Orbits',
     shader: 'spiro',
     values: {
-      uSpeed: 8,
+      uSpeed: 18,
       uScale: 22,
       uComplexity: 72,
       uBrightness: 62,
@@ -160,7 +160,7 @@ const PRESET_LIST = [
     name: 'Neon Kaleido',
     shader: 'kaleido',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 56,
       uBrightness: 65,
@@ -184,7 +184,7 @@ const PRESET_LIST = [
     name: 'Deep Flow',
     shader: 'flow',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 11,
       uComplexity: 64,
       uBrightness: 45,
@@ -201,7 +201,7 @@ const PRESET_LIST = [
     name: 'Liquid Merge',
     shader: 'metaballs',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 12,
       uComplexity: 48,
       uBrightness: 55,
@@ -217,7 +217,7 @@ const PRESET_LIST = [
     name: 'Silk Ribbons',
     shader: 'ribbons',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 52,
       uBrightness: 58,
@@ -232,7 +232,7 @@ const PRESET_LIST = [
     name: 'Hyperspin',
     shader: 'spiro',
     values: {
-      uSpeed: 16,
+      uSpeed: 26,
       uScale: 20,
       uComplexity: 84,
       uBrightness: 66,
@@ -256,7 +256,7 @@ const PRESET_LIST = [
     name: 'Vulcan Grid',
     shader: 'spocks',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 11,
       uComplexity: 38,
       uBrightness: 52,
@@ -285,7 +285,7 @@ const PRESET_LIST = [
     name: 'Nebula Boxes',
     shader: 'spocks',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 45,
       uBrightness: 58,
@@ -314,7 +314,7 @@ const PRESET_LIST = [
     name: 'Warp Tunnel',
     shader: 'spocks',
     values: {
-      uSpeed: 4,
+      uSpeed: 14,
       uScale: 11,
       uComplexity: 52,
       uBrightness: 60,
@@ -343,7 +343,7 @@ const PRESET_LIST = [
     name: 'Korax Lattice',
     shader: 'spocks',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 11,
       uComplexity: 35,
       uBrightness: 54,
@@ -372,7 +372,7 @@ const PRESET_LIST = [
     name: 'Tellar Ember',
     shader: 'spocks',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 13,
       uComplexity: 42,
       uBrightness: 62,
@@ -401,7 +401,7 @@ const PRESET_LIST = [
     name: 'Proxus Vortex',
     shader: 'spocks',
     values: {
-      uSpeed: 5,
+      uSpeed: 15,
       uScale: 10,
       uComplexity: 58,
       uBrightness: 58,
@@ -430,7 +430,7 @@ const PRESET_LIST = [
     name: 'Syrax Bloom',
     shader: 'spocks',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 48,
       uBrightness: 42,
@@ -459,7 +459,7 @@ const PRESET_LIST = [
     name: 'Zephon Void',
     shader: 'spocks',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 12,
       uComplexity: 30,
       uBrightness: 38,
@@ -492,7 +492,7 @@ const PRESET_LIST = [
       resolutionScale: 75,
     },
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 12,
       uComplexity: 28,
       uBrightness: 42,
@@ -521,7 +521,7 @@ const PRESET_LIST = [
     name: 'Rigel Trails',
     shader: 'spiro',
     values: {
-      uSpeed: 6,
+      uSpeed: 16,
       uScale: 24,
       uComplexity: 68,
       uBrightness: 58,
@@ -545,7 +545,7 @@ const PRESET_LIST = [
     name: 'Trill Bloom',
     shader: 'spiro',
     values: {
-      uSpeed: 7,
+      uSpeed: 17,
       uScale: 18,
       uComplexity: 76,
       uBrightness: 70,
@@ -569,7 +569,7 @@ const PRESET_LIST = [
     name: 'Andor Ink',
     shader: 'spiro',
     values: {
-      uSpeed: 5,
+      uSpeed: 15,
       uScale: 26,
       uComplexity: 64,
       uBrightness: 56,
@@ -593,7 +593,7 @@ const PRESET_LIST = [
     name: 'Gravity Arc',
     shader: 'spiro',
     values: {
-      uSpeed: 9,
+      uSpeed: 19,
       uScale: 20,
       uComplexity: 70,
       uBrightness: 64,
@@ -618,7 +618,7 @@ const PRESET_LIST = [
     name: 'Wide Petals',
     shader: 'spiro',
     values: {
-      uSpeed: 6,
+      uSpeed: 16,
       uScale: 28,
       uComplexity: 74,
       uBrightness: 60,
@@ -642,7 +642,7 @@ const PRESET_LIST = [
     name: 'Slow Ink',
     shader: 'spiro',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 22,
       uComplexity: 66,
       uBrightness: 58,
@@ -666,7 +666,7 @@ const PRESET_LIST = [
     name: 'Neon Rings',
     shader: 'spiro',
     values: {
-      uSpeed: 11,
+      uSpeed: 21,
       uScale: 18,
       uComplexity: 80,
       uBrightness: 72,
@@ -690,7 +690,7 @@ const PRESET_LIST = [
     name: 'Dense Weave',
     shader: 'spiro',
     values: {
-      uSpeed: 10,
+      uSpeed: 20,
       uScale: 16,
       uComplexity: 78,
       uBrightness: 64,
@@ -715,7 +715,7 @@ const PRESET_LIST = [
     name: 'Mirror Six',
     shader: 'kaleido',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 13,
       uComplexity: 40,
       uBrightness: 55,
@@ -739,7 +739,7 @@ const PRESET_LIST = [
     name: 'Hex Morph',
     shader: 'kaleido',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 58,
       uBrightness: 60,
@@ -763,7 +763,7 @@ const PRESET_LIST = [
     name: 'Star Chamber',
     shader: 'kaleido',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 11,
       uComplexity: 62,
       uBrightness: 68,
@@ -787,7 +787,7 @@ const PRESET_LIST = [
     name: 'Prism Drift',
     shader: 'kaleido',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 13,
       uComplexity: 28,
       uBrightness: 42,
@@ -811,7 +811,7 @@ const PRESET_LIST = [
     name: 'Jade Carousel',
     shader: 'kaleido',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 48,
       uBrightness: 52,
@@ -835,7 +835,7 @@ const PRESET_LIST = [
     name: 'Ember Fold',
     shader: 'kaleido',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 55,
       uBrightness: 58,
@@ -859,7 +859,7 @@ const PRESET_LIST = [
     name: 'Crystal Swap',
     shader: 'kaleido',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 12,
       uComplexity: 38,
       uBrightness: 48,
@@ -883,7 +883,7 @@ const PRESET_LIST = [
     name: 'Particle Storm',
     shader: 'flow',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 12,
       uComplexity: 72,
       uBrightness: 58,
@@ -900,7 +900,7 @@ const PRESET_LIST = [
     name: 'Gentle Drift',
     shader: 'flow',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 11,
       uComplexity: 35,
       uBrightness: 40,
@@ -917,7 +917,7 @@ const PRESET_LIST = [
     name: 'Lumis Stream',
     shader: 'flow',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 55,
       uBrightness: 52,
@@ -934,7 +934,7 @@ const PRESET_LIST = [
     name: 'Celix Wake',
     shader: 'flow',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 68,
       uBrightness: 55,
@@ -951,7 +951,7 @@ const PRESET_LIST = [
     name: 'Bubble Bath',
     shader: 'metaballs',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 55,
       uBrightness: 58,
@@ -967,7 +967,7 @@ const PRESET_LIST = [
     name: 'Mercury Pool',
     shader: 'metaballs',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 11,
       uComplexity: 35,
       uBrightness: 62,
@@ -983,7 +983,7 @@ const PRESET_LIST = [
     name: 'Aurora Blobs',
     shader: 'metaballs',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 62,
       uBrightness: 60,
@@ -999,7 +999,7 @@ const PRESET_LIST = [
     name: 'Solix Pulse',
     shader: 'metaballs',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 50,
       uBrightness: 54,
@@ -1015,7 +1015,7 @@ const PRESET_LIST = [
     name: 'Stargate Transit',
     shader: 'wormhole',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 12,
       uComplexity: 44,
       uBrightness: 58,
@@ -1043,7 +1043,7 @@ const PRESET_LIST = [
     name: 'Contact Passage',
     shader: 'wormhole',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 56,
       uBrightness: 62,
@@ -1071,7 +1071,7 @@ const PRESET_LIST = [
     name: 'Dial Home Run',
     shader: 'wormhole',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 13,
       uComplexity: 40,
       uBrightness: 54,
@@ -1099,7 +1099,7 @@ const PRESET_LIST = [
     name: 'Sliders Vortex',
     shader: 'wormhole',
     values: {
-      uSpeed: 4,
+      uSpeed: 14,
       uScale: 11,
       uComplexity: 62,
       uBrightness: 60,
@@ -1127,7 +1127,7 @@ const PRESET_LIST = [
     name: 'Slow Drift',
     shader: 'wormhole',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 13,
       uComplexity: 32,
       uBrightness: 50,
@@ -1155,7 +1155,7 @@ const PRESET_LIST = [
     name: 'Ribbon Dance',
     shader: 'ribbons',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 12,
       uComplexity: 58,
       uBrightness: 62,
@@ -1170,7 +1170,7 @@ const PRESET_LIST = [
     name: 'Velara Weave',
     shader: 'ribbons',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 13,
       uComplexity: 48,
       uBrightness: 55,
@@ -1185,7 +1185,7 @@ const PRESET_LIST = [
     name: 'Quiet Streams',
     shader: 'ribbons',
     values: {
-      uSpeed: 1,
+      uSpeed: 11,
       uScale: 11,
       uComplexity: 32,
       uBrightness: 45,
@@ -1200,7 +1200,7 @@ const PRESET_LIST = [
     name: 'Nyxos Spiral',
     shader: 'ribbons',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 72,
       uBrightness: 58,
@@ -1215,7 +1215,7 @@ const PRESET_LIST = [
     name: 'Pond Cross',
     shader: 'layers',
     values: {
-      uSpeed: 2,
+      uSpeed: 12,
       uScale: 12,
       uComplexity: 40,
       uBrightness: 58,
@@ -1233,7 +1233,7 @@ const PRESET_LIST = [
     name: 'Dense Moire',
     shader: 'layers',
     values: {
-      uSpeed: 3,
+      uSpeed: 13,
       uScale: 11,
       uComplexity: 62,
       uBrightness: 64,
@@ -1251,7 +1251,7 @@ const PRESET_LIST = [
     name: 'Ink Field',
     shader: 'flow',
     values: {
-      uSpeed: 3, uScale: 16, uComplexity: 42, uBrightness: 48, uSaturation: 42, uBloom: 18,
+      uSpeed: 13, uScale: 16, uComplexity: 42, uBrightness: 48, uSaturation: 42, uBloom: 18,
       uParticleCount: 22, uFieldScale: 60, uNoiseScale: 18, uTrailAlpha: 36, uPointSize: 16,
       uFieldShape: 7, uMotion: 1, uShapeSize: 40,
     },
@@ -1260,7 +1260,7 @@ const PRESET_LIST = [
     name: 'Neon Dust',
     shader: 'flow',
     values: {
-      uSpeed: 8, uScale: 14, uComplexity: 70, uBrightness: 70, uSaturation: 92, uBloom: 48,
+      uSpeed: 18, uScale: 14, uComplexity: 70, uBrightness: 70, uSaturation: 92, uBloom: 48,
       uParticleCount: 40, uFieldScale: 30, uNoiseScale: 55, uTrailAlpha: 14, uPointSize: 22,
       uFieldShape: 5, uMotion: 7, uShapeSize: 55,
     },
@@ -1269,7 +1269,7 @@ const PRESET_LIST = [
     name: 'Mint Merge',
     shader: 'metaballs',
     values: {
-      uSpeed: 3, uScale: 16, uComplexity: 40, uBrightness: 62, uSaturation: 70, uBloom: 40,
+      uSpeed: 13, uScale: 16, uComplexity: 40, uBrightness: 62, uSaturation: 70, uBloom: 40,
       uBallCount: 6, uSoftness: 55, uEdgeGlow: 28, uZoom: 48,
     },
   },
@@ -1277,7 +1277,7 @@ const PRESET_LIST = [
     name: 'Violet Pool',
     shader: 'metaballs',
     values: {
-      uSpeed: 6, uScale: 12, uComplexity: 66, uBrightness: 58, uSaturation: 86, uBloom: 52,
+      uSpeed: 16, uScale: 12, uComplexity: 66, uBrightness: 58, uSaturation: 86, uBloom: 52,
       uBallCount: 10, uSoftness: 22, uEdgeGlow: 70, uZoom: 55,
     },
   },
@@ -1285,7 +1285,7 @@ const PRESET_LIST = [
     name: 'Copper Lines',
     shader: 'ribbons',
     values: {
-      uSpeed: 4, uScale: 18, uComplexity: 36, uBrightness: 54, uSaturation: 60, uBloom: 30,
+      uSpeed: 14, uScale: 18, uComplexity: 36, uBrightness: 54, uSaturation: 60, uBloom: 30,
       uRibbonCount: 4, uThickness: 48, uTwistAmount: 20, uZoom: 58,
     },
   },
@@ -1293,7 +1293,7 @@ const PRESET_LIST = [
     name: 'Ice Threads',
     shader: 'ribbons',
     values: {
-      uSpeed: 7, uScale: 10, uComplexity: 74, uBrightness: 68, uSaturation: 80, uBloom: 55,
+      uSpeed: 17, uScale: 10, uComplexity: 74, uBrightness: 68, uSaturation: 80, uBloom: 55,
       uRibbonCount: 8, uThickness: 16, uTwistAmount: 72, uZoom: 42,
     },
   },
@@ -1301,7 +1301,7 @@ const PRESET_LIST = [
     name: 'Violet Gate',
     shader: 'wormhole',
     values: {
-      uSpeed: 5, uScale: 14, uComplexity: 58, uBrightness: 60, uSaturation: 84, uBloom: 46,
+      uSpeed: 15, uScale: 14, uComplexity: 58, uBrightness: 60, uSaturation: 84, uBloom: 46,
       uChevrons: 10, uRingSize: 48, uRingWidth: 30, uTunnelDepth: 70, uSwirl: 62, uZoom: 52,
     },
   },
@@ -1309,7 +1309,7 @@ const PRESET_LIST = [
     name: 'Gold Tunnel',
     shader: 'wormhole',
     values: {
-      uSpeed: 2, uScale: 18, uComplexity: 30, uBrightness: 66, uSaturation: 72, uBloom: 34,
+      uSpeed: 12, uScale: 18, uComplexity: 30, uBrightness: 66, uSaturation: 72, uBloom: 34,
       uChevrons: 6, uRingSize: 70, uRingWidth: 55, uTunnelDepth: 40, uSwirl: 18, uZoom: 60,
     },
   },
@@ -1317,7 +1317,7 @@ const PRESET_LIST = [
     name: 'Forest Ripple',
     shader: 'layers',
     values: {
-      uSpeed: 3, uScale: 16, uComplexity: 36, uBrightness: 56, uSaturation: 64, uBloom: 28,
+      uSpeed: 13, uScale: 16, uComplexity: 36, uBrightness: 56, uSaturation: 64, uBloom: 28,
       uLayerCount: 3, uMix: 48, uLayerScale: 55, uSpeedOffset: 22, uZoom: 50, uPatternA: 0, uPatternB: 4, uPatternC: 2,
     },
   },
@@ -1325,7 +1325,7 @@ const PRESET_LIST = [
     name: 'Candy Grid',
     shader: 'layers',
     values: {
-      uSpeed: 6, uScale: 12, uComplexity: 70, uBrightness: 70, uSaturation: 88, uBloom: 50,
+      uSpeed: 16, uScale: 12, uComplexity: 70, uBrightness: 70, uSaturation: 88, uBloom: 50,
       uLayerCount: 5, uMix: 62, uLayerScale: 34, uSpeedOffset: 58, uZoom: 46, uPatternA: 3, uPatternB: 1, uPatternC: 5,
     },
   },
@@ -1333,7 +1333,7 @@ const PRESET_LIST = [
     name: 'Warm Chamber',
     shader: 'chamber',
     values: {
-      uSpeed: 4, uScale: 20, uComplexity: 30, uBrightness: 62, uSaturation: 70, uBloom: 36,
+      uSpeed: 14, uScale: 20, uComplexity: 30, uBrightness: 62, uSaturation: 70, uBloom: 36,
       uDetail: 28, uSpin: 20, uZoom: 55, uPanX: 50, uPanY: 50,
     },
   },
@@ -1341,7 +1341,7 @@ const PRESET_LIST = [
     name: 'Night Chamber',
     shader: 'chamber',
     values: {
-      uSpeed: 7, uScale: 16, uComplexity: 55, uBrightness: 54, uSaturation: 82, uBloom: 58,
+      uSpeed: 17, uScale: 16, uComplexity: 55, uBrightness: 54, uSaturation: 82, uBloom: 58,
       uDetail: 72, uSpin: 48, uZoom: 42, uPanX: 62, uPanY: 46,
     },
   },
@@ -1349,7 +1349,7 @@ const PRESET_LIST = [
     name: 'Pillar Hall',
     shader: 'chamber',
     values: {
-      uSpeed: 2, uScale: 24, uComplexity: 22, uBrightness: 58, uSaturation: 52, uBloom: 22,
+      uSpeed: 12, uScale: 24, uComplexity: 22, uBrightness: 58, uSaturation: 52, uBloom: 22,
       uDetail: 88, uSpin: 8, uZoom: 48, uPanX: 38, uPanY: 58,
     },
   },
@@ -1357,7 +1357,7 @@ const PRESET_LIST = [
     name: 'Drift Room',
     shader: 'chamber',
     values: {
-      uSpeed: 8, uScale: 14, uComplexity: 48, uBrightness: 66, uSaturation: 76, uBloom: 44,
+      uSpeed: 18, uScale: 14, uComplexity: 48, uBrightness: 66, uSaturation: 76, uBloom: 44,
       uDetail: 18, uSpin: 82, uZoom: 60, uPanX: 70, uPanY: 40, uForm: 0,
     },
   },
@@ -1365,7 +1365,7 @@ const PRESET_LIST = [
     name: 'Pipe',
     shader: 'chamber',
     values: {
-      uSpeed: 5, uScale: 18, uComplexity: 28, uBrightness: 60, uSaturation: 68, uBloom: 32,
+      uSpeed: 15, uScale: 18, uComplexity: 28, uBrightness: 60, uSaturation: 68, uBloom: 32,
       uDetail: 22, uSpin: 30, uZoom: 50, uPanX: 50, uPanY: 48, uForm: 1, uFog: 28,
     },
   },
@@ -1373,7 +1373,7 @@ const PRESET_LIST = [
     name: 'Dome',
     shader: 'chamber',
     values: {
-      uSpeed: 3, uScale: 16, uComplexity: 24, uBrightness: 64, uSaturation: 58, uBloom: 40,
+      uSpeed: 13, uScale: 16, uComplexity: 24, uBrightness: 64, uSaturation: 58, uBloom: 40,
       uDetail: 36, uSpin: 16, uZoom: 46, uPanX: 50, uPanY: 62, uForm: 2, uGlow: 62,
     },
   },
@@ -1381,7 +1381,7 @@ const PRESET_LIST = [
     name: 'Ring Well',
     shader: 'chamber',
     values: {
-      uSpeed: 6, uScale: 14, uComplexity: 40, uBrightness: 58, uSaturation: 80, uBloom: 48,
+      uSpeed: 16, uScale: 14, uComplexity: 40, uBrightness: 58, uSaturation: 80, uBloom: 48,
       uDetail: 55, uSpin: 40, uZoom: 44, uPanX: 58, uPanY: 42, uForm: 3, uWarp: 22,
     },
   },
@@ -1389,7 +1389,7 @@ const PRESET_LIST = [
     name: 'Crystal',
     shader: 'chamber',
     values: {
-      uSpeed: 4, uScale: 12, uComplexity: 34, uBrightness: 70, uSaturation: 74, uBloom: 52,
+      uSpeed: 14, uScale: 12, uComplexity: 34, uBrightness: 70, uSaturation: 74, uBloom: 52,
       uDetail: 48, uSpin: 24, uZoom: 40, uPanX: 46, uPanY: 54, uForm: 4, uGlow: 70,
     },
   },
@@ -1397,7 +1397,7 @@ const PRESET_LIST = [
     name: 'Slab Stack',
     shader: 'chamber',
     values: {
-      uSpeed: 7, uScale: 18, uComplexity: 44, uBrightness: 56, uSaturation: 66, uBloom: 30,
+      uSpeed: 17, uScale: 18, uComplexity: 44, uBrightness: 56, uSaturation: 66, uBloom: 30,
       uDetail: 64, uSpin: 18, uZoom: 52, uPanX: 42, uPanY: 50, uForm: 5, uFog: 40,
     },
   },
@@ -1405,7 +1405,7 @@ const PRESET_LIST = [
     name: 'Neon Tunnel',
     shader: 'tunnel',
     values: {
-      uSpeed: 8, uScale: 18, uComplexity: 55, uBrightness: 72, uSaturation: 86, uBloom: 50,
+      uSpeed: 18, uScale: 18, uComplexity: 55, uBrightness: 72, uSaturation: 86, uBloom: 50,
       uTwist: 62, uDetail: 70, uZoom: 52,
     },
   },
@@ -1413,7 +1413,7 @@ const PRESET_LIST = [
     name: 'Quiet Tunnel',
     shader: 'tunnel',
     values: {
-      uSpeed: 3, uScale: 22, uComplexity: 28, uBrightness: 58, uSaturation: 48, uBloom: 28,
+      uSpeed: 13, uScale: 22, uComplexity: 28, uBrightness: 58, uSaturation: 48, uBloom: 28,
       uTwist: 18, uDetail: 22, uZoom: 64,
     },
   },
@@ -1421,7 +1421,7 @@ const PRESET_LIST = [
     name: 'Helix Tunnel',
     shader: 'tunnel',
     values: {
-      uSpeed: 11, uScale: 14, uComplexity: 68, uBrightness: 68, uSaturation: 90, uBloom: 56,
+      uSpeed: 21, uScale: 14, uComplexity: 68, uBrightness: 68, uSaturation: 90, uBloom: 56,
       uTwist: 92, uDetail: 48, uZoom: 48,
     },
   },
@@ -1429,7 +1429,7 @@ const PRESET_LIST = [
     name: 'Ribbed Tunnel',
     shader: 'tunnel',
     values: {
-      uSpeed: 4, uScale: 20, uComplexity: 36, uBrightness: 60, uSaturation: 62, uBloom: 32,
+      uSpeed: 14, uScale: 20, uComplexity: 36, uBrightness: 60, uSaturation: 62, uBloom: 32,
       uTwist: 8, uDetail: 92, uZoom: 58,
     },
   },
@@ -1437,7 +1437,7 @@ const PRESET_LIST = [
     name: 'Glass Orb',
     shader: 'orb',
     values: {
-      uSpeed: 6, uScale: 20, uComplexity: 40, uBrightness: 70, uSaturation: 78, uBloom: 48,
+      uSpeed: 16, uScale: 20, uComplexity: 40, uBrightness: 70, uSaturation: 78, uBloom: 48,
       uSpin: 35, uDetail: 30, uZoom: 58,
     },
   },
@@ -1445,7 +1445,7 @@ const PRESET_LIST = [
     name: 'Ember Orb',
     shader: 'orb',
     values: {
-      uSpeed: 9, uScale: 16, uComplexity: 62, uBrightness: 64, uSaturation: 88, uBloom: 62,
+      uSpeed: 19, uScale: 16, uComplexity: 62, uBrightness: 64, uSaturation: 88, uBloom: 62,
       uSpin: 70, uDetail: 78, uZoom: 46,
     },
   },
@@ -1453,7 +1453,7 @@ const PRESET_LIST = [
     name: 'Pale Orb',
     shader: 'orb',
     values: {
-      uSpeed: 3, uScale: 22, uComplexity: 24, uBrightness: 74, uSaturation: 42, uBloom: 30,
+      uSpeed: 13, uScale: 22, uComplexity: 24, uBrightness: 74, uSaturation: 42, uBloom: 30,
       uSpin: 12, uDetail: 14, uZoom: 64,
     },
   },
@@ -1461,7 +1461,7 @@ const PRESET_LIST = [
     name: 'Star Garden',
     shader: 'starspin',
     values: {
-      uSpeed: 4, uScale: 16, uComplexity: 40, uBrightness: 70, uSaturation: 80, uBloom: 40,
+      uSpeed: 14, uScale: 16, uComplexity: 40, uBrightness: 70, uSaturation: 80, uBloom: 40,
       uPointShape: 4, uMotion: 1, uSpin: 42, uWobble: 28, uArms: 70, uOrbitCount: 56,
       uTwist: 30, uPulse: 22, uZoom: 58, uTrailDecay: 100, uPointSize: 52,
     },
@@ -1470,7 +1470,7 @@ const PRESET_LIST = [
     name: 'Spiral Stars',
     shader: 'starspin',
     values: {
-      uSpeed: 5, uScale: 18, uComplexity: 44, uBrightness: 66, uSaturation: 74, uBloom: 36,
+      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 66, uSaturation: 74, uBloom: 36,
       uPointShape: 4, uMotion: 4, uSpin: 55, uWobble: 18, uArms: 50, uOrbitCount: 72,
       uTwist: 40, uPulse: 16, uZoom: 60, uTrailDecay: 100, uPointSize: 40,
     },
@@ -1479,7 +1479,7 @@ const PRESET_LIST = [
     name: 'Rose Drift',
     shader: 'starspin',
     values: {
-      uSpeed: 3, uScale: 20, uComplexity: 32, uBrightness: 72, uSaturation: 68, uBloom: 44,
+      uSpeed: 13, uScale: 20, uComplexity: 32, uBrightness: 72, uSaturation: 68, uBloom: 44,
       uPointShape: 4, uMotion: 5, uSpin: 28, uWobble: 22, uArms: 78, uOrbitCount: 40,
       uTwist: 18, uPulse: 30, uZoom: 64, uTrailDecay: 100, uPointSize: 58,
     },
@@ -1488,7 +1488,7 @@ const PRESET_LIST = [
     name: 'Lissajous Stars',
     shader: 'starspin',
     values: {
-      uSpeed: 7, uScale: 14, uComplexity: 55, uBrightness: 64, uSaturation: 88, uBloom: 52,
+      uSpeed: 17, uScale: 14, uComplexity: 55, uBrightness: 64, uSaturation: 88, uBloom: 52,
       uPointShape: 4, uMotion: 2, uSpin: 70, uWobble: 55, uArms: 40, uOrbitCount: 36,
       uTwist: 62, uPulse: 48, uZoom: 50, uTrailDecay: 92, uPointSize: 46,
     },
@@ -1497,7 +1497,7 @@ const PRESET_LIST = [
     name: 'Prism Orb',
     shader: 'orb',
     values: {
-      uSpeed: 12, uScale: 14, uComplexity: 74, uBrightness: 68, uSaturation: 92, uBloom: 66,
+      uSpeed: 22, uScale: 14, uComplexity: 74, uBrightness: 68, uSaturation: 92, uBloom: 66,
       uSpin: 88, uDetail: 64, uZoom: 50,
     },
   },
@@ -1505,7 +1505,7 @@ const PRESET_LIST = [
     name: 'Ice Spokes',
     shader: 'layers',
     values: {
-      uSpeed: 4, uScale: 14, uComplexity: 48, uBrightness: 64, uSaturation: 58, uBloom: 36,
+      uSpeed: 14, uScale: 14, uComplexity: 48, uBrightness: 64, uSaturation: 58, uBloom: 36,
       uLayerCount: 4, uMix: 40, uLayerScale: 46, uSpeedOffset: 30, uZoom: 54, uPatternA: 5, uPatternB: 0, uPatternC: 4,
     },
   },

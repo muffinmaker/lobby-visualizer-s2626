@@ -53,7 +53,8 @@ export function createMidiInput({ onNote, onCc, onStatus }) {
   };
 }
 
-export const MIDI_MAP_NOTE = 'Defaults — Launchkey Mini pads 36 Invert, 37 hold black, 38 hold strobe, 39 Performance, 40 Swap A/B (also 96–100). Other notes: next preset. Knobs CC 21 Zoom, 22 Speed, 23 Bloom, 24 Brightness, 25 Overlay mix. DDJ-FLX4 channel fader CC 7 Speed. Change these in Controls → MIDI map.';
+export const MIDI_MAP_NOTE =
+  'Turn on to play the visuals from a MIDI controller (built in: Launchkey Mini knobs and pads, DDJ-FLX4 fader). Open MIDI mapping below to see or change what each knob and pad does.';
 
 const MIDI_MAP_KEY = 'lobby-midi-map';
 
@@ -129,11 +130,16 @@ export function saveMidiMap(map) {
 }
 
 export function midiCcTarget(map, cc) {
-  const row = map.cc.find((entry) => Number(entry.cc) === Number(cc));
+  const row = map.cc.find((entry) => entry.cc != null && Number(entry.cc) === Number(cc));
   return row?.target || null;
 }
 
 export function midiNoteAction(map, note) {
-  const row = map.notes.find((entry) => Number(entry.note) === Number(note));
+  const row = map.notes.find((entry) => entry.note != null && Number(entry.note) === Number(note));
   return row?.action || 'next';
+}
+
+/** The menu name for a value in a MIDI choices list, e.g. 'uZoom' -> 'Zoom'. */
+export function midiChoiceLabel(choices, value) {
+  return Object.keys(choices).find((name) => choices[name] === value) ?? String(value);
 }

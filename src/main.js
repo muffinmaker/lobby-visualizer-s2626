@@ -604,6 +604,7 @@ async function start() {
   document.addEventListener('lobby-upload-preset', openPresetFile);
   document.addEventListener('lobby-shader-prev', onShaderPrev);
   document.addEventListener('lobby-shader-next', onShaderNext);
+  document.addEventListener('lobby-shader-changed', () => refreshShaderTransportLabel());
   document.addEventListener('lobby-preset-next', onPresetNext);
   document.addEventListener('lobby-save-preset', onSavePreset);
   document.addEventListener('lobby-drift-all', () => {
@@ -627,6 +628,24 @@ async function start() {
     skipShaderStep: false,
   };
 
+  /** Bring the Performance overlay layer in, or put the layers back as they were before Performance mode. */
+  function applyPerformanceOverlay(on) {
+    if (!on) {
+      if (performance.mixers) settings.restoreMixerSnapshot(performance.mixers);
+      return;
+    }
+    const first = settings.state.mixers?.[0];
+    const shader = !first || first.shader === settings.state.shader
+      ? SHADER_IDS.find((id) => id !== settings.state.shader)
+      : undefined;
+    settings.setFirstLayer({ on: true, shader, mix: (first?.mix ?? 0) < 5 ? 40 : undefined });
+  }
+
+  // Ticking or unticking "Performance overlay" while Performance mode is running takes effect at once.
+  document.addEventListener('lobby-performance-overlay', () => {
+    if (performance.on) applyPerformanceOverlay(Boolean(settings.state.performanceIncludeOverlay));
+  });
+
   function setPerformanceMode(on) {
     if (on === performance.on) return;
     performance.on = on;
@@ -638,18 +657,10 @@ async function start() {
       performance.randomize = presetManager.randomizeOnCycle;
       performance.steps = 0;
       presetManager.randomizeOnCycle = false;
-      performance.overlayOn = settings.state.overlayOn;
-      performance.overlayShader = settings.state.overlayShader;
+      performance.mixers = settings.getMixerSnapshot();
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
-      if (settings.state.performanceIncludeOverlay) {
-        settings.state.overlayOn = true;
-        if (!settings.state.overlayShader || settings.state.overlayShader === settings.state.shader) {
-          settings.state.overlayShader = SHADER_IDS.find((id) => id !== settings.state.shader) || settings.state.overlayShader;
-        }
-        if ((settings.state.overlayMix ?? 0) < 5) settings.state.overlayMix = 40;
-        settings.pushOverlay(musicMode);
-      }
+      if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setSmoothTransitions(true);
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
@@ -658,10 +669,9 @@ async function start() {
       presetManager.randomizeOnCycle = performance.randomize;
       presetManager.cycleInterval = performance.interval;
       settings.state.cycleInterval = performance.interval;
-      if (performance.overlayOn !== undefined) {
-        settings.state.overlayOn = performance.overlayOn;
-        settings.state.overlayShader = performance.overlayShader;
-        settings.pushOverlay(musicMode);
+      if (performance.mixers) {
+        settings.restoreMixerSnapshot(performance.mixers);
+        performance.mixers = null;
       }
       settings.setPerformanceDrift(false, performance.driftKeys);
       performance.driftKeys = [];
@@ -680,7 +690,8 @@ async function start() {
     if (!midi) {
       midi = createMidiInput({
         onNote(note, _velocity, down) {
-          if (down) settings.noteIncomingMidi({ note });
+          // While a mapping row is learning, the pad is assigned instead of acting.
+          if (down && settings.noteIncomingMidi({ note })) return;
           const action = midiNoteAction(settings.midiMap, note);
           if (action === 'invert') {
             if (!down) return;
@@ -707,19 +718,18 @@ async function start() {
             return;
           }
           if (!down) return;
-          const now = performance.now();
+          const now = window.performance.now();
           if (now - lastMidiNoteAt < 120) return;
           lastMidiNoteAt = now;
           onPresetNext();
         },
         onCc(cc, value) {
-          settings.noteIncomingMidi({ cc });
+          if (settings.noteIncomingMidi({ cc })) return;
           const key = midiCcTarget(settings.midiMap, cc);
           if (key === 'overlayMix') {
-            settings.state.overlayOn = true;
-            settings.state.overlayMix = Math.round((value / 127) * 100);
-            settings.pushOverlay(musicMode);
-            settings.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
+            // MIDI fader drives layer 1's opacity fader.
+            const mix = Math.round((value / 127) * 100);
+            settings.setFirstLayer({ mix, ...(mix > 0 ? { on: true } : {}) });
             return;
           }
           if (!key) return;
@@ -736,13 +746,16 @@ async function start() {
         },
       });
     }
-    if (on && !midi.enabled) midi.start();
-    else if (!on && midi.enabled) midi.stop();
-    settings.setControlActive(settings.midiCtrl, Boolean(midi.enabled));
+    if (on && !midi.enabled) {
+      // start() waits for the browser's MIDI permission, so show the state once it settles.
+      midi.start().then(() => settings.setMidiActive(midi.enabled));
+    } else if (!on && midi.enabled) midi.stop();
+    settings.setMidiActive(midi.enabled);
   }
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
+  document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
   document.addEventListener('lobby-tutorial', () => tutorial.toggle());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
 
@@ -934,9 +947,7 @@ async function start() {
           if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
           if (settings.state.performanceIncludeOverlay) {
             const layer = list.find((id) => id !== nextId) || nextId;
-            settings.state.overlayOn = true;
-            settings.state.overlayShader = layer;
-            settings.pushOverlay(musicMode);
+            settings.setFirstLayer({ shader: layer });
           }
         }
       }
@@ -1143,7 +1154,6 @@ async function start() {
 
   function applyPhoneLayout(matches) {
     document.body.classList.toggle('phone-ui', matches);
-    settings.midiMapCtrl?.domElement.classList.toggle('is-hidden', matches);
     const landscape = window.matchMedia('(orientation: landscape)').matches;
     document.body.classList.toggle('phone-landscape', matches && landscape);
     try {
@@ -1330,7 +1340,7 @@ async function start() {
       if (e.repeat) return;
       if (e.target instanceof HTMLTextAreaElement) return;
       e.preventDefault();
-      const now = performance.now();
+      const now = window.performance.now();
       if (now - lastSpacePressAt < DOUBLE_SPACE_MS) {
         lastSpacePressAt = 0;
         const label = settings.cycleMenuPosition();
@@ -1354,8 +1364,14 @@ async function start() {
       const label = settings.cycleMenuPosition();
       if (label) showGamepadToast(`Menu: ${label}`);
     }
-    if (e.code === 'ArrowRight') psyche.adjustHorizontal(1);
-    if (e.code === 'ArrowLeft') psyche.adjustHorizontal(-1);
+    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+      const delta = e.code === 'ArrowRight' ? 1 : -1;
+      if (settings.stepActiveOption?.(delta)) {
+        e.preventDefault();
+      } else {
+        psyche.adjustHorizontal(delta);
+      }
+    }
     if (e.code === 'ArrowUp') psyche.adjustVertical(1);
     if (e.code === 'ArrowDown') psyche.adjustVertical(-1);
     if (e.code === 'KeyZ') chaos.motion();
@@ -1381,7 +1397,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: slide for rotate/speed, pinch to zoom, two-finger drag to look around',
   );
 }

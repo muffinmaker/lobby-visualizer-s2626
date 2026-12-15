@@ -89,8 +89,12 @@
       .lil-gui {
         --background-color: rgb(31 31 31 / var(--menu-bg-alpha));
         --title-background-color: rgb(17 17 17 / var(--menu-bg-alpha));
-        --name-width: 36%;
+        --name-width: 42%;
+        --name-frac: 0.42; /* same as --name-width, as a number */
         --spacing: 2px;
+        /* One gap for everything that sits side by side inside a row (◀ ▾ ▶, drift box + slider, Learn). */
+        --inline-gap: 2px;
+        --check-size: 14px;
         --widget-padding: 0 1px 0 1.5px;
         --slider-input-width: 2.65rem;
         --slider-input-min-width: 2.65rem;
@@ -122,6 +126,8 @@
         --input-font-size: calc(11px * var(--menu-scale));
         --widget-height: calc(20px * var(--menu-scale));
         --spacing: calc(2px * var(--menu-scale));
+        --inline-gap: calc(2px * var(--menu-scale));
+        --check-size: calc(14px * var(--menu-scale));
         --padding: calc(4px * var(--menu-scale));
         --widget-padding: 0 0 0 calc(4.5px * var(--menu-scale));
         --title-height: calc(var(--widget-height) + var(--spacing) * 1.25);
@@ -419,8 +425,8 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         min-width: 0;
-        flex: 0 0 42%;
-        width: 42%;
+        flex: 0 0 var(--name-width);
+        width: var(--name-width);
       }
 
       .lil-gui .controller {
@@ -428,9 +434,68 @@
         box-sizing: border-box;
       }
 
+      /*
+       * Folders inside folders are indented. Shorten their name column by the indent so every
+       * slider, dropdown and box starts at the same x, however deep it sits.
+       */
+      .lil-gui .lil-gui .lil-gui .controller > .name {
+        --nest-step: calc(var(--folder-indent) + 2px);
+        flex-basis: calc(var(--name-width) - (1 - var(--name-frac)) * var(--nest-step));
+        width: calc(var(--name-width) - (1 - var(--name-frac)) * var(--nest-step));
+      }
+
+      .lil-gui .lil-gui .lil-gui .lil-gui .controller > .name {
+        flex-basis: calc(var(--name-width) - (1 - var(--name-frac)) * 2 * var(--nest-step));
+        width: calc(var(--name-width) - (1 - var(--name-frac)) * 2 * var(--nest-step));
+      }
+
       .lil-gui .controller .widget {
         min-width: 0;
         overflow: hidden;
+      }
+
+      .lil-gui .controller.has-option-stepper .widget {
+        gap: var(--inline-gap);
+      }
+
+      .lil-gui .controller.has-option-stepper .option-field {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+      }
+
+      .lil-gui .controller.has-option-stepper .option-field .display {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .lil-gui .controller.has-option-stepper .option-step {
+        flex: 0 0 auto;
+        width: 1.35em;
+        height: var(--widget-height);
+        padding: 0;
+        border: 0;
+        border-radius: var(--widget-border-radius);
+        background: var(--widget-color);
+        color: var(--text-color);
+        font: inherit;
+        font-size: 0.8em;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .lil-gui .controller.has-option-stepper .option-step:hover {
+        background: var(--hover-color);
+      }
+
+      .lil-gui .controller.has-option-stepper .option-step:active {
+        background: var(--focus-color);
+      }
+
+      .lil-gui .controller.disabled .option-step {
+        pointer-events: none;
       }
 
       .lil-gui .controller.number.hasSlider input {
@@ -482,7 +547,7 @@
         flex: 1;
         display: flex;
         align-items: center;
-        gap: 0.175rem;
+        gap: var(--inline-gap);
       }
 
       .lil-gui .drift-toggle {
@@ -490,24 +555,24 @@
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
-        margin: 0 0.35rem 0 0;
+        margin: 0 var(--inline-gap) 0 0;
         cursor: pointer;
       }
 
       .lil-gui .controller .drift-toggle input[type=checkbox] {
         appearance: none;
-        width: 14px !important;
-        height: 14px !important;
-        min-width: 14px;
-        min-height: 14px;
-        flex: 0 0 14px;
+        width: var(--check-size) !important;
+        height: var(--check-size) !important;
+        min-width: var(--check-size);
+        min-height: var(--check-size);
+        flex: 0 0 var(--check-size);
         margin: 0;
         cursor: pointer;
       }
 
       .lil-gui .controller .drift-toggle input[type=checkbox]:checked:before {
         font-size: 12px;
-        line-height: 14px;
+        line-height: var(--check-size);
       }
 
       .lil-gui .invert-row {
@@ -522,10 +587,10 @@
 
       .lil-gui .invert-row input[type=checkbox] {
         appearance: auto;
-        width: 16px !important;
-        height: 16px !important;
-        min-width: 16px;
-        min-height: 16px;
+        width: var(--check-size) !important;
+        height: var(--check-size) !important;
+        min-width: var(--check-size);
+        min-height: var(--check-size);
         margin: 0;
         accent-color: rgb(180, 200, 255);
         cursor: pointer;
@@ -545,10 +610,10 @@
 
       .lil-gui .preset-override input[type=checkbox] {
         appearance: auto;
-        width: 14px !important;
-        height: 14px !important;
-        min-width: 14px;
-        min-height: 14px;
+        width: var(--check-size) !important;
+        height: var(--check-size) !important;
+        min-width: var(--check-size);
+        min-height: var(--check-size);
         margin: 0;
         accent-color: rgb(180, 200, 255);
         cursor: pointer;
@@ -595,6 +660,75 @@
       .lil-gui .controller.drift-all-wide input[type=checkbox]:checked:before {
         font-size: 0.8rem;
         line-height: var(--widget-height);
+      }
+
+      /* Menu buttons that switch something on (MIDI, Performance) light up while on. */
+      .lil-gui .controller.function.is-active button {
+        background: rgba(120, 200, 255, 0.28);
+        box-shadow: inset 0 0 0 1px rgba(120, 200, 255, 0.65);
+      }
+
+      /* MIDI mapping: [CC 21] [What it does ▾] [Learn] */
+      .lil-gui .controller.midi-row .widget {
+        display: flex;
+        align-items: center;
+        gap: var(--inline-gap);
+      }
+
+      .lil-gui .controller.midi-row .midi-field {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+      }
+
+      .lil-gui .controller.midi-row .midi-field .display {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .lil-gui .controller.midi-row .midi-learn {
+        flex: 0 0 3.4em;
+        width: 3.4em;
+        height: var(--widget-height);
+        padding: 0;
+        border: 0;
+        border-radius: var(--widget-border-radius);
+        background: var(--widget-color);
+        color: var(--text-color);
+        font: inherit;
+        font-size: 0.85em;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .lil-gui .controller.midi-row .midi-learn:hover {
+        background: var(--hover-color);
+      }
+
+      .lil-gui .controller.midi-row.is-learning > .name {
+        color: rgb(150, 215, 255);
+        animation: midi-learn-pulse 1s ease-in-out infinite alternate;
+      }
+
+      .lil-gui .controller.midi-row.is-learning .midi-learn {
+        background: rgba(120, 200, 255, 0.35);
+      }
+
+      @keyframes midi-learn-pulse {
+        from { opacity: 1; }
+        to { opacity: 0.45; }
+      }
+
+      /* Read-only MIDI lines stay readable instead of greyed out. */
+      .lil-gui .controller.midi-readout.disabled {
+        opacity: 1;
+      }
+
+      .lil-gui .controller.midi-readout input {
+        background: transparent;
+        color: rgb(150, 215, 255);
       }
 
       .lil-gui .controller.partial-drift .name {
@@ -816,7 +950,8 @@
         height: auto;
       }
 
-      .lil-gui .controller.drift-check > .name {
+      .lil-gui .controller.drift-check > .name,
+      .lil-gui .lil-gui .lil-gui .controller.drift-check > .name {
         width: auto;
         flex: 1;
       }
@@ -1432,7 +1567,10 @@
         --input-font-size: 15px;
         --spacing: 4px;
         --padding: 6px;
+        --inline-gap: 4px;
+        --check-size: 18px;
         --name-width: 44%;
+        --name-frac: 0.44;
         --slider-input-width: 3.1rem;
         --slider-input-min-width: 3.1rem;
         position: fixed !important;

@@ -1,8 +1,19 @@
 # Lobby Visualizer — improvement backlog
 
-Saved for later. When you ask *“what should we work on?”*, pick from here (or say *“next item”* / *“do P1 #3”*).
+A side project. Each item should fit in one short session (30–60 min) unless marked **(big)**.
+When you ask *“what should we work on?”*, pick from **Up next**, or say *“do P2 #13”*.
 
-**Status key:** `[ ]` todo · `[~]` in progress · `[x]` done
+**Status key:** `[ ]` todo · `[~]` started · `[x]` done · `[?]` check before working on it
+
+---
+
+## Up next (good spare-time picks)
+
+1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
+2. **Smoke-test the live site** after that deploy (P0 #1, #2).
+3. **Wake Lock** (P4 #24): a few lines, so the lobby screen doesn't sleep.
+4. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
+5. **Share preset via URL** (P2 #13).
 
 ---
 
@@ -10,10 +21,11 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 1 | `[~]` **Fix Flow Field shader** | Regressed 2026-06-08: white blowout from additive overflow (12k+ large particles, bloom, trails). Fixed density scaling, point-size clamp, particle-count mapping. |
-| 2 | `[ ]` **Verify Spiro on production** | Orbit/trail math fixed locally (2026-06-03); smoke-test on Netlify after deploy. |
-| 3 | `[ ]` **Netlify ↔ GitHub continuous deploy** | Site is CLI-deployed; `build_settings` empty. Link `muffinmaker/lobby-visualizer-s2626` in Netlify UI so pushes to `main` auto-build. |
-| 4 | `[ ]` **Refresh `gh` auth** | Keyring token invalid; run `gh auth refresh -h github.com` before push/PR workflows. |
+| 1 | `[?]` **Flow Field white blowout** | Fixed in June; Flow Field was reworked again in Oct–Nov (boot, larger points, particle caps). Check it on the live site after the next deploy and close it. |
+| 2 | `[?]` **Spiro on production** | Spirograph and Spiro Flow changed a lot since June. Smoke-test on Netlify after the next deploy. |
+| 3 | `[ ]` **Netlify ↔ GitHub continuous deploy** | Site is still CLI-deployed. Link `muffinmaker/lobby-visualizer-s2626` in the Netlify UI and choose which branch builds. |
+| 4 | `[?]` **Refresh `gh` auth** | Was broken in June. `push.sh` uses plain `git push`, so this only matters for `gh` PR workflows. |
+| 32 | `[ ]` **Merge working branch into `main`** | `viz.sh` and `push.sh` both target `cursor/menu-gestures-7b1a`; `main` stops at 2026-10-03. Merge, then decide which branch the scripts and Netlify use. |
 
 ---
 
@@ -21,11 +33,9 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 5 | `[x]` **Spocks GPU budget** | Optional “lobby safe” preset: lower iterations, trails off, capped DPR. Document in tutorial. |
-| 6 | `[x]` **Kaleidoscope polish** | More presets using multi-shape morph; optional color themes per segment. |
-| 7 | `[ ]` **Metaballs & Ribbons tuning** | Fewer “dead” slider ranges; stronger response from global Speed / Brightness / Bloom. |
-| 8 | `[ ]` **New shader ideas** | e.g. audio spectrum bars, simple mandala, reaction-diffusion, or port another J04-style pattern. |
-| 9 | `[ ]` **Palette system** | Shared color themes across shaders (not only per-shader RGB sliders). |
+| 7 | `[ ]` **Metaballs & Ribbons tuning** | Ribbons got shapes and angle spread in Nov; Metaballs untouched. Look for “dead” slider ranges. |
+| 8 | `[~]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Still open: audio spectrum bars, mandala, reaction-diffusion. |
+| 9 | `[x]` **Palette system** | Shared palettes in `paletteGlsl.js`, five neon palettes on every mode, per-preset colors. |
 
 ---
 
@@ -33,14 +43,13 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 10 | `[ ]` **Transport bar clarity** | ◀ and ▶ both trigger random preset — differentiate (e.g. random prev vs random next) or relabel. |
-| 11 | `[~]` **Saved presets UX** | Save prompts for name + overwrite confirm; list/rename/delete in UI still todo. |
-| 12 | `[ ]` **Export / import presets** | JSON download/upload for backup and sharing between machines. |
-| 13 | `[ ]` **Share preset via URL** | Encode preset + shader in query/hash for one-link lobby setups. |
-| 14 | `[ ]` **Logo overlay controls** | Size, corner position, opacity (logos exist in settings; bottom-left chrome was removed). |
-| 15 | `[ ]` **Kiosk / lobby mode** | Optional: start fullscreen, hide cursor after idle, optional auto-enable Auto Cycle + Music Mode. |
-| 16 | `[ ]` **Keyboard shortcut sheet** | Document transport bar, save (💾), and preset keys in tutorial. |
-| 17 | `[ ]` **Settings panel on small screens** | Scroll/touch-friendly layout for tablet ops during live events. |
+| 11 | `[~]` **Saved presets UX** | Save with name works. Still todo: list, rename and delete saved presets in the menu. |
+| 12 | `[x]` **Export / import presets** | Download and upload of preset JSON (`SavedPresetStore.js`). |
+| 13 | `[ ]` **Share preset via URL** | Encode preset + mode in the URL hash for one-link lobby setups. |
+| 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |
+| 15 | `[~]` **Kiosk / lobby mode** | Fullscreen exists, and Performance mode runs hands-free. Still todo: hide cursor after idle, a one-switch “lobby start”. |
+| 16 | `[~]` **Keyboard shortcut sheet** | Full list is in the README. Still todo: show it in the in-app tutorial. |
+| 17 | `[~]` **Settings panel on small screens** | Phones and tablets now get their own bottom bar and gestures. Check the full settings menu on a tablet. |
 
 ---
 
@@ -48,10 +57,10 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 18 | `[ ]` **Per-shader music mappings** | Extend beyond current targets; expose which uniforms are driven in UI. |
-| 19 | `[ ]` **Sensitivity profiles** | Chill / Normal / Aggressive multipliers for mic vs tab audio. |
-| 20 | `[ ]` **Beat / onset detection** | Short pulses on Bloom or Scale instead of only smoothed energy. |
-| 21 | `[ ]` **Music + Auto Cycle** | Option to advance preset on phrase boundaries or timed + audio hybrid. |
+| 18 | `[~]` **Per-shader music mappings** | Channels (kick, hihat, bass, mid, high, beat, bpm) can drive settings. Showing which sliders are driven in the menu is still open. |
+| 19 | `[~]` **Sensitivity profiles** | One Sensitivity slider exists. Chill / Normal / Aggressive presets still todo. |
+| 20 | `[x]` **Beat / onset detection** | Beat and BPM channels, BPM drive, beat punch in Post FX. |
+| 21 | `[ ]` **Music + Auto Cycle** | Advance preset on phrase boundaries, or timed + audio hybrid. |
 
 ---
 
@@ -59,10 +68,10 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 22 | `[ ]` **Adaptive resolution** | Auto-lower Resolution % if frame time exceeds budget for N seconds. |
-| 23 | `[ ]` **Shader-specific quality caps** | Spocks already throttles trails/DPR — generalize pattern for Flow particle cap. |
-| 24 | `[ ]` **Wake Lock API** | Prevent screen sleep during long lobby runs (where supported). |
-| 25 | `[ ]` **Multi-monitor hint** | README note: open on projector display, F11 fullscreen on that screen. |
+| 22 | `[x]` **Adaptive resolution** | FPS lock lowers resolution, then Quality, below the target. |
+| 23 | `[x]` **Shader-specific quality caps** | Flow Field has particle caps for normal and Lite. |
+| 24 | `[ ]` **Wake Lock API** | Keep the screen awake during long lobby runs. |
+| 25 | `[x]` **Multi-monitor hint** | Covered in the README lobby setup checklist. |
 
 ---
 
@@ -70,9 +79,8 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 26 | `[x]` **More built-in presets** | Five curated presets per shader (spocks, spiro, kaleido, flow, metaballs, ribbons). |
-| 27 | `[ ]` **Preset tags or folders** | Group by event, client, or mood in lil-gui. |
-| 28 | `[ ]` **J04 reference fidelity** | Side-by-side checklist vs original OF app (colors, trail feel, default params). |
+| 27 | `[ ]` **Preset tags or folders** | Group by event, client or mood. |
+| 28 | `[?]` **J04 reference fidelity** | Spocks was replaced by Spirograph in June; drop this unless the J04 look still matters. |
 
 ---
 
@@ -80,38 +88,41 @@ Saved for later. When you ask *“what should we work on?”*, pick from here (o
 
 | # | Item | Notes |
 |---|------|--------|
-| 29 | `[ ]` **README expansion** | GitHub URL, Netlify link, deploy steps, keyboard shortcuts, lobby setup checklist. |
-| 30 | `[ ]` **Commit `.gitignore` cleanup** | `.netlify` local folder entry if not already pushed. |
-| 31 | `[ ]` **CHANGELOG** | Light release notes when shipping batches of improvements. |
+| 29 | `[x]` **README expansion** | Setup, module map, phone use, Netlify link, deploy steps, keyboard shortcuts and a lobby setup checklist. |
+| 30 | `[x]` **`.gitignore` cleanup** | `.netlify` is ignored. |
+| 31 | `[ ]` **CHANGELOG** | Could be generated from the git log; commit messages are already readable. |
+| 33 | `[ ]` **Split the biggest files** **(big)** | `SettingsPanel.js` is 2,855 lines and `PresetManager.js` 2,204. Do one folder or one preset group at a time. |
 
 ---
 
 ## Icebox (nice someday)
 
-- OSC / MIDI / sACN for lighting desk integration  
-- Second display “control only” view (settings on laptop, clean output on projector)  
-- Custom shader hot-reload from `shaders/custom/` without rebuild  
-- PWA install + offline cached assets  
-- Screenshot / record short clip for social previews  
+- OSC / sACN for lighting desk integration (MIDI is done)
+- Second display “control only” view (settings on laptop, clean output on projector)
+- Custom shader hot-reload from `shaders/custom/` without rebuild
+- PWA install + offline cached assets
+- iPad kiosk wrapper: a small Xcode app with a WKWebView pointed at the site
+- Screenshot / record short clip for social previews
 
 ---
 
 ## Done (archive)
 
-_Move items here when shipped._
-
 | # | Item | Done |
 |---|------|------|
-| — | Spiro particle geometry fix (black screen) | prior session |
-| — | Spiro in-view orbits, slider defaults, trail visibility | 2026-06-03 |
-| — | Spiro pen-orbit rewrite: square pens, stable colors, motion trails | 2026-06-03 |
-| — | Kaleido mirrors, multi-shape morph, global uniform impact | prior session |
-| — | Music Mode mic/tab + transport bar + saved presets | prior session |
-| — | Shader dropdown labels, menu opacity, tutorial | prior session |
-| — | Initial GitHub repo + Netlify CLI live site | prior session |
-| 5 | Spocks GPU budget — Lobby Safe preset, DPR/trail caps, tutorial | 2026-06-08 |
+| — | Spiro particle geometry fix, in-view orbits, pen-orbit rewrite | 2026-06-03 |
+| 5 | Spocks GPU budget — Lobby Safe preset (Spocks later replaced by Spirograph) | 2026-06-08 |
 | 6 | Kaleidoscope polish — Jade Carousel, Ember Fold, Crystal Swap | 2026-06-08 |
+| 26 | More built-in presets, then per-preset colors | 2026-06 / 2026-10 |
+| 10 | Transport bar ◀ ▶ now step previous / next shader | by 2026-10 |
+| — | Lite mode, Wormhole, logo/text overlays, logo collider | 2026-06 |
+| — | Phone bar, touch gestures, double-tap menu | 2026-10-03 |
+| — | Ripple Layers, palettes, drift limits, 0–100 sliders, Invert, hover help | 2026-10-26 – 10-30 |
+| — | Overlay, Performance, MIDI, Orb, Chamber, Tunnel, Star Spin, Post FX | 2026-10-30 – 10-31 |
+| — | Flow Field boot, Spiro Flow motion, BPM drive, ribbon shapes | 2026-11-06 – 11-08 |
+| — | Post FX category, Shader Mixer, header switches, section resets | 2026-11-11 – 11-16 |
+| 9, 12, 14, 20, 22, 23, 30 | Marked done in the Dec 2026 review | 2026-12-15 |
 
 ---
 
-*Last updated: 2026-06-08 (Flow Field white blowout fix)*
+*Last updated: 2026-12-15 (full review against the code and git log)*

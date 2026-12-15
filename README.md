@@ -62,6 +62,27 @@ npm run build
 npm run preview
 ```
 
+## Deploy
+
+The live site (https://s2626.netlify.app/) is deployed by hand with the Netlify command-line tool. Pushing to GitHub does not update it yet.
+
+The first time on a computer:
+
+```bash
+npm install -g netlify-cli
+netlify login      # opens the browser to sign in
+netlify link       # pick the existing site s2626
+```
+
+Every deploy after that:
+
+```bash
+netlify deploy --build            # builds, then gives you a draft URL to check
+netlify deploy --build --prod     # publishes to https://s2626.netlify.app/
+```
+
+`netlify.toml` tells Netlify to run `npm run build` and publish the `dist` folder. Deploy from the branch you have checked out, so check `git status` and the branch name first. After a production deploy, open the live site and look at Spirograph, Spiro Flow, and Flow Field on a phone and on a computer.
+
 ## Code structure
 
 `index.html` is the page. Vite serves it and loads `src/main.js`, which wires the picture, the menu, and input together.
@@ -136,13 +157,51 @@ Open the menu with **Space** (press it again to close). A second tap quickly aft
 
 **Performance** (the P key, or the button in Controls) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
 
-**MIDI** (the M key) listens for a controller. Controls → MIDI map lists which knob (CC) or pad (note) does what. Defaults match a Launchkey Mini and a DDJ-FLX4 volume-style fader. Move a knob, then use “Put last CC in slot 1” if you want that knob saved.
+**MIDI** (the MIDI button in Controls; it reads MIDI · on / off) listens for a controller. Controls → MIDI mapping has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
 
 **Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Trail Decay at 100 keeps the color instead of fading it.
+
+## Keyboard shortcuts
+
+These work on a computer when the notepad is closed.
+
+| Key | What it does |
+| --- | --- |
+| **Space** | Open or close the menu. Press it twice quickly to move the menu to another corner. |
+| **M** | Move the menu to another corner. |
+| **H** | Hide or show the menu and the FPS line together. |
+| **F** | Fullscreen on or off. |
+| **P** | Performance mode on or off (cycles presets on its own). |
+| **?** (Shift + /) | Open or close the tutorial. |
+| **Esc** | Close the tutorial or the notepad. |
+| **↑ / ↓** | Zoom in or out on the current mode. |
+| **← / →** | Change the mode's main count (for example orbits, mirrors, particles, or blobs). |
+| **Z** | Random motion: speed, bloom, and trails. |
+| **C** | Random colors. |
+| **X** | Random shapes: segments, morph, and zoom. |
+| **B** | Party burst: motion, colors, and shapes at once. |
+| **R**, **V**, or **Y** | Jump to another preset of the same mode. |
+| **[ / ]** | Previous or next logo pack. |
+
+Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next mode.
 
 ## On a phone
 
 Phones and touch tablets get a bottom bar. A computer keeps the lobby menu. Double-tap the picture, or double-click on a computer, to open settings. Tap the preset number to cycle presets. Drag to look around, and pinch to zoom.
+
+## Lobby setup checklist
+
+For a screen that runs on its own for hours:
+
+1. Use a computer connected to power, with sleep and the screensaver turned off in its system settings. The page does not keep the screen awake by itself yet.
+2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
+3. Press **F** for fullscreen.
+4. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
+5. Add the logo in the menu and set its size and opacity.
+6. If you want music: turn on Music Mode, allow the microphone, and check that the picture reacts.
+7. Press **P** for Performance mode so it changes on its own, or leave it on one preset.
+8. Press **H** to hide the menu and the FPS line, and move the mouse to the edge of the screen. The cursor does not hide by itself yet.
+9. Watch it for a few minutes to make sure it stays smooth, then leave it running.
 
 ## Roadmap
 
