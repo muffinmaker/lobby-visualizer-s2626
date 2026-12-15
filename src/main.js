@@ -1391,6 +1391,30 @@ async function start() {
     hint.classList.add('hidden');
   }, 8000);
 
+  // Read-only test hook for scripts/qa.mjs. Only exists when the page is opened with ?qa.
+  if (new URLSearchParams(window.location.search).has('qa')) {
+    window.__lobbyQA = {
+      shaderIds: SHADER_IDS,
+      setShader: (id) => settings.setShader(id),
+      get shader() {
+        return settings.state.shader;
+      },
+      get performanceOn() {
+        return performance.on;
+      },
+      get midiEnabled() {
+        return Boolean(midi?.enabled);
+      },
+      get menuVisible() {
+        return settings.visible !== false;
+      },
+      get tutorialOpen() {
+        return tutorial.isOpen();
+      },
+      state: settings.state,
+    };
+  }
+
   requestAnimationFrame(tick);
 
   console.info(

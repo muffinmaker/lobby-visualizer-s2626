@@ -1,0 +1,19 @@
+{
+  "savedAt": "2026-12-15T01:10:52.418Z",
+  "machine": "linux-x64-",
+  "browser": "158.0.8127.88",
+  "fps": {
+    "spocks": 0.7,
+    "spiro": 52.8,
+    "kaleido": 11.5,
+    "flow": 27.8,
+    "metaballs": 25.4,
+    "wormhole": 11.7,
+    "layers": 16.6,
+    "chamber": 19.4,
+    "orb": 17.2,
+    "ribbons": 15,
+    "starspin": 58.1,
+    "tunnel": 7
+  }
+}

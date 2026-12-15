@@ -62,6 +62,19 @@ npm run build
 npm run preview
 ```
 
+## Quality check
+
+`npm run qa` builds the site, opens it in headless Chrome and checks that:
+
+- every shader loads with no console errors and draws a picture (one screenshot each),
+- FPS per shader is no more than 20% below the saved baseline in `qa/baseline.json`,
+- the keyboard shortcuts, MIDI (with a fake controller) and Performance mode still work.
+
+The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
+`npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
+same machine, so the baseline notes where it was recorded. First time on a computer: `npm install`.
+The page exposes a small test hook (`window.__lobbyQA`) only when opened with `?qa`.
+
 ## Deploy
 
 The live site (https://s2626.netlify.app/) is deployed by hand with the Netlify command-line tool. Pushing to GitHub does not update it yet.

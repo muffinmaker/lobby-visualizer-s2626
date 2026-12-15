@@ -1,0 +1,328 @@
+#!/usr/bin/env node
+/**
+ * Quality check for the Lobby Visualizer.
+ *
+ *   npm run qa                     # build, test, compare FPS with qa/baseline.json
+ *   npm run qa -- --update-baseline  # same, then save this run's FPS as the new baseline
+ *
+ * Steps: vite build → vite preview → headless Chrome:
+ *   1. every shader loads with no console errors, one screenshot each
+ *   2. FPS per shader, compared with the saved baseline
+ *   3. keyboard shortcuts, MIDI (fake controller) and Performance mode smoke tests
+ * Writes qa-output/<timestamp>/report.md, report.json and screenshots/.
+ * Exit code 0 = pass, 1 = a check failed.
+ *
+ * Browser: uses QA_CHROME (path to a Chrome binary) if set, otherwise installed
+ * Google Chrome, otherwise Playwright's own Chromium (npx playwright install chromium).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const UPDATE_BASELINE = args.includes('--update-baseline');
+const SKIP_BUILD = args.includes('--skip-build');
+const FPS_SECONDS = Number(argValue('--fps-seconds') ?? 3);
+const FPS_WARN_DROP = 0.1; // 10% slower than baseline: warning
+const FPS_FAIL_DROP = 0.2; // 20% slower than baseline: failure
+const BLANK_CONTRAST = 3; // brightness spread below this counts as a blank screen
+const PORT = Number(argValue('--port') ?? 4179);
+const BASELINE_PATH = join(ROOT, 'qa', 'baseline.json');
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const OUT = join(ROOT, 'qa-output', stamp);
+const SHOTS = join(OUT, 'screenshots');
+mkdirSync(SHOTS, { recursive: true });
+
+function argValue(name) {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+const results = { startedAt: new Date().toISOString(), checks: [], shaders: {}, fps: {}, warnings: [] };
+let failed = false;
+function check(name, ok, detail = '') {
+  results.checks.push({ name, ok, detail });
+  if (!ok) failed = true;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- 1. build ----------
+if (!SKIP_BUILD) {
+  const build = spawnSync('npx', ['vite', 'build'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+  check('Build (vite build)', build.status === 0, build.status === 0 ? '' : (build.stderr || build.stdout).slice(-800));
+  if (build.status !== 0) finish();
+}
+
+// ---------- 2. serve the build ----------
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
+  cwd: ROOT,
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 60; i += 1) {
+  try {
+    if ((await fetch(base)).ok) break;
+  } catch {
+    /* not up yet */
+  }
+  await sleep(250);
+}
+
+// ---------- 3. browser ----------
+function launchOptions() {
+  const common = {
+    headless: true,
+    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+  };
+  if (process.env.QA_CHROME) return { ...common, executablePath: process.env.QA_CHROME };
+  const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  if (existsSync(macChrome)) return { ...common, executablePath: macChrome };
+  if (existsSync('/usr/bin/google-chrome')) return { ...common, executablePath: '/usr/bin/google-chrome' };
+  return common;
+}
+
+let browser;
+try {
+  browser = await chromium.launch(launchOptions());
+  results.browser = browser.version();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+
+  // Fake Web MIDI controller: the page sees one input; window.__qaMidiSend([status, d1, d2]) plays a message.
+  await context.addInitScript(() => {
+    const listeners = [];
+    const input = {
+      id: 'qa-midi',
+      name: 'QA Controller',
+      set onmidimessage(fn) {
+        listeners[0] = fn;
+      },
+      get onmidimessage() {
+        return listeners[0] || null;
+      },
+    };
+    const inputs = new Map([['qa-midi', input]]);
+    navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map(), onstatechange: null });
+    window.__qaMidiSend = (bytes) => listeners[0]?.({ data: new Uint8Array(bytes) });
+  });
+
+  const page = await context.newPage();
+  let errors = [];
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    // The site has no favicon; the browser's automatic request for it is not an app error.
+    if (/favicon\.ico$/.test(msg.location()?.url || '')) return;
+    errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  const takeErrors = () => {
+    const e = errors;
+    errors = [];
+    return e;
+  };
+
+  await page.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(2000);
+  check('Page loads', true);
+  const startupErrors = takeErrors();
+  check('No console errors at startup', startupErrors.length === 0, startupErrors.slice(0, 3).join(' | '));
+
+  // Hide the menu and hint so screenshots show the picture.
+  if (await page.evaluate(() => window.__lobbyQA.menuVisible)) await page.keyboard.press('KeyH');
+  await sleep(300);
+
+  // Standard deviation of brightness in a screenshot, worked out in the page so no image library is needed.
+  const imageContrast = (png) =>
+    page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 90;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      let sq = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        sum += l;
+        sq += l * l;
+      }
+      const mean = sum / n;
+      return Math.sqrt(Math.max(0, sq / n - mean * mean));
+    }, png.toString('base64'));
+
+  const measureFps = (seconds) =>
+    page.evaluate(
+      (ms) =>
+        new Promise((done) => {
+          let frames = 0;
+          const t0 = performance.now();
+          const step = (t) => {
+            frames += 1;
+            if (t - t0 < ms) requestAnimationFrame(step);
+            else done((frames * 1000) / (t - t0));
+          };
+          requestAnimationFrame(step);
+        }),
+      seconds * 1000,
+    );
+
+  // ---------- shaders: load, screenshot, FPS ----------
+  const shaderIds = await page.evaluate(() => window.__lobbyQA.shaderIds);
+  for (const id of shaderIds) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await sleep(1500);
+    const active = await page.evaluate(() => window.__lobbyQA.shader);
+    // Some modes fade in, so give a dark frame up to ~6 s before calling it blank.
+    let contrast = 0;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const shot = await page.screenshot({ path: join(SHOTS, `${id}.png`) });
+      contrast = await imageContrast(shot);
+      if (contrast >= BLANK_CONTRAST) break;
+      await sleep(1500);
+    }
+    const fps = await measureFps(FPS_SECONDS);
+    const errs = takeErrors();
+    results.shaders[id] = { active: active === id, errors: errs, fps: Math.round(fps * 10) / 10, contrast };
+    results.fps[id] = results.shaders[id].fps;
+    check(`Shader ${id} loads cleanly`, active === id && errs.length === 0, errs.slice(0, 2).join(' | '));
+    check(`Shader ${id} draws a picture (not a blank screen)`, contrast >= BLANK_CONTRAST, `contrast ${contrast.toFixed(1)}`);
+  }
+
+  // ---------- FPS vs baseline ----------
+  const baseline = existsSync(BASELINE_PATH) ? JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) : null;
+  if (baseline?.fps) {
+    const rows = [];
+    for (const [id, fps] of Object.entries(results.fps)) {
+      const was = baseline.fps[id];
+      if (!was) continue;
+      const drop = (was - fps) / was;
+      rows.push({ id, was, now: fps, drop });
+      if (drop > FPS_WARN_DROP && drop <= FPS_FAIL_DROP) results.warnings.push(`${id}: ${was} → ${fps} fps`);
+    }
+    const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+    const medDrop = median(rows.map((r) => r.drop));
+    const worst = rows.filter((r) => r.drop > FPS_FAIL_DROP);
+    results.fpsCompare = { rows, medianDrop: medDrop, sameMachine: baseline.machine === machineId() };
+    check(
+      'FPS not more than 20% below baseline',
+      worst.length === 0,
+      worst.map((r) => `${r.id} ${r.was}→${r.now}`).join(', ') || `median change ${(-medDrop * 100).toFixed(1)}%`,
+    );
+    if (!results.fpsCompare.sameMachine) results.warnings.push('Baseline was recorded on another machine, so FPS numbers are not comparable.');
+  } else {
+    results.warnings.push('No FPS baseline yet. Run with --update-baseline to save one.');
+  }
+
+  // ---------- keyboard shortcuts ----------
+  await page.evaluate((s) => window.__lobbyQA.setShader(s), shaderIds[0]);
+  await sleep(500);
+  takeErrors();
+  const qa = (expr) => page.evaluate(expr);
+  // Menu starts hidden (H was pressed before the screenshots).
+  const hiddenAtStart = !(await qa(() => window.__lobbyQA.menuVisible));
+  await page.keyboard.press('Space');
+  await sleep(450); // past the double-space window
+  check('Space opens the menu', hiddenAtStart && (await qa(() => window.__lobbyQA.menuVisible)));
+  await page.keyboard.press('KeyH');
+  await sleep(300);
+  check('H hides the menu', !(await qa(() => window.__lobbyQA.menuVisible)));
+
+  await page.keyboard.press('Shift+Slash');
+  await sleep(300);
+  const tutOpen = await qa(() => window.__lobbyQA.tutorialOpen);
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  check('? opens the tutorial and Esc closes it', tutOpen && !(await qa(() => window.__lobbyQA.tutorialOpen)));
+
+  const hueBefore = await qa(() => JSON.stringify(window.__lobbyQA.state));
+  for (const key of ['KeyZ', 'KeyC', 'KeyX', 'KeyB']) {
+    await page.keyboard.press(key);
+    await sleep(250);
+  }
+  check('Z / C / X / B change settings', (await qa(() => JSON.stringify(window.__lobbyQA.state))) !== hueBefore);
+
+  for (const key of ['KeyR', 'KeyM', 'BracketRight', 'BracketLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(key);
+    await sleep(200);
+  }
+  await sleep(800);
+  const keyErrors = takeErrors();
+  check('Other shortcuts run with no errors (R M [ ] arrows)', keyErrors.length === 0, keyErrors.slice(0, 3).join(' | '));
+
+  // ---------- Performance mode ----------
+  await page.keyboard.press('KeyP');
+  await sleep(300);
+  const perfOn = await qa(() => window.__lobbyQA.performanceOn);
+  const perfFps = await measureFps(4);
+  await page.screenshot({ path: join(SHOTS, '_performance-mode.png') });
+  await page.keyboard.press('KeyP');
+  await sleep(300);
+  const perfOff = !(await qa(() => window.__lobbyQA.performanceOn));
+  const perfErrors = takeErrors();
+  check('P turns Performance mode on and off', perfOn && perfOff);
+  check('Performance mode renders with no errors', perfFps > 0 && perfErrors.length === 0, `${perfFps.toFixed(1)} fps ${perfErrors.slice(0, 2).join(' | ')}`);
+
+  // ---------- MIDI ----------
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-midi-on')));
+  await page.waitForFunction(() => window.__lobbyQA.midiEnabled, null, { timeout: 5000 }).catch(() => {});
+  check('MIDI turns on with a controller present', await qa(() => window.__lobbyQA.midiEnabled));
+  const zoomBefore = await qa(() => window.__lobbyQA.state.uZoom);
+  await page.evaluate(() => window.__qaMidiSend([0xb0, 21, 127]));
+  await sleep(150);
+  await page.evaluate(() => window.__qaMidiSend([0xb0, 21, 0]));
+  await sleep(300);
+  check('MIDI knob (CC 21) moves Zoom', (await qa(() => window.__lobbyQA.state.uZoom)) !== zoomBefore);
+  await page.evaluate(() => window.__qaMidiSend([0x90, 39, 100]));
+  await sleep(300);
+  const midiPerf = await qa(() => window.__lobbyQA.performanceOn);
+  await page.evaluate(() => window.__qaMidiSend([0x90, 39, 100]));
+  await sleep(300);
+  check('MIDI pad (note 39) toggles Performance mode', midiPerf && !(await qa(() => window.__lobbyQA.performanceOn)));
+  const midiErrors = takeErrors();
+  check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('QA run finished', false, String(err?.stack || err).slice(0, 800));
+} finally {
+  await browser?.close();
+  server.kill();
+}
+
+finish();
+
+function machineId() {
+  return `${process.platform}-${process.arch}-${process.env.QA_MACHINE || ''}`;
+}
+
+function finish() {
+  results.finishedAt = new Date().toISOString();
+  results.passed = !failed;
+  results.machine = machineId();
+  writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));
+
+  const lines = [`# QA report ${stamp}`, '', `**${failed ? 'FAILED' : 'PASSED'}** · ${results.browser || ''} · ${machineId()}`, ''];
+  for (const c of results.checks) lines.push(`- ${c.ok ? '✅' : '❌'} ${c.name}${c.detail ? ` — ${c.detail}` : ''}`);
+  if (results.warnings.length) lines.push('', '## Warnings', ...results.warnings.map((w) => `- ${w}`));
+  if (Object.keys(results.fps).length) {
+    lines.push('', '## FPS', '', '| Shader | FPS | Baseline |', '| --- | --- | --- |');
+    const was = results.fpsCompare?.rows ?? [];
+    for (const [id, fps] of Object.entries(results.fps)) lines.push(`| ${id} | ${fps} | ${was.find((r) => r.id === id)?.was ?? '–'} |`);
+  }
+  writeFileSync(join(OUT, 'report.md'), `${lines.join('\n')}\n`);
+
+  if (UPDATE_BASELINE && !failed && Object.keys(results.fps).length) {
+    mkdirSync(dirname(BASELINE_PATH), { recursive: true });
+    writeFileSync(BASELINE_PATH, JSON.stringify({ savedAt: results.finishedAt, machine: machineId(), browser: results.browser, fps: results.fps }, null, 2));
+    console.log(`Saved FPS baseline to ${BASELINE_PATH}`);
+  }
+  console.log(`\n${failed ? 'FAILED' : 'PASSED'} · report: ${join(OUT, 'report.md')}`);
+  process.exit(failed ? 1 : 0);
+}

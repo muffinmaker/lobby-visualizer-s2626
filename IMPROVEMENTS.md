@@ -24,8 +24,9 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | 1 | `[?]` **Flow Field white blowout** | Fixed in June; Flow Field was reworked again in Oct–Nov (boot, larger points, particle caps). Check it on the live site after the next deploy and close it. |
 | 2 | `[?]` **Spiro on production** | Spirograph and Spiro Flow changed a lot since June. Smoke-test on Netlify after the next deploy. |
 | 3 | `[ ]` **Netlify ↔ GitHub continuous deploy** | Site is still CLI-deployed. Link `muffinmaker/lobby-visualizer-s2626` in the Netlify UI and choose which branch builds. |
-| 4 | `[?]` **Refresh `gh` auth** | Was broken in June. `push.sh` uses plain `git push`, so this only matters for `gh` PR workflows. |
+| 4 | `[x]` **Refresh `gh` auth** | Checked 2026-12-15: `gh` is signed in as `muffinmaker` (keyring, scopes `repo`, `read:org`, `gist`), has admin on the repo, and `gh pr list` works. No refresh needed. |
 | 32 | `[ ]` **Merge working branch into `main`** | `viz.sh` and `push.sh` both target `cursor/menu-gestures-7b1a`; `main` stops at 2026-10-03. Merge, then decide which branch the scripts and Netlify use. |
+| 34 | `[?]` **Star Spin blank in the quality check** | `npm run qa` shows Star Spin as a black screen when it is reached after the other shaders, but it draws fine when opened on its own. Find out whether it is a real bug or a test artefact. |
 
 ---
 

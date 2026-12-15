@@ -8,3 +8,4 @@ reference/J04-spocks/
 
 # Local Netlify folder
 .netlify
+qa-output/
