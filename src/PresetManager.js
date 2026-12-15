@@ -1509,6 +1509,94 @@ const PRESET_LIST = [
       uLayerCount: 4, uMix: 40, uLayerScale: 46, uSpeedOffset: 30, uZoom: 54, uPatternA: 5, uPatternB: 0, uPatternC: 4,
     },
   },
+  {
+    name: 'Club Bars',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 16, uBrightness: 66, uSaturation: 88, uBloom: 44,
+      uLayout: 0, uBarCount: 40, uGap: 28, uGain: 55, uGlow: 50, uRound: 40, uCaps: 1, uZoom: 50,
+    },
+  },
+  {
+    name: 'Mirror Meter',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 14, uBrightness: 62, uSaturation: 80, uBloom: 40,
+      uLayout: 1, uBarCount: 56, uGap: 35, uGain: 60, uGlow: 55, uRound: 70, uCaps: 0, uZoom: 50,
+    },
+  },
+  {
+    name: 'Sound Ring',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 15, uBrightness: 68, uSaturation: 90, uBloom: 50,
+      uLayout: 2, uBarCount: 64, uGap: 30, uGain: 55, uGlow: 60, uRound: 30, uCaps: 1, uZoom: 55,
+    },
+  },
+  {
+    name: 'Sound Wave',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 14, uBrightness: 64, uSaturation: 84, uBloom: 46,
+      uLayout: 3, uBarCount: 40, uGap: 30, uGain: 60, uGlow: 70, uRound: 40, uCaps: 0, uZoom: 50,
+    },
+  },
+  {
+    name: 'Lotus Mandala',
+    shader: 'mandala',
+    values: {
+      uSpeed: 14, uBrightness: 66, uSaturation: 84, uBloom: 40,
+      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 50, uWarp: 35, uLineWidth: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Temple Mandala',
+    shader: 'mandala',
+    values: {
+      uSpeed: 12, uBrightness: 62, uSaturation: 72, uBloom: 34,
+      uPetals: 12, uRings: 7, uSpin: 18, uDetail: 80, uGlow: 40, uWarp: 20, uLineWidth: 20, uZoom: 52,
+    },
+  },
+  {
+    name: 'Bloom Mandala',
+    shader: 'mandala',
+    values: {
+      uSpeed: 17, uBrightness: 70, uSaturation: 92, uBloom: 56,
+      uPetals: 6, uRings: 4, uSpin: 45, uDetail: 40, uGlow: 70, uWarp: 60, uLineWidth: 45, uZoom: 46,
+    },
+  },
+  {
+    name: 'Coral Growth',
+    shader: 'reaction',
+    values: {
+      uSpeed: 20, uBrightness: 64, uSaturation: 80, uBloom: 36,
+      uPattern: 0, uMorph: 35, uSeeds: 30, uRelief: 55, uGlow: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Cell Split',
+    shader: 'reaction',
+    values: {
+      uSpeed: 22, uBrightness: 66, uSaturation: 86, uBloom: 40,
+      uPattern: 1, uMorph: 20, uSeeds: 25, uRelief: 70, uGlow: 30, uZoom: 55,
+    },
+  },
+  {
+    name: 'Fingerprint',
+    shader: 'reaction',
+    values: {
+      uSpeed: 20, uBrightness: 60, uSaturation: 60, uBloom: 30,
+      uPattern: 2, uMorph: 45, uSeeds: 20, uRelief: 60, uGlow: 25, uZoom: 45,
+    },
+  },
+  {
+    name: 'Chemical Waves',
+    shader: 'reaction',
+    values: {
+      uSpeed: 24, uBrightness: 68, uSaturation: 90, uBloom: 46,
+      uPattern: 4, uMorph: 30, uSeeds: 40, uRelief: 45, uGlow: 50, uZoom: 50,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -1591,6 +1679,17 @@ const PRESET_COLOR_PROFILES = {
   'Rose Drift': { uPalette: 16, uHueShift: 42 },
   'Pale Orb': { uPalette: 15, uHueShift: 8 },
   'Prism Orb': { uPalette: 12, uHueShift: 55 },
+  'Club Bars': { uPalette: 21 },
+  'Mirror Meter': { uPalette: 20 },
+  'Sound Ring': { uPalette: 8 },
+  'Sound Wave': { uPalette: 9 },
+  'Lotus Mandala': { uPalette: 10 },
+  'Temple Mandala': { uPalette: 14 },
+  'Bloom Mandala': { uPalette: 16 },
+  'Coral Growth': { uPalette: 6 },
+  'Cell Split': { uPalette: 22 },
+  'Fingerprint': { uPalette: 18 },
+  'Chemical Waves': { uPalette: 24 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {

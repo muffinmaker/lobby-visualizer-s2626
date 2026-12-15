@@ -33,6 +33,9 @@ const SHADER_MODS = {
   orb: ['uSpin', 'uWarp', 'uGlow', 'uNoise', 'uZoom'],
   tunnel: ['uTwist', 'uWarp', 'uGlow', 'uZoom'],
   chamber: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
+  spectrum: ['uGlow', 'uZoom'],
+  mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
+  reaction: ['uMorph', 'uGlow', 'uZoom'],
 };
 
 const OFF = ['off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off'];
@@ -343,6 +346,7 @@ export class MusicMode {
     }
 
     this.analyser.getByteFrequencyData(this.freqData);
+    this.freqStamp = (this.freqStamp || 0) + 1;
     if (!this.timeData || this.timeData.length !== this.analyser.fftSize) {
       this.timeData = new Uint8Array(this.analyser.fftSize);
     }

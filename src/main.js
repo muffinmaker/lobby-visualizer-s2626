@@ -1088,6 +1088,7 @@ async function start() {
       musicMode.update(dt);
       settings.refreshMusicMeters();
     }
+    visualizer.updateSpectrum(dt, musicMode.enabled ? musicMode : null);
 
     const driftValues = !presetManager.isTransitioning
       ? driftManager.update(dt, settings.getValues())

@@ -125,7 +125,7 @@ flowchart TD
 | `src/main.js` | Starts the app, connects the menu, presets, music, gamepad, logos, and gestures. |
 | `src/Visualizer.js` | Three.js renderer, trail buffer, and the draw loop. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, and Star Spin. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, and Reaction. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
@@ -151,7 +151,7 @@ Open the menu with **Space** (press it again to close). A second tap quickly aft
 - **Ease (s)** is how long a slider change takes to arrive. 0 is instant. 10 seconds is very slow.
 - **Post FX** is a filter on the finished picture: vignette, grain, chromatic fringing, contrast, hue, scanlines, posterize, and beat punch. Beat punch follows the music when capture is on.
 
-**Modes** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Look X/Y. Star Spin draws moving stars and spiro shapes, with a Noise slider like several of the other modes.
+**Modes** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Look X/Y. Star Spin draws moving stars and spiro shapes, with a Noise slider like several of the other modes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
 
 **Overlay** puts a second mode on top of the current one. Mix, Add, and Multiply change how they combine. Swap A and B trades which one is in front.
 

@@ -34,7 +34,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | # | Item | Notes |
 |---|------|--------|
 | 7 | `[ ]` **Metaballs & Ribbons tuning** | Ribbons got shapes and angle spread in Nov; Metaballs untouched. Look for “dead” slider ranges. |
-| 8 | `[~]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Still open: audio spectrum bars, mandala, reaction-diffusion. |
+| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions) and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Branch `claude/new-shaders-rd`, not merged yet. |
 | 9 | `[x]` **Palette system** | Shared palettes in `paletteGlsl.js`, five neon palettes on every mode, per-preset colors. |
 
 ---

@@ -149,3 +149,20 @@ export const STAMP_SHAPE_OPTIONS = {
   Diamond: 7,
   Cross: 8,
 };
+
+export const SPECTRUM_LAYOUT_OPTIONS = {
+  Bars: 0,
+  Mirror: 1,
+  Radial: 2,
+  Wave: 3,
+};
+
+/** Order matches RD_PATTERNS in reactionDiffusion.js. */
+export const RD_PATTERN_OPTIONS = {
+  Coral: 0,
+  Mitosis: 1,
+  Maze: 2,
+  Spots: 3,
+  Waves: 4,
+  Holes: 5,
+};

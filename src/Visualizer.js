@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { toShaderValues } from './uniformMap.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { SpectrumBands } from './spectrumBands.js';
+import { ReactionDiffusionSim } from './reactionDiffusion.js';
 
 const FULLSCREEN_VERT = `
 varying vec2 vUv;
@@ -300,6 +302,10 @@ export class Visualizer {
     this.uniformSmoother.setEaseSeconds(0.8);
     this.animPhase = 0;
     this.lastAnimSpeed = null;
+    this.frameId = 0;
+    this.lastDt = 1 / 60;
+    this.spectrum = new SpectrumBands();
+    this.sims = {};
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -437,6 +443,14 @@ export class Visualizer {
       depthWrite: false,
       blending: THREE.NormalBlending,
     });
+    if (shader.audio) {
+      material.uniforms.uBands = { value: this.spectrum.bands };
+      material.uniforms.uPeaks = { value: this.spectrum.peaks };
+    }
+    if (shader.simulation) {
+      material.uniforms.uState = { value: null };
+      material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
+    }
     if (id === 'flow') {
       material.uniforms.uLogoColliderVisible = { value: 0 };
       material.uniforms.uLogoColliderHalfExtents = { value: new THREE.Vector2(1.2, 2.2) };
@@ -776,10 +790,68 @@ export class Visualizer {
     }
   }
 
+  /** Is this shader on screen this frame, as the main mode or a mixer layer? */
+  shaderOnScreen(shaderId) {
+    if (shaderId === this.currentShaderId) return true;
+    return (this.overlayLayers || []).some((layer) => layer.enabled && layer.shaderId === shaderId);
+  }
+
+  /**
+   * Feed audio bands to spectrum shaders. Called once a frame from main.js with
+   * Music Mode (or null). Skipped when no audio shader is showing.
+   */
+  updateSpectrum(dt, music) {
+    let needed = false;
+    for (const [id, shader] of Object.entries(SHADERS)) {
+      if (shader.audio && this.shaderOnScreen(id)) {
+        needed = true;
+        break;
+      }
+    }
+    if (!needed) return;
+    this.spectrum.update(dt, music, this.audioBeat ?? 0);
+  }
+
+  /** Run per-frame work a shader needs before it draws (reaction-diffusion steps). */
+  prepareShader(shaderId) {
+    const shader = SHADERS[shaderId];
+    if (!shader?.simulation) return;
+    const material = this.materials[shaderId];
+    if (!material) return;
+    let sim = this.sims[shaderId];
+    if (!sim) {
+      sim = new ReactionDiffusionSim(this.renderer);
+      this.sims[shaderId] = sim;
+    }
+    const u = material.uniforms;
+    const size = this.renderer.getDrawingBufferSize(this._simSize || (this._simSize = new THREE.Vector2()));
+    sim.step(this.lastDt, {
+      pattern: u.uPattern?.value,
+      morph: u.uMorph?.value,
+      seeds: u.uSeeds?.value,
+      speed: u.uSpeed?.value,
+      beat: this.audioBeat ?? 0,
+      lite: this.liteMode,
+      aspect: size.x / Math.max(size.y, 1),
+    }, this.frameId);
+    u.uState.value = sim.texture;
+    u.uStateTexel.value.copy(sim.texel);
+  }
+
+  /** Drop sims for shaders that are no longer on screen, so their buffers are freed. */
+  releaseIdleSims() {
+    for (const [id, sim] of Object.entries(this.sims)) {
+      if (this.shaderOnScreen(id)) continue;
+      sim.dispose();
+      delete this.sims[id];
+    }
+  }
+
   renderShaderTo(shaderId, target) {
     const material = this.materials[shaderId];
     if (!material || !target) return;
     if (material.uniforms.uTime) material.uniforms.uTime.value = this.animPhase;
+    this.prepareShader(shaderId);
     this.showOnly(shaderId);
     this.renderer.autoClear = true;
     this.renderer.setRenderTarget(target);
@@ -825,6 +897,7 @@ export class Visualizer {
 
   renderScene(target = null) {
     const shaderId = this.currentShaderId;
+    this.prepareShader(shaderId);
     this.renderer.setRenderTarget(target);
     if (isPointShader(shaderId)) {
       this.renderer.render(this.pointScene, this.pointCamera);
@@ -835,6 +908,9 @@ export class Visualizer {
 
   render() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.lastDt = dt;
+    this.frameId += 1;
+    if ((this.frameId & 63) === 0) this.releaseIdleSims();
     const shaderId = this.currentShaderId;
     const material = this.materials[shaderId];
     if (!material) return dt;
@@ -912,6 +988,7 @@ export class Visualizer {
   dispose() {
     window.removeEventListener('resize', this.onResize);
     for (const rt of this.trailTargets) rt.dispose();
+    for (const sim of Object.values(this.sims)) sim.dispose();
     for (const geo of Object.values(this.geometries)) geo.dispose();
     for (const mat of Object.values(this.materials)) mat.dispose();
     this.trailMaterial.dispose();
