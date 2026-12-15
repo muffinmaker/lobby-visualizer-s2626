@@ -376,7 +376,7 @@ export class SettingsPanel {
       musicSource: 'mic',
       musicSensitivity: 65,
       musicResponse: 55,
-      musicDriveBpm: 120,
+      musicDriveBpm: 0,
       musicLevel: 0,
       musicStatus: 'Off',
       musicKick: 0,
@@ -513,7 +513,7 @@ export class SettingsPanel {
         mm.manualBpm = v;
       });
       bpmCtrl.domElement.dataset.help =
-        'Sets the beat when the mic is silent. 0 follows the microphone only. A live mic (or MIDI clock, when one is connected) overrides this slider.';
+        'Makes its own beat at this speed after about 4 seconds with no music. 0 (the default) turns it off and follows the music only. Music takes over again as soon as a beat is heard.';
       this.musicLevelCtrl = music.add(this.state, 'musicLevel', 0, 100, 1).name('Level').listen(false);
       this.musicLevelCtrl.disable(true);
       this.musicStatusCtrl = music.add(this.state, 'musicStatus').name('Status');
@@ -1428,7 +1428,7 @@ export class SettingsPanel {
       musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab.',
       musicSensitivity: 'How strongly the music moves linked controls.',
       musicResponse: 'How quickly the meters follow the sound.',
-      musicDriveBpm: 'Beat used when the microphone is quiet. 0 follows the mic only.',
+      musicDriveBpm: 'Beat used after about 4 seconds of quiet. 0 is off and follows the music only.',
       musicLevel: 'Current loudness. Stays at 0 when the mic is silent.',
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',

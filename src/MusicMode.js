@@ -2,6 +2,66 @@ import { getSpecMap, uiToShader } from './uniformMap.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+/** Share of the way to move this frame for a time constant in seconds. Same feel at any FPS. */
+const ease = (dt, seconds) => 1 - Math.exp(-dt / seconds);
+
+/** Shortest gap between two beats, in seconds (about 240 BPM). */
+const MIN_BEAT_GAP = 0.25;
+/** Detected tempos are folded into this range, so half or double time reads the same. */
+const BPM_LOW = 88;
+const BPM_HIGH = 176;
+/** BPM drive only starts after this many seconds with no beat and a quiet input. */
+const DRIVE_AFTER_QUIET = 4;
+/** Below this loudness (RMS of the waveform) the input counts as quiet. */
+const QUIET_RMS = 0.03;
+/** A band must move at least this much (0-1) before auto-level spreads it to full range. */
+const MIN_RANGE = 0.08;
+
+/**
+ * Auto-level for one band. Tracks the quietest and loudest recent values and
+ * maps the band into 0-1 between them, so a far-away mic still moves fully.
+ */
+class BandLeveler {
+  constructor() {
+    this.floor = null;
+    this.peak = 0;
+  }
+
+  reset() {
+    this.floor = null;
+    this.peak = 0;
+  }
+
+  level(v, dt) {
+    if (this.floor === null) {
+      this.floor = v;
+      this.peak = v + MIN_RANGE;
+    }
+    // Floor drops quickly to quiet moments and creeps up slowly.
+    this.floor = lerp(this.floor, v, ease(dt, v < this.floor ? 0.4 : 10));
+    // Peak jumps up at once and relaxes toward the floor over a few seconds.
+    if (v > this.peak) this.peak = v;
+    else this.peak = lerp(this.peak, this.floor, ease(dt, 5));
+    const range = Math.max(this.peak - this.floor, MIN_RANGE);
+    return clamp((v - this.floor) / range, 0, 1);
+  }
+}
+
+/** Middle value of a list of numbers. */
+function median(list) {
+  const sorted = [...list].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Fold a beat gap (seconds) into the BPM_LOW-BPM_HIGH range by doubling or halving. */
+function foldGap(gap) {
+  const shortest = 60 / BPM_HIGH;
+  const longest = 60 / BPM_LOW;
+  while (gap < shortest) gap *= 2;
+  while (gap > longest) gap /= 2;
+  return gap;
+}
 
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
@@ -92,15 +152,19 @@ export class MusicMode {
     this.smoothed = {
       bass: 0, mid: 0, treble: 0, high: 0, energy: 0, beat: 0, kick: 0, hihat: 0, bpm: 0,
     };
-    this.beatHold = 0;
-    this.peakEnergy = 0.08;
+    this.levelers = {};
+    this.prevLow = null;
+    this.fluxMean = 0;
+    this.fluxVar = 0;
+    this.lastBeatAt = -10;
+    this.quietTime = 0;
     this.clock = 0;
     this.phase = 0;
     this.beatEnv = 0;
     this.beatTimes = [];
     this.bpm = 0;
-    /** 0 = follow the mic only. Above 0 drives a beat when the mic is quiet. */
-    this.manualBpm = 120;
+    /** 0 = follow the mic only. Above 0 drives a beat after a few seconds of quiet. */
+    this.manualBpm = 0;
     this.drivePhase = 0;
     this.channels = this.loadChannels();
     this.assignments = this.loadAssignments();
@@ -203,6 +267,7 @@ export class MusicMode {
     };
     this.bpm = 0;
     this.beatTimes = [];
+    this.resetDetection();
     return false;
   }
 
@@ -279,6 +344,7 @@ export class MusicMode {
       this.analyser.maxDecibels = -12;
       this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
       this.timeData = new Uint8Array(this.analyser.fftSize);
+      this.resetDetection();
 
       this.gainNode = this.audioContext.createGain();
       // Chrome drops a MediaStream source whose only output is a true-zero gain,
@@ -333,16 +399,38 @@ export class MusicMode {
     }
   }
 
-  analyze() {
+  /** Clear auto-level and beat tracking, e.g. after a new source starts. */
+  resetDetection() {
+    for (const leveler of Object.values(this.levelers)) leveler.reset();
+    this.prevLow = null;
+    this.fluxMean = 0;
+    this.fluxVar = 0;
+    this.lastBeatAt = -10;
+    this.quietTime = 0;
+  }
+
+  levelBand(name, v, dt) {
+    if (!this.levelers[name]) this.levelers[name] = new BandLeveler();
+    return this.levelers[name].level(v, dt);
+  }
+
+  /**
+   * Read the analyser once. Bands come back auto-leveled to 0-1.
+   * A beat is a sudden rise in the kick and bass bins (spectral flux) that is
+   * well above the recent average rise, with at least MIN_BEAT_GAP between beats.
+   */
+  analyze(dt = 1 / 60) {
     if (!this.analyser || !this.freqData) {
-      return { bass: 0, mid: 0, treble: 0, high: 0, energy: 0, beat: 0, kick: 0, hihat: 0 };
+      return { bass: 0, mid: 0, treble: 0, high: 0, energy: 0, beat: 0, kick: 0, hihat: 0, rms: 0 };
     }
+    dt = clamp(dt, 0.001, 0.1);
 
     if (this.audioContext?.state === 'suspended') {
       this.audioContext.resume().catch(() => {});
     }
 
     this.analyser.getByteFrequencyData(this.freqData);
+    this.freqStamp = (this.freqStamp || 0) + 1;
     if (!this.timeData || this.timeData.length !== this.analyser.fftSize) {
       this.timeData = new Uint8Array(this.analyser.fftSize);
     }
@@ -356,47 +444,77 @@ export class MusicMode {
     const len = this.freqData.length;
     const nyquist = (this.audioContext?.sampleRate || 48000) / 2;
     const binHz = nyquist / len;
-    const band = (lo, hi) => {
+    const binRange = (lo, hi) => {
       const a = clamp(Math.floor(lo / binHz), 0, len - 1);
       const b = clamp(Math.ceil(hi / binHz), a + 1, len);
+      return [a, b];
+    };
+    const band = (lo, hi) => {
+      const [a, b] = binRange(lo, hi);
       let sum = 0;
       for (let i = a; i < b; i++) sum += this.freqData[i];
       return sum / (b - a) / 255;
     };
 
-    const kick = band(20, 120);
-    const bass = band(20, 250);
-    const mid = band(250, 2000);
-    const high = band(2000, 8000);
-    const hihat = band(6000, 16000);
-    const treble = high;
     let total = 0;
     for (let i = 0; i < len; i++) total += this.freqData[i];
-    const energy = Math.max(total / len / 255, Math.min(1, rms * 3.2));
+    const rawEnergy = Math.max(total / len / 255, Math.min(1, rms * 3.2));
 
-    if (energy > this.peakEnergy) this.peakEnergy = lerp(this.peakEnergy, energy, 0.2);
-    else this.peakEnergy *= 0.997;
-    const norm = energy / Math.max(this.peakEnergy, 0.04);
+    const kick = this.levelBand('kick', band(20, 120), dt);
+    const bass = this.levelBand('bass', band(20, 250), dt);
+    const mid = this.levelBand('mid', band(250, 2000), dt);
+    const high = this.levelBand('high', band(2000, 8000), dt);
+    const hihat = this.levelBand('hihat', band(6000, 16000), dt);
+    const energy = this.levelBand('energy', rawEnergy, dt);
+    const treble = high;
 
-    let beat = 0;
-    if (norm > 0.72 && this.beatHold <= 0) {
-      beat = 1;
-      this.beatHold = 0.14;
+    // Spectral flux: how much the low bins rose since the last frame.
+    const [lowA, lowB] = binRange(30, 250);
+    const count = lowB - lowA;
+    if (!this.prevLow || this.prevLow.length !== count) {
+      this.prevLow = new Float32Array(count);
+      for (let i = 0; i < count; i++) this.prevLow[i] = this.freqData[lowA + i];
     }
-    if (this.beatHold > 0) this.beatHold -= 0.016;
+    let flux = 0;
+    for (let i = 0; i < count; i++) {
+      const cur = this.freqData[lowA + i];
+      // Weight the kick range (below about 150 Hz) twice as much.
+      const weight = (lowA + i) * binHz < 150 ? 2 : 1;
+      flux += Math.max(0, cur - this.prevLow[i]) * weight;
+      this.prevLow[i] = cur;
+    }
+    flux /= count * 255;
 
-    return { bass, mid, treble, high, energy: norm, beat, kick, hihat };
+    const k = ease(dt, 1.2);
+    const threshold = this.fluxMean + 2.2 * Math.sqrt(this.fluxVar) + 0.008;
+    let beat = 0;
+    if (
+      flux > threshold &&
+      rms > QUIET_RMS * 0.25 &&
+      this.clock - this.lastBeatAt >= MIN_BEAT_GAP
+    ) {
+      beat = 1;
+      this.lastBeatAt = this.clock;
+    }
+    const diff = flux - this.fluxMean;
+    this.fluxMean += diff * k;
+    this.fluxVar = (1 - k) * (this.fluxVar + diff * diff * k);
+
+    return { bass, mid, treble, high, energy, beat, kick, hihat, rms };
   }
 
   update(dt) {
     if (!this.enabled || !this.baseValues) return null;
 
-    const raw = this.analyze();
-    // Mic (or a future MIDI clock) wins when it is actually moving.
-    // There is no MIDI clock in this build. The BPM slider drives the beat
-    // whenever the analyser is near silence.
-    const micLive = raw.energy > 0.035;
-    const drive = this.manualBpm > 0 && !micLive;
+    this.clock += dt;
+    const raw = this.analyze(dt);
+    // A real beat or a loud input resets the quiet timer. The BPM slider only
+    // drives a beat after DRIVE_AFTER_QUIET seconds of no beats and a quiet input,
+    // so a soft break in a song does not switch to the made-up tempo.
+    const sinceBeat = this.clock - this.lastBeatAt;
+    if (raw.beat > 0.5 || raw.rms > QUIET_RMS) this.quietTime = 0;
+    else this.quietTime += dt;
+    const drive = this.manualBpm > 0 && this.quietTime >= DRIVE_AFTER_QUIET && sinceBeat >= DRIVE_AFTER_QUIET;
     if (drive) {
       this.bpm = this.manualBpm;
       this.drivePhase += dt * (this.manualBpm / 60);
@@ -412,21 +530,14 @@ export class MusicMode {
       if (!this.status?.includes('denied') && !this.status?.includes('muted')) {
         this.status = `Drive ${Math.round(this.manualBpm)} BPM`;
       }
-    } else if (micLive && this.status?.startsWith('Drive')) {
-      this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+    } else {
+      this.drivePhase = 0;
+      if (this.status?.startsWith('Drive')) {
+        this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+      }
+      if (raw.beat > 0.5) this.trackTempo();
     }
     const k = 1 - Math.exp(-dt / (0.05 + (100 - this.response) / 200));
-    this.clock += dt;
-    if (raw.beat > 0.5) {
-      this.beatTimes.push(this.clock);
-      this.beatTimes = this.beatTimes.filter((t) => this.clock - t < 8);
-      if (this.beatTimes.length >= 2) {
-        let sum = 0;
-        for (let i = 1; i < this.beatTimes.length; i++) sum += this.beatTimes[i] - this.beatTimes[i - 1];
-        const avg = sum / (this.beatTimes.length - 1);
-        if (avg > 0.22 && avg < 2) this.bpm = lerp(this.bpm || 60 / avg, 60 / avg, 0.35);
-      }
-    }
 
     if (raw.beat > 0.5) this.beatEnv = 1;
     else this.beatEnv = Math.max(0, this.beatEnv - dt * 1.8);
@@ -443,6 +554,24 @@ export class MusicMode {
 
     this.driveDrift();
     return null;
+  }
+
+  /**
+   * Update the BPM from real beats. Uses the middle gap of the last 8 seconds,
+   * folded into 88-176 BPM, so one missed or extra beat does not throw it off.
+   */
+  trackTempo() {
+    this.beatTimes.push(this.clock);
+    this.beatTimes = this.beatTimes.filter((t) => this.clock - t < 8);
+    if (this.beatTimes.length < 4) return;
+    const gaps = [];
+    for (let i = 1; i < this.beatTimes.length; i++) {
+      const gap = this.beatTimes[i] - this.beatTimes[i - 1];
+      if (gap > 0.15 && gap < 2.5) gaps.push(foldGap(gap));
+    }
+    if (gaps.length < 3) return;
+    const target = 60 / median(gaps);
+    this.bpm = this.bpm ? lerp(this.bpm, target, 0.25) : target;
   }
 
   /** Music only sets drift pace and direction. It does not take over sliders. */

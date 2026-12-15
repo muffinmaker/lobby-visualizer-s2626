@@ -60,7 +60,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 |---|------|--------|
 | 18 | `[~]` **Per-shader music mappings** | Channels (kick, hihat, bass, mid, high, beat, bpm) can drive settings. Showing which sliders are driven in the menu is still open. |
 | 19 | `[~]` **Sensitivity profiles** | One Sensitivity slider exists. Chill / Normal / Aggressive presets still todo. |
-| 20 | `[x]` **Beat / onset detection** | Beat and BPM channels, BPM drive, beat punch in Post FX. |
+| 20 | `[x]` **Beat / onset detection** | Beat and BPM channels, BPM drive, beat punch in Post FX. Dec 2026: beats come from sudden rises in kick and bass (not overall loudness), the same at any FPS; BPM uses the middle gap folded into 88–176; each band auto-levels so a far mic still moves fully; BPM drive is off by default and only starts after 4 s of quiet. |
 | 21 | `[ ]` **Music + Auto Cycle** | Advance preset on phrase boundaries, or timed + audio hybrid. |
 
 ---
