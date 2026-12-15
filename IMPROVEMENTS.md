@@ -11,9 +11,8 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
 2. **Smoke-test the live site** after that deploy (P0 #1, #2).
-3. **Wake Lock** (P4 #24): a few lines, so the lobby screen doesn't sleep.
-4. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
-5. **Share preset via URL** (P2 #13).
+3. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
+4. **Share preset via URL** (P2 #13).
 
 ---
 
@@ -71,7 +70,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 |---|------|--------|
 | 22 | `[x]` **Adaptive resolution** | FPS lock lowers resolution, then Quality, below the target. |
 | 23 | `[x]` **Shader-specific quality caps** | Flow Field has particle caps for normal and Lite. |
-| 24 | `[ ]` **Wake Lock API** | Keep the screen awake during long lobby runs. |
+| 24 | `[x]` **Wake Lock API** | Done 2026-12-15 (`src/wakeLock.js`): holds a screen wake lock while the page is visible and asks again when the tab comes back. Skipped quietly where unsupported. Lets go of the lock while "Pause when not active" has the picture paused. |
 | 25 | `[x]` **Multi-monitor hint** | Covered in the README lobby setup checklist. |
 
 ---

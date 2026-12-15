@@ -66,6 +66,7 @@ import {
   loadStoredTextCaps,
 } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
+import { createWakeLock } from './wakeLock.js';
 
 const hint = document.getElementById('hint');
 
@@ -1056,6 +1057,7 @@ async function start() {
   // e.g. you clicked into your code editor. Off = keeps running on a second screen.
   let rafId = 0;
   let paused = false;
+  const wakeLock = createWakeLock(); // keep the lobby screen from sleeping while it runs
   const pausedBadge = document.createElement('div');
   pausedBadge.id = 'paused-badge';
   pausedBadge.textContent = 'Paused · click to resume';
@@ -1074,12 +1076,14 @@ async function start() {
       paused = false;
       pausedBadge.hidden = true;
       musicMode.setPaused(false);
+      wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
       if (!rafId) rafId = requestAnimationFrame(tick);
     } else if (!run && !paused) {
       paused = true;
       pausedBadge.hidden = document.hidden;
       musicMode.setPaused(true);
+      wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
@@ -1438,6 +1442,9 @@ async function start() {
       },
       get menuVisible() {
         return settings.visible !== false;
+      },
+      get wakeLockHeld() {
+        return wakeLock.held;
       },
       get tutorialOpen() {
         return tutorial.isOpen();

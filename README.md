@@ -206,7 +206,7 @@ Phones and touch tablets get a bottom bar. A computer keeps the lobby menu. Doub
 
 For a screen that runs on its own for hours:
 
-1. Use a computer connected to power, with sleep and the screensaver turned off in its system settings. The page does not keep the screen awake by itself yet.
+1. Use a computer connected to power. The page asks the browser to keep the screen awake while it runs (Chrome, Edge and Safari support this on https), but turning off sleep and the screensaver in the system settings is still the safest backup.
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
 3. Press **F** for fullscreen.
 4. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
