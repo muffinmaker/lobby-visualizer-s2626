@@ -303,7 +303,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
   ribbons: {
     uPalette: fullPalette(0),
     uRibbonCount: count(5, 2, 10),
-    uRibbonShape: { value: 0, min: 0, max: 4, step: 1, kind: 'ribbonShape', label: 'Shape' },
+    uRibbonShape: { value: 0, min: 0, max: 9, step: 1, kind: 'ribbonShape', label: 'Shape' },
     uSpinPattern: { value: 0, min: 0, max: 4, step: 1, kind: 'ribbonSpin', label: 'Spin pattern' },
     uThickness: pct(30, 0.01, 0.12),
     uTwistAmount: pct(38, 0, 4),
@@ -312,6 +312,11 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uSpread: { ...pct(0, 0, 1), label: 'Spread' },
     uAngle: { ...pct(35, 0, 3.14159), label: 'Angle spread' },
     uNoise: { ...pct(20, 0, 1), label: 'Noise' },
+    uShapeWaves: { ...pct(50, 0.25, 1.75), label: 'Wave count' },
+    uShapeSharp: { ...pct(0, 0, 1), label: 'Sharpness' },
+    uShapeCurl: { ...pct(50, -1.5, 1.5), label: 'Curl' },
+    uShapeTaper: { ...pct(0, 0, 1), label: 'Taper' },
+    uShapeVariety: { ...pct(0, 0, 1), label: 'Variety' },
     uZoom: { ...pct(50, 0.04, 2.5), shaderFar: 8 },
   },
   layers: {

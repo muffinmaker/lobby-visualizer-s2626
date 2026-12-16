@@ -94,6 +94,11 @@ export const RIBBON_SHAPE_OPTIONS = {
   Chevron: 2,
   Helix: 3,
   Beads: 4,
+  Zigzag: 5,
+  Lens: 6,
+  Spiral: 7,
+  'Silk band': 8,
+  Braid: 9,
 };
 
 export const RIBBON_SPIN_OPTIONS = {

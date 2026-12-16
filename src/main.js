@@ -432,13 +432,16 @@ async function start() {
     onOpenNotepad: () => {
       textOverlay.openNotepad();
     },
-    onChange: ({ shader, values }) => {
+    onChange: ({ shader, values, shaderSwitch }) => {
       presetManager.setActiveShader(shader);
-      const uniforms = {};
-      for (const [key, value] of Object.entries(values)) {
-        if (key.startsWith('u')) uniforms[key] = value;
+      // A shader switch carries the old shader's values over; don't save them into the new shader's preset.
+      if (!shaderSwitch) {
+        const uniforms = {};
+        for (const [key, value] of Object.entries(values)) {
+          if (key.startsWith('u')) uniforms[key] = value;
+        }
+        Object.assign(presetManager.currentPreset.values, uniforms);
       }
-      Object.assign(presetManager.currentPreset.values, uniforms);
       if (shader === 'flow') updateFlowLogoColliderUniforms();
     },
   });
@@ -1513,6 +1516,8 @@ async function start() {
         return tutorial.isOpen();
       },
       state: settings.state,
+      presetNames: (shader) => presetManager.getPresetNames(shader),
+      goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
     };
   }
 

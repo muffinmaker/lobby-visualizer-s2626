@@ -1836,7 +1836,7 @@ export class SettingsPanel {
     }
     const values = this.getValues();
     pm.setActiveShader(shaderId);
-    this.onChange?.({ shader: shaderId, values });
+    this.onChange?.({ shader: shaderId, values, shaderSwitch: true });
     this.visualizer.setShader(shaderId, values);
     this.visualizer.applyValues(values);
     this.rebuildShaderFolder(shaderId);
