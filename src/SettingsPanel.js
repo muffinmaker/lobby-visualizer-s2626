@@ -34,6 +34,7 @@ import {
   saveLiteMode,
   snapshotLiteRestoreFields,
 } from './liteMode.js';
+import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { showGamepadToast } from './GamepadController.js';
 import { createMixerFaders } from './mixerFaders.js';
 import {
@@ -365,6 +366,7 @@ export class SettingsPanel {
       resolutionScale: visualizer.resolutionScale ?? defaultResolutionScale(),
       easeSeconds: 0.8,
       liteMode: loadLiteMode(),
+      pauseWhenInactive: loadPauseWhenInactive(),
       qualityStep: loadLiteMode() ? 2 : 0,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
@@ -938,6 +940,9 @@ export class SettingsPanel {
     menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-cycle');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
+    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby start)');
+    this.kioskCtrl.domElement.classList.add('drift-all-wide');
+    this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');
     menu.add(this.state, 'performanceInterval', 8, 60, 1).name('Performance interval').onChange((value) => {
       savePerformancePrefs(this.state);
       if (this.performanceLive) {
@@ -950,6 +955,14 @@ export class SettingsPanel {
       if (this.performanceLive) fire('lobby-performance-overlay');
     });
     menu.add(this.state, 'performanceSkipHeavy').name('Skip heavy on Lite').onChange(() => savePerformancePrefs(this.state));
+    this.pauseWhenInactiveCtrl = menu
+      .add(this.state, 'pauseWhenInactive')
+      .name('Pause when not active')
+      .onChange((enabled) => {
+        savePauseWhenInactive(enabled);
+        this.onPauseWhenInactiveChange?.(enabled);
+      });
+    this.pauseWhenInactiveCtrl.domElement.dataset.help = tipFor('pauseWhenInactive');
     this.midiCtrl = menu.add({ midi: () => fire('lobby-midi') }, 'midi').name('MIDI');
     this.midiCtrl.domElement.classList.add('drift-all-wide');
     this.midiCtrl.domElement.dataset.help = MIDI_MAP_NOTE;

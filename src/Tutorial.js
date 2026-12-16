@@ -35,6 +35,7 @@ const SECTIONS = [
       <ul class="tutorial-keys">
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
+        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave)</li>
         <li><kbd>H</kbd> Hide settings UI</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>

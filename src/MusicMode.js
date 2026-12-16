@@ -333,6 +333,14 @@ export class MusicMode {
     }
   }
 
+  /** Stop / restart the audio clock while the visualizer is paused (saves CPU). */
+  setPaused(paused) {
+    const ctx = this.audioContext;
+    if (!ctx) return;
+    if (paused && ctx.state === 'running') ctx.suspend().catch(() => {});
+    if (!paused && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
   analyze() {
     if (!this.analyser || !this.freqData) {
       return { bass: 0, mid: 0, treble: 0, high: 0, energy: 0, beat: 0, kick: 0, hihat: 0 };

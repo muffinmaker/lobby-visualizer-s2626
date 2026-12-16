@@ -11,10 +11,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
 2. **Smoke-test the live site** after that deploy (P0 #1, #2).
-3. **Wake Lock** (P4 #24): *in progress in its own thread (branch `claude/wake-lock`). Nightly runs skip it.*
-   - **Pause when the tab is hidden or inactive**: *also in progress in its own thread (branch `claude/pause-when-inactive`). Nightly runs skip it.*
-4. **Hide cursor when idle** (P2 #15): first piece of kiosk mode.
-5. **Share preset via URL** (P2 #13).
+3. **Share preset via URL** (P2 #13).
 
 ---
 
@@ -49,7 +46,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | 12 | `[x]` **Export / import presets** | Download and upload of preset JSON (`SavedPresetStore.js`). |
 | 13 | `[ ]` **Share preset via URL** | Encode preset + mode in the URL hash for one-link lobby setups. |
 | 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |
-| 15 | `[~]` **Kiosk / lobby mode** | Fullscreen exists, and Performance mode runs hands-free. Still todo: hide cursor after idle, a one-switch “lobby start”. |
+| 15 | `[x]` **Kiosk / lobby mode** | Done 2026-12-15 on branch `claude/project-thread-3nuv2p` (built on `claude/wake-lock`, so merge that first). Pointer hides after 3 still seconds over the picture. K key / Kiosk button / `?kiosk` URL: fullscreen + Performance + menu hidden + Pause when not active off (wake lock stays on); K again restores everything. |
 | 16 | `[~]` **Keyboard shortcut sheet** | Full list is in the README. Still todo: show it in the in-app tutorial. |
 | 17 | `[~]` **Settings panel on small screens** | Phones and tablets now get their own bottom bar and gestures. Check the full settings menu on a tablet. |
 
@@ -72,7 +69,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 |---|------|--------|
 | 22 | `[x]` **Adaptive resolution** | FPS lock lowers resolution, then Quality, below the target. |
 | 23 | `[x]` **Shader-specific quality caps** | Flow Field has particle caps for normal and Lite. |
-| 24 | `[ ]` **Wake Lock API** | Keep the screen awake during long lobby runs. |
+| 24 | `[x]` **Wake Lock API** | Done 2026-12-15 (`src/wakeLock.js`): holds a screen wake lock while the page is visible and asks again when the tab comes back. Skipped quietly where unsupported. Lets go of the lock while "Pause when not active" has the picture paused. |
 | 25 | `[x]` **Multi-monitor hint** | Covered in the README lobby setup checklist. |
 
 ---

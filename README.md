@@ -170,6 +170,10 @@ Open the menu with **Space** (press it again to close). A second tap quickly aft
 
 **Performance** (the P key, or the button in Controls) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
 
+**Kiosk (lobby start)** (the K key, or the button in Controls) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+
+The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.
+
 **MIDI** (the MIDI button in Controls; it reads MIDI · on / off) listens for a controller. Controls → MIDI mapping has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
 
 **Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Trail Decay at 100 keeps the color instead of fading it.
@@ -185,6 +189,7 @@ These work on a computer when the notepad is closed.
 | **H** | Hide or show the menu and the FPS line together. |
 | **F** | Fullscreen on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |
+| **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
 | **?** (Shift + /) | Open or close the tutorial. |
 | **Esc** | Close the tutorial or the notepad. |
 | **↑ / ↓** | Zoom in or out on the current mode. |
@@ -206,15 +211,14 @@ Phones and touch tablets get a bottom bar. A computer keeps the lobby menu. Doub
 
 For a screen that runs on its own for hours:
 
-1. Use a computer connected to power, with sleep and the screensaver turned off in its system settings. The page does not keep the screen awake by itself yet.
+1. Use a computer connected to power. The page asks the browser to keep the screen awake while it runs (Chrome, Edge and Safari support this on https), but turning off sleep and the screensaver in the system settings is still the safest backup.
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
-3. Press **F** for fullscreen.
-4. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
-5. Add the logo in the menu and set its size and opacity.
-6. If you want music: turn on Music Mode, allow the microphone, and check that the picture reacts.
-7. Press **P** for Performance mode so it changes on its own, or leave it on one preset.
-8. Press **H** to hide the menu and the FPS line, and move the mouse to the edge of the screen. The cursor does not hide by itself yet.
-9. Watch it for a few minutes to make sure it stays smooth, then leave it running.
+3. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
+4. Add the logo in the menu and set its size and opacity.
+5. If you want music: turn on Music Mode, allow the microphone, and check that the picture reacts.
+6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
+7. Press **H** if you also want the FPS line gone.
+8. Watch it for a few minutes to make sure it stays smooth, then leave it running.
 
 ## Roadmap
 
