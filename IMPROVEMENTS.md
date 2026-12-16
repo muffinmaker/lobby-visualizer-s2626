@@ -9,9 +9,10 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 ## Up next (good spare-time picks)
 
-1. **Merge `cursor/menu-gestures-7b1a` into `main` and deploy.** It is 47 commits ahead of `main` (Oct–Nov work).
-2. **Smoke-test the live site** after that deploy (P0 #1, #2).
+1. **Review branch `claude/project-thread-lz3sot`, then merge it into `main` and deploy.** It holds all finished work: the old `cursor/menu-gestures-7b1a` work, the six task branches (new shaders, music mode, ribbons, pause, wake lock, kiosk) and the Dec 16 overnight pass. Merging to `main` makes Netlify publish it, so do it only when you are happy.
+2. **Smoke-test the live site** after that deploy (P0 #1, #2), on a laptop and a phone.
 3. **Share preset via URL** (P2 #13).
+4. Pick from **Further improvements** below.
 
 ---
 
@@ -33,7 +34,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | # | Item | Notes |
 |---|------|--------|
 | 7 | `[ ]` **Metaballs & Ribbons tuning** | Ribbons got shapes and angle spread in Nov; Metaballs untouched. Look for “dead” slider ranges. |
-| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions) and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Branch `claude/new-shaders-rd`, not merged yet. |
+| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions) and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Merged into `claude/project-thread-lz3sot` on 2026-12-16. |
 | 9 | `[x]` **Palette system** | Shared palettes in `paletteGlsl.js`, five neon palettes on every mode, per-preset colors. |
 
 ---
@@ -47,7 +48,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | 13 | `[ ]` **Share preset via URL** | Encode preset + mode in the URL hash for one-link lobby setups. |
 | 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |
 | 15 | `[x]` **Kiosk / lobby mode** | Done 2026-12-15 on branch `claude/project-thread-3nuv2p` (built on `claude/wake-lock`, so merge that first). Pointer hides after 3 still seconds over the picture. K key / Kiosk button / `?kiosk` URL: fullscreen + Performance + menu hidden + Pause when not active off (wake lock stays on); K again restores everything. |
-| 16 | `[~]` **Keyboard shortcut sheet** | Full list is in the README. Still todo: show it in the in-app tutorial. |
+| 16 | `[x]` **Keyboard shortcut sheet** | In the README and, since 2026-12-16, in the tutorial ("Using only the keyboard"). |
 | 17 | `[~]` **Settings panel on small screens** | Phones and tablets now get their own bottom bar and gestures. Check the full settings menu on a tablet. |
 
 ---
@@ -94,6 +95,24 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 ---
 
+## Further improvements (from the 2026-12-16 overnight review)
+
+Found while testing every button, preset and screen size. Roughly most useful first.
+
+| # | Item | Notes |
+|---|------|--------|
+| 35 | `[ ]` **Mixer faders by keyboard** | The layer faders and the Visual picker in "Visual Settings & Layers" can't be reached with the arrow keys yet; everything else can. |
+| 36 | `[ ]` **Presets that use the new effects** | The 8 new post effects (glow, edges, mirror, pixelate, halftone, warp, fisheye, glitch) and Camera & Motion are off in every built-in preset. Add a few showcase presets. |
+| 37 | `[ ]` **Phone sheet polish** | The phone Settings sheet works but is long. Add a "jump to section" row at the top. |
+| 38 | `[ ]` **Tablet check** | Look at the full menu and the phone bar on an iPad, portrait and landscape. |
+| 39 | `[ ]` **Preview thumbnails** | Show a small picture of each preset in the preset dropdown so you can pick by look. |
+| 40 | `[ ]` **Look-alike presets** | Flow Field and Spiro Flow presets are still close to each other in shape (mostly color changes). Give each a different motion or field shape. |
+| 41 | `[ ]` **Gamepad / remote for camera** | Map a gamepad stick or MIDI knobs to Camera zoom and pan for live shows. |
+| 42 | `[ ]` **"Calm" switch** | One switch that caps speed, flashes and camera motion for lobbies where people stand still for a long time. |
+| 43 | `[ ]` **Undo for menu changes** | Ctrl+Z / Cmd+Z for the last few slider changes. |
+| 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
+| 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |
+
 ## Icebox (nice someday)
 
 - OSC / sACN for lighting desk integration (MIDI is done)
@@ -121,7 +140,9 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | — | Flow Field boot, Spiro Flow motion, BPM drive, ribbon shapes | 2026-11-06 – 11-08 |
 | — | Post FX category, Shader Mixer, header switches, section resets | 2026-11-11 – 11-16 |
 | 9, 12, 14, 20, 22, 23, 30 | Marked done in the Dec 2026 review | 2026-12-15 |
+| 8, 15, 20, 24 | Merged new shaders, music mode, ribbons, pause when inactive, wake lock, kiosk into one branch | 2026-12-16 |
+| — | Overnight pass: phone bar fix, 8 post effects, Camera & Motion section, tap ripples, clearer menu names, arrow-key menu, distinct presets, QA checks every button and control | 2026-12-16 |
 
 ---
 
-*Last updated: 2026-12-15 (full review against the code and git log)*
+*Last updated: 2026-12-16 (overnight review)*
