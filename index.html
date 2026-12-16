@@ -1705,6 +1705,157 @@
         min-height: 2.25rem;
       }
 
+      /* ---- Clean menu theme (Dec 2026) ----
+         Dark section headers with a thin colored stripe instead of bright pastel bars,
+         softer buttons and one accent color for numbers and focus. */
+      .lil-gui.root {
+        --text-color: #e9e9f0;
+        --title-text-color: #f2f2f7;
+        --widget-color: rgba(255, 255, 255, 0.085);
+        --hover-color: rgba(255, 255, 255, 0.15);
+        --focus-color: rgba(255, 255, 255, 0.22);
+        --number-color: #8fd3ff;
+        --string-color: #b6f0c0;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      }
+
+      .lil-gui .title.section-title {
+        background: rgba(255, 255, 255, 0.035);
+        color: rgba(255, 255, 255, 0.86);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        border-left: 3px solid var(--accent, #7aa2ff);
+        transition: background 0.15s ease;
+      }
+
+      .lil-gui.section-top > .title.section-title {
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+
+      .lil-gui .lil-gui .lil-gui > .title.section-title {
+        border-left-width: 2px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.72);
+        font-weight: 600;
+      }
+
+      .lil-gui .title.section-title:hover {
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      .lil-gui .section-reset,
+      .lil-gui .shader-remove {
+        background: transparent;
+        color: rgba(255, 255, 255, 0.55);
+        border-radius: 4px;
+        font-weight: 600;
+      }
+
+      .lil-gui .section-reset:hover,
+      .lil-gui .shader-remove:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+      }
+
+      .lil-gui .controller.function button {
+        border-radius: 4px;
+      }
+
+      .lil-gui .controller.function button:hover {
+        background: var(--hover-color);
+      }
+
+      .lil-gui .controller.gamepad-menu-focus,
+      .lil-gui:not(.root) > .title.gamepad-menu-focus {
+        outline: 2px solid #8fd3ff;
+        outline-offset: -1px;
+        border-radius: 3px;
+        background: rgba(143, 211, 255, 0.14);
+      }
+
+      /* Section headers: name on the left (one line), ↻ reset and 🔒 lock together on the right. */
+      .lil-gui .title.section-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .lil-gui .title.section-title > .section-reset {
+        margin-left: auto;
+      }
+
+      .lil-gui .title.section-title > .section-reset + .preset-override,
+      .lil-gui .title.section-title > .shader-remove + .preset-override {
+        margin-left: 0.25rem;
+      }
+
+      /* The lock: keep this section's settings when a preset loads. Shown as 🔓 / 🔒. */
+      .lil-gui .preset-override input[type=checkbox] {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .lil-gui .preset-override {
+        position: relative;
+        width: 1.35rem;
+        height: 1.35rem;
+        justify-content: center;
+        border-radius: 4px;
+        opacity: 0.45;
+        filter: grayscale(1);
+      }
+
+      .lil-gui .preset-override::before {
+        content: '🔓';
+        font-size: 0.72rem;
+      }
+
+      .lil-gui .preset-override:has(input:checked) {
+        opacity: 1;
+        filter: none;
+        background: rgba(255, 210, 120, 0.18);
+      }
+
+      .lil-gui .preset-override:has(input:checked)::before {
+        content: '🔒';
+      }
+
+      .lil-gui .preset-override:hover {
+        opacity: 0.9;
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      /* "Drift all in this section": checkbox first, then the words. */
+      .lil-gui .controller.drift-check > .widget {
+        flex: 0 0 auto;
+        width: auto !important;
+        min-width: 0 !important;
+        order: -1;
+        margin-right: 0.4rem;
+      }
+
+      .lil-gui .controller.drift-check > .name {
+        flex: 1 1 auto;
+        width: auto;
+        color: rgba(255, 255, 255, 0.6);
+      }
+
+      /* Per-slider drift boxes: quiet until used. */
+      .lil-gui .controller .drift-toggle {
+        opacity: 0.45;
+      }
+
+      .lil-gui .controller .drift-toggle:hover,
+      .lil-gui .controller .drift-toggle.is-active {
+        opacity: 1;
+      }
+
       .help-tip {
         position: fixed;
         z-index: 80;

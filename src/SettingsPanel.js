@@ -481,9 +481,9 @@ export class SettingsPanel {
         this.syncValuesToVisualizer();
       };
 
-      const music = this.gui.addFolder('Music Mode');
+      const music = this.gui.addFolder('Music Reactive');
       this.musicFolder = music;
-      this.musicEnabledCtrl = music.add(this.state, 'musicEnabled').name('Enabled').onChange(async (v) => {
+      this.musicEnabledCtrl = music.add(this.state, 'musicEnabled').name('Listen to music').onChange(async (v) => {
         const ok = await mm.setEnabled(v, () => this.getValues());
         if (!ok) {
           this.state.musicEnabled = false;
@@ -522,7 +522,7 @@ export class SettingsPanel {
       this.musicStatusCtrl = music.add(this.state, 'musicStatus').name('Status');
       this.musicStatusCtrl.disable(true);
 
-      const bands = music.addFolder('Bands');
+      const bands = music.addFolder('Live levels');
       this.musicMeters = {};
       for (const [key, label, max] of [
         ['musicKick', 'Kick', 100],
@@ -538,12 +538,12 @@ export class SettingsPanel {
         this.musicMeters[key] = ctrl;
       }
 
-      const routes = music.addFolder('Band presets');
+      const routes = music.addFolder('Quick setups');
       for (const name of Object.keys(MUSIC_ROUTES)) {
         routes.add({ load: () => this.applyMusicRoute(name) }, 'load').name(name);
       }
 
-      const channels = music.addFolder('Channels');
+      const channels = music.addFolder('Sound channels');
       for (let i = 0; i < 10; i++) {
         this.state[`musicCh${i}`] = mm.channels[i] || 'off';
         const channelCtrl = channels
@@ -553,16 +553,16 @@ export class SettingsPanel {
         this.stepIfDropdown(channels, channelCtrl, `channel ${i}`);
       }
 
-      this.audioLinks = music.addFolder('Setting links');
+      this.audioLinks = music.addFolder('What the music moves');
       this.rebuildAudioLinks();
     }
 
-    const cycle = this.gui.addFolder('Auto Cycle');
+    const cycle = this.gui.addFolder('Auto-play Presets');
     this.cycleFolder = cycle;
-    this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Enabled').onChange((v) => {
+    this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Auto-play').onChange((v) => {
       pm.setAutoCycle(v);
     });
-    cycle.add(this.state, 'cycleInterval', 10, 180, 1).name('Interval (s)').onChange((v) => {
+    cycle.add(this.state, 'cycleInterval', 10, 180, 1).name('Seconds per preset').onChange((v) => {
       pm.cycleInterval = v;
     });
     this.smoothTransitionsCtrl = cycle
@@ -571,13 +571,13 @@ export class SettingsPanel {
       .onChange((v) => {
         pm.setSmoothTransitions(v);
       });
-    cycle.add(this.state, 'transitionDuration', 2, 20, 0.5).name('Transition (s)').onChange((v) => {
+    cycle.add(this.state, 'transitionDuration', 2, 20, 0.5).name('Fade length (s)').onChange((v) => {
       pm.transitionDuration = v;
     });
-    cycle.add(this.state, 'randomizeOnCycle').name('Randomize Presets').onChange((v) => {
+    cycle.add(this.state, 'randomizeOnCycle').name('Randomize each preset').onChange((v) => {
       pm.randomizeOnCycle = v;
     });
-    cycle.add({ next: () => pm.next() }, 'next').name('▶');
+    cycle.add({ next: () => pm.next() }, 'next').name('Next preset ▶');
     cycle.add({ random: () => pm.randomPreset() }, 'random').name('Random Preset');
 
     this.applyMenuOpacity(this.state.menuOpacity);
@@ -589,7 +589,11 @@ export class SettingsPanel {
     this.patchNumberControllers();
     this.stepRemainingDropdowns();
     this.paintFolderHeaders();
-    this.gui.foldersRecursive().forEach((folder) => folder.open());
+    // Start tidy: every section closed except the first, so the menu reads as a short list.
+    // The visual's own settings stay open inside "Visual Settings & Layers".
+    for (const folder of this.gui.foldersRecursive()) folder.close();
+    this.menuFolder?.open();
+    this.shaderFolder?.open();
     this.attachAllPresetOverrides();
     this.gui.close();
   }
@@ -615,7 +619,7 @@ export class SettingsPanel {
     if (!title || title.querySelector('.preset-override')) return;
     const label = document.createElement('label');
     label.className = 'preset-override';
-    label.title = 'Preset override: keep this folder when a preset loads';
+    label.title = 'Lock: keep this section as it is when a preset loads';
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = Boolean(this.presetOverrides[id]);
@@ -657,7 +661,7 @@ export class SettingsPanel {
   }
 
   buildLogoSection() {
-    const logo = this.gui.addFolder('Logo');
+    const logo = this.gui.addFolder('Logo Overlay');
     this.logoFolder = logo;
     const flowSpecs = SHADERS.flow?.uniforms ?? {};
     for (const key of FLOW_LOGO_COLLIDER_KEYS) {
@@ -910,14 +914,14 @@ export class SettingsPanel {
   buildMenuSection(pm) {
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
-      .name('Collapse all');
+      .name('Close all sections');
     this.collapseCtrl.domElement.classList.add('collapse-all');
 
-    const menu = this.gui.addFolder('Controls');
+    const menu = this.gui.addFolder('Visual & Presets');
     this.menuFolder = menu;
     const fire = (name) => document.dispatchEvent(new CustomEvent(name));
 
-    const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Shader').onChange((id) => {
+    const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Visual').onChange((id) => {
       this.setShader(id);
       // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
       fire('lobby-shader-changed');
@@ -934,33 +938,36 @@ export class SettingsPanel {
     this.stepIfDropdown(menu, this.presetController, 'preset');
     this.resetPresetCtrl = menu
       .add({ resetPreset: () => pm.resetToOriginals() }, 'resetPreset')
-      .name('Reset preset');
+      .name('Undo my changes to this preset');
 
-    menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Cycle preset');
-    menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save preset');
-    menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Upload preset');
+    menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
+    menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
+    menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
     const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
     driftAllBtn.domElement.classList.add('drift-all-wide');
     menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
-    menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-cycle');
-    this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance');
+    menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
+    this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
-    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby start)');
+    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby screen)');
     this.kioskCtrl.domElement.classList.add('drift-all-wide');
     this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');
-    menu.add(this.state, 'performanceInterval', 8, 60, 1).name('Performance interval').onChange((value) => {
+    // Fine-tuning for Performance and Kiosk lives one level down, so the main list stays short.
+    const showOptions = menu.addFolder('Performance & kiosk options');
+    this.showOptionsFolder = showOptions;
+    showOptions.add(this.state, 'performanceInterval', 8, 60, 1).name('Seconds per preset').onChange((value) => {
       savePerformancePrefs(this.state);
       if (this.performanceLive) {
         this.presetManager.cycleInterval = value;
         this.state.cycleInterval = value;
       }
     });
-    menu.add(this.state, 'performanceIncludeOverlay').name('Performance overlay').onChange(() => {
+    showOptions.add(this.state, 'performanceIncludeOverlay').name('Mix in a 2nd visual').onChange(() => {
       savePerformancePrefs(this.state);
       if (this.performanceLive) fire('lobby-performance-overlay');
     });
-    menu.add(this.state, 'performanceSkipHeavy').name('Skip heavy on Lite').onChange(() => savePerformancePrefs(this.state));
-    this.pauseWhenInactiveCtrl = menu
+    showOptions.add(this.state, 'performanceSkipHeavy').name('Skip heavy on Lite').onChange(() => savePerformancePrefs(this.state));
+    this.pauseWhenInactiveCtrl = showOptions
       .add(this.state, 'pauseWhenInactive')
       .name('Pause when not active')
       .onChange((enabled) => {
@@ -973,12 +980,12 @@ export class SettingsPanel {
     this.midiCtrl.domElement.dataset.help = MIDI_MAP_NOTE;
     this.setMidiActive(false);
     this.buildMidiMapFolder(menu);
-    menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial');
-    menu.add({ help: () => fire('lobby-help') }, 'help').name('Help');
+    menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
+    menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
   }
 
   buildOverlaySection() {
-    const overlay = this.gui.addFolder('Shader Mixer');
+    const overlay = this.gui.addFolder('Visual Settings & Layers');
     this.overlayFolder = overlay;
     this.mixerFolders = [];
     if (!Array.isArray(this.state.mixers)) this.state.mixers = [];
@@ -987,9 +994,9 @@ export class SettingsPanel {
         this.shaderFolder?.close();
         for (const folder of this.mixerFolders ?? []) folder.close();
       },
-    }, 'collapse').name('Collapse shaders');
+    }, 'collapse').name('Close these sections');
     collapseShaders.domElement.classList.add('collapse-shaders');
-    const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add shader');
+    const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add a layer (mix in another visual)');
     this.mixerFaders = createMixerFaders({
       getSlots: () => this.state.mixers,
       getLabel: (id) => getShaderLabel(id),
@@ -1034,7 +1041,7 @@ export class SettingsPanel {
     button.type = 'button';
     button.className = 'shader-remove';
     button.textContent = '−';
-    button.title = 'Remove shader';
+    button.title = 'Remove this layer';
     const stop = (event) => event.stopPropagation();
     button.addEventListener('pointerdown', stop);
     button.addEventListener('click', (event) => {
@@ -1063,7 +1070,7 @@ export class SettingsPanel {
         sync();
       };
       folder.add(slot, 'on').name('On').onChange(faderSync);
-      const modeCtrl = folder.add(slot, 'shader', choices).name('Mode').onChange((id) => {
+      const modeCtrl = folder.add(slot, 'shader', choices).name('Visual').onChange((id) => {
         folder.title(getShaderLabel(id));
         this.pinShaderRemove(folder, index);
         faderSync();
@@ -1173,7 +1180,7 @@ export class SettingsPanel {
   }
 
   buildDisplaySection() {
-    const display = this.gui.addFolder('Display');
+    const display = this.gui.addFolder('Display & Quality');
     this.displayFolder = display;
     this.qualityCtrl = display
       .add(this.state, 'qualityStep', 0, 2, 1)
@@ -1189,7 +1196,7 @@ export class SettingsPanel {
     this.qualityReadout.className = 'quality-readout';
     this.qualityReadout.textContent = this.state.qualityLabel;
     this.qualityCtrl.domElement.insertAdjacentElement('afterend', this.qualityReadout);
-    this.perfNoteCtrl = display.add(this.state, 'perfNote').name('Load');
+    this.perfNoteCtrl = display.add(this.state, 'perfNote').name('GPU load');
     this.perfNoteCtrl.disable(true);
     this.menuPositionCtrl = display
       .add(this.state, 'menuPosition', Object.fromEntries(
@@ -1207,7 +1214,7 @@ export class SettingsPanel {
       });
     display
       .add(this.state, 'menuOpacity', 30, 100, 1)
-      .name('Menu Opacity')
+      .name('Menu opacity')
       .onChange((v) => {
         this.applyMenuOpacity(v);
       });
@@ -1224,7 +1231,7 @@ export class SettingsPanel {
       }
     });
     display.add(this.state, 'fpsTarget', 20, 60, 1).name('FPS target');
-    display.add(this.state, 'easeSeconds', 0, 10, 0.1).name('Ease (s)').onChange((seconds) => {
+    display.add(this.state, 'easeSeconds', 0, 10, 0.1).name('Slider smoothing (s)').onChange((seconds) => {
       this.visualizer.setEaseSeconds(seconds);
     });
     const resolutionCtrl = display
@@ -1243,7 +1250,7 @@ export class SettingsPanel {
     });
     this.motionTrailsCtrl = display
       .add(this.state, 'motionTrails', 0, 100, 1)
-      .name('Motion Trails')
+      .name('Motion trails')
       .onChange(() => {
         this.updateTrailsNeverDecayCtrl();
         this.handleValueChange();
@@ -1258,21 +1265,21 @@ export class SettingsPanel {
   }
 
   buildDriftSection(dm) {
-    const drift = this.gui.addFolder('Drift Timing');
+    const drift = this.gui.addFolder('Drift Timing (slow change)');
     this.driftFolder = drift;
-    drift.add(this.state, 'driftInterval', 15, 240, 1).name('Pause (s)').onChange((v) => {
+    drift.add(this.state, 'driftInterval', 15, 240, 1).name('Wait between drifts (s)').onChange((v) => {
       dm.interval = v;
     });
-    drift.add(this.state, 'driftDuration', 10, 180, 1).name('Blend (s)').onChange((v) => {
+    drift.add(this.state, 'driftDuration', 10, 180, 1).name('Each drift lasts (s)').onChange((v) => {
       dm.duration = v;
     });
-    drift.add(this.state, 'driftSpeedAuto').name('Speed Auto').onChange((v) => {
+    drift.add(this.state, 'driftSpeedAuto').name('Auto drift speed').onChange((v) => {
       dm.speedAuto = v;
       this.driftSpeedCtrl.disable(v);
     });
     this.driftSpeedCtrl = drift
       .add(this.state, 'driftSpeed', 1, 100, 1)
-      .name('Drift Speed')
+      .name('Drift speed')
       .onChange((v) => {
         dm.speed = v;
       });
@@ -1285,7 +1292,7 @@ export class SettingsPanel {
       });
     const limitCtrl = drift
       .add(this.state, 'driftLimit', 1, 5, 1)
-      .name('Drift limit')
+      .name('Keep away from ends')
       .onChange((level) => {
         dm.setLimit(level);
       });
@@ -1299,7 +1306,7 @@ export class SettingsPanel {
         ([key]) => !isColorKey(key),
       ),
     );
-    this.globalFolder = this.gui.addFolder('Global');
+    this.globalFolder = this.gui.addFolder('Overall Look');
     this.addUniformControls(this.globalFolder, this.globalSpecs);
     this.buildCameraSection();
     this.buildPostSection();
@@ -1377,16 +1384,20 @@ export class SettingsPanel {
   }
 
   paintFolderHeaders() {
-    const folders = this.gui?.foldersRecursive?.() ?? [];
-    folders.forEach((folder, index) => {
-      const title = folder.$title;
-      if (!title || title.classList.contains('gui-title-row')) return;
-      const hue = Math.round((index * 360) / Math.max(folders.length, 1));
-      title.style.background = `hsl(${hue} 78% 80%)`;
-      title.style.color = '#1a1024';
-      title.style.fontWeight = '800';
-      title.style.cursor = 'pointer';
+    // Each top-level section gets its own accent color (a stripe on the left of its header);
+    // sub-sections inherit it. The look itself lives in index.html (.section-title).
+    const top = this.gui?.folders ?? [];
+    top.forEach((folder, index) => {
+      const hue = Math.round(200 + (index * 360) / Math.max(top.length, 1)) % 360;
+      folder.domElement.style.setProperty('--accent', `hsl(${hue} 85% 66%)`);
+      folder.domElement.classList.add('section-top');
     });
+    for (const folder of this.gui?.foldersRecursive?.() ?? []) {
+      const title = folder.$title;
+      if (!title || title.classList.contains('gui-title-row')) continue;
+      title.classList.add('section-title');
+      title.removeAttribute('style');
+    }
     this.attachSectionResets();
     this.fillHelpTips();
   }
@@ -1493,7 +1504,7 @@ export class SettingsPanel {
   }
 
   closeAllFolders() {
-    this.gui.foldersRecursive().forEach((folder) => folder.close());
+    this.gui.folders.forEach((folder) => folder.close());
   }
 
   patchNumberControllers() {
@@ -1901,7 +1912,7 @@ export class SettingsPanel {
 
     const driftAllKey = `driftAll_${this.folderDriftActions.length}`;
     const driftAllState = { [driftAllKey]: false };
-    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all');
+    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all in this section');
     driftAllCtrl.domElement.classList.add('drift-check');
     this.folderDriftActions.push({ ctrl: driftAllCtrl, specs, stateKey: driftAllKey, state: driftAllState });
 
@@ -2311,8 +2322,9 @@ export class SettingsPanel {
     this.modeColorControllers = [];
 
     const shader = SHADERS[shaderId];
+    const shaderFolderWasOpen = this.shaderFolder ? !this.shaderFolder._closed : true;
     mergeShaderDefaults(this.state, shaderId);
-    this.shaderFolder = (this.overlayFolder ?? this.gui).addFolder(shader.label);
+    this.shaderFolder = (this.overlayFolder ?? this.gui).addFolder(`${shader.label} settings`);
     this.addUniformControls(this.shaderFolder, shader.uniforms);
     this.addModeColorControls(shader.uniforms);
 
@@ -2328,8 +2340,9 @@ export class SettingsPanel {
     }
 
     this.placeMenuOrder();
-    this.shaderFolder?.open();
-    this.colorFolder?.open();
+    // Keep the visual's own section as open or closed as it was before the switch.
+    if (shaderFolderWasOpen) this.shaderFolder?.open();
+    else this.shaderFolder?.close();
     this.attachPresetOverride(this.shaderFolder, 'Mode');
     this.patchNumberControllers();
     this.stepRemainingDropdowns();
@@ -2356,8 +2369,8 @@ export class SettingsPanel {
       uColorSpread: 'Color Spread',
       uUp: 'Offset X',
       uDown: 'Offset Y',
-      uPanX: 'Look X',
-      uPanY: 'Look Y',
+      uPanX: 'Pan left / right',
+      uPanY: 'Pan up / down',
       uScaleY: 'Scale Y',
       uScaleZ: 'Scale Z',
       uWidth: 'Square Width',
@@ -2662,7 +2675,7 @@ export class SettingsPanel {
     this.midiMap = loadMidiMap();
     this.midiRows = [];
     this.midiLearn = null;
-    const folder = menu.addFolder('MIDI mapping');
+    const folder = menu.addFolder('MIDI controller setup');
     folder.close();
     this.midiMapFolder = folder;
     folder.domElement.classList.add('midi-map');
@@ -2869,10 +2882,109 @@ export class SettingsPanel {
   }
 
   isNavigableController(controller) {
-    if (!controller?.domElement || controller._disabled) return false;
+    if (!controller?.domElement || controller._disabled || controller._hidden) return false;
     const el = controller.domElement;
-    if (el.classList.contains('function') || el.classList.contains('string')) return false;
-    return el.classList.contains('number') || el.classList.contains('boolean') || el.classList.contains('option');
+    if (el.classList.contains('string') || el.classList.contains('is-hidden')) return false;
+    if (el.style.display === 'none') return false;
+    return el.classList.contains('number')
+      || el.classList.contains('boolean')
+      || el.classList.contains('option')
+      || el.classList.contains('function');
+  }
+
+  /**
+   * Arrow-key control of the open menu (also used by the gamepad's d-pad).
+   * ↑ ↓ move between rows, ← → change the value (Shift = bigger steps), open or close a
+   * section, Enter presses a button or flips a switch, Home / End jump, Esc folds the menu.
+   * Returns true when the key was used, so the picture shortcuts don't also run.
+   */
+  handleMenuKey(event) {
+    if (!this.isGamepadMenuActive()) return false;
+    const target = event.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+      if (target.type !== 'checkbox' && event.key !== 'Escape') return false;
+      target.blur();
+    }
+    if (target?.isContentEditable) return false;
+    const big = event.shiftKey ? 10 : 1;
+    switch (event.key) {
+      case 'ArrowUp':
+        this.gamepadNavigate(-1);
+        break;
+      case 'ArrowDown':
+        this.gamepadNavigate(1);
+        break;
+      case 'Home':
+        this.refreshNavigableItems();
+        this.setGamepadFocusIndex(0);
+        break;
+      case 'End':
+        this.refreshNavigableItems();
+        this.setGamepadFocusIndex(this.navigableItems.length - 1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const delta = event.key === 'ArrowRight' ? 1 : -1;
+        const item = this.navigableItems[this.gamepadFocusIndex];
+        if (item?.kind === 'folder') {
+          this.keyboardFolder(item.folder, delta);
+        } else if (item?.controller?.domElement.classList.contains('function')) {
+          if (delta > 0 && !event.repeat) this.pressFocused();
+        } else {
+          for (let i = 0; i < big; i += 1) this.gamepadAdjust(delta, event.repeat || i > 0);
+        }
+        break;
+      }
+      case 'Enter':
+        if (!event.repeat) this.pressFocused();
+        break;
+      case 'Escape':
+        this.exitGamepadMenu();
+        this.gui.close();
+        break;
+      default:
+        return false;
+    }
+    event.preventDefault();
+    return true;
+  }
+
+  /** → opens a closed section (or steps into it); ← closes an open one (or jumps to its parent). */
+  keyboardFolder(folder, delta) {
+    if (delta > 0) {
+      if (folder._closed) this.toggleGamepadFolder(folder);
+      else this.gamepadNavigate(1);
+      return;
+    }
+    if (!folder._closed) {
+      this.toggleGamepadFolder(folder);
+      return;
+    }
+    const parent = folder.parent;
+    if (parent && parent !== this.gui) {
+      this.refreshNavigableItems();
+      const idx = this.navigableItems.findIndex((it) => it.kind === 'folder' && it.folder === parent);
+      if (idx >= 0) this.setGamepadFocusIndex(idx);
+    }
+  }
+
+  /** Enter: press the focused button, flip a switch, or open / close a section. */
+  pressFocused() {
+    const item = this.navigableItems[this.gamepadFocusIndex];
+    if (!item) return;
+    if (item.kind === 'folder') {
+      this.toggleGamepadFolder(item.folder);
+      return;
+    }
+    const el = item.controller.domElement;
+    if (el.classList.contains('function')) {
+      const focusKey = item.key;
+      el.querySelector('button')?.click();
+      this.refreshGamepadMenuAfterRebuild(focusKey);
+      return;
+    }
+    if (el.classList.contains('boolean')) item.controller.setValue(!item.controller.getValue());
+    else this.gamepadAdjust(1);
   }
 
   getSpecForKey(key) {
@@ -2894,7 +3006,7 @@ export class SettingsPanel {
         continue;
       }
       if (gui.controllers.includes(child) && this.isNavigableController(child)) {
-        const key = child.property;
+        const key = child.domElement.classList.contains('function') ? `button:${child._name}` : child.property;
         items.push({
           kind: 'controller',
           controller: child,
@@ -3002,6 +3114,11 @@ export class SettingsPanel {
 
     const { controller, key, spec } = item;
     const el = controller.domElement;
+
+    if (el.classList.contains('function')) {
+      if (!repeating && delta > 0) this.pressFocused();
+      return;
+    }
 
     if (el.classList.contains('boolean')) {
       if (repeating) return;

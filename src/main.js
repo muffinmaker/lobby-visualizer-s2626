@@ -1450,6 +1450,8 @@ async function start() {
       tutorial.toggle();
       return;
     }
+    // With the full menu open, the arrow keys, Enter and Esc drive the menu.
+    if (settings.handleMenuKey(e)) return;
     if (e.code === 'Space' || e.key === ' ') {
       if (e.repeat) return;
       if (e.target instanceof HTMLTextAreaElement) return;

@@ -2,31 +2,62 @@ const SECTIONS = [
   {
     title: 'Quick start',
     body: `
-      <p>This is a fullscreen visualizer for lobby projections. Press <kbd>Space</kbd> to open or close the settings panel.</p>
-      <p>Pick a <strong>Shader</strong> for the visual style, then tweak sliders. Use <strong>Preset</strong> to load saved combinations.</p>
+      <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
+      <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
+      <p>Click or tap the picture to send a ripple through it. Drag to look around, scroll or pinch to zoom.</p>
+    `,
+  },
+  {
+    title: 'The menu, section by section',
+    body: `
+      <ul class="tutorial-keys">
+        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI.</li>
+        <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position.</li>
+        <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
+        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, tap ripples.</li>
+        <li><strong>Visual Settings &amp; Layers</strong> The sliders that belong to the current visual, and extra visuals mixed on top.</li>
+        <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, mirror, pixelate, halftone, warp, fisheye, glitch and more.</li>
+        <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
+        <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
+      </ul>
+      <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads).</p>
+    `,
+  },
+  {
+    title: 'Using only the keyboard',
+    body: `
+      <p>Open the full menu with <kbd>Space</kbd> (twice from hidden). Then:</p>
+      <ul class="tutorial-keys">
+        <li><kbd>↑</kbd> <kbd>↓</kbd> Move between rows and section headers</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> Change the value. On a header: open or close the section. On a button: <kbd>→</kbd> presses it.</li>
+        <li><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> Bigger steps</li>
+        <li><kbd>Enter</kbd> Press a button, flip a switch, open a section</li>
+        <li><kbd>Home</kbd> <kbd>End</kbd> First / last row</li>
+        <li><kbd>Esc</kbd> Fold the menu back to the toolbar (the arrows then move the picture again)</li>
+      </ul>
     `,
   },
   {
     title: 'Phone',
     body: `
-      <p>On a phone or touch tablet, a compact bar matching the desktop menu replaces the corner controls. <strong>Double-tap</strong> the picture to open every settings folder (double-click does the same on a computer). <strong>Hide</strong> puts the bar away; tap <strong>Menu</strong> to bring it back. <strong>◀ ▶</strong> around the shader name changes the visual. Tap the preset number to cycle saved looks.</p>
-      <p><strong>Slide</strong> on the picture to change rotate (or speed). <strong>Pinch</strong> to zoom. <strong>Two-finger drag</strong> looks around by moving the view center. A normal computer browser keeps the original lobby menu unless the window is phone-narrow.</p>
+      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar away; tap <strong>Menu</strong> to bring it back.</p>
+      <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom, <strong>tap</strong> for a ripple.</p>
     `,
   },
   {
     title: 'Drift ↻',
     body: `
       <p>The <strong>↻</strong> toggle beside a slider slowly drifts that value over time — pause, then blend to a new random target.</p>
-      <p><strong>↻ Drift all</strong> in a folder turns drift on for every parameter in that section. Use <strong>Drift Timing</strong> to set how long it waits and how long each blend takes.</p>
+      <p><strong>↻ Drift all</strong> in a folder turns drift on for every parameter in that section. Use <strong>Drift Timing (slow change)</strong> to set how long it waits and how long each blend takes.</p>
     `,
   },
   {
-    title: 'Auto Cycle',
+    title: 'Auto-play presets',
     body: `
-      <p>When <strong>⟳ Auto-cycle</strong> (transport bar) or <strong>Auto Cycle → Enabled</strong> is on, the app automatically moves through presets on a timer.</p>
+      <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
-      <p>Turn it on if you want unattended lobby playback. Adjust <strong>Interval</strong> and <strong>Transition</strong> for cross-fade timing. <strong>Randomize Presets</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto Cycle → Smooth transitions</strong> cross-fades slider values when changing presets. Turn it off for instant preset switches.</p>
+      <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
+      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. Turn it off for instant preset switches.</p>
     `,
   },
   {
@@ -39,7 +70,7 @@ const SECTIONS = [
         <li><kbd>H</kbd> Hide settings UI</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
-        <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders)</li>
+        <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
         <li><strong>↻ Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
         <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
@@ -74,9 +105,9 @@ const SECTIONS = [
     `,
   },
   {
-    title: 'Music Mode',
+    title: 'Music Reactive',
     body: `
-      <p><strong>Music Mode</strong> listens to audio and drives Speed, Brightness, Bloom, Scale, and other sliders in real time.</p>
+      <p><strong>Music Reactive</strong> (Music Mode) listens to audio and drives Speed, Brightness, Bloom, Scale, and other sliders in real time.</p>
       <p><strong>Microphone</strong> (default) — picks up room / PA sound. Allow mic access when prompted.</p>
       <p><strong>Tab / screen audio</strong> — share a browser tab playing music and enable <em>Share tab audio</em> in the picker.</p>
     `,
@@ -116,7 +147,7 @@ export function createTutorial() {
       <div class="tutorial-panel">
         <button type="button" class="tutorial-close" aria-label="Close tutorial" data-tutorial-close>×</button>
         <h2 id="tutorial-title">Help</h2>
-        <p class="tutorial-lead">Shaders, presets, drift, and playback controls.</p>
+        <p class="tutorial-lead">Visuals, presets, the menu, keyboard and phone controls.</p>
         ${renderSections()}
       </div>
     </div>
