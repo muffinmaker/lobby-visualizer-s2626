@@ -92,6 +92,33 @@ export const POST_UNIFORMS = {
   uScanlines: { ...pct(0, 0, 1), label: 'Scanlines' },
   uPosterize: { ...pct(0, 0, 1), label: 'Posterize' },
   uBeatPunch: { ...pct(0, 0, 1), label: 'Beat punch' },
+  // Added Dec 2026. All start at 0 (off), so older presets look the same.
+  uFxGlow: { ...pct(0, 0, 1), label: 'Soft glow' },
+  uFxEdges: { ...pct(0, 0, 1), label: 'Edge glow' },
+  uFxMirror: {
+    value: 0, min: 0, max: 4, step: 1, kind: 'options', label: 'Mirror',
+    options: { Off: 0, 'Left ↔ right': 1, 'Top ↕ bottom': 2, 'Four ways': 3, 'Kaleido (6)': 4 },
+  },
+  uFxPixelate: { ...pct(0, 0, 1), label: 'Pixelate' },
+  uFxHalftone: { ...pct(0, 0, 1), label: 'Halftone dots' },
+  uFxWarp: { ...pct(0, 0, 1), label: 'Wave warp' },
+  uFxFisheye: { ...pct(0, 0, 1), label: 'Fisheye' },
+  uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
+};
+
+/**
+ * Camera moves for the finished picture, on every visual (applied in the final pass).
+ * 50 on the centered sliders means "no change"; 0 on the others means off.
+ */
+export const CAMERA_UNIFORMS = {
+  uViewZoom: { value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.2, shaderMax: 1.2, label: 'Camera zoom' },
+  uViewRotate: { ...center(50, -3.1416, 3.1416), label: 'Camera angle' },
+  uViewSpin: { ...center(50, -0.6, 0.6), label: 'Auto spin' },
+  uViewPulse: { ...pct(0, 0, 0.22), label: 'Zoom pulse' },
+  uViewOrbit: { ...pct(0, 0, 0.12), label: 'Orbit drift' },
+  uViewSway: { ...pct(0, 0, 0.35), label: 'Sway' },
+  uViewFollow: { ...pct(0, 0, 0.14), label: 'Follow pointer' },
+  uViewRipple: { ...pct(35, 0, 1), label: 'Tap ripples' },
 };
 
 export const GLOBAL_UNIFORMS = {

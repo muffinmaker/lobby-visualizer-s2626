@@ -828,6 +828,10 @@ async function start() {
     onInfo: () => tutorial.toggle(),
     onHide: () => setUiHidden(true),
     onShow: () => setUiHidden(false),
+    onSettingsToggle: () => {
+      if (settings.visible) settings.setVisible(false);
+      else showMenu();
+    },
     onHelpToggle: () => helpMode?.toggle(),
   });
 
@@ -1165,7 +1169,7 @@ async function start() {
   }
 
   const desktopHint = 'P · performance  |  M · MIDI  |  pinch · zoom  |  H · fps';
-  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  two fingers to look  ·  double-tap for the menu';
+  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Settings (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -1404,6 +1408,23 @@ async function start() {
   const DOUBLE_SPACE_MS = 400;
   let lastSpacePressAt = 0;
 
+  // ---- Pointer for the camera: Follow pointer and Tap ripples ----
+  // A click or tap on the picture (not a drag, not on the menu) sends a ripple out from that spot.
+  let rippleDown = null;
+  window.addEventListener('pointermove', (event) => {
+    visualizer.setPointer(event.clientX / window.innerWidth - 0.5, 0.5 - event.clientY / window.innerHeight);
+  }, { passive: true });
+  window.addEventListener('pointerdown', (event) => {
+    rippleDown = isMenuGestureTarget(event.target) ? { x: event.clientX, y: event.clientY, t: event.timeStamp } : null;
+  }, { passive: true });
+  window.addEventListener('pointerup', (event) => {
+    const down = rippleDown;
+    rippleDown = null;
+    if (!down || event.timeStamp - down.t > 400) return;
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 12) return;
+    visualizer.addRipple(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
+  }, { passive: true });
+
   window.addEventListener('dblclick', (event) => {
     if (document.body.classList.contains('phone-ui')) return;
     if (!isMenuGestureTarget(event.target)) return;
@@ -1518,6 +1539,16 @@ async function start() {
       },
       state: settings.state,
       presetNames: (shader) => presetManager.getPresetNames(shader),
+      // Set one menu value the way a slider or dropdown would.
+      setValue: (key, value) => {
+        const ctrl = settings.uniformControllers.get(key);
+        if (!ctrl) return false;
+        ctrl.setValue(value);
+        return true;
+      },
+      get presetName() {
+        return presetManager.currentPreset?.name;
+      },
       goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
     };
   }

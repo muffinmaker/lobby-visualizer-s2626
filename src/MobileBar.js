@@ -126,7 +126,10 @@ export function mountMobileBar(handlers) {
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
   const help = createBtn('?', 'Help — hover a control to read what it does', 'transport-btn help-btn');
   help.setAttribute('aria-pressed', 'false');
-  const hideBtn = createBtn('Hide', 'Hide menu', 'transport-btn phone-hide-btn');
+  const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
+  // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).
+  const settingsBtn = createBtn('Settings', 'Open all settings', 'transport-btn phone-settings-btn');
+  settingsBtn.setAttribute('aria-pressed', 'false');
 
   driftAll.setAttribute('aria-pressed', 'false');
   smooth.setAttribute('aria-pressed', 'false');
@@ -140,12 +143,19 @@ export function mountMobileBar(handlers) {
   bindBtn(info, handlers.onInfo);
   help.addEventListener('click', () => handlers.onHelpToggle?.());
   bindBtn(hideBtn, handlers.onHide);
+  bindBtn(settingsBtn, handlers.onSettingsToggle);
+  for (const btn of [driftAll, smooth, autocycle, save, upload, info, help, settingsBtn, hideBtn]) {
+    btn.classList.add('phone-action');
+  }
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';
-  actions.append(save, upload, info, help, hideBtn);
+  actions.append(save, upload, info, help, settingsBtn, hideBtn);
 
-  transport.append(shaderNav.group, presetBtn, driftAll, smooth, autocycle, actions);
+  const rowBreak = document.createElement('span');
+  rowBreak.className = 'phone-row-break';
+  rowBreak.setAttribute('aria-hidden', 'true');
+  transport.append(shaderNav.group, presetBtn, rowBreak, driftAll, smooth, autocycle, actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -182,11 +192,13 @@ export function mountMobileBar(handlers) {
     info,
     help,
     hide: hideBtn,
+    settings: settingsBtn,
     show: showBtn,
   };
 
   function setSettingsOpen(open) {
     document.body.classList.toggle('phone-sheet', open);
+    setPressed(settingsBtn, Boolean(open));
   }
 
   function setBarVisible(visible) {

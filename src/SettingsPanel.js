@@ -5,6 +5,7 @@ import {
   BACKGROUND_UNIFORMS,
   GLOBAL_UNIFORMS,
   POST_UNIFORMS,
+  CAMERA_UNIFORMS,
   SHADER_IDS,
   getShaderChoices,
   getShaderLabel,
@@ -599,6 +600,8 @@ export class SettingsPanel {
     this.attachPresetOverride(this.displayFolder, 'Display');
     this.attachPresetOverride(this.globalFolder, 'Global');
     this.attachPresetOverride(this.colorFolder, 'Colors');
+    this.attachPresetOverride(this.postFolder, 'Post Effects');
+    this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
     this.attachPresetOverride(this.textFolder, 'Text Overlay');
@@ -632,6 +635,8 @@ export class SettingsPanel {
   folderForPresetKey(key) {
     if (DISPLAY_PRESET_KEYS.has(key)) return 'Display';
     if (isColorKey(key)) return 'Colors';
+    if (POST_UNIFORMS[key]) return 'Post Effects';
+    if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
     if (key.startsWith('u')) return 'Mode';
     return null;
@@ -1296,7 +1301,16 @@ export class SettingsPanel {
     );
     this.globalFolder = this.gui.addFolder('Global');
     this.addUniformControls(this.globalFolder, this.globalSpecs);
+    this.buildCameraSection();
     this.buildPostSection();
+  }
+
+  buildCameraSection() {
+    const camera = this.gui.addFolder('Camera & Motion');
+    this.cameraFolder = camera;
+    for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
+      this.addUniformRow(camera, key, spec);
+    }
   }
 
   buildPostSection() {
@@ -1344,6 +1358,7 @@ export class SettingsPanel {
       this.menuFolder,
       this.displayFolder,
       this.globalFolder,
+      this.cameraFolder,
       this.overlayFolder,
       this.postFolder,
       this.colorFolder,
@@ -1381,6 +1396,7 @@ export class SettingsPanel {
       [this.globalFolder, this.globalSpecs],
       [this.colorFolder, this.colorSpecs],
       [this.postFolder, POST_UNIFORMS],
+      [this.cameraFolder, CAMERA_UNIFORMS],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
         qualityStep: { value: 0 },
@@ -1915,7 +1931,12 @@ export class SettingsPanel {
     this.driftManager.register(key, spec, this.state[key]);
 
     let controller;
-    if (spec.kind === 'palette') {
+    if (spec.kind === 'options') {
+      controller = folder
+        .add(this.state, key, { ...spec.options })
+        .name(label)
+        .onChange(() => this.handleValueChange());
+    } else if (spec.kind === 'palette') {
       const paletteOptions = spec.paletteOptions === 'spiro'
         ? SPIRO_PALETTE_OPTIONS
         : BASE_PALETTE_OPTIONS;
@@ -2268,7 +2289,8 @@ export class SettingsPanel {
     const savedDrift = new Map();
     if (this.shaderFolder) {
       for (const key of [...this.uniformControllers.keys()]) {
-        if (!GLOBAL_UNIFORMS[key]) {
+        // Only the old visual's own settings go; Global, Post Effects and Camera rows stay.
+        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key]) {
           if (this.driftManager.isEnabled(key)) savedDrift.set(key, true);
           this.uniformControllers.delete(key);
           this.driftToggles.delete(key);

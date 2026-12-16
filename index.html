@@ -1447,6 +1447,83 @@
         display: block !important;
       }
 
+      /* lil-gui gives every .lil-gui.root a fixed 245px width and a one-line title with a
+         ▾ arrow. The phone bar borrows its look, so undo those: full width, rows can wrap. */
+      body.phone-ui .lil-gui.root.phone-bar {
+        width: auto;
+        max-width: none;
+      }
+
+      .phone-bar > .title.gui-title-row.phone-bar-title {
+        height: auto;
+        line-height: normal;
+      }
+
+      .phone-bar > .title.gui-title-row.phone-bar-title::before {
+        display: none;
+      }
+
+      /* Row 1: ◀ shader ▶ and the preset counter. Row 2: every other button, same size. */
+      .lil-gui.phone-bar .transport-cluster {
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+
+      .lil-gui.phone-bar .transport-group--primary {
+        flex: 1 1 60%;
+      }
+
+      .lil-gui.phone-bar .transport-shader-label {
+        flex: 1 1 auto;
+        max-width: none;
+      }
+
+      .lil-gui.phone-bar .title-actions {
+        display: contents;
+      }
+
+      .phone-row-break {
+        display: none;
+      }
+
+      .lil-gui.phone-bar .phone-row-break {
+        display: block;
+        flex: 0 0 100%;
+        height: 0;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        height: 2.4rem;
+        padding: 0 0.2rem;
+        margin: 0;
+        border-radius: 0.35rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.smooth-btn,
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.autocycle-btn {
+        font-size: 1.25rem;
+      }
+
+      body.phone-ui.phone-sheet #perf-readout {
+        display: none;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn,
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
+        flex: 2.2 1 0;
+        font-size: 0.78rem;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-hide-btn {
+        flex: 1.5 1 0;
+        font-size: 0.72rem;
+      }
+
       body.phone-ui.ui-hidden .phone-bar {
         display: none;
       }

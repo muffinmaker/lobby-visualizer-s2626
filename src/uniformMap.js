@@ -1,5 +1,5 @@
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
+import { CAMERA_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -81,6 +81,7 @@ function tToUi(t, spec) {
 
 export function uiToShader(ui, spec) {
   if (spec.kind === 'rgb') return ui / 255;
+  if (spec.kind === 'options') return Math.round(Number(ui));
   if (spec.kind === 'toggle') return ui > 0 ? 1 : 0;
   if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'chamberForm' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
     return Math.round(Number(ui));
@@ -119,6 +120,7 @@ export function uiToShader(ui, spec) {
 
 export function shaderToUi(shader, spec) {
   if (spec.kind === 'rgb') return Math.round(clamp(shader, 0, 1) * 255);
+  if (spec.kind === 'options') return Math.round(clamp(shader, spec.min, spec.max));
   if (spec.kind === 'toggle') return shader > 0.5 ? 1 : 0;
   if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'chamberForm' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
     return Math.round(clamp(shader, spec.min, spec.max));
@@ -160,6 +162,7 @@ export function getSpecMap(shaderId) {
   const specs = {
     ...GLOBAL_UNIFORMS,
     ...POST_UNIFORMS,
+    ...CAMERA_UNIFORMS,
     ...(SHADERS[shaderId]?.uniforms ?? SHADER_UNIFORM_TEMPLATES[shaderId] ?? {}),
   };
   if (shaderId === 'spiro') specs.uComplexity = SPIRO_COMPLEXITY;

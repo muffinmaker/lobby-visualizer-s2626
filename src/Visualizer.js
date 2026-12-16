@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
+import { POST_UNIFORMS } from './uniformSpecs.js';
 import { toShaderValues } from './uniformMap.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
@@ -43,6 +44,11 @@ void main() {
   gl_FragColor = vec4(prev.rgb, 1.0);
 }`;
 
+// Final pass, run once a frame on the finished picture (after any mixer layers).
+// 1. camera: where to read from (zoom, angle, spin, pulse, orbit, sway, pointer, ripples)
+// 2. lens: fisheye, wave warp, mirror, glitch slices, pixelate
+// 3. color: chromatic, glow, edges, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
+// Every effect at 0 leaves the picture untouched, and the heavier ones are skipped then.
 const POST_GLSL = `
 uniform float uVignette;
 uniform float uGrain;
@@ -53,38 +59,168 @@ uniform float uScanlines;
 uniform float uPosterize;
 uniform float uBeatPunch;
 uniform float uBeat;
+uniform float uFxGlow;
+uniform float uFxEdges;
+uniform float uFxMirror;
+uniform float uFxPixelate;
+uniform float uFxHalftone;
+uniform float uFxWarp;
+uniform float uFxFisheye;
+uniform float uFxGlitch;
+uniform float uClock;
+uniform float uAspect;
+uniform vec2 uResolution;
+uniform vec2 uCamOffset;
+uniform float uCamZoom;
+uniform float uCamAngle;
+uniform vec3 uRipples[4];
+uniform float uRipple;
+
+// Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge.
+vec2 foldUv(vec2 uv) {
+  return 1.0 - abs(1.0 - mod(uv, 2.0));
+}
+
+float hash12(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+vec2 cameraUv(vec2 uv) {
+  vec2 p = uv - 0.5;
+  p.x *= uAspect;
+  float r = length(p);
+  // Fisheye: bulge the middle out.
+  if (uFxFisheye > 0.001) {
+    p *= mix(1.0, 0.55 + 0.75 * r * r, uFxFisheye);
+  }
+  // Tap ripples: rings that run out from where you clicked or tapped.
+  if (uRipple > 0.001) {
+    for (int i = 0; i < 4; i++) {
+      vec3 rp = uRipples[i];
+      float age = uClock - rp.z;
+      if (age < 0.0 || age > 2.6) continue;
+      vec2 d = p - vec2((rp.x - 0.5) * uAspect, rp.y - 0.5);
+      float dist = length(d);
+      float front = age * 0.55;
+      float ring = exp(-pow((dist - front) * 14.0, 2.0));
+      float fade = (1.0 - age / 2.6);
+      p -= normalize(d + 1e-5) * ring * fade * fade * 0.035 * uRipple;
+    }
+  }
+  // Camera: angle + spin, zoom (+ pulse), offset (orbit, sway, pointer).
+  float c = cos(uCamAngle);
+  float s = sin(uCamAngle);
+  p = mat2(c, s, -s, c) * p;
+  p /= max(uCamZoom, 0.05);
+  p += uCamOffset * vec2(uAspect, 1.0);
+  // Wave warp: gentle sideways and up-down waves.
+  if (uFxWarp > 0.001) {
+    p += uFxWarp * 0.045 * vec2(sin(p.y * 9.0 + uClock * 1.3), sin(p.x * 7.0 - uClock * 1.1));
+  }
+  p.x /= uAspect;
+  vec2 q = p + 0.5;
+  // Mirror: 1 left-right, 2 top-bottom, 3 four ways, 4 six-way kaleidoscope.
+  if (uFxMirror > 0.5) {
+    if (uFxMirror < 1.5) q.x = 0.5 - abs(q.x - 0.5);
+    else if (uFxMirror < 2.5) q.y = 0.5 - abs(q.y - 0.5);
+    else if (uFxMirror < 3.5) q = 0.5 - abs(q - 0.5);
+    else {
+      vec2 k = (q - 0.5) * vec2(uAspect, 1.0);
+      float ang = atan(k.y, k.x);
+      float seg = 6.2831853 / 6.0;
+      ang = abs(mod(ang, seg) - seg * 0.5);
+      k = length(k) * vec2(cos(ang), sin(ang));
+      q = k / vec2(uAspect, 1.0) + 0.5;
+    }
+  }
+  // Glitch: a few horizontal slices jump sideways now and then.
+  if (uFxGlitch > 0.02) {
+    float t = floor(uClock * 8.0);
+    float band = floor(q.y * 18.0);
+    float jump = hash12(vec2(band, t));
+    if (jump > 1.0 - 0.35 * uFxGlitch) q.x += (hash12(vec2(t, band)) - 0.5) * 0.18 * uFxGlitch;
+  }
+  // Pixelate: snap to blocks up to about 1/40 of the screen height.
+  if (uFxPixelate > 0.001) {
+    float blocks = mix(uResolution.y * 0.5, 24.0, pow(uFxPixelate, 0.6));
+    vec2 cells = vec2(blocks * uAspect, blocks);
+    q = (floor(q * cells) + 0.5) / cells;
+  }
+  return q;
+}
+
+vec3 sampleFold(sampler2D tex, vec2 uv) {
+  return texture2D(tex, foldUv(uv)).rgb;
+}
 
 vec3 applyPost(sampler2D tex, vec2 uv) {
+  vec2 q = cameraUv(uv);
   vec2 c = uv - 0.5;
-  vec2 dir = normalize(c + vec2(0.0001));
-  float shift = uChroma * 0.012;
-  vec3 color = texture2D(tex, uv).rgb;
-  color.r = mix(color.r, texture2D(tex, uv + dir * shift).r, clamp(uChroma, 0.0, 1.0));
-  color.b = mix(color.b, texture2D(tex, uv - dir * shift).b, clamp(uChroma, 0.0, 1.0));
+  vec3 color = sampleFold(tex, q);
+  if (uChroma > 0.001) {
+    vec2 dir = normalize(c + vec2(0.0001));
+    float shift = uChroma * 0.012;
+    color.r = mix(color.r, sampleFold(tex, q + dir * shift).r, clamp(uChroma, 0.0, 1.0));
+    color.b = mix(color.b, sampleFold(tex, q - dir * shift).b, clamp(uChroma, 0.0, 1.0));
+  }
+  vec2 px = 1.0 / max(uResolution, vec2(1.0));
+  // Soft glow: a wide blur of the bright parts, screened back on top (never past white).
+  if (uFxGlow > 0.001) {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982;
+      vec2 o = vec2(cos(a), sin(a)) * px * 7.0 * (1.0 + mod(float(i), 2.0));
+      vec3 t = sampleFold(tex, q + o);
+      sum += max(t - 0.55, 0.0);
+    }
+    vec3 halo = clamp(sum * (0.16 * uFxGlow), 0.0, 1.0);
+    color = 1.0 - (1.0 - color) * (1.0 - halo);
+  }
+  // Edge glow: lights up outlines where the picture changes fast.
+  if (uFxEdges > 0.001) {
+    vec3 l = sampleFold(tex, q - vec2(px.x * 1.5, 0.0));
+    vec3 r = sampleFold(tex, q + vec2(px.x * 1.5, 0.0));
+    vec3 d = sampleFold(tex, q - vec2(0.0, px.y * 1.5));
+    vec3 u = sampleFold(tex, q + vec2(0.0, px.y * 1.5));
+    vec3 edge = abs(r - l) + abs(u - d);
+    color = mix(color, color * 0.35 + edge * 2.2, uFxEdges * 0.85);
+  }
   float gray = dot(color, vec3(0.299, 0.587, 0.114));
   color = mix(vec3(gray), color, uContrast);
-  float hue = uGlobalHue * 6.2831853;
-  float cs = cos(hue);
-  float sn = sin(hue);
-  vec3 axis = vec3(0.57735027);
-  vec3 crossed = vec3(
-    axis.y * color.z - axis.z * color.y,
-    axis.z * color.x - axis.x * color.z,
-    axis.x * color.y - axis.y * color.x
-  );
-  color = color * cs + crossed * sn + axis * dot(axis, color) * (1.0 - cs);
+  if (uGlobalHue > 0.001) {
+    float hue = uGlobalHue * 6.2831853;
+    float cs = cos(hue);
+    float sn = sin(hue);
+    vec3 axis = vec3(0.57735027);
+    color = color * cs + cross(axis, color) * sn + axis * dot(axis, color) * (1.0 - cs);
+  }
+  // Halftone: round print dots whose size follows brightness.
+  if (uFxHalftone > 0.001) {
+    float cell = mix(3.0, 9.0, uFxHalftone);
+    vec2 g = uv * uResolution / cell;
+    vec2 f = fract(mat2(0.7071, -0.7071, 0.7071, 0.7071) * g) - 0.5;
+    float lum = dot(color, vec3(0.299, 0.587, 0.114));
+    float dotMask = smoothstep(0.08, -0.08, length(f) - sqrt(clamp(lum, 0.0, 1.0)) * 0.55);
+    color = mix(color, color * dotMask * 1.25, uFxHalftone);
+  }
   float vig = smoothstep(0.8, 0.2, length(c * vec2(1.2, 1.0)));
   color *= mix(1.0, vig, clamp(uVignette, 0.0, 1.0));
-  float grain = fract(sin(dot(uv * vec2(140.0, 90.0) + uTime, vec2(12.9898, 78.233))) * 43758.5453);
-  color += (grain - 0.5) * uGrain * 0.28;
+  if (uGrain > 0.001) {
+    float grain = hash12(uv * vec2(140.0, 90.0) + uTime);
+    color += (grain - 0.5) * uGrain * 0.28;
+  }
   float scan = 0.72 + 0.28 * sin(uv.y * 240.0);
   color *= mix(1.0, scan, clamp(uScanlines, 0.0, 1.0));
-  float levels = mix(18.0, 3.0, clamp(uPosterize, 0.0, 1.0));
-  vec3 posted = floor(color * levels + 0.001) / levels;
-  color = mix(color, posted, smoothstep(0.02, 0.2, uPosterize));
-  float hit = max(uBeat, 0.35 * smoothstep(0.72, 0.98, 0.5 + 0.5 * sin(uTime * 2.4)));
-  color *= 1.0 + uBeatPunch * hit * 0.85;
-  color += vec3(uBeatPunch * hit * 0.18);
+  if (uPosterize > 0.001) {
+    float levels = mix(18.0, 3.0, clamp(uPosterize, 0.0, 1.0));
+    vec3 posted = floor(color * levels + 0.001) / levels;
+    color = mix(color, posted, smoothstep(0.02, 0.2, uPosterize));
+  }
+  if (uBeatPunch > 0.001) {
+    float hit = max(uBeat, 0.35 * smoothstep(0.72, 0.98, 0.5 + 0.5 * sin(uTime * 2.4)));
+    color *= 1.0 + uBeatPunch * hit * 0.85;
+    color += vec3(uBeatPunch * hit * 0.18);
+  }
   return clamp(color, 0.0, 1.0);
 }
 `;
@@ -106,30 +242,28 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
 }`;
 
+// Blends one mixer layer (uB) onto the picture so far (uA). Post effects, invert,
+// strobe and blackout run once afterwards in PRESENT_FRAG, on the finished mix.
 const MIX_FRAG = `
 uniform sampler2D uA;
 uniform sampler2D uB;
 uniform float uMix;
 uniform float uMode;
-uniform float uInvert;
-uniform float uBlackout;
-uniform float uStrobe;
-uniform float uTime;
-${POST_GLSL}
 varying vec2 vUv;
 
 void main() {
-  vec3 a = applyPost(uA, vUv);
+  vec3 a = texture2D(uA, vUv).rgb;
   vec3 b = texture2D(uB, vUv).rgb;
   float m = clamp(uMix, 0.0, 1.0);
   vec3 color = mix(a, b, m);
   if (uMode > 0.5 && uMode < 1.5) color = min(a + b * m, vec3(1.0));
   else if (uMode >= 1.5) color = mix(a, a * b, m);
-  if (uInvert > 0.5) color = vec3(1.0) - color;
-  if (uStrobe > 0.5 && fract(uTime * 9.0) > 0.5) color = vec3(1.0);
-  if (uBlackout > 0.5) color = vec3(0.0);
   gl_FragColor = vec4(color, 1.0);
 }`;
+
+// Post-effect and camera settings the final pass reads from the smoothed values.
+const POST_KEYS = Object.keys(POST_UNIFORMS);
+const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35 };
 
 function buildUniforms(shaderId, uiValues = {}) {
   const shader = SHADERS[shaderId];
@@ -348,14 +482,16 @@ export class Visualizer {
         uBlackout: { value: 0 },
         uStrobe: { value: 0 },
         uTime: { value: 0 },
-        uVignette: { value: 0 },
-        uGrain: { value: 0 },
-        uChroma: { value: 0 },
+        uClock: { value: 0 },
+        uAspect: { value: 1 },
+        uResolution: { value: new THREE.Vector2(1, 1) },
+        uCamOffset: { value: new THREE.Vector2(0, 0) },
+        uCamZoom: { value: 1 },
+        uCamAngle: { value: 0 },
+        uRipple: { value: 0.35 },
+        uRipples: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0.5, 0.5, -100)) },
         uContrast: { value: 1 },
-        uGlobalHue: { value: 0 },
-        uScanlines: { value: 0 },
-        uPosterize: { value: 0 },
-        uBeatPunch: { value: 0 },
+        ...Object.fromEntries(POST_KEYS.filter((k) => k !== 'uContrast').map((k) => [k, { value: 0 }])),
         uBeat: { value: 0 },
       },
       vertexShader: FULLSCREEN_VERT,
@@ -378,19 +514,6 @@ export class Visualizer {
         uB: { value: null },
         uMix: { value: 0.5 },
         uMode: { value: 0 },
-        uInvert: { value: 0 },
-        uBlackout: { value: 0 },
-        uStrobe: { value: 0 },
-        uTime: { value: 0 },
-        uVignette: { value: 0 },
-        uGrain: { value: 0 },
-        uChroma: { value: 0 },
-        uContrast: { value: 1 },
-        uGlobalHue: { value: 0 },
-        uScanlines: { value: 0 },
-        uPosterize: { value: 0 },
-        uBeatPunch: { value: 0 },
-        uBeat: { value: 0 },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: wrapFragment(MIX_FRAG),
@@ -702,6 +825,8 @@ export class Visualizer {
       material.uniforms.uAspect.value = w / h;
     }
 
+    this.compositeMaterial.uniforms.uResolution.value.set(rw, rh);
+    this.compositeMaterial.uniforms.uAspect.value = w / h;
     this.recreateTrailBuffers();
     this.presentTarget?.dispose();
     const targetOptions = {
@@ -718,31 +843,64 @@ export class Visualizer {
     this.onViewportResize?.();
   }
 
-  postActive() {
-    const fx = this.postFx || {};
-    return (fx.uVignette ?? 0) > 0.01
-      || (fx.uGrain ?? 0) > 0.01
-      || (fx.uChroma ?? 0) > 0.01
-      || Math.abs((fx.uContrast ?? 1) - 1) > 0.03
-      || (fx.uGlobalHue ?? 0) > 0.01
-      || (fx.uScanlines ?? 0) > 0.01
-      || (fx.uPosterize ?? 0) > 0.02
-      || (fx.uBeatPunch ?? 0) > 0.01;
-  }
-
   applyPostUniforms(material) {
     const fx = this.postFx || {};
     const uniforms = material?.uniforms;
     if (!uniforms) return;
-    if (uniforms.uVignette) uniforms.uVignette.value = fx.uVignette ?? 0;
-    if (uniforms.uGrain) uniforms.uGrain.value = fx.uGrain ?? 0;
-    if (uniforms.uChroma) uniforms.uChroma.value = fx.uChroma ?? 0;
-    if (uniforms.uContrast) uniforms.uContrast.value = fx.uContrast ?? 1;
-    if (uniforms.uGlobalHue) uniforms.uGlobalHue.value = fx.uGlobalHue ?? 0;
-    if (uniforms.uScanlines) uniforms.uScanlines.value = fx.uScanlines ?? 0;
-    if (uniforms.uPosterize) uniforms.uPosterize.value = fx.uPosterize ?? 0;
-    if (uniforms.uBeatPunch) uniforms.uBeatPunch.value = fx.uBeatPunch ?? 0;
+    for (const key of POST_KEYS) {
+      if (uniforms[key]) uniforms[key].value = fx[key] ?? (key === 'uContrast' ? 1 : 0);
+    }
     if (uniforms.uBeat) uniforms.uBeat.value = this.audioBeat ?? 0;
+    const cam = this.camera;
+    if (uniforms.uCamZoom && cam) {
+      uniforms.uCamZoom.value = cam.zoom;
+      uniforms.uCamAngle.value = cam.angle;
+      uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
+      uniforms.uRipple.value = cam.ripple;
+      uniforms.uClock.value = cam.clock;
+    }
+  }
+
+  /**
+   * Camera moves for the final pass. Spin, pulse, orbit and sway run on real time
+   * (so they keep going when Speed is 0); the pointer is followed with easing.
+   */
+  updateCamera(dt, smoothed) {
+    const cam = (this.camera ??= {
+      clock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
+      pointerX: 0, pointerY: 0, followX: 0, followY: 0,
+    });
+    const v = (key) => smoothed[key] ?? CAMERA_DEFAULTS[key];
+    cam.clock += dt;
+    cam.spinAngle = (cam.spinAngle + dt * v('uViewSpin')) % (Math.PI * 2);
+    const t = cam.clock;
+    const follow = v('uViewFollow');
+    const ease = 1 - Math.exp(-dt * 2.5);
+    cam.followX += (cam.pointerX * follow - cam.followX) * ease;
+    cam.followY += (cam.pointerY * follow - cam.followY) * ease;
+    const orbit = v('uViewOrbit');
+    cam.zoom = v('uViewZoom') * (1 + v('uViewPulse') * Math.sin(t * 0.55)) * (1 + Math.abs(follow) * 0.6);
+    cam.angle = v('uViewRotate') + cam.spinAngle + v('uViewSway') * Math.sin(t * 0.37);
+    cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
+    cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
+    cam.ripple = v('uViewRipple');
+  }
+
+  /** Pointer position in -0.5…0.5 (y up), for Follow pointer. */
+  setPointer(x, y) {
+    const cam = this.camera;
+    if (!cam) return;
+    cam.pointerX = x;
+    cam.pointerY = y;
+  }
+
+  /** Start a ripple at a screen point (0–1, y up). Up to 4 run at once. */
+  addRipple(x, y) {
+    const cam = this.camera;
+    const list = this.compositeMaterial.uniforms.uRipples.value;
+    if (!cam || cam.ripple <= 0.001) return;
+    this.rippleIndex = ((this.rippleIndex ?? -1) + 1) % list.length;
+    list[this.rippleIndex].set(x, y, cam.clock);
   }
 
   present(texture) {
@@ -753,8 +911,6 @@ export class Visualizer {
     this.compositeMaterial.uniforms.uTime.value = this.animPhase;
     this.applyPostUniforms(this.compositeMaterial);
     this.renderer.setRenderTarget(null);
-    this.renderer.setClearColor(this.backgroundColor, 1);
-    this.renderer.clear();
     this.renderer.render(this.compositeScene, this.quadCamera);
   }
 
@@ -870,29 +1026,25 @@ export class Visualizer {
       this.present(baseTexture);
       return;
     }
+    // Each layer is drawn into overlayTarget and blended onto the picture so far,
+    // ping-ponging between two holds. The finished mix then goes through present()
+    // once, so post effects and camera moves apply to the whole picture exactly once.
     const holds = [this.mixScratch, this.mixHold];
     let source = baseTexture;
     layers.forEach((layer, index) => {
       const layerMaterial = this.materials[layer.shaderId];
       if (layerMaterial && this.lastSmoothed) this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
       this.renderShaderTo(layer.shaderId, this.overlayTarget);
-      const last = index === layers.length - 1;
-      const dest = last ? null : holds[index % 2];
+      const dest = holds[index % 2];
       this.mixMaterial.uniforms.uA.value = source;
       this.mixMaterial.uniforms.uB.value = this.overlayTarget.texture;
       this.mixMaterial.uniforms.uMix.value = layer.mix;
       this.mixMaterial.uniforms.uMode.value = layer.mode;
-      this.mixMaterial.uniforms.uInvert.value = last && this.invertColors ? 1 : 0;
-      this.mixMaterial.uniforms.uBlackout.value = last && this.blackout ? 1 : 0;
-      this.mixMaterial.uniforms.uStrobe.value = last && this.strobe ? 1 : 0;
-      this.mixMaterial.uniforms.uTime.value = this.animPhase;
-      this.applyPostUniforms(this.mixMaterial);
       this.renderer.setRenderTarget(dest);
-      this.renderer.setClearColor(this.backgroundColor, 1);
-      this.renderer.clear();
       this.renderer.render(this.mixScene, this.quadCamera);
-      if (!last) source = dest.texture;
+      source = dest.texture;
     });
+    this.present(source);
   }
 
   renderScene(target = null) {
@@ -943,16 +1095,9 @@ export class Visualizer {
     this.lastPresentedPalette = paletteNow;
     this.lastPresentedInvert = invertNow;
     this.invertColors = invertNow;
-    this.postFx = {
-      uVignette: smoothed.uVignette ?? 0,
-      uGrain: smoothed.uGrain ?? 0,
-      uChroma: smoothed.uChroma ?? 0,
-      uContrast: smoothed.uContrast ?? 1,
-      uGlobalHue: smoothed.uGlobalHue ?? 0,
-      uScanlines: smoothed.uScanlines ?? 0,
-      uPosterize: smoothed.uPosterize ?? 0,
-      uBeatPunch: smoothed.uBeatPunch ?? 0,
-    };
+    const postFx = (this.postFx ??= {});
+    for (const key of POST_KEYS) postFx[key] = smoothed[key] ?? (key === 'uContrast' ? 1 : 0);
+    this.updateCamera(dt, smoothed);
 
     const useTrails = this.usesTrails(shaderId);
 
