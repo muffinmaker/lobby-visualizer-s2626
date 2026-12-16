@@ -1551,6 +1551,25 @@ async function start() {
       get presetName() {
         return presetManager.currentPreset?.name;
       },
+      // For the menu check in scripts/qa.mjs: every lil-gui control, and what the main buttons change.
+      controllers: () => settings.gui.controllersRecursive(),
+      openAllFolders: () => settings.gui.foldersRecursive().forEach((folder) => folder.open()),
+      openMenu: () => showMenu(),
+      get autoCycle() {
+        return presetManager.autoCycle;
+      },
+      get smoothTransitions() {
+        return presetManager.smoothTransitions;
+      },
+      get driftAll() {
+        return settings.isDriftAllEnabled();
+      },
+      get mixerCount() {
+        return settings.state.mixers?.length ?? 0;
+      },
+      get openFolderCount() {
+        return settings.gui.foldersRecursive().filter((folder) => !folder._closed).length;
+      },
       goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
     };
   }

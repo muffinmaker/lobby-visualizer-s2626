@@ -324,6 +324,152 @@ try {
   check('MIDI pad (note 39) toggles Performance mode', midiPerf && !(await qa(() => window.__lobbyQA.performanceOn)));
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
+
+  // ---------- Menu: every button and control ----------
+  // Presses the main buttons the way a person would and checks each one does its job,
+  // then moves every slider, switch and dropdown once (and puts it back) looking for errors.
+  page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? 'QA preset' : undefined));
+  await qa(() => window.__lobbyQA.openMenu());
+  await qa(() => window.__lobbyQA.openAllFolders());
+  await sleep(300);
+  takeErrors();
+  const clickButton = (name) =>
+    page.evaluate((n) => {
+      const row = [...document.querySelectorAll('.lil-gui .controller.function')].find(
+        (el) => el.querySelector('.name')?.textContent.trim() === n && el.isConnected,
+      );
+      if (!row) return false;
+      row.querySelector('button').click();
+      return true;
+    }, name);
+  const buttonChecks = [];
+  async function buttonCheck(name, read, expect, { again = false, wait = 300 } = {}) {
+    const before = await qa(read);
+    const found = await clickButton(name);
+    await sleep(wait);
+    const after = await qa(read);
+    let ok = found && expect(before, after);
+    if (again) {
+      await clickButton(name);
+      await sleep(wait);
+      ok = ok && JSON.stringify(await qa(read)) === JSON.stringify(before);
+    }
+    buttonChecks.push(`${ok ? 'ok' : 'BROKEN'}: ${name}${found ? '' : ' (not found)'}`);
+    return ok;
+  }
+  const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  await buttonCheck('Next preset', () => window.__lobbyQA.presetName, changed, { wait: 600 });
+  await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
+  await buttonCheck('Drift all', () => window.__lobbyQA.driftAll, changed, { again: true });
+  await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
+  await buttonCheck('Auto-play presets', () => window.__lobbyQA.autoCycle, changed, { again: true });
+  await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
+  await buttonCheck('Tutorial: how it works', () => window.__lobbyQA.tutorialOpen, (a, b) => !a && b);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  await buttonCheck('Help: explain what I point at', () => document.querySelector('.lil-gui.root').classList.contains('help-mode'), changed, { again: true });
+  await buttonCheck('+ Add a layer (mix in another visual)', () => window.__lobbyQA.mixerCount, (a, b) => b === a + 1);
+  await page.evaluate(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
+  await sleep(200);
+  await buttonCheck('Save as my own preset', () => window.__lobbyQA.presetName, (a, b) => b === 'QA preset', { wait: 600 });
+  await buttonCheck('Next preset ▶', () => window.__lobbyQA.presetName, changed, { wait: 600 });
+  await buttonCheck('Random preset', () => window.__lobbyQA.presetName, () => true, { wait: 600 });
+  for (const name of ['Full band', 'Kick and hat', 'Bass zoom', 'Beat pulse']) {
+    await buttonCheck(name, () => 0, () => true);
+  }
+  await qa(() => window.__lobbyQA.openMenu());
+  await qa(() => window.__lobbyQA.openAllFolders());
+  await buttonCheck('Close all sections', () => window.__lobbyQA.openFolderCount, (a, b) => b < a);
+  const brokenButtons = buttonChecks.filter((line) => !line.startsWith('ok'));
+  const buttonErrors = takeErrors();
+  results.menuButtons = buttonChecks;
+  check(
+    'Menu buttons each do their job',
+    brokenButtons.length === 0 && buttonErrors.length === 0,
+    `${buttonChecks.length - brokenButtons.length}/${buttonChecks.length} ok ${brokenButtons.join(', ')} ${buttonErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Every slider, switch and dropdown: move it, put it back.
+  await qa(() => window.__lobbyQA.openAllFolders());
+  const sweep = await page.evaluate(async () => {
+    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode']);
+    const wait = () => new Promise((r) => setTimeout(r, 30));
+    let moved = 0;
+    for (const c of window.__lobbyQA.controllers()) {
+      const el = c.domElement;
+      if (!el?.isConnected || c._disabled || skip.has(c.property)) continue;
+      if (el.classList.contains('function') || el.classList.contains('string')) continue;
+      const start = c.getValue();
+      try {
+        if (el.classList.contains('boolean')) {
+          c.setValue(!start);
+        } else if (el.classList.contains('option')) {
+          const values = c._values ?? [];
+          c.setValue(values[(values.indexOf(start) + 1) % values.length]);
+        } else if (el.classList.contains('number')) {
+          c.setValue(c._max ?? start);
+          await wait();
+          c.setValue(c._min ?? start);
+        }
+        await wait();
+        if (c.domElement.isConnected) c.setValue(start);
+        moved += 1;
+      } catch (err) {
+        return { moved, error: `${c._name}: ${err.message}` };
+      }
+    }
+    return { moved };
+  });
+  await sleep(800);
+  const sweepErrors = takeErrors();
+  if (sweep.error) sweepErrors.unshift(sweep.error);
+  const sweepShot = await page.screenshot({ path: join(SHOTS, '_after-menu-sweep.png') });
+  const sweepContrast = await imageContrast(sweepShot);
+  check(
+    'Every slider, switch and dropdown moves with no errors',
+    sweepErrors.length === 0 && sweep.moved > 50 && sweepContrast >= BLANK_CONTRAST,
+    `${sweep.moved} controls, contrast ${sweepContrast.toFixed(1)} ${sweepErrors.slice(0, 3).join(' | ')}`,
+  );
+
+  // Keyboard only: open the menu, walk it with the arrows, change a value, fold it with Esc.
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(200);
+  takeErrors();
+  const focusName = () => page.evaluate(() => {
+    const el = document.querySelector('.gamepad-menu-focus');
+    return el ? (el.querySelector(':scope > .name')?.textContent || el.textContent).trim() : null;
+  });
+  await page.keyboard.press('Home');
+  const firstFocus = await focusName();
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
+  const movedFocus = await focusName();
+  const speedBefore = await qa(() => window.__lobbyQA.state.uSpeed);
+  // Walk to Overall Look → Speed and nudge it.
+  let reached = false;
+  for (let i = 0; i < 80 && !reached; i += 1) {
+    await page.keyboard.press('ArrowDown');
+    const name = await focusName();
+    if (name?.startsWith('Overall Look')) {
+      await page.keyboard.press('ArrowRight'); // open the section
+      for (let j = 0; j < 4 && !reached; j += 1) {
+        await page.keyboard.press('ArrowDown'); // Drift all in this section, then Speed
+        reached = (await focusName()) === 'Speed';
+      }
+      break;
+    }
+  }
+  await page.keyboard.press('Shift+ArrowRight');
+  await sleep(200);
+  const speedAfter = await qa(() => window.__lobbyQA.state.uSpeed);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  const keyErrors2 = takeErrors();
+  check(
+    'Arrow keys walk the menu and change a slider; Esc folds it',
+    Boolean(firstFocus) && movedFocus !== firstFocus && reached && speedAfter !== speedBefore
+      && !(await focusName()) && keyErrors2.length === 0,
+    `first "${firstFocus}", then "${movedFocus}", Speed ${speedBefore}→${speedAfter} ${keyErrors2.slice(0, 2).join(' | ')}`,
+  );
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {
@@ -345,6 +491,7 @@ function finish() {
 
   const lines = [`# QA report ${stamp}`, '', `**${failed ? 'FAILED' : 'PASSED'}** · ${results.browser || ''} · ${machineId()}`, ''];
   for (const c of results.checks) lines.push(`- ${c.ok ? '✅' : '❌'} ${c.name}${c.detail ? ` — ${c.detail}` : ''}`);
+  if (results.menuButtons?.length) lines.push('', '## Menu buttons', ...results.menuButtons.map((b) => `- ${b}`));
   if (results.warnings.length) lines.push('', '## Warnings', ...results.warnings.map((w) => `- ${w}`));
   if (Object.keys(results.fps).length) {
     lines.push('', '## FPS', '', '| Shader | FPS | Baseline |', '| --- | --- | --- |');

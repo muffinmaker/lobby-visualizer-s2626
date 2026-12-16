@@ -578,7 +578,7 @@ export class SettingsPanel {
       pm.randomizeOnCycle = v;
     });
     cycle.add({ next: () => pm.next() }, 'next').name('Next preset ▶');
-    cycle.add({ random: () => pm.randomPreset() }, 'random').name('Random Preset');
+    cycle.add({ random: () => pm.randomPreset() }, 'random').name('Random preset');
 
     this.applyMenuOpacity(this.state.menuOpacity);
     this.applyMenuPosition(this.state.menuPosition);
@@ -2993,7 +2993,11 @@ export class SettingsPanel {
 
   collectNavigableItems(gui = this.gui) {
     const items = [];
-    for (const child of gui.children) {
+    // Walk in on-screen order: placeMenuOrder moves sections around in the page, so the
+    // order they were created in (gui.children) is not the order you see.
+    const byElement = new Map(gui.children.map((child) => [child.domElement, child]));
+    const ordered = [...(gui.$children?.children ?? [])].map((el) => byElement.get(el)).filter(Boolean);
+    for (const child of ordered.length ? ordered : gui.children) {
       if (gui.folders.includes(child)) {
         items.push({
           kind: 'folder',
