@@ -21,6 +21,8 @@ export async function loadCustomShaders() {
       SHADERS[shader.id] = {
         label: shader.label ?? shader.id,
         points: Boolean(shader.points),
+        audio: Boolean(shader.audio),
+        simulation: shader.simulation ?? null,
         uniforms: {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),
