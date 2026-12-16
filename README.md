@@ -155,26 +155,37 @@ flowchart TD
 
 ## Using it
 
-Open the menu with **Space** (press it again to close). A second tap quickly after the first moves the menu to another corner. On a phone, double-tap the picture.
+Open the menu with **Space**: the first press shows the toolbar, the second opens every setting, the third hides it. Press Space twice quickly to move the menu to another corner. On a phone, tap **Settings** on the bottom bar (or double-tap the picture).
 
-**Display** holds the everyday controls:
+The menu starts with every section closed except the first, so you see a short list:
 
-- **Quality** is Full, Balanced, or Lite. Lite is easier on a phone.
-- **FPS lock** lowers resolution, then Quality, if the picture falls under the target (30 by default).
-- **Ease (s)** is how long a slider change takes to arrive. 0 is instant. 10 seconds is very slow.
-- **Post FX** is a filter on the finished picture: vignette, grain, chromatic fringing, contrast, hue, scanlines, posterize, and beat punch. Beat punch follows the music when capture is on.
+| Section | What's in it |
+| --- | --- |
+| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI. |
+| **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position. |
+| **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
+| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples. Works on every visual. |
+| **Visual Settings & Layers** | The sliders that belong to the current visual, and extra visuals mixed on top (Mix, Add, Multiply). |
+| **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, mirror, pixelate, halftone dots, wave warp, fisheye and glitch. |
+| **Colors** | Palette, invert and color tweaks. |
+| **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
+| **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |
+| **Auto-play Presets** | Step through presets on a timer. |
+| **Logo Overlay**, **Text Overlay** | A logo or text on top of the picture. |
 
-**Modes** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Look X/Y. Star Spin draws moving stars and spiro shapes, with a Noise slider like several of the other modes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
+Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads).
 
-**Overlay** puts a second mode on top of the current one. Mix, Add, and Multiply change how they combine. Swap A and B trades which one is in front.
+**Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
 
-**Performance** (the P key, or the button in Controls) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
+Click or tap the picture to send a ripple out from that spot (Camera & Motion → Tap ripples sets how strong; 0 turns it off).
 
-**Kiosk (lobby start)** (the K key, or the button in Controls) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+**Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
+
+**Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.
 
-**MIDI** (the MIDI button in Controls; it reads MIDI · on / off) listens for a controller. Controls → MIDI mapping has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
+**MIDI** (the MIDI button in Visual & Presets; it reads MIDI · on / off) listens for a controller. Visual & Presets → MIDI controller setup has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
 
 **Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Trail Decay at 100 keeps the color instead of fading it.
 
@@ -192,8 +203,8 @@ These work on a computer when the notepad is closed.
 | **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
 | **?** (Shift + /) | Open or close the tutorial. |
 | **Esc** | Close the tutorial or the notepad. |
-| **↑ / ↓** | Zoom in or out on the current mode. |
-| **← / →** | Change the mode's main count (for example orbits, mirrors, particles, or blobs). |
+| **↑ / ↓** | Zoom in or out on the current visual (while the full menu is closed). |
+| **← / →** | Change the visual's main count (for example orbits, mirrors, particles, or blobs). |
 | **Z** | Random motion: speed, bloom, and trails. |
 | **C** | Random colors. |
 | **X** | Random shapes: segments, morph, and zoom. |
@@ -201,11 +212,24 @@ These work on a computer when the notepad is closed.
 | **R**, **V**, or **Y** | Jump to another preset of the same mode. |
 | **[ / ]** | Previous or next logo pack. |
 
-Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next mode.
+Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual.
+
+### Using the menu with only the keyboard
+
+Press **Space** until the full menu is open. Then:
+
+| Key | What it does |
+| --- | --- |
+| **↑ / ↓** | Move between rows and section headers (a blue outline shows where you are). |
+| **← / →** | Change the value. On a section header: open or close it. On a button: → presses it. |
+| **Shift + ← / →** | Ten steps at a time. |
+| **Enter** | Press a button, flip a switch, or open/close a section. |
+| **Home / End** | Jump to the first or last row. |
+| **Esc** | Fold the menu back to the toolbar; the arrows then move the picture again. |
 
 ## On a phone
 
-Phones and touch tablets get a bottom bar. A computer keeps the lobby menu. Double-tap the picture, or double-click on a computer, to open settings. Tap the preset number to cycle presets. Drag to look around, and pinch to zoom.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), **Settings** (every option) and **Hide**. After Hide, tap **Menu** to bring the bar back. On the picture: drag to look around, pinch to zoom, tap for a ripple, double-tap for Settings. A computer keeps the desktop menu.
 
 ## Lobby setup checklist
 
@@ -215,7 +239,7 @@ For a screen that runs on its own for hours:
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
 3. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
 4. Add the logo in the menu and set its size and opacity.
-5. If you want music: turn on Music Mode, allow the microphone, and check that the picture reacts.
+5. If you want music: open Music Reactive, turn on Listen to music, allow the microphone, and check that the picture reacts.
 6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
 7. Press **H** if you also want the FPS line gone.
 8. Watch it for a few minutes to make sure it stays smooth, then leave it running.

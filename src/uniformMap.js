@@ -158,7 +158,21 @@ export function shaderToUi(shader, spec) {
   return Math.round(clamp(shader, 0, 1) * 100);
 }
 
+// getSpecMap runs many times a frame (drift, music, smoothing), so each visual's merged
+// spec table is built once and reused. Keyed on the visual's own uniforms object, so a
+// visual registered later (custom shaders) still gets a fresh table. Callers only read it.
+const specCache = new Map();
+
 export function getSpecMap(shaderId) {
+  const own = SHADERS[shaderId]?.uniforms ?? SHADER_UNIFORM_TEMPLATES[shaderId] ?? null;
+  const hit = specCache.get(shaderId);
+  if (hit && hit.own === own) return hit.specs;
+  const specs = buildSpecMap(shaderId);
+  specCache.set(shaderId, { own, specs });
+  return specs;
+}
+
+function buildSpecMap(shaderId) {
   const specs = {
     ...GLOBAL_UNIFORMS,
     ...POST_UNIFORMS,

@@ -596,6 +596,9 @@ export class SettingsPanel {
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
     this.gui.close();
+    this.gui.onOpenClose((changed) => {
+      if (changed === this.gui && !changed._closed) this.refreshAllDisplays();
+    });
   }
 
   attachAllPresetOverrides() {
@@ -2451,7 +2454,9 @@ export class SettingsPanel {
       const spec = specs[key];
       if (!spec) continue;
       this.state[key] = roundUiValue(Math.max(spec.min, Math.min(spec.max, value)), spec);
-      this.uniformControllers.get(key)?.updateDisplay();
+    }
+    if (this.guiRefreshDue('drift')) {
+      for (const key of Object.keys(driftValues)) this.uniformControllers.get(key)?.updateDisplay();
     }
     this.visualizer.applyValues(this.getValues());
   }
@@ -2821,14 +2826,30 @@ export class SettingsPanel {
     this.state.musicHigh = Math.round((mm.smoothed.high || mm.smoothed.treble || 0) * 100);
     this.state.musicBeat = Math.round((mm.smoothed.beat || 0) * 100);
     this.state.musicBpm = Math.round(mm.bpm || 0);
+    // The meters only need redrawing when someone can see them, and ~15 times a second is plenty.
+    if (!this.guiRefreshDue('music')) return;
     this.musicLevelCtrl?.updateDisplay();
     this.musicStatusCtrl?.updateDisplay();
     Object.values(this.musicMeters || {}).forEach((ctrl) => ctrl.updateDisplay());
   }
 
+  /**
+   * True at most every `ms` (per channel) and only while the full menu is on screen.
+   * Per-frame value changes (drift, music) use it so they don't rewrite the menu's DOM 60 times a second.
+   */
+  guiRefreshDue(channel, ms = 66) {
+    if (!this.visible || this.gui._closed) return false;
+    const now = performance.now();
+    this._guiRefreshAt ??= {};
+    if (now - (this._guiRefreshAt[channel] ?? 0) < ms) return false;
+    this._guiRefreshAt[channel] = now;
+    return true;
+  }
+
   setVisible(visible) {
     this.visible = visible;
     this.gui.domElement.style.display = visible ? '' : 'none';
+    if (visible) this.refreshAllDisplays();
     if (!visible) this.exitGamepadMenu();
     this.emitSheetState();
   }
@@ -2842,6 +2863,16 @@ export class SettingsPanel {
 
   openPanel() {
     this.gui.open();
+    this.refreshAllDisplays();
+  }
+
+  /** Bring every row up to date (drift and music skip redraws while the menu is hidden). */
+  refreshAllDisplays() {
+    for (const controller of this.gui.controllersRecursive()) {
+      if (controller.property && Object.prototype.hasOwnProperty.call(this.state, controller.property)) {
+        controller.updateDisplay();
+      }
+    }
   }
 
   /** Hidden → toolbar → full options → hidden. On a phone, hidden ↔ full sliders. */

@@ -7,6 +7,7 @@ const IMMEDIATE_KEYS = new Set([
   'uForm',
   'uMotion',
   'uFieldShape',
+  'uFxMirror',
 ]);
 
 const DISCRETE_KEYS = new Set([

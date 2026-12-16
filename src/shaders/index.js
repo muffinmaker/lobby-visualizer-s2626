@@ -701,7 +701,12 @@ export const SHADERS = {
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
 
-        gl_FragColor = vec4(col, 1.0);
+        // Soft highlight roll-off: keeps each color's hue instead of clipping to white,
+        // so bright presets still read as colored patterns.
+        float peak = max(max(col.r, col.g), col.b);
+        col *= (1.0 - exp(-peak * 1.35)) / max(peak, 1e-4);
+
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
       }
     `,
   },
