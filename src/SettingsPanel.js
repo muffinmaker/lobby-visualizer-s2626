@@ -945,6 +945,8 @@ export class SettingsPanel {
 
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
     menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
+    this.renamePresetCtrl = menu.add({ renamePreset: () => fire('lobby-rename-preset') }, 'renamePreset').name('Rename my preset…');
+    this.deletePresetCtrl = menu.add({ deletePreset: () => fire('lobby-delete-preset') }, 'deletePreset').name('Delete my preset');
     menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
     const shareCtrl = menu.add({ shareLook: () => fire('lobby-share-look') }, 'shareLook').name('Copy link to this look');
     shareCtrl.domElement.dataset.help = tipFor('shareLook');
@@ -1894,7 +1896,10 @@ export class SettingsPanel {
   refreshPresetDropdown() {
     if (!this.presetController) return;
     const names = this.presetManager.getPresetNames(this.state.shader);
-    this.presetController.options(names);
+    // Your own saved presets show with a star; the value stays the plain name.
+    const labelled = {};
+    for (const name of names) labelled[this.presetManager.isSaved(name) ? `★ ${name}` : name] = name;
+    this.presetController.options(labelled);
     if (names.length && !names.includes(this.state.preset)) {
       this.state.preset = names[0];
     }
@@ -1902,6 +1907,10 @@ export class SettingsPanel {
   }
 
   refreshResetPresetButton() {
+    const saved = this.presetManager.isSaved(this.presetManager.currentPreset?.name);
+    for (const ctrl of [this.renamePresetCtrl, this.deletePresetCtrl]) {
+      if (ctrl) ctrl.domElement.style.display = saved ? '' : 'none';
+    }
     if (!this.resetPresetCtrl) return;
     const canReset = this.presetManager.canResetToOriginals();
     if (canReset) this.resetPresetCtrl.enable();

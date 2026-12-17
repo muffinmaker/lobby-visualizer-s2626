@@ -328,7 +328,8 @@ try {
   // ---------- Menu: every button and control ----------
   // Presses the main buttons the way a person would and checks each one does its job,
   // then moves every slider, switch and dropdown once (and puts it back) looking for errors.
-  page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? 'QA preset' : undefined));
+  let promptAnswer = 'QA preset';
+  page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? promptAnswer : undefined));
   await qa(() => window.__lobbyQA.openMenu());
   await qa(() => window.__lobbyQA.openAllFolders());
   await sleep(300);
@@ -372,6 +373,10 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   await sleep(200);
   await buttonCheck('Save as my own preset', () => window.__lobbyQA.presetName, (a, b) => b === 'QA preset', { wait: 600 });
+  promptAnswer = 'QA preset renamed';
+  await buttonCheck('Rename my preset…', () => window.__lobbyQA.presetName, (a, b) => a === 'QA preset' && b === 'QA preset renamed');
+  await buttonCheck('Delete my preset', () => window.__lobbyQA.presetNames(window.__lobbyQA.shader).includes('QA preset renamed'), (a, b) => a && !b, { wait: 600 });
+  promptAnswer = 'QA preset';
   await buttonCheck('Copy link to this look', () => 0, () => true);
   await buttonCheck('Next preset ▶', () => window.__lobbyQA.presetName, changed, { wait: 600 });
   await buttonCheck('Random preset', () => window.__lobbyQA.presetName, () => true, { wait: 600 });

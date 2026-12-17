@@ -41,7 +41,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 | # | Item | Notes |
 |---|------|--------|
-| 11 | `[~]` **Saved presets UX** | Save with name works. Still todo: list, rename and delete saved presets in the menu. |
+| 11 | `[x]` **Saved presets UX** | Done 2026-12-17: your own presets show with a ★ in the Preset list; **Rename my preset…** and **Delete my preset** appear while one of yours is on screen. |
 | 12 | `[x]` **Export / import presets** | Download and upload of preset JSON (`SavedPresetStore.js`). |
 | 13 | `[x]` **Share preset via URL** | Done 2026-12-17: **Copy link to this look** button; the link (`#look=…`) carries mode, preset and every slider. Works with `?kiosk`. QA opens a copied link in a new tab and checks it. |
 | 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |

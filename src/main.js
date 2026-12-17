@@ -632,6 +632,27 @@ async function start() {
     return true;
   }
   document.addEventListener('lobby-share-look', onShareLook);
+
+  function onRenamePreset() {
+    const current = presetManager.currentPreset?.name;
+    if (!presetManager.isSaved(current)) return;
+    const input = window.prompt('Rename preset to:', current);
+    if (input === null) return;
+    const result = presetManager.renameSaved(current, input);
+    if (result.error) window.alert(result.error);
+    else if (result.preset) showGamepadToast(`Renamed to ${result.preset.name}`);
+    refreshPresetTransportLabel();
+  }
+
+  function onDeletePreset() {
+    const current = presetManager.currentPreset?.name;
+    if (!presetManager.isSaved(current)) return;
+    if (!window.confirm(`Delete your preset "${current}"? This can't be undone (a downloaded .json copy still works).`)) return;
+    if (presetManager.deleteSaved(current)) showGamepadToast(`Deleted ${current}`);
+    refreshPresetTransportLabel();
+  }
+  document.addEventListener('lobby-rename-preset', onRenamePreset);
+  document.addEventListener('lobby-delete-preset', onDeletePreset);
   window.addEventListener('hashchange', () => applySharedLook(readShareHash()));
   document.addEventListener('lobby-shader-prev', onShaderPrev);
   document.addEventListener('lobby-shader-next', onShaderNext);

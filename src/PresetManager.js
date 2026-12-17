@@ -1923,6 +1923,44 @@ export class PresetManager {
     return preset;
   }
 
+  /** True for a preset you saved yourself (only those can be renamed or deleted). */
+  isSaved(name) {
+    return this.presets.some((p) => p.name === name && p.custom && p.saved);
+  }
+
+  /** Rename one of your saved presets. Returns { error } with a reason the menu can show, or { preset }. */
+  renameSaved(oldName, newName) {
+    const name = (newName ?? '').trim();
+    const index = this.presets.findIndex((p) => p.name === oldName && p.custom && p.saved);
+    if (index < 0) return { error: 'Only presets you saved yourself can be renamed.' };
+    if (!name || name === oldName) return { error: null };
+    if (this.isBuiltin(name)) return { error: `"${name}" is a built-in preset. Choose a different name.` };
+    if (this.findIndexByName(name) >= 0) return { error: `"${name}" already exists. Choose a different name.` };
+    const preset = { ...this.presets[index], name };
+    this.presets[index] = preset;
+    this.persistSavedPresets();
+    this.notify('presetsChanged', { preset: this.currentPreset });
+    return { preset };
+  }
+
+  /** Delete one of your saved presets. If it is on screen, the mode's first preset takes its place. */
+  deleteSaved(name) {
+    const index = this.presets.findIndex((p) => p.name === name && p.custom && p.saved);
+    if (index < 0) return false;
+    const { shader } = this.presets[index];
+    const wasCurrent = index === this.currentIndex;
+    this.presets.splice(index, 1);
+    if (this.currentIndex > index) this.currentIndex -= 1;
+    this.persistSavedPresets();
+    if (wasCurrent) {
+      const fallback = this.getShaderPresetIndices(shader)[0] ?? 0;
+      this.currentIndex = Math.min(this.currentIndex, this.presets.length - 1);
+      this.goTo(fallback, { immediate: true, randomize: false });
+    }
+    this.notify('presetsChanged', { preset: this.currentPreset });
+    return true;
+  }
+
   persistSavedPresets() {
     const savable = this.presets
       .filter((p) => p.custom && p.saved)
