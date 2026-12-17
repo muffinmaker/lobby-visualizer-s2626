@@ -2,6 +2,7 @@ import { loadCustomShaders } from './shaders/loader.js';
 import { Visualizer } from './Visualizer.js';
 import { PresetManager, SHADER_IDS } from './PresetManager.js';
 import { downloadPresetFile, presetsFromImport } from './SavedPresetStore.js';
+import { buildShareUrl, copyText, readShareHash } from './shareLink.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { DriftManager } from './DriftManager.js';
 import { MusicMode } from './MusicMode.js';
@@ -607,6 +608,31 @@ async function start() {
     onUploadPresetFile(presetFileInput.files?.[0]);
   });
   document.addEventListener('lobby-upload-preset', openPresetFile);
+
+  async function onShareLook() {
+    const url = buildShareUrl({
+      shader: settings.state.shader,
+      presetName: settings.state.preset,
+      values: settings.getValues(),
+    });
+    if (await copyText(url)) showGamepadToast('Link copied: open it anywhere to get this look');
+  }
+
+  /** Open a look shared with "Copy link to this look" (…/#look=…). */
+  function applySharedLook(look) {
+    if (!look || !SHADER_IDS.includes(look.shader)) return false;
+    if (look.presetName && presetManager.getPresetNames(look.shader).includes(look.presetName)) {
+      presetManager.goToByName(look.presetName, { shader: look.shader, immediate: true, randomize: false });
+    } else {
+      presetManager.switchToShader(look.shader);
+    }
+    settings.applyExternalState({ shader: look.shader, values: look.values });
+    refreshShaderTransportLabel();
+    refreshPresetTransportLabel();
+    return true;
+  }
+  document.addEventListener('lobby-share-look', onShareLook);
+  window.addEventListener('hashchange', () => applySharedLook(readShareHash()));
   document.addEventListener('lobby-shader-prev', onShaderPrev);
   document.addEventListener('lobby-shader-next', onShaderNext);
   document.addEventListener('lobby-shader-changed', () => refreshShaderTransportLabel());
@@ -1570,6 +1596,8 @@ async function start() {
       get openFolderCount() {
         return settings.gui.foldersRecursive().filter((folder) => !folder._closed).length;
       },
+      shareUrl: () =>
+        buildShareUrl({ shader: settings.state.shader, presetName: settings.state.preset, values: settings.getValues() }),
       goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
     };
   }
@@ -1584,6 +1612,9 @@ async function start() {
   // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode.
   // Fullscreen then kicks in on the first click or key press (a browser rule).
   if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
+
+  // A shared link (…/#look=…) opens straight on that look.
+  applySharedLook(readShareHash());
 
   console.info(
     '%cLobby Visualizer',

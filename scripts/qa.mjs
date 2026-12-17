@@ -372,6 +372,7 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   await sleep(200);
   await buttonCheck('Save as my own preset', () => window.__lobbyQA.presetName, (a, b) => b === 'QA preset', { wait: 600 });
+  await buttonCheck('Copy link to this look', () => 0, () => true);
   await buttonCheck('Next preset ▶', () => window.__lobbyQA.presetName, changed, { wait: 600 });
   await buttonCheck('Random preset', () => window.__lobbyQA.presetName, () => true, { wait: 600 });
   for (const name of ['Full band', 'Kick and hat', 'Bass zoom', 'Beat pulse']) {
@@ -469,6 +470,29 @@ try {
     Boolean(firstFocus) && movedFocus !== firstFocus && reached && speedAfter !== speedBefore
       && !(await focusName()) && keyErrors2.length === 0,
     `first "${firstFocus}", then "${movedFocus}", Speed ${speedBefore}→${speedAfter} ${keyErrors2.slice(0, 2).join(' | ')}`,
+  );
+
+  // Share link: copy the look from this page, open it in a fresh tab, and it should match.
+  const shareShader = await qa(() => window.__lobbyQA.shaderIds.find((id) => id !== window.__lobbyQA.shader));
+  await page.evaluate((id) => window.__lobbyQA.setShader(id), shareShader);
+  await sleep(600);
+  await qa(() => window.__lobbyQA.setValue('uSpeed', 37));
+  await sleep(200);
+  const sharedUrl = await qa(() => window.__lobbyQA.shareUrl());
+  const sharePage = await context.newPage();
+  const shareErrors = [];
+  sharePage.on('pageerror', (err) => shareErrors.push(err.message));
+  const shareTarget = new URL(sharedUrl);
+  shareTarget.searchParams.set('qa', '');
+  await sharePage.goto(shareTarget.toString(), { waitUntil: 'load' });
+  await sharePage.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(1500);
+  const opened = await sharePage.evaluate(() => ({ shader: window.__lobbyQA.shader, speed: window.__lobbyQA.state.uSpeed }));
+  await sharePage.close();
+  check(
+    'A shared look link opens the same mode and settings',
+    opened.shader === shareShader && opened.speed === 37 && shareErrors.length === 0,
+    `${shareShader} speed 37 -> ${opened.shader} speed ${opened.speed}, link ${sharedUrl.length} chars ${shareErrors.slice(0, 2).join(' | ')}`,
   );
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));

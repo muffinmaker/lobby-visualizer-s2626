@@ -58,6 +58,7 @@ const TIPS = {
   motionTrails: 'Global trail strength. 100 lets Trail decay hold a painting.',
   trailsNeverDecay: 'When on, trails are forced to fade instead of holding.',
   menuScale: 'Size of this menu. Phone uses the screen width.',
+  shareLook: 'Copies a web link that opens this exact mode, preset and slider settings on any computer or phone. Add ?kiosk before the # to start that screen in Kiosk mode.',
   kiosk: 'One switch for a lobby screen: fullscreen, Performance mode, menu hidden, never pauses, screen stays awake. Press K again to leave. Open the site with ?kiosk to start this way.',
   pauseWhenInactive: 'Stops drawing while this window is in the background, to save battery and fans. Turn off for a second screen or lobby display.',
   performancePreset: 'Stepped slider: Full, Balanced, or Lite. Lite caps the heavy settings.',

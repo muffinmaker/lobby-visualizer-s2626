@@ -946,6 +946,8 @@ export class SettingsPanel {
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
     menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
     menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
+    const shareCtrl = menu.add({ shareLook: () => fire('lobby-share-look') }, 'shareLook').name('Copy link to this look');
+    shareCtrl.domElement.dataset.help = tipFor('shareLook');
     const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
     driftAllBtn.domElement.classList.add('drift-all-wide');
     menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');

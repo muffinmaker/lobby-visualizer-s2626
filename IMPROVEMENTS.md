@@ -9,10 +9,8 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 
 ## Up next (good spare-time picks)
 
-1. **Review branch `claude/project-thread-lz3sot`, then merge it into `main` and deploy.** It holds all finished work: the old `cursor/menu-gestures-7b1a` work, the six task branches (new shaders, music mode, ribbons, pause, wake lock, kiosk) and the Dec 16 overnight pass. Merging to `main` makes Netlify publish it, so do it only when you are happy.
-2. **Smoke-test the live site** after that deploy (P0 #1, #2), on a laptop and a phone.
-3. **Share preset via URL** (P2 #13).
-4. Pick from **Further improvements** below.
+1. **Smoke-test the live site** (P0 #1, #2), on a laptop and a phone. Everything up to 2026-12-17 is live on `main`.
+2. Pick from **Further improvements** below.
 
 ---
 
@@ -22,9 +20,9 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 |---|------|--------|
 | 1 | `[?]` **Flow Field white blowout** | Fixed in June; Flow Field was reworked again in Oct–Nov (boot, larger points, particle caps). Check it on the live site after the next deploy and close it. |
 | 2 | `[?]` **Spiro on production** | Spirograph and Spiro Flow changed a lot since June. Smoke-test on Netlify after the next deploy. |
-| 3 | `[ ]` **Netlify ↔ GitHub continuous deploy** | Site is still CLI-deployed. Link `muffinmaker/lobby-visualizer-s2626` in the Netlify UI and choose which branch builds. |
+| 3 | `[x]` **Netlify ↔ GitHub continuous deploy** | Done 2026-12-15: Netlify builds `main` on every push. |
 | 4 | `[x]` **Refresh `gh` auth** | Checked 2026-12-15: `gh` is signed in as `muffinmaker` (keyring, scopes `repo`, `read:org`, `gist`), has admin on the repo, and `gh pr list` works. No refresh needed. |
-| 32 | `[ ]` **Merge working branch into `main`** | `viz.sh` and `push.sh` both target `cursor/menu-gestures-7b1a`; `main` stops at 2026-10-03. Merge, then decide which branch the scripts and Netlify use. |
+| 32 | `[x]` **Merge working branch into `main`** | Done 2026-12-17: all finished work is on `main` and live. |
 | 34 | `[?]` **Star Spin blank in the quality check** | `npm run qa` shows Star Spin as a black screen when it is reached after the other shaders, but it draws fine when opened on its own. Find out whether it is a real bug or a test artefact. |
 
 ---
@@ -45,7 +43,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 |---|------|--------|
 | 11 | `[~]` **Saved presets UX** | Save with name works. Still todo: list, rename and delete saved presets in the menu. |
 | 12 | `[x]` **Export / import presets** | Download and upload of preset JSON (`SavedPresetStore.js`). |
-| 13 | `[ ]` **Share preset via URL** | Encode preset + mode in the URL hash for one-link lobby setups. |
+| 13 | `[x]` **Share preset via URL** | Done 2026-12-17: **Copy link to this look** button; the link (`#look=…`) carries mode, preset and every slider. Works with `?kiosk`. QA opens a copied link in a new tab and checks it. |
 | 14 | `[x]` **Logo overlay controls** | Logo choice, packs, scale and opacity are in the menu. Corner position could still be added. |
 | 15 | `[x]` **Kiosk / lobby mode** | Done 2026-12-15 on branch `claude/project-thread-3nuv2p` (built on `claude/wake-lock`, so merge that first). Pointer hides after 3 still seconds over the picture. K key / Kiosk button / `?kiosk` URL: fullscreen + Performance + menu hidden + Pause when not active off (wake lock stays on); K again restores everything. |
 | 16 | `[x]` **Keyboard shortcut sheet** | In the README and, since 2026-12-16, in the tutorial ("Using only the keyboard"). |
