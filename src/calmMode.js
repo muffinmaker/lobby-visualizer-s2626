@@ -1,0 +1,46 @@
+// "Calm" switch for lobbies where people stand still for a long time: caps speed, turns off
+// flashes (beat punch, glitch, zoom pulse) and slows camera motion. Your slider values stay as
+// they are; Calm only changes what reaches the picture, so turning it off brings everything back.
+
+const STORAGE_KEY = 'lobby-visualizer-calm';
+
+/** Highest value each menu slider (0–100) may reach while Calm is on. */
+export const CALM_CAPS = {
+  uSpeed: 20,
+  uBeatPunch: 0,
+  uFxGlitch: 0,
+  uViewPulse: 0,
+  uViewOrbit: 30,
+  uViewSway: 30,
+  uFxWarp: 40,
+};
+
+/** Centred sliders (50 = still): keep them within this distance of 50. */
+const CALM_CENTRED = { uViewSpin: 6 };
+
+export function calmValues(values) {
+  const out = { ...values };
+  for (const [key, cap] of Object.entries(CALM_CAPS)) {
+    if (typeof out[key] === 'number') out[key] = Math.min(out[key], cap);
+  }
+  for (const [key, reach] of Object.entries(CALM_CENTRED)) {
+    if (typeof out[key] === 'number') out[key] = Math.max(50 - reach, Math.min(50 + reach, out[key]));
+  }
+  return out;
+}
+
+export function loadCalm() {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveCalm(on) {
+  try {
+    localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
+  } catch {
+    /* private mode: just don't remember it */
+  }
+}

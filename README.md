@@ -183,6 +183,8 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion �
 
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
+**Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch and Zoom pulse, and slows camera spin and sway. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
+
 **Copy link to this look** (in Visual & Presets) copies a web link that opens the same mode, preset and slider settings on any computer or phone. Send it to the lobby PC and open it there. To also start in Kiosk mode, put `?kiosk` before the `#`, like `https://s2626.netlify.app/?kiosk#look=…`.
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.

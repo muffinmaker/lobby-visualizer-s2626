@@ -1577,6 +1577,11 @@ async function start() {
       get wakeLockHeld() {
         return wakeLock.held;
       },
+      get calmOn() {
+        return visualizer.calm;
+      },
+      setCalm: (on) => settings.setCalm(on),
+      calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,
       get kioskOn() {
         return kiosk.on;
       },
@@ -1633,6 +1638,8 @@ async function start() {
   // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode.
   // Fullscreen then kicks in on the first click or key press (a browser rule).
   if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
+  // …/?calm starts with Calm on (for this visit; the menu switch is what remembers it).
+  if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
 
   // A shared link (…/#look=…) opens straight on that look.
   applySharedLook(readShareHash());

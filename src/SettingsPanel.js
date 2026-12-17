@@ -36,6 +36,7 @@ import {
   snapshotLiteRestoreFields,
 } from './liteMode.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
+import { loadCalm, saveCalm } from './calmMode.js';
 import { showGamepadToast } from './GamepadController.js';
 import { createMixerFaders } from './mixerFaders.js';
 import {
@@ -368,6 +369,7 @@ export class SettingsPanel {
       easeSeconds: 0.8,
       liteMode: loadLiteMode(),
       pauseWhenInactive: loadPauseWhenInactive(),
+      calm: loadCalm(),
       qualityStep: loadLiteMode() ? 2 : 0,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
@@ -506,11 +508,35 @@ export class SettingsPanel {
           }
         });
       this.stepIfDropdown(music, sourceCtrl, 'source');
+      // Feel: one pick sets Sensitivity and Response together. Moving either slider shows "Custom".
+      const FEELS = { chill: [35, 30], normal: [65, 55], aggressive: [95, 85] };
+      const feelFor = () =>
+        Object.keys(FEELS).find(
+          (k) => FEELS[k][0] === this.state.musicSensitivity && FEELS[k][1] === this.state.musicResponse,
+        ) ?? 'custom';
+      this.state.musicFeel = feelFor();
+      const feelCtrl = music
+        .add(this.state, 'musicFeel', { Chill: 'chill', Normal: 'normal', Aggressive: 'aggressive', Custom: 'custom' })
+        .name('Feel')
+        .onChange((feel) => {
+          const pair = FEELS[feel];
+          if (!pair) return;
+          [this.state.musicSensitivity, this.state.musicResponse] = pair;
+          mm.sensitivity = pair[0];
+          mm.response = pair[1];
+          sensitivityCtrl.updateDisplay();
+          responseCtrl.updateDisplay();
+        });
+      this.stepIfDropdown(music, feelCtrl, 'feel');
       const sensitivityCtrl = music.add(this.state, 'musicSensitivity', 10, 100, 1).name('Sensitivity').onChange((v) => {
         mm.sensitivity = v;
+        this.state.musicFeel = feelFor();
+        feelCtrl.updateDisplay();
       });
-      music.add(this.state, 'musicResponse', 10, 100, 1).name('Response').onChange((v) => {
+      const responseCtrl = music.add(this.state, 'musicResponse', 10, 100, 1).name('Response').onChange((v) => {
         mm.response = v;
+        this.state.musicFeel = feelFor();
+        feelCtrl.updateDisplay();
       });
       const bpmCtrl = music.add(this.state, 'musicDriveBpm', 0, 200, 1).name('BPM').onChange((v) => {
         mm.manualBpm = v;
@@ -982,6 +1008,15 @@ export class SettingsPanel {
         this.onPauseWhenInactiveChange?.(enabled);
       });
     this.pauseWhenInactiveCtrl.domElement.dataset.help = tipFor('pauseWhenInactive');
+    this.calmCtrl = showOptions
+      .add(this.state, 'calm')
+      .name('Calm (slow, no flashes)')
+      .onChange((on) => {
+        saveCalm(on);
+        this.setCalm(on);
+      });
+    this.calmCtrl.domElement.dataset.help = tipFor('calm');
+    this.visualizer.calm = this.state.calm;
     this.midiCtrl = menu.add({ midi: () => fire('lobby-midi') }, 'midi').name('MIDI');
     this.midiCtrl.domElement.classList.add('drift-all-wide');
     this.midiCtrl.domElement.dataset.help = MIDI_MAP_NOTE;
@@ -1473,6 +1508,7 @@ export class SettingsPanel {
     const named = {
       musicEnabled: 'Turn Music Mode on or off.',
       musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab.',
+      musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
       musicSensitivity: 'How strongly the music moves linked controls.',
       musicResponse: 'How quickly the meters follow the sound.',
       musicDriveBpm: 'Beat used after about 4 seconds of quiet. 0 is off and follows the music only.',
@@ -2477,6 +2513,14 @@ export class SettingsPanel {
     this.visualizer.applyValues(values, { syncSmooth });
     this.pushOverlay();
     this.onChange?.({ shader: this.state.shader, values, rebuild });
+  }
+
+  /** Turn Calm on or off for the picture (does not save; the menu switch saves). */
+  setCalm(on) {
+    this.state.calm = Boolean(on);
+    this.calmCtrl?.updateDisplay();
+    this.visualizer.calm = this.state.calm;
+    this.syncValuesToVisualizer();
   }
 
   syncValuesToVisualizer() {

@@ -56,7 +56,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | # | Item | Notes |
 |---|------|--------|
 | 18 | `[~]` **Per-shader music mappings** | Channels (kick, hihat, bass, mid, high, beat, bpm) can drive settings. Showing which sliders are driven in the menu is still open. |
-| 19 | `[~]` **Sensitivity profiles** | One Sensitivity slider exists. Chill / Normal / Aggressive presets still todo. |
+| 19 | `[x]` **Sensitivity profiles** | Done 2026-12-17: **Feel** dropdown in Music Reactive (Chill / Normal / Aggressive) sets Sensitivity and Response together; shows Custom when you move them yourself. |
 | 20 | `[x]` **Beat / onset detection** | Beat and BPM channels, BPM drive, beat punch in Post FX. Dec 2026: beats come from sudden rises in kick and bass (not overall loudness), the same at any FPS; BPM uses the middle gap folded into 88–176; each band auto-levels so a far mic still moves fully; BPM drive is off by default and only starts after 4 s of quiet. |
 | 21 | `[ ]` **Music + Auto Cycle** | Advance preset on phrase boundaries, or timed + audio hybrid. |
 
@@ -106,7 +106,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 39 | `[ ]` **Preview thumbnails** | Show a small picture of each preset in the preset dropdown so you can pick by look. |
 | 40 | `[ ]` **Look-alike presets** | Flow Field and Spiro Flow presets are still close to each other in shape (mostly color changes). Give each a different motion or field shape. |
 | 41 | `[ ]` **Gamepad / remote for camera** | Map a gamepad stick or MIDI knobs to Camera zoom and pan for live shows. |
-| 42 | `[ ]` **"Calm" switch** | One switch that caps speed, flashes and camera motion for lobbies where people stand still for a long time. |
+| 42 | `[x]` **"Calm" switch** | Done 2026-12-17: **Calm (slow, no flashes)** in Performance & kiosk options, or `?calm`. Caps Speed at 20, turns off Beat punch, Glitch and Zoom pulse, limits spin, sway, orbit and wave warp. Sliders keep their values. |
 | 43 | `[ ]` **Undo for menu changes** | Ctrl+Z / Cmd+Z for the last few slider changes. |
 | 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
 | 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |

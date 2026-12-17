@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { POST_UNIFORMS } from './uniformSpecs.js';
 import { toShaderValues } from './uniformMap.js';
+import { calmValues } from './calmMode.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
@@ -424,6 +425,8 @@ export function defaultResolutionScale() {
 export class Visualizer {
   constructor(container) {
     this.container = container;
+    /** Calm switch (src/calmMode.js): caps speed, flashes and camera motion on the way to the GPU. */
+    this.calm = false;
     this.clock = new THREE.Clock();
     this.currentShaderId = 'flow';
     this.values = {};
@@ -666,7 +669,7 @@ export class Visualizer {
     }
 
     if (prev !== shaderId) {
-      const shaderValues = toShaderValues(uiValues, shaderId);
+      const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
       this.lastAnimSpeed = null;
@@ -784,7 +787,7 @@ export class Visualizer {
   applyValues(uiValues, { syncSmooth = false, deferRebuild = false } = {}) {
     this.applyTrailSettingsFromUi(uiValues);
     this.values = { ...uiValues };
-    const shaderValues = toShaderValues(uiValues, this.currentShaderId);
+    const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, this.currentShaderId);
     this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
     this.uniformSmoother.setTargets(shaderValues);
     if (syncSmooth) {

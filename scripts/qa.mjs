@@ -499,6 +499,23 @@ try {
     opened.shader === shareShader && opened.speed === 37 && shareErrors.length === 0,
     `${shareShader} speed 37 -> ${opened.shader} speed ${opened.speed}, link ${sharedUrl.length} chars ${shareErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
+  await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
+  await sleep(200);
+  const calmBefore = await qa(() => window.__lobbyQA.calmSpeedSent());
+  await qa(() => window.__lobbyQA.setCalm(true));
+  await sleep(200);
+  const calmOn = await qa(() => ({ sent: window.__lobbyQA.calmSpeedSent(), slider: window.__lobbyQA.state.uSpeed }));
+  await qa(() => window.__lobbyQA.setCalm(false));
+  await sleep(200);
+  const calmAfter = await qa(() => window.__lobbyQA.calmSpeedSent());
+  const calmErrors = takeErrors();
+  check(
+    'Calm caps speed and lets go again',
+    calmOn.sent < calmBefore && calmOn.slider === 90 && calmAfter === calmBefore && calmErrors.length === 0,
+    `speed sent ${calmBefore} -> ${calmOn.sent} (slider ${calmOn.slider}) -> ${calmAfter} ${calmErrors.slice(0, 2).join(' | ')}`,
+  );
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {
