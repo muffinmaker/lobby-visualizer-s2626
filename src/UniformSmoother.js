@@ -8,6 +8,8 @@ const IMMEDIATE_KEYS = new Set([
   'uMotion',
   'uFieldShape',
   'uFxMirror',
+  'uViewRippleStyle',
+  'uViewRippleAuto',
 ]);
 
 const DISCRETE_KEYS = new Set([

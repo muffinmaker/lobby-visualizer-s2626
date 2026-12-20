@@ -6,6 +6,8 @@ import { SettingsPanel } from './SettingsPanel.js';
 import { DriftManager } from './DriftManager.js';
 import { MusicMode } from './MusicMode.js';
 import { createTutorial } from './Tutorial.js';
+import { createKeyboardHelp } from './keyboardHelp.js';
+import { createInstrumentMode } from './instrumentMode.js';
 import { mountTransportBar } from './TransportBar.js';
 import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
@@ -765,6 +767,31 @@ async function start() {
   document.addEventListener('lobby-tutorial', () => tutorial.toggle());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
 
+  // ---- Instrument mode (I) and the key list (/) ----
+  const instrument = createInstrumentMode({
+    getPresetNames: () => presetManager.getPresetNames(settings.state.shader),
+    playPreset: (name) => {
+      presetManager.setActiveShader(settings.state.shader);
+      presetManager.goToByName(name, { shader: settings.state.shader, immediate: true, randomize: false });
+      refreshPresetTransportLabel();
+    },
+    onRipple: (x, y) => visualizer.addRipple(x, y),
+    onToast: showGamepadToast,
+    onChange: (on) => {
+      settings.setControlActive(settings.instrumentCtrl, on);
+      keysHelp.refresh();
+    },
+  });
+  const keysHelp = createKeyboardHelp({
+    getInstrument: () => ({
+      on: instrument.on,
+      map: instrument.keyMap(),
+      visual: getShaderLabel(settings.state.shader),
+    }),
+  });
+  document.addEventListener('lobby-keys-help', () => keysHelp.toggle());
+  document.addEventListener('lobby-instrument', () => instrument.toggle());
+
   function refreshPresetTransportLabel() {
     presetManager.setActiveShader(settings.state.shader);
     presetManager.syncCurrentIndexForShader(settings.state.preset);
@@ -1445,6 +1472,19 @@ async function start() {
     if (notepadOpen) {
       return;
     }
+    if (e.code === 'Escape' && keysHelp.isOpen()) {
+      keysHelp.close();
+      return;
+    }
+    // / (without Shift, which is ?) opens the list of every key and button.
+    if (e.code === 'Slash' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault();
+      keysHelp.toggle();
+      return;
+    }
+    // Instrument mode: I turns it on and off; while on, letters and numbers play presets.
+    if (instrument.handleKey(e)) return;
     if (e.code === 'Slash' && e.shiftKey) {
       e.preventDefault();
       tutorial.toggle();
@@ -1571,6 +1611,12 @@ async function start() {
         return settings.gui.foldersRecursive().filter((folder) => !folder._closed).length;
       },
       goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
+      get instrumentOn() {
+        return instrument.on;
+      },
+      get keysHelpOpen() {
+        return keysHelp.isOpen();
+      },
     };
   }
 
@@ -1589,7 +1635,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: slide for rotate/speed, pinch to zoom, two-finger drag to look around',
   );
 }

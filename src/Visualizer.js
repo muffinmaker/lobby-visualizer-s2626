@@ -73,8 +73,12 @@ uniform vec2 uResolution;
 uniform vec2 uCamOffset;
 uniform float uCamZoom;
 uniform float uCamAngle;
-uniform vec3 uRipples[4];
+uniform vec3 uRipples[8];
 uniform float uRipple;
+uniform float uRippleStyle;
+uniform float uRippleSize;
+uniform float uRippleGlow;
+float gRippleGlow = 0.0;
 
 // Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge.
 vec2 foldUv(vec2 uv) {
@@ -93,18 +97,60 @@ vec2 cameraUv(vec2 uv) {
   if (uFxFisheye > 0.001) {
     p *= mix(1.0, 0.55 + 0.75 * r * r, uFxFisheye);
   }
-  // Tap ripples: rings that run out from where you clicked or tapped.
+  // Tap ripples: run out from where you clicked or tapped. uRippleStyle picks the kind:
+  // 0 rings, 1 splash, 2 swirl, 3 shockwave, 4 jelly, 5 bubble. uRippleSize sets how far they go.
+  gRippleGlow = 0.0;
   if (uRipple > 0.001) {
-    for (int i = 0; i < 4; i++) {
+    float sz = max(uRippleSize, 0.2);
+    for (int i = 0; i < 8; i++) {
       vec3 rp = uRipples[i];
       float age = uClock - rp.z;
       if (age < 0.0 || age > 2.6) continue;
-      vec2 d = p - vec2((rp.x - 0.5) * uAspect, rp.y - 0.5);
+      vec2 at = vec2((rp.x - 0.5) * uAspect, rp.y - 0.5);
+      vec2 d = p - at;
       float dist = length(d);
-      float front = age * 0.55;
-      float ring = exp(-pow((dist - front) * 14.0, 2.0));
-      float fade = (1.0 - age / 2.6);
-      p -= normalize(d + 1e-5) * ring * fade * fade * 0.035 * uRipple;
+      vec2 dir = normalize(d + 1e-5);
+      float fade = 1.0 - age / 2.6;
+      float f2 = fade * fade;
+      float glow = 0.0;
+      if (uRippleStyle < 0.5) {
+        // Rings: one smooth ring.
+        float ring = exp(-pow((dist - age * 0.55 * sz) * 14.0, 2.0));
+        p -= dir * ring * f2 * 0.035 * uRipple;
+        glow = ring * f2;
+      } else if (uRippleStyle < 1.5) {
+        // Splash: a bundle of waves, like a stone dropped in water.
+        float x = dist - age * 0.45 * sz;
+        float wave = sin(x * 70.0) * exp(-pow(x * 7.0, 2.0));
+        p -= dir * wave * f2 * 0.022 * uRipple;
+        glow = abs(wave) * f2 * 0.8;
+      } else if (uRippleStyle < 2.5) {
+        // Swirl: twists the picture around the spot, then lets go.
+        float r = 0.06 + age * 0.22 * sz;
+        float turn = 3.2 * uRipple * f2 * exp(-pow(dist / r, 2.0));
+        float cs = cos(turn);
+        float sn = sin(turn);
+        p = at + mat2(cs, sn, -sn, cs) * d;
+        glow = turn * 0.15;
+      } else if (uRippleStyle < 3.5) {
+        // Shockwave: one fast, sharp, strong ring that is over quickly.
+        float life = clamp(1.0 - age / 1.3, 0.0, 1.0);
+        float ring = exp(-pow((dist - age * 1.1 * sz) * 32.0, 2.0));
+        p -= dir * ring * life * life * 0.09 * uRipple;
+        glow = ring * life * 1.4;
+      } else if (uRippleStyle < 4.5) {
+        // Jelly: the area around the spot wobbles like jelly.
+        float reach = exp(-dist * 3.5 / sz);
+        p += vec2(sin(age * 17.0 + d.y * 28.0), cos(age * 15.0 + d.x * 28.0)) * reach * f2 * 0.022 * uRipple;
+        glow = reach * f2 * 0.25;
+      } else {
+        // Bubble: a magnifying bubble grows from the spot and pops.
+        float r = 0.05 + age * 0.3 * sz;
+        float inside = clamp(1.0 - dist / r, 0.0, 1.0);
+        p = at + d * (1.0 - inside * inside * 0.8 * uRipple * f2);
+        glow = smoothstep(0.0, 0.12, inside) * smoothstep(0.35, 0.0, inside) * f2;
+      }
+      gRippleGlow += glow;
     }
   }
   // Camera: angle + spin, zoom (+ pulse), offset (orbit, sway, pointer).
@@ -157,6 +203,8 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
   vec2 q = cameraUv(uv);
   vec2 c = uv - 0.5;
   vec3 color = sampleFold(tex, q);
+  // Ripple glow: the ripples light up the picture as they pass.
+  if (uRippleGlow > 0.001) color += (0.2 + color) * clamp(gRippleGlow, 0.0, 1.5) * uRippleGlow * 0.6;
   if (uChroma > 0.001) {
     vec2 dir = normalize(c + vec2(0.0001));
     float shift = uChroma * 0.012;
@@ -263,7 +311,7 @@ void main() {
 
 // Post-effect and camera settings the final pass reads from the smoothed values.
 const POST_KEYS = Object.keys(POST_UNIFORMS);
-const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35 };
+const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35, uViewRippleStyle: 0, uViewRippleSize: 1, uViewRippleGlow: 0, uViewRippleAuto: 0 };
 
 function buildUniforms(shaderId, uiValues = {}) {
   const shader = SHADERS[shaderId];
@@ -489,7 +537,10 @@ export class Visualizer {
         uCamZoom: { value: 1 },
         uCamAngle: { value: 0 },
         uRipple: { value: 0.35 },
-        uRipples: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0.5, 0.5, -100)) },
+        uRippleStyle: { value: 0 },
+        uRippleSize: { value: 1 },
+        uRippleGlow: { value: 0 },
+        uRipples: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0.5, 0.5, -100)) },
         uContrast: { value: 1 },
         ...Object.fromEntries(POST_KEYS.filter((k) => k !== 'uContrast').map((k) => [k, { value: 0 }])),
         uBeat: { value: 0 },
@@ -857,6 +908,9 @@ export class Visualizer {
       uniforms.uCamAngle.value = cam.angle;
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uRipple.value = cam.ripple;
+      uniforms.uRippleStyle.value = cam.rippleStyle;
+      uniforms.uRippleSize.value = cam.rippleSize;
+      uniforms.uRippleGlow.value = cam.rippleGlow;
       uniforms.uClock.value = cam.clock;
     }
   }
@@ -868,6 +922,7 @@ export class Visualizer {
   updateCamera(dt, smoothed) {
     const cam = (this.camera ??= {
       clock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
+      rippleStyle: 0, rippleSize: 1, rippleGlow: 0,
       pointerX: 0, pointerY: 0, followX: 0, followY: 0,
     });
     const v = (key) => smoothed[key] ?? CAMERA_DEFAULTS[key];
@@ -884,6 +939,10 @@ export class Visualizer {
     cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
     cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
     cam.ripple = v('uViewRipple');
+    cam.rippleStyle = Math.round(v('uViewRippleStyle'));
+    cam.rippleSize = v('uViewRippleSize');
+    cam.rippleGlow = v('uViewRippleGlow');
+    this.updateAutoRipples(dt, Math.round(v('uViewRippleAuto')));
   }
 
   /** Pointer position in -0.5…0.5 (y up), for Follow pointer. */
@@ -894,7 +953,26 @@ export class Visualizer {
     cam.pointerY = y;
   }
 
-  /** Start a ripple at a screen point (0–1, y up). Up to 4 run at once. */
+  /**
+   * Auto ripples: 1 = one on each music beat, 2 = rain (a few every second at random spots).
+   * Beats come from the microphone or Music mode; with no music, "on the beat" waits quietly.
+   */
+  updateAutoRipples(dt, mode) {
+    const beat = this.audioBeat ?? 0;
+    const wasHigh = this.rippleBeatHigh ?? false;
+    this.rippleBeatHigh = beat > 0.6;
+    if (mode === 1 && this.rippleBeatHigh && !wasHigh) {
+      this.addRipple(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6);
+    } else if (mode === 2) {
+      this.rippleRainWait = (this.rippleRainWait ?? 0) - dt;
+      if (this.rippleRainWait <= 0) {
+        this.rippleRainWait = 0.25 + Math.random() * 0.6;
+        this.addRipple(Math.random(), Math.random());
+      }
+    }
+  }
+
+  /** Start a ripple at a screen point (0–1, y up). Up to 8 run at once. */
   addRipple(x, y) {
     const cam = this.camera;
     const list = this.compositeMaterial.uniforms.uRipples.value;

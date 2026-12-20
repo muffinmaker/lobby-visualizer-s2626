@@ -119,6 +119,17 @@ export const CAMERA_UNIFORMS = {
   uViewSway: { ...pct(0, 0, 0.35), label: 'Sway' },
   uViewFollow: { ...pct(0, 0, 0.14), label: 'Follow pointer' },
   uViewRipple: { ...pct(35, 0, 1), label: 'Tap ripples' },
+  // Added Dec 2026. The defaults match the old single-ring ripple, so older presets look the same.
+  uViewRippleStyle: {
+    value: 0, min: 0, max: 5, step: 1, kind: 'options', label: 'Ripple style',
+    options: { Rings: 0, Splash: 1, Swirl: 2, Shockwave: 3, Jelly: 4, Bubble: 5 },
+  },
+  uViewRippleSize: { ...pct(50, 0.4, 1.6), label: 'Ripple size' },
+  uViewRippleGlow: { ...pct(0, 0, 1), label: 'Ripple glow' },
+  uViewRippleAuto: {
+    value: 0, min: 0, max: 2, step: 1, kind: 'options', label: 'Auto ripples',
+    options: { Off: 0, 'On the beat': 1, Rain: 2 },
+  },
 };
 
 export const GLOBAL_UNIFORMS = {

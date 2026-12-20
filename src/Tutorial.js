@@ -81,6 +81,8 @@ const SECTIONS = [
         <li><kbd>B</kbd> <em>Party burst</em> — random motion, colors, and shapes together</li>
         <li><kbd>V</kbd> or <kbd>Y</kbd> or <kbd>R</kbd> Random <em>preset</em> — another saved look, same shader</li>
         <li><kbd>?</kbd> This tutorial</li>
+        <li><kbd>/</kbd> A list of every key and button</li>
+        <li><kbd>I</kbd> Instrument mode: letters and numbers play presets (<kbd>I</kbd> or <kbd>Esc</kbd> stops it)</li>
         <li><kbd>Esc</kbd> Close tutorial</li>
       </ul>
     `,
