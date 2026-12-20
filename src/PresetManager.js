@@ -4,7 +4,13 @@ import { getSpecMap } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
 import { SHADERS, SHADER_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
-import { loadSavedPresets, writeSavedPresets, toStoredPreset } from './SavedPresetStore.js';
+import {
+  loadSavedPresets,
+  writeSavedPresets,
+  toStoredPreset,
+  CAN_SAVE_TO_PROJECT,
+  projectFileIsBehind,
+} from './SavedPresetStore.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -1790,7 +1796,12 @@ export class PresetManager {
         values: { ...entry.values },
         custom: true,
         saved: true,
+        savedAt: entry.savedAt,
       });
+    }
+    // Under `npm run dev`, copy presets that only this browser had into the project file.
+    if (CAN_SAVE_TO_PROJECT && projectFileIsBehind(this.savedPresetList())) {
+      this.persistSavedPresets();
     }
   }
 
@@ -2016,11 +2027,29 @@ export class PresetManager {
     return true;
   }
 
+  savedPresetList() {
+    return this.presets.filter((p) => p.custom && p.saved).map((p) => toStoredPreset(p));
+  }
+
+  /** Resolves to true when presets/saved-presets.json was written (only under `npm run dev`). */
   persistSavedPresets() {
-    const savable = this.presets
-      .filter((p) => p.custom && p.saved)
-      .map((p) => toStoredPreset(p));
-    writeSavedPresets(savable);
+    this.lastPersist = writeSavedPresets(this.savedPresetList());
+    return this.lastPersist;
+  }
+
+  /**
+   * Every slider's starting value for the active mode. Picking a preset starts from
+   * these, so nothing (mirroring, 3D, filters, camera...) carries over from the last look.
+   */
+  defaultValues() {
+    const defaults = {};
+    for (const [key, spec] of Object.entries(getSpecMap(this.activeShader))) {
+      if (spec?.value !== undefined) defaults[key] = spec.value;
+    }
+    for (const [key, spec] of Object.entries(BACKGROUND_UNIFORMS)) {
+      if (spec?.value !== undefined) defaults[key] = spec.value;
+    }
+    return defaults;
   }
 
   get currentPreset() {
@@ -2077,7 +2106,8 @@ export class PresetManager {
 
   buildState(preset, randomize = false) {
     const live = this.getLiveValues?.() ?? {};
-    let values = this.mergePresetValues(preset.values, live);
+    // Reset everything to defaults first, then lay the preset on top.
+    let values = this.mergePresetValues(preset.values, { ...live, ...this.defaultValues() });
     if (randomize) {
       values = randomizeUniforms(this.activeShader, values);
     }

@@ -1,7 +1,7 @@
 import { loadCustomShaders } from './shaders/loader.js';
 import { Visualizer } from './Visualizer.js';
 import { PresetManager, SHADER_IDS } from './PresetManager.js';
-import { downloadPresetFile, presetsFromImport } from './SavedPresetStore.js';
+import { downloadPresetFile, presetsFromImport, CAN_SAVE_TO_PROJECT } from './SavedPresetStore.js';
 import { buildShareUrl, copyText, readShareHash } from './shareLink.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { DriftManager } from './DriftManager.js';
@@ -536,7 +536,15 @@ async function start() {
       values: result.values,
       presetName: result.name,
     });
-    downloadPresetFile(result);
+    if (CAN_SAVE_TO_PROJECT) {
+      // Running `npm run dev`: the preset went into presets/saved-presets.json.
+      presetManager.lastPersist?.then((ok) => {
+        if (ok) showGamepadToast(`Saved ${result.name} to the project's presets file`);
+        else downloadPresetFile(result);
+      });
+    } else {
+      downloadPresetFile(result);
+    }
     settings.refreshPresetDropdown?.();
     refreshPresetTransportLabel();
   }
@@ -1573,6 +1581,18 @@ async function start() {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
       setShader: (id) => settings.setShader(id),
+      values: () => settings.getValues(),
+      setValue: (key, value) => {
+        settings.state[key] = value;
+        settings.handleValueChange();
+      },
+      nextPreset: () => presetManager.next({ immediate: true, randomize: false }),
+      savedPresetNames: () => presetManager.presets.filter((p) => p.saved).map((p) => p.name),
+      get presetName() {
+        return presetManager.currentPreset?.name;
+      },
+      savePreset: (name) =>
+        presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues() }),
       get shader() {
         return settings.state.shader;
       },
