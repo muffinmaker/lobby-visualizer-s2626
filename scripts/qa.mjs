@@ -9,7 +9,7 @@
  * Steps: vite build → vite preview → headless Chrome:
  *   1. every shader loads with no console errors, one screenshot each
  *   2. FPS per shader, compared with the saved baseline
- *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests
+ *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests, text overlay settings
  * Writes qa-output/<timestamp>/report.md, report.json and screenshots/.
  * Exit code 0 = pass, 1 = a check failed.
  *
@@ -515,6 +515,86 @@ try {
     'Calm caps speed and lets go again',
     calmOn.sent < calmBefore && calmOn.slider === 90 && calmAfter === calmBefore && calmErrors.length === 0,
     `speed sent ${calmBefore} -> ${calmOn.sent} (slider ${calmOn.slider}) -> ${calmAfter} ${calmErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Text overlay: every setting must change how the text is drawn, and the section's reset must bring it back.
+  const text = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const el = document.getElementById('hero-text');
+    const controls = Object.fromEntries(
+      window.__lobbyQA.controllers().filter((c) => /^text[A-Z]/.test(c.property)).map((c) => [c.property, c]),
+    );
+    const input = document.getElementById('notepad-input');
+    const type = async (value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await wait(260);
+    };
+    const look = () => `${el.dataset.color}${el.dataset.align}${el.dataset.position}${el.style.cssText}${el.innerHTML}`;
+    const reset = () => controls.textFont.parent.$title.querySelector('.section-reset').click();
+    const problems = [];
+    controls.textEnabled.setValue(true);
+    await type('Hello lobby');
+    reset();
+    const plain = look();
+    const needs = {
+      textColor1: { textColor: 'custom' }, textColor2: { textColor: 'gradient' },
+      textOutlineColor: { textStroke: 50 }, textGlowColor: { textGlow: 50 },
+      textBoxColor: { textBox: 50 }, textBoxRound: { textBox: 50 },
+    };
+    const values = { textColor1: '#00ff00', textColor2: '#0000ff', textOutlineColor: 'color2', textGlowColor: 'color2', textBoxColor: 'color2', textOpacity: 40, textSize: 70 };
+    const later = new Set(['textEnabled', 'textEffectAmount', 'textEffectSpeed', 'textDrift', 'textDriftSpeed', 'textDriftDirection', 'textBeat', 'textCycle', 'textCycleSeconds', 'textEffect', 'textAutoFit']);
+    for (const [key, ctrl] of Object.entries(controls)) {
+      if (later.has(key)) continue;
+      for (const [need, value] of Object.entries(needs[key] ?? {})) controls[need].setValue(value);
+      const before = look();
+      const choices = ctrl._values;
+      ctrl.setValue(values[key] ?? (choices ? choices.find((v) => v !== ctrl.getValue()) : typeof ctrl.getValue() === 'boolean' ? !ctrl.getValue() : ctrl._max));
+      if (look() === before) problems.push(`${key} changed nothing`);
+      reset();
+      if (look() !== plain) problems.push(`${key} did not reset`);
+    }
+    for (const effect of controls.textEffect._values.filter((v) => v !== 'none')) {
+      controls.textEffect.setValue(effect);
+      controls.textEffectSpeed.setValue(100);
+      const seen = new Set();
+      for (let i = 0; i < 12; i += 1) {
+        await wait(60);
+        seen.add(look());
+      }
+      if (seen.size < 2) problems.push(`animation ${effect} stands still`);
+    }
+    reset();
+    for (const direction of controls.textDriftDirection._values) {
+      controls.textDriftDirection.setValue(direction);
+      controls.textDrift.setValue(true);
+      const before = look();
+      await wait(250);
+      if (look() === before) problems.push(`drift ${direction} stands still`);
+    }
+    reset();
+    controls.textSize.setValue(1200);
+    const r = el.querySelector('.text-ink').getBoundingClientRect();
+    if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) problems.push('auto-fit text runs off the screen');
+    reset();
+    await type('First\n---\nSecond');
+    controls.textCycle.setValue(true);
+    controls.textCycleSeconds.setValue(2);
+    if (el.textContent !== 'First') problems.push(`first message shows "${el.textContent}"`);
+    for (let i = 0; i < 80 && el.textContent !== 'Second'; i += 1) await wait(100);
+    if (el.textContent !== 'Second') problems.push('messages do not rotate');
+    reset();
+    await type('{time}');
+    if (!/\d/.test(el.textContent)) problems.push(`{time} shows "${el.textContent}"`);
+    await type('');
+    controls.textEnabled.setValue(false);
+    return { problems, count: Object.keys(controls).length };
+  });
+  const textErrors = takeErrors();
+  check(
+    'Text overlay settings all work and reset',
+    text.problems.length === 0 && textErrors.length === 0,
+    `${text.count} settings ${text.problems.join(', ')} ${textErrors.slice(0, 2).join(' | ')}`,
   );
 
   // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.

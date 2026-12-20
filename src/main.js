@@ -430,6 +430,8 @@ async function start() {
     onTextEffectAmountChange: (value) => textOverlay.setEffectAmount(value),
     onTextShadowChange: (value) => textOverlay.setShadow(value),
     onTextCapsChange: (value) => textOverlay.setCaps(value),
+    initialTextOptions: textOverlay.getOptions(),
+    onTextOptionChange: (key, value) => textOverlay.setOption(key, value),
     onOpenNotepad: () => {
       textOverlay.openNotepad();
     },
@@ -1171,6 +1173,7 @@ async function start() {
     const shaderChanged = shader !== visualizer.currentShaderId;
 
     visualizer.audioBeat = musicMode.enabled ? (musicMode.smoothed.beat || 0) : 0;
+    textOverlay.setBeat(visualizer.calm ? 0 : visualizer.audioBeat);
 
     if (musicMode.enabled && !presetManager.isTransitioning) {
       musicMode.currentShader = shader;

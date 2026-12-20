@@ -173,7 +173,8 @@ The menu starts with every section closed except the first, so you see a short l
 | **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
 | **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |
 | **Auto-play Presets** | Step through presets on a timer. |
-| **Logo Overlay**, **Text Overlay** | A logo or text on top of the picture. |
+| **Logo Overlay** | A logo on top of the picture. |
+| **Text Overlay** | Your own words on top of the picture: font, color, gradient or rainbow, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. |
 
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads).
 
