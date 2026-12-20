@@ -341,7 +341,7 @@ export const SHADERS = {
         pos += gdir * uGravity * sin(a) * 0.22;
         float radial = clamp(length(pos) / max(uScale * 0.45, 0.12), 0.0, 1.35);
         pos.x /= max(uAspect, 0.75);
-        pos /= clamp(max(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.09), 0.09, 2.4);
+        pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
         pos -= vec2(uPanX, uPanY);
 
         vec2 vel = vec2(
@@ -667,7 +667,7 @@ export const SHADERS = {
       void main() {
         vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
         uv -= vec2(uPanX, uPanY);
-        float viewZoom = clamp(2.4 / max(uZoom, 0.28), 0.28, 7.5);
+        float viewZoom = clamp(2.4 / max(uZoom, 0.28), 0.1, 7.5);
         uv *= viewZoom;
 
         float t = uTime;
@@ -935,7 +935,7 @@ export const SHADERS = {
         vec2 base = fieldShape(seed, uFieldShape) * uScale * uFieldScale * uShapeSize;
         vec2 pos = moveParticles(base, seed, life, t);
         pos.x /= aspect;
-        float zoom = clamp(max(pow(max(abs(uZoom), 0.02), 0.55), 0.25), 0.25, 4.5);
+        float zoom = clamp(pow(max(abs(uZoom), 0.005), 0.55), 0.08, 8.0);
         pos /= zoom;
         pos -= vec2(uPanX, uPanY);
 
@@ -1041,7 +1041,7 @@ export const SHADERS = {
       }
 
       void main() {
-        vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * clamp(2.0 / max(abs(uZoom), 0.22), 0.22, 6.5);
+        vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * clamp(2.0 / max(abs(uZoom), 0.22), 0.09, 6.5);
         uv -= vec2(uPanX, uPanY);
         float t = uTime;
 
@@ -1314,7 +1314,7 @@ export const SHADERS = {
       }
 
       void main() {
-        vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * clamp(2.0 / max(uZoom, 0.22), 0.22, 7.0);
+        vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * clamp(2.0 / max(uZoom, 0.22), 0.1, 7.0);
         uv -= vec2(uPanX, uPanY);
         float t = uTime * (0.3 + uSpeed * 0.65);
         float travel = t * (0.55 + uTunnelDepth * 0.45);
@@ -1474,7 +1474,7 @@ export const SHADERS = {
       void main() {
         vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
         uv -= vec2(uPanX, uPanY);
-        uv *= clamp((2.1 / max(uZoom, 0.22)) / max(uScale * max(uObjectScale, 0.2), 0.15), 0.2, 8.0);
+        uv *= clamp((2.1 / max(uZoom, 0.22)) / max(uScale * max(uObjectScale, 0.2), 0.15), 0.08, 8.0);
         float t = uTime;
         float count = clamp(floor(uLayerCount + 0.5), 2.0, 6.0);
         vec3 acc = vec3(0.0);

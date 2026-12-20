@@ -75,7 +75,7 @@ export default {
       pos += vec2(n, sin(n * 6.2 + t)) * uNoise * 0.22 * R;
       pos *= 1.0 + uPulse * 0.12 * sin(t * 1.6 + orbit);
       pos.x /= max(uAspect, 0.75);
-      pos /= clamp(max(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.09), 0.09, 2.4);
+      pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
       float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 + t * uColorSpeed * 0.4 + uHueShift);
       vColor = namedPalette(hue, uPalette);
