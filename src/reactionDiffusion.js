@@ -184,7 +184,7 @@ export class ReactionDiffusionSim {
   }
 
   /**
-   * Advance the simulation. params: { pattern, morph, seeds, speed, beat, lite, aspect }
+   * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect }
    * frameId stops a shader shown twice in one frame (main + mixer layer) from stepping twice.
    */
   step(dt, params, frameId) {
@@ -197,14 +197,18 @@ export class ReactionDiffusionSim {
     const [f0, k0] = RD_PATTERNS[idx];
     const morph = Math.max(0, params.morph ?? 0);
     const u = this.simMaterial.uniforms;
+    // Population: 0.5 = the pattern as designed. Lower raises the kill rate so the
+    // shapes shrink and dissolve; higher lowers it so they crowd the screen.
+    const pop = Math.max(0, Math.min(1, params.population ?? 0.5));
+    const killShift = (0.5 - pop) * (pop < 0.5 ? 0.016 : 0.006);
     u.uFeedKill.value.set(
       f0 + Math.sin(this.time * 0.05) * 0.004 * morph,
-      k0 + Math.cos(this.time * 0.037) * 0.0022 * morph,
+      k0 + Math.cos(this.time * 0.037) * 0.0022 * morph + killShift,
     );
     u.uSpread.value = morph;
 
     // Seed drops keep the pattern alive; Music Mode beats add more.
-    const seedRate = Math.max(0, params.seeds ?? 0);
+    const seedRate = Math.max(0, params.seeds ?? 0) * Math.min(1, pop * 2);
     this.seedTimer += dt * seedRate * 0.8;
     this.beatCooldown -= dt;
     if (this.seedTimer >= 1) {

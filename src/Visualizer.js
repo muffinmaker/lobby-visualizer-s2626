@@ -6,6 +6,13 @@ import { calmValues } from './calmMode.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
+import { CyclicSim, LifeSim } from './cellSims.js';
+
+const SIM_CLASSES = {
+  reactionDiffusion: ReactionDiffusionSim,
+  life: LifeSim,
+  cyclic: CyclicSim,
+};
 
 const FULLSCREEN_VERT = `
 varying vec2 vUv;
@@ -1093,7 +1100,7 @@ export class Visualizer {
     this.spectrum.update(dt, music, this.audioBeat ?? 0);
   }
 
-  /** Run per-frame work a shader needs before it draws (reaction-diffusion steps). */
+  /** Run per-frame work a shader needs before it draws (simulation steps). */
   prepareShader(shaderId) {
     const shader = SHADERS[shaderId];
     if (!shader?.simulation) return;
@@ -1101,7 +1108,8 @@ export class Visualizer {
     if (!material) return;
     let sim = this.sims[shaderId];
     if (!sim) {
-      sim = new ReactionDiffusionSim(this.renderer);
+      const SimClass = SIM_CLASSES[shader.simulation] ?? ReactionDiffusionSim;
+      sim = new SimClass(this.renderer);
       this.sims[shaderId] = sim;
     }
     const u = material.uniforms;
@@ -1110,6 +1118,11 @@ export class Visualizer {
       pattern: u.uPattern?.value,
       morph: u.uMorph?.value,
       seeds: u.uSeeds?.value,
+      population: u.uPopulation?.value,
+      rule: u.uRule?.value,
+      style: u.uStyle?.value,
+      cells: u.uCellSize?.value,
+      trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
       lite: this.liteMode,

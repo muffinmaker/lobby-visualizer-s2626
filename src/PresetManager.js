@@ -1599,6 +1599,54 @@ const PRESET_LIST = [
       uPattern: 4, uMorph: 30, uSeeds: 40, uRelief: 45, uGlow: 50, uZoom: 50,
     },
   },
+  {
+    name: 'Fading Coral',
+    shader: 'reaction',
+    values: {
+      uSpeed: 20, uBrightness: 66, uSaturation: 84, uBloom: 40,
+      uPattern: 0, uMorph: 30, uSeeds: 30, uPopulation: 25, uRelief: 55, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Game of Life',
+    shader: 'life',
+    values: {
+      uSpeed: 30, uBrightness: 60, uSaturation: 85, uBloom: 40,
+      uRule: 0, uPopulation: 50, uSeeds: 30, uCellSize: 45, uTrail: 55, uRound: 60, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Day and Night',
+    shader: 'life',
+    values: {
+      uSpeed: 26, uBrightness: 60, uSaturation: 80, uBloom: 36,
+      uRule: 2, uPopulation: 55, uSeeds: 20, uCellSize: 30, uTrail: 70, uRound: 35, uGlow: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Living Maze',
+    shader: 'life',
+    values: {
+      uSpeed: 24, uBrightness: 62, uSaturation: 80, uBloom: 30,
+      uRule: 3, uPopulation: 40, uSeeds: 15, uCellSize: 25, uTrail: 40, uRound: 20, uGlow: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Spiral Storm',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 34, uBrightness: 64, uSaturation: 90, uBloom: 44,
+      uStyle: 0, uPopulation: 50, uSeeds: 10, uCellSize: 60, uTrail: 55, uGlow: 50, uZoom: 50,
+    },
+  },
+  {
+    name: 'Ripple Grid',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 30, uBrightness: 62, uSaturation: 85, uBloom: 40,
+      uStyle: 1, uPopulation: 50, uSeeds: 10, uCellSize: 55, uTrail: 45, uGlow: 40, uZoom: 50,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -1695,6 +1743,12 @@ const PRESET_COLOR_PROFILES = {
   'Cell Split': { uPalette: 22 },
   'Fingerprint': { uPalette: 18 },
   'Chemical Waves': { uPalette: 24 },
+  'Fading Coral': { uPalette: 5 },
+  'Game of Life': { uPalette: 3 },
+  'Day and Night': { uPalette: 7 },
+  'Living Maze': { uPalette: 12 },
+  'Spiral Storm': { uPalette: 9 },
+  'Ripple Grid': { uPalette: 2 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {
