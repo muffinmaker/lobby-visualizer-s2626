@@ -60,7 +60,7 @@ export default {
     void main() {
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       uv -= vec2(uPanX, uPanY) * 0.28;
-      float zoom = max(uZoom, 0.4);
+      float zoom = max(uZoom, 0.22);
       vec3 ro = vec3(uv * 0.15, -0.2);
       vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
       float t = 0.0;

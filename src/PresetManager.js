@@ -1474,7 +1474,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 66, uSaturation: 74, uBloom: 36,
       uPointShape: 4, uMotion: 4, uSpin: 55, uWobble: 18, uArms: 50, uOrbitCount: 72,
-      uTwist: 40, uPulse: 16, uZoom: 60, uTrailDecay: 100, uPointSize: 40,
+      uTwist: 40, uPulse: 16, uZoom: 58, uTrailDecay: 100, uPointSize: 40,
     },
   },
   {
@@ -1483,7 +1483,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 13, uScale: 20, uComplexity: 32, uBrightness: 72, uSaturation: 68, uBloom: 44,
       uPointShape: 4, uMotion: 5, uSpin: 28, uWobble: 22, uArms: 78, uOrbitCount: 40,
-      uTwist: 18, uPulse: 15, uZoom: 64, uTrailDecay: 100, uPointSize: 58,
+      uTwist: 18, uPulse: 15, uZoom: 58, uTrailDecay: 100, uPointSize: 58,
     },
   },
   {

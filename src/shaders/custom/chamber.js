@@ -102,7 +102,7 @@ export default {
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       float yaw = uPanX;
       float pitch = clamp(uPanY, -1.1, 1.1);
-      vec3 rd = normalize(vec3(uv * (0.9 / max(uZoom, 0.45)), 1.0));
+      vec3 rd = normalize(vec3(uv * (0.9 / max(uZoom, 0.28)), 1.0));
       rd.yz = rot(pitch) * rd.yz;
       rd.xz = rot(yaw) * rd.xz;
       vec3 ro = vec3(0.0, 0.05 * sin(uTime * 0.4), -0.4);
