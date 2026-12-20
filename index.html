@@ -833,6 +833,27 @@
         text-shadow: 0 0 20px rgba(255, 255, 255, 0.35);
       }
 
+      #hero-text[data-color='custom'],
+      #hero-text[data-color='gradient'],
+      #hero-text[data-box='on'] {
+        mix-blend-mode: normal;
+      }
+
+      #hero-text .text-ink {
+        display: inline-block;
+        paint-order: stroke fill; /* the outline goes behind the letter, so thick ones stay readable */
+        max-width: 100%;
+      }
+
+      #hero-text .text-word {
+        display: inline-block;
+        white-space: nowrap;
+      }
+
+      #hero-text .text-letter {
+        display: inline-block;
+      }
+
       #hero-text.is-hidden {
         display: none;
       }
@@ -1915,7 +1936,7 @@
           placeholder="Type overlay text… line breaks are kept."
           spellcheck="true"
         ></textarea>
-        <p class="notepad-hint">Saved automatically. Toggle “Text overlay” in settings to show on screen.</p>
+        <p class="notepad-hint">Saved automatically. Turn on Text Overlay → Enabled to show it. {time}, {day} and {date} fill themselves in. For several messages, put --- on its own line between them and turn on Rotate messages.</p>
       </div>
     </div>
     <div id="perf-readout" aria-live="polite">Measuring…</div>
