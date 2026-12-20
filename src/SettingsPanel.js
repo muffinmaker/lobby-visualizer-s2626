@@ -25,7 +25,7 @@ import {
 } from './midiInput.js';
 import { BASE_PALETTE_OPTIONS, SPIRO_PALETTE_OPTIONS } from './uniformSpecs.js';
 import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
-import { TEXT_ALIGNS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
+import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift } from './driftUtils.js';
@@ -254,6 +254,8 @@ export class SettingsPanel {
     initialTextEffectAmount = 70,
     initialTextShadow = 0,
     initialTextCaps = false,
+    initialTextOptions = {},
+    onTextOptionChange,
     onTextEnabledChange,
     onTextSizeChange,
     onTextOpacityChange,
@@ -292,6 +294,7 @@ export class SettingsPanel {
     this.onLogoPackDriftSpeedChange = onLogoPackDriftSpeedChange;
     this.onLogoPackTextVisibleChange = onLogoPackTextVisibleChange;
     this.onLogoPackCycle = onLogoPackCycle;
+    this.onTextOptionChange = onTextOptionChange;
     this.onTextEnabledChange = onTextEnabledChange;
     this.onTextSizeChange = onTextSizeChange;
     this.onTextOpacityChange = onTextOpacityChange;
@@ -334,6 +337,7 @@ export class SettingsPanel {
       logoPackDrift: initialLogoPackDrift,
       logoPackDriftSpeed: initialLogoPackDriftSpeed,
       logoPackTextVisible: initialLogoPackTextVisible,
+      ...initialTextOptions,
       textEnabled: initialTextEnabled,
       textSize: initialTextSize,
       textOpacity: initialTextOpacity,
@@ -402,6 +406,7 @@ export class SettingsPanel {
     this.presetController = null;
     this.complexityByShader = { [this.state.shader]: this.state.uComplexity };
     this.build();
+    this.setupUndo();
 
     this.presetManager.subscribe((event, detail) => {
       if (event === 'activeShaderChanged') {
@@ -445,6 +450,59 @@ export class SettingsPanel {
         this.refreshResetPresetButton();
       }
     });
+  }
+
+  /**
+   * Ctrl+Z / Cmd+Z undo for menu sliders. A press or key in the menu takes a cheap copy of the
+   * current values; the first change to a control after that is remembered with its old value,
+   * so one drag (or one run of arrow presses) is one undo step. Drift and MIDI are not recorded.
+   */
+  setupUndo() {
+    this.undoStack = [];
+    this.undoShadow = null;
+    this.undoShadowAt = 0;
+    this.undoGestureKeys = new Set();
+    this.undoing = false;
+    const snap = () => {
+      const shadow = {};
+      for (const key of this.uniformControllers.keys()) shadow[key] = this.state[key];
+      this.undoShadow = shadow;
+      this.undoShadowAt = window.performance.now();
+      this.undoGestureKeys.clear();
+    };
+    this.gui.domElement.addEventListener('pointerdown', snap, true);
+    window.addEventListener('keydown', (e) => {
+      if (!e.repeat && !e.metaKey && !e.ctrlKey) snap();
+    }, true);
+    this.gui.onChange(({ property, controller }) => {
+      if (this.undoing || !this.undoShadow || this.undoGestureKeys.has(property)) return;
+      if (this.uniformControllers.get(property) !== controller) return;
+      if (window.performance.now() - this.undoShadowAt > 5000) return;
+      if (!Object.prototype.hasOwnProperty.call(this.undoShadow, property)) return;
+      this.undoGestureKeys.add(property);
+      const before = this.undoShadow[property];
+      if (before === this.state[property]) return;
+      this.undoStack.push({ shader: this.state.shader, key: property, before, label: controller._name });
+      if (this.undoStack.length > 30) this.undoStack.shift();
+    });
+  }
+
+  /** Put back the last slider change on this visual. Returns its name, or null when there is nothing to undo. */
+  undoLastChange() {
+    while (this.undoStack.length) {
+      const step = this.undoStack.pop();
+      const ctrl = this.uniformControllers.get(step.key);
+      if (step.shader !== this.state.shader || !ctrl?.domElement.isConnected) continue;
+      this.undoing = true;
+      try {
+        ctrl.setValue(step.before);
+      } finally {
+        this.undoing = false;
+      }
+      this.undoGestureKeys.clear();
+      return step.label || step.key;
+    }
+    return null;
   }
 
   flattenValues(preset) {
@@ -830,121 +888,73 @@ export class SettingsPanel {
     this.textFolder = text;
     this.textOverlayFolder = text;
 
-    text.add(this.state, 'textEnabled').name('Enabled').onChange((value) => {
+    this.textEnabledCtrl = text.add(this.state, 'textEnabled').name('Enabled').onChange((value) => {
       this.onTextEnabledChange?.(value);
     });
+    text.add({ openNotepad: () => this.onOpenNotepad?.() }, 'openNotepad').name('Open notepad (type here)');
 
-    const textActions = {
-      openNotepad: () => this.onOpenNotepad?.(),
+    const groups = { main: text };
+    const add = (folder, key, label, handler, ...range) =>
+      folder.add(this.state, key, ...range).name(label).onChange((value) => this[handler]?.(value));
+    const addOptions = (group) => {
+      for (const [key, spec] of Object.entries(TEXT_OPTIONS)) {
+        if (spec.group !== group) continue;
+        const folder = groups[group];
+        let ctrl;
+        if (spec.color) ctrl = folder.addColor(this.state, key);
+        else if (spec.choices) ctrl = folder.add(this.state, key, spec.choices);
+        else if (spec.min !== undefined) ctrl = folder.add(this.state, key, spec.min, spec.max, spec.step);
+        else ctrl = folder.add(this.state, key);
+        ctrl.name(spec.label).onChange((value) => this.onTextOptionChange?.(key, value));
+        ctrl.domElement.dataset.help = spec.help;
+      }
     };
-    text.add(textActions, 'openNotepad').name('Open notepad');
 
-    text
-      .add(this.state, 'textFont', Object.fromEntries(Object.keys(TEXT_FONTS).map((name) => [name, name])))
-      .name('Font')
-      .onChange((value) => {
-        this.onTextFontChange?.(value);
-      });
+    const fonts = Object.fromEntries(Object.keys(TEXT_FONTS).map((name) => [name, name]));
+    add(text, 'textFont', 'Font', 'onTextFontChange', fonts);
+    add(text, 'textSize', 'Text size %', 'onTextSizeChange', TEXT_SIZE_MIN, TEXT_SIZE_MAX, 1);
+    add(text, 'textOpacity', 'Text opacity %', 'onTextOpacityChange', 0, 100, 1);
+    add(text, 'textColor', 'Text color', 'onTextColorChange', TEXT_COLORS);
+    addOptions('main');
 
-    text
-      .add(this.state, 'textSize', TEXT_SIZE_MIN, TEXT_SIZE_MAX, 1)
-      .name('Text size %')
-      .onChange((value) => {
-        this.onTextSizeChange?.(value);
-      });
+    // The everyday settings stay in the main list; the rest is grouped one level down.
+    const letters = text.addFolder('Letters');
+    const style = text.addFolder('Outline, Glow & Box');
+    const place = text.addFolder('Position & Fit');
+    const motion = text.addFolder('Animation & Drift');
+    const messages = text.addFolder('Rotating Messages');
+    Object.assign(groups, { letters, style, place, motion, messages });
 
-    text
-      .add(this.state, 'textOpacity', 0, 100, 1)
-      .name('Text opacity %')
-      .onChange((value) => {
-        this.onTextOpacityChange?.(value);
-      });
+    addOptions('letters');
+    add(letters, 'textCaps', 'All caps', 'onTextCapsChange');
+    add(letters, 'textTracking', 'Letter spacing', 'onTextTrackingChange', 0, 100, 1);
+    add(letters, 'textLineHeight', 'Line spacing %', 'onTextLineHeightChange', 90, 220, 1);
 
-    text
-      .add(this.state, 'textColor', { White: 'white', Black: 'black' })
-      .name('Text color')
-      .onChange((value) => {
-        this.onTextColorChange?.(value);
-      });
+    add(style, 'textStroke', 'Outline', 'onTextStrokeChange', 0, 100, 1);
+    addOptions('style');
+    add(style, 'textShadow', 'Shadow', 'onTextShadowChange', 0, 100, 1);
 
-    text
-      .add(this.state, 'textPosition', TEXT_POSITIONS)
-      .name('Position')
-      .onChange((value) => {
-        this.onTextPositionChange?.(value);
-      });
+    add(place, 'textPosition', 'Position', 'onTextPositionChange', TEXT_POSITIONS);
+    add(place, 'textAlign', 'Align', 'onTextAlignChange', TEXT_ALIGNS);
+    add(place, 'textAutoFit', 'Auto-fit text', 'onTextAutoFitChange');
+    addOptions('place');
 
-    text.add(this.state, 'textAutoFit').name('Auto-fit text').onChange((value) => {
-      this.onTextAutoFitChange?.(value);
+    add(motion, 'textEffect', 'Animation', 'onTextEffectChange', TEXT_EFFECTS);
+    add(motion, 'textEffectAmount', 'Animation amount', 'onTextEffectAmountChange', 0, 100, 1);
+    add(motion, 'textEffectSpeed', 'Animation speed', 'onTextEffectSpeedChange', 0, 100, 1);
+    add(motion, 'textDrift', 'Drift', 'onTextDriftChange');
+    add(motion, 'textDriftSpeed', 'Drift speed', 'onTextDriftSpeedChange', 0, 100, 1);
+    add(motion, 'textDriftDirection', 'Drift direction', 'onTextDriftDirectionChange', TEXT_DRIFT_DIRECTIONS);
+    addOptions('motion');
+
+    addOptions('messages');
+
+    // ↻ puts the look back to the start; your words and the Enabled switch are kept.
+    this.attachResetButton(text, () => {
+      for (const ctrl of text.controllersRecursive()) {
+        if (ctrl.property in TEXT_DEFAULTS) ctrl.setValue(TEXT_DEFAULTS[ctrl.property]);
+      }
     });
-
-    text
-      .add(this.state, 'textAlign', TEXT_ALIGNS)
-      .name('Align')
-      .onChange((value) => {
-        this.onTextAlignChange?.(value);
-      });
-    text
-      .add(this.state, 'textTracking', 0, 100, 1)
-      .name('Tracking')
-      .onChange((value) => {
-        this.onTextTrackingChange?.(value);
-      });
-    text
-      .add(this.state, 'textStroke', 0, 100, 1)
-      .name('Outline')
-      .onChange((value) => {
-        this.onTextStrokeChange?.(value);
-      });
-    text
-      .add(this.state, 'textShadow', 0, 100, 1)
-      .name('Shadow')
-      .onChange((value) => {
-        this.onTextShadowChange?.(value);
-      });
-    text.add(this.state, 'textCaps').name('All caps').onChange((value) => {
-      this.onTextCapsChange?.(value);
-    });
-    text
-      .add(this.state, 'textLineHeight', 90, 220, 1)
-      .name('Line spacing %')
-      .onChange((value) => {
-        this.onTextLineHeightChange?.(value);
-      });
-
-    text
-      .add(this.state, 'textEffect', TEXT_EFFECTS)
-      .name('Animation')
-      .onChange((value) => {
-        this.onTextEffectChange?.(value);
-      });
-    text
-      .add(this.state, 'textEffectAmount', 0, 100, 1)
-      .name('Animation amount')
-      .onChange((value) => {
-        this.onTextEffectAmountChange?.(value);
-      });
-    text
-      .add(this.state, 'textEffectSpeed', 0, 100, 1)
-      .name('Animation speed')
-      .onChange((value) => {
-        this.onTextEffectSpeedChange?.(value);
-      });
-    text.add(this.state, 'textDrift').name('Drift').onChange((value) => {
-      this.onTextDriftChange?.(value);
-    });
-    text
-      .add(this.state, 'textDriftSpeed', 0, 100, 1)
-      .name('Drift speed')
-      .onChange((value) => {
-        this.onTextDriftSpeedChange?.(value);
-      });
-    text
-      .add(this.state, 'textDriftDirection', TEXT_DRIFT_DIRECTIONS)
-      .name('Drift direction')
-      .onChange((value) => {
-        this.onTextDriftDirectionChange?.(value);
-      });
   }
 
   buildMenuSection(pm) {
