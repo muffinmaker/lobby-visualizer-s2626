@@ -47,8 +47,8 @@ void main() {
 
 // Final pass, run once a frame on the finished picture (after any mixer layers).
 // 1. camera: where to read from (zoom, angle, spin, pulse, orbit, sway, pointer, ripples)
-// 2. lens: fisheye, wave warp, mirror, glitch slices, pixelate
-// 3. color: chromatic, glow, edges, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
+// 2. lens: fisheye, 3D tilt, wave warp, 3D shape, repeat, mirror, glitch slices, pixelate
+// 3. color: 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
 // Every effect at 0 leaves the picture untouched, and the heavier ones are skipped then.
 const POST_GLSL = `
 uniform float uVignette;
@@ -63,6 +63,20 @@ uniform float uBeat;
 uniform float uFxGlow;
 uniform float uFxEdges;
 uniform float uFxMirror;
+uniform float uMirSlices;
+uniform float uMirAngle;
+uniform float uMirX;
+uniform float uMirY;
+uniform float uMirFlip;
+uniform float uFxTile;
+uniform float uFxTileStyle;
+uniform float uFxBorder;
+uniform float uFx3dShape;
+uniform float uFx3dShade;
+uniform float uFx3dRelief;
+uniform float uFx3dGlasses;
+uniform vec2 uTilt;
+uniform float uTravel;
 uniform float uFxPixelate;
 uniform float uFxHalftone;
 uniform float uFxWarp;
@@ -77,13 +91,97 @@ uniform float uCamAngle;
 uniform vec3 uRipples[4];
 uniform float uRipple;
 
-// Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge.
+// Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge
+// (the default for "Past the edges").
 vec2 foldUv(vec2 uv) {
   return 1.0 - abs(1.0 - mod(uv, 2.0));
 }
 
 float hash12(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Depth shading for this pixel, set by tiltPlane and wrapShape (1 = full brightness).
+float gShade = 1.0;
+
+// 3D tilt: look at the picture as a flat screen that leans (x) and turns (y).
+vec2 tiltPlane(vec2 p) {
+  float cx = cos(uTilt.x);
+  float sx = sin(uTilt.x);
+  float cy = cos(uTilt.y);
+  float sy = sin(uTilt.y);
+  vec3 u = vec3(cy, 0.0, -sy);
+  vec3 v = vec3(sy * sx, cx, cy * sx);
+  vec3 n = vec3(sy * cx, -sx, cy * cx);
+  const float EYE = 1.4;
+  float facing = EYE * n.z - dot(p, n.xy);
+  float dist = EYE * n.z / max(facing, 0.08);
+  vec3 hit = vec3(p * dist, EYE - EYE * dist);
+  gShade *= smoothstep(0.08, 0.2, facing) * mix(1.0, clamp(1.6 - 0.6 * dist, 0.0, 1.0), uFx3dShade);
+  return vec2(dot(hit, u), dot(hit, v));
+}
+
+// Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling.
+vec2 wrapShape(vec2 p) {
+  float cover = 1.0;
+  float light = 1.0;
+  if (uFx3dShape < 1.5) {
+    vec2 g = p / 0.46;
+    float r2 = dot(g, g);
+    float z = sqrt(max(1.0 - r2, 0.0));
+    cover = smoothstep(1.0, 0.975, r2);
+    light = 0.12 + 0.88 * z;
+    p = vec2(atan(g.x, max(z, 1e-4)) / 3.1415927 + uTravel, asin(clamp(g.y, -1.0, 1.0)) / 3.1415927);
+  } else if (uFx3dShape < 2.5) {
+    float x = p.x / 0.5;
+    float z = sqrt(max(1.0 - x * x, 0.0));
+    cover = smoothstep(1.0, 0.98, abs(x));
+    light = 0.12 + 0.88 * z;
+    p = vec2(asin(clamp(x, -1.0, 1.0)) * 0.5 + uTravel, p.y * (1.25 - 0.25 * z));
+  } else if (uFx3dShape < 3.5) {
+    float r = max(length(p), 1e-3);
+    cover = smoothstep(0.015, 0.07, r);
+    light = smoothstep(0.0, 0.42, r);
+    p = vec2(atan(p.y, p.x) / 3.1415927 * uAspect, 0.25 / r + uTravel);
+  } else {
+    float h = max(abs(p.y), 1e-3);
+    cover = smoothstep(0.01, 0.05, h);
+    light = smoothstep(0.0, 0.35, h);
+    p = vec2(p.x * 0.4 / h, 0.25 / h + uTravel);
+  }
+  gShade *= cover * mix(1.0, light, uFx3dShade);
+  return p;
+}
+
+// Repeat the picture in a grid: 0 mirrored copies, 1 plain copies, 2 bricks.
+vec2 tileUv(vec2 q) {
+  q = (q - 0.5) * uFxTile + 0.5;
+  if (uFxTileStyle < 0.5) return foldUv(q);
+  if (uFxTileStyle > 1.5) q.x += 0.5 * mod(floor(q.y), 2.0);
+  return fract(q);
+}
+
+// Mirror: 1 left-right, 2 top-bottom, 3 four ways, 4 kaleidoscope, 5 diagonal, 6 spin copies.
+vec2 mirrorUv(vec2 q) {
+  vec2 mid = vec2(0.5 + uMirX, 0.5 + uMirY);
+  float c = cos(uMirAngle);
+  float s = sin(uMirAngle);
+  float side = uMirFlip > 0.5 ? -1.0 : 1.0;
+  vec2 k = (q - mid) * vec2(uAspect, 1.0);
+  k = mat2(c, -s, s, c) * k * side;
+  if (uFxMirror < 1.5) k.x = -abs(k.x);
+  else if (uFxMirror < 2.5) k.y = -abs(k.y);
+  else if (uFxMirror < 3.5) k = -abs(k);
+  else if (uFxMirror > 4.5 && uFxMirror < 5.5) {
+    if (k.x + k.y > 0.0) k = -k.yx;
+  } else {
+    float seg = 6.2831853 / max(uMirSlices, 2.0);
+    float ang = mod(atan(k.y, k.x), seg) - seg * 0.5;
+    if (uFxMirror < 4.5) ang = abs(ang);
+    k = length(k) * vec2(cos(ang), sin(ang));
+  }
+  k = mat2(c, s, -s, c) * k * side;
+  return k / vec2(uAspect, 1.0) + mid;
 }
 
 vec2 cameraUv(vec2 uv) {
@@ -108,6 +206,7 @@ vec2 cameraUv(vec2 uv) {
       p -= normalize(d + 1e-5) * ring * fade * fade * 0.035 * uRipple;
     }
   }
+  if (abs(uTilt.x) + abs(uTilt.y) > 0.0005) p = tiltPlane(p);
   // Camera: angle + spin, zoom (+ pulse), offset (orbit, sway, pointer).
   float c = cos(uCamAngle);
   float s = sin(uCamAngle);
@@ -118,22 +217,13 @@ vec2 cameraUv(vec2 uv) {
   if (uFxWarp > 0.001) {
     p += uFxWarp * 0.045 * vec2(sin(p.y * 9.0 + uClock * 1.3), sin(p.x * 7.0 - uClock * 1.1));
   }
+  if (uFx3dShape > 0.5) p = wrapShape(p);
   p.x /= uAspect;
   vec2 q = p + 0.5;
-  // Mirror: 1 left-right, 2 top-bottom, 3 four ways, 4 six-way kaleidoscope.
-  if (uFxMirror > 0.5) {
-    if (uFxMirror < 1.5) q.x = 0.5 - abs(q.x - 0.5);
-    else if (uFxMirror < 2.5) q.y = 0.5 - abs(q.y - 0.5);
-    else if (uFxMirror < 3.5) q = 0.5 - abs(q - 0.5);
-    else {
-      vec2 k = (q - 0.5) * vec2(uAspect, 1.0);
-      float ang = atan(k.y, k.x);
-      float seg = 6.2831853 / 6.0;
-      ang = abs(mod(ang, seg) - seg * 0.5);
-      k = length(k) * vec2(cos(ang), sin(ang));
-      q = k / vec2(uAspect, 1.0) + 0.5;
-    }
-  }
+  // On a 3D shape the picture runs on past its own edges, so fold it back into view first.
+  if (uFx3dShape > 0.5) q = foldUv(q);
+  if (uFxTile > 1.5) q = tileUv(q);
+  if (uFxMirror > 0.5) q = mirrorUv(q);
   // Glitch: a few horizontal slices jump sideways now and then.
   if (uFxGlitch > 0.02) {
     float t = floor(uClock * 8.0);
@@ -151,13 +241,26 @@ vec2 cameraUv(vec2 uv) {
 }
 
 vec3 sampleFold(sampler2D tex, vec2 uv) {
-  return texture2D(tex, foldUv(uv)).rgb;
+  // Past the edges: 0 mirror, 1 repeat, 2 stretch the edge, 3 black.
+  if (uFxBorder < 0.5) return texture2D(tex, foldUv(uv)).rgb;
+  if (uFxBorder < 1.5) return texture2D(tex, fract(uv)).rgb;
+  vec3 color = texture2D(tex, clamp(uv, 0.0, 1.0)).rgb;
+  if (uFxBorder > 2.5) {
+    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    color *= inside.x * inside.y;
+  }
+  return color;
 }
 
 vec3 applyPost(sampler2D tex, vec2 uv) {
   vec2 q = cameraUv(uv);
   vec2 c = uv - 0.5;
   vec3 color = sampleFold(tex, q);
+  // Red/blue 3D glasses: red from a little to one side, green and blue from the other.
+  if (uFx3dGlasses > 0.0001) {
+    vec2 eye = vec2(uFx3dGlasses, 0.0);
+    color = vec3(sampleFold(tex, q - eye).r, sampleFold(tex, q + eye).gb);
+  }
   if (uChroma > 0.001) {
     vec2 dir = normalize(c + vec2(0.0001));
     float shift = uChroma * 0.012;
@@ -186,6 +289,13 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     vec3 edge = abs(r - l) + abs(u - d);
     color = mix(color, color * 0.35 + edge * 2.2, uFxEdges * 0.85);
   }
+  // Raised surface: light from the top left, using brightness as height.
+  if (uFx3dRelief > 0.001) {
+    vec2 o = vec2(-px.x, px.y) * 2.0;
+    float slope = dot(sampleFold(tex, q - o) - sampleFold(tex, q + o), vec3(0.299, 0.587, 0.114));
+    color *= clamp(1.0 - slope * 4.0 * uFx3dRelief, 0.25, 2.0);
+  }
+  color *= gShade;
   float gray = dot(color, vec3(0.299, 0.587, 0.114));
   color = mix(vec3(gray), color, uContrast);
   if (uGlobalHue > 0.001) {
@@ -489,6 +599,8 @@ export class Visualizer {
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
+        uTilt: { value: new THREE.Vector2(0, 0) },
+        uTravel: { value: 0 },
         uCamZoom: { value: 1 },
         uCamAngle: { value: 0 },
         uRipple: { value: 0.35 },
@@ -859,6 +971,8 @@ export class Visualizer {
       uniforms.uCamZoom.value = cam.zoom;
       uniforms.uCamAngle.value = cam.angle;
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
+      uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
+      uniforms.uTravel.value = cam.travel;
       uniforms.uRipple.value = cam.ripple;
       uniforms.uClock.value = cam.clock;
     }
@@ -871,7 +985,7 @@ export class Visualizer {
   updateCamera(dt, smoothed) {
     const cam = (this.camera ??= {
       clock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
-      pointerX: 0, pointerY: 0, followX: 0, followY: 0,
+      pointerX: 0, pointerY: 0, followX: 0, followY: 0, tiltX: 0, tiltY: 0, travel: 0,
     });
     const v = (key) => smoothed[key] ?? CAMERA_DEFAULTS[key];
     cam.clock += dt;
@@ -887,6 +1001,14 @@ export class Visualizer {
     cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
     cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
     cam.ripple = v('uViewRipple');
+    const sway = smoothed.uFx3dSway ?? 0;
+    cam.tiltX = (smoothed.uFx3dTiltX ?? 0) + sway * 0.7 * Math.sin(t * 0.31 + 0.8);
+    cam.tiltY = (smoothed.uFx3dTiltY ?? 0) + sway * Math.sin(t * 0.43);
+    // Motion over a 3D shape. The folded picture repeats every 2 heights (tunnel, floor)
+    // or 2 widths (globe, column), so wrapping there never shows a jump.
+    const shape = smoothed.uFx3dShape ?? 0;
+    const period = shape > 2.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
+    cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
   }
 
   /** Pointer position in -0.5…0.5 (y up), for Follow pointer. */

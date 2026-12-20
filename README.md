@@ -166,7 +166,9 @@ The menu starts with every section closed except the first, so you see a short l
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
 | **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples. Works on every visual. |
 | **Visual Settings & Layers** | The sliders that belong to the current visual, and extra visuals mixed on top (Mix, Add, Multiply). |
-| **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, mirror, pixelate, halftone dots, wave warp, fisheye and glitch. |
+| **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
+| **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
+| **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
 | **Colors** | Palette, invert and color tweaks. |
 | **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
 | **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |

@@ -54,6 +54,7 @@ function isDiscreteUniform(spec) {
     spec?.kind === 'spacingMode' ||
     spec?.kind === 'patternType' ||
     spec?.kind === 'trailShape' ||
+    spec?.kind === 'options' ||
     spec?.kind === 'toggle'
   );
 }

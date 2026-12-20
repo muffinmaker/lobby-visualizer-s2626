@@ -516,6 +516,77 @@ try {
     calmOn.sent < calmBefore && calmOn.slider === 90 && calmAfter === calmBefore && calmErrors.length === 0,
     `speed sent ${calmBefore} -> ${calmOn.sent} (slider ${calmOn.slider}) -> ${calmAfter} ${calmErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.
+  await qa(() => window.__lobbyQA.setShader('mandala'));
+  await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  const set = (key, value) => page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, value]);
+  // Off-center and still, so every fold has something to show.
+  // Camera moves run even at Speed 0, and the random keys tested above may have turned them on.
+  const stillLook = {
+    uSpeed: 0, uPanX: 56, uPanY: 46, uViewZoom: 40, uFx3dTravel: 50,
+    uViewRotate: 50, uViewSpin: 50, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0,
+    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0,
+  };
+  const before3d = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, window.__lobbyQA.state[k]])), Object.keys(stillLook));
+  for (const [key, value] of Object.entries(stillLook)) await set(key, value);
+  const grab = async () => page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 90;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return [...ctx.getImageData(0, 0, c.width, c.height).data];
+  }, (await page.screenshot()).toString('base64'));
+  const difference = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+  // Sliders ease toward their new value, so wait until two pictures in a row match.
+  const settled = async () => {
+    let last = await grab();
+    for (let i = 0; i < 40; i += 1) {
+      await sleep(250);
+      const next = await grab();
+      if (difference(last, next) < 0.02) return next;
+      last = next;
+    }
+    return last;
+  };
+  const plain = await settled();
+  const looks = [
+    ...[1, 2, 3, 4, 5, 6].map((v) => [`Mirror ${v}`, { uFxMirror: v }]),
+    ['Slices 12', { uFxMirror: 4, uMirSlices: 12 }],
+    ['Mirror turn and center', { uFxMirror: 1, uMirAngle: 60, uMirX: 65 }],
+    ['Other side', { uFxMirror: 1, uMirFlip: 1 }],
+    ...[0, 1, 2].map((v) => [`Repeat style ${v}`, { uFxTile: 3, uFxTileStyle: v }]),
+    ...[1, 2, 3].map((v) => [`Past the edges ${v}`, { uFxBorder: v }]),
+    ...[1, 2, 3, 4].map((v) => [`3D shape ${v}`, { uFx3dShape: v }]),
+    ['Tilt', { uFx3dTiltX: 75, uFx3dTiltY: 30 }],
+    ['Raised surface', { uFx3dRelief: 100 }],
+    ['3D glasses', { uFx3dGlasses: 100 }],
+  ];
+  const defaults = { uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0 };
+  const unchanged = [];
+  const seen = new Map();
+  for (const [name, values] of looks) {
+    for (const [key, value] of Object.entries(values)) await set(key, value);
+    const picture = await settled();
+    await page.screenshot({ path: join(SHOTS, `_look-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`) });
+    const same = [['plain', plain], ...seen].find(([, other]) => difference(picture, other) < 0.1);
+    if (same) unchanged.push(`${name} looks like ${same[0]}`);
+    seen.set(name, picture);
+    for (const key of Object.keys(values)) await set(key, defaults[key]);
+  }
+  const restored = difference(plain, await settled());
+  for (const [key, value] of Object.entries(before3d)) await set(key, value);
+  await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
+  const lookErrors = takeErrors();
+  check(
+    'Mirroring and 3D options each change the picture, and resetting brings it back',
+    unchanged.length === 0 && restored < 0.1 && lookErrors.length === 0,
+    `${looks.length} looks, difference after reset ${restored.toFixed(3)} ${unchanged.join(', ')} ${lookErrors.slice(0, 2).join(' | ')}`,
+  );
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {

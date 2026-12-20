@@ -83,7 +83,8 @@ export const SPIRO_COMPLEXITY = {
   shaderMax: 20,
 };
 
-export const POST_UNIFORMS = {
+/** "Post Effects" section: color and texture filters on the finished picture. */
+export const FILTER_UNIFORMS = {
   uVignette: { ...pct(0, 0, 1), label: 'Vignette' },
   uGrain: { ...pct(0, 0, 1), label: 'Grain' },
   uChroma: { ...pct(0, 0, 1), label: 'Chromatic' },
@@ -95,16 +96,47 @@ export const POST_UNIFORMS = {
   // Added Dec 2026. All start at 0 (off), so older presets look the same.
   uFxGlow: { ...pct(0, 0, 1), label: 'Soft glow' },
   uFxEdges: { ...pct(0, 0, 1), label: 'Edge glow' },
-  uFxMirror: {
-    value: 0, min: 0, max: 4, step: 1, kind: 'options', label: 'Mirror',
-    options: { Off: 0, 'Left ↔ right': 1, 'Top ↕ bottom': 2, 'Four ways': 3, 'Kaleido (6)': 4 },
-  },
   uFxPixelate: { ...pct(0, 0, 1), label: 'Pixelate' },
   uFxHalftone: { ...pct(0, 0, 1), label: 'Halftone dots' },
   uFxWarp: { ...pct(0, 0, 1), label: 'Wave warp' },
-  uFxFisheye: { ...pct(0, 0, 1), label: 'Fisheye' },
   uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
 };
+
+const choice = (value, label, names) => ({
+  value, min: 0, max: names.length - 1, step: 1, kind: 'options', label,
+  options: Object.fromEntries(names.map((name, index) => [name, index])),
+});
+
+/** "Mirroring & Pattern" section: folds and repeats the finished picture, on every visual. */
+export const MIRROR_UNIFORMS = {
+  uFxMirror: choice(0, 'Mirror', [
+    'Off', 'Left ↔ right', 'Top ↕ bottom', 'Four ways', 'Kaleidoscope', 'Diagonal', 'Spin copies',
+  ]),
+  uMirSlices: { ...count(6, 2, 24), label: 'Slices' },
+  uMirAngle: { ...center(50, -3.1416, 3.1416), label: 'Mirror turn' },
+  uMirX: { ...center(50, -0.4, 0.4), label: 'Center left/right' },
+  uMirY: { ...center(50, -0.4, 0.4), label: 'Center up/down' },
+  uMirFlip: choice(0, 'Use other side', ['Off', 'On']),
+  uFxTile: { ...count(1, 1, 8), label: 'Repeat picture' },
+  uFxTileStyle: choice(0, 'Repeat style', ['Mirrored', 'Plain grid', 'Bricks']),
+  uFxBorder: choice(0, 'Past the edges', ['Mirror', 'Repeat', 'Stretch', 'Black']),
+};
+
+/** "3D Effects" section: bends or tilts the finished picture, on every visual. */
+export const DEPTH_UNIFORMS = {
+  uFx3dShape: choice(0, 'Wrap onto', ['Flat', 'Globe', 'Column', 'Tunnel', 'Floor & ceiling']),
+  uFx3dTravel: { ...center(60, -0.5, 0.5), label: 'Shape motion' },
+  uFx3dShade: { ...pct(70, 0, 1), label: 'Depth shading' },
+  uFx3dTiltX: { ...center(50, -0.8, 0.8), label: 'Tilt back/forward' },
+  uFx3dTiltY: { ...center(50, -0.8, 0.8), label: 'Turn left/right' },
+  uFx3dSway: { ...pct(0, 0, 0.5), label: '3D sway' },
+  uFxFisheye: { ...pct(0, 0, 1), label: 'Fisheye' },
+  uFx3dRelief: { ...pct(0, 0, 1), label: 'Raised surface' },
+  uFx3dGlasses: { ...pct(0, 0, 0.02), label: 'Red/blue 3D glasses' },
+};
+
+/** Everything the final pass reads: filters, mirroring and 3D. Defaults leave the picture untouched. */
+export const POST_UNIFORMS = { ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS };
 
 /**
  * Camera moves for the finished picture, on every visual (applied in the final pass).

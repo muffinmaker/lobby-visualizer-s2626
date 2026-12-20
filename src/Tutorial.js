@@ -16,7 +16,9 @@ const SECTIONS = [
         <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
         <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, tap ripples.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The sliders that belong to the current visual, and extra visuals mixed on top.</li>
-        <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, mirror, pixelate, halftone, warp, fisheye, glitch and more.</li>
+        <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
+        <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
+        <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
         <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
         <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
       </ul>

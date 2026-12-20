@@ -5,6 +5,9 @@ import {
   BACKGROUND_UNIFORMS,
   GLOBAL_UNIFORMS,
   POST_UNIFORMS,
+  FILTER_UNIFORMS,
+  MIRROR_UNIFORMS,
+  DEPTH_UNIFORMS,
   CAMERA_UNIFORMS,
   SHADER_IDS,
   getShaderChoices,
@@ -634,6 +637,8 @@ export class SettingsPanel {
     this.attachPresetOverride(this.globalFolder, 'Global');
     this.attachPresetOverride(this.colorFolder, 'Colors');
     this.attachPresetOverride(this.postFolder, 'Post Effects');
+    this.attachPresetOverride(this.mirrorFolder, 'Mirroring');
+    this.attachPresetOverride(this.depthFolder, '3D Effects');
     this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
@@ -668,6 +673,8 @@ export class SettingsPanel {
   folderForPresetKey(key) {
     if (DISPLAY_PRESET_KEYS.has(key)) return 'Display';
     if (isColorKey(key)) return 'Colors';
+    if (MIRROR_UNIFORMS[key]) return 'Mirroring';
+    if (DEPTH_UNIFORMS[key]) return '3D Effects';
     if (POST_UNIFORMS[key]) return 'Post Effects';
     if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
@@ -1351,7 +1358,9 @@ export class SettingsPanel {
     this.globalFolder = this.gui.addFolder('Overall Look');
     this.addUniformControls(this.globalFolder, this.globalSpecs);
     this.buildCameraSection();
-    this.buildPostSection();
+    this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
+    this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
+    this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
   }
 
   buildCameraSection() {
@@ -1362,12 +1371,13 @@ export class SettingsPanel {
     }
   }
 
-  buildPostSection() {
-    const post = this.gui.addFolder('Post Effects');
-    this.postFolder = post;
-    for (const [key, spec] of Object.entries(POST_UNIFORMS)) {
-      this.addUniformRow(post, key, spec);
+  /** A section of settings that work on the finished picture, whichever visual is showing. */
+  buildFinalPassSection(title, specs) {
+    const folder = this.gui.addFolder(title);
+    for (const [key, spec] of Object.entries(specs)) {
+      this.addUniformRow(folder, key, spec);
     }
+    return folder;
   }
 
   buildColorSection() {
@@ -1409,6 +1419,8 @@ export class SettingsPanel {
       this.globalFolder,
       this.cameraFolder,
       this.overlayFolder,
+      this.mirrorFolder,
+      this.depthFolder,
       this.postFolder,
       this.colorFolder,
       this.musicFolder,
@@ -1448,7 +1460,9 @@ export class SettingsPanel {
     const sections = [
       [this.globalFolder, this.globalSpecs],
       [this.colorFolder, this.colorSpecs],
-      [this.postFolder, POST_UNIFORMS],
+      [this.mirrorFolder, MIRROR_UNIFORMS],
+      [this.depthFolder, DEPTH_UNIFORMS],
+      [this.postFolder, FILTER_UNIFORMS],
       [this.cameraFolder, CAMERA_UNIFORMS],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {

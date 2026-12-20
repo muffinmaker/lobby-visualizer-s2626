@@ -13,10 +13,11 @@ export const CALM_CAPS = {
   uViewOrbit: 30,
   uViewSway: 30,
   uFxWarp: 40,
+  uFx3dSway: 30,
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
-const CALM_CENTRED = { uViewSpin: 6 };
+const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6 };
 
 export function calmValues(values) {
   const out = { ...values };
