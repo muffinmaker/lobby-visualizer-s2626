@@ -85,6 +85,19 @@
         pointer-events: none;
         z-index: 50;
       }
+      #paused-badge.is-user {
+        top: auto;
+        bottom: 3.5rem;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      /* Phones: sit at the top, clear of the bar at the bottom. */
+      body.phone-ui #paused-badge.is-user {
+        top: calc(3.5rem + env(safe-area-inset-top, 0px));
+        bottom: auto;
+      }
       #paused-badge[hidden] {
         display: none;
       }
@@ -1251,6 +1264,29 @@
         padding: 0 0.4rem;
         font-size: 0.68rem;
         white-space: nowrap;
+      }
+
+      .lil-gui .title.gui-title-row .transport-btn.play-pause-btn {
+        width: 1.7rem;
+        height: 1.7rem;
+        border-radius: 0.3rem;
+      }
+
+      .play-pause-icon {
+        width: 60%;
+        height: 60%;
+        display: block;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.play-pause-btn {
+        width: 2.4rem;
+        height: 2.4rem;
+      }
+
+      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.play-pause-btn {
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 0.9rem;
       }
 
       .lil-gui .title.gui-title-row .transport-btn.save-btn {

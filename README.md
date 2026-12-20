@@ -181,6 +181,8 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion â†
 
 **Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
 
+**Pause / Play** (the button after the preset number in the menu bar) freezes the picture and starts it again. Changing a setting or preset also starts it again, so you can see the change. The browser may let the screen sleep while paused.
+
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.

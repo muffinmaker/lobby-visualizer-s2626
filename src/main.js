@@ -656,6 +656,7 @@ async function start() {
     performance.on = on;
     settings.performanceLive = on;
     if (on) {
+      setUserPaused(false);
       performance.autoCycle = presetManager.autoCycle;
       performance.smooth = presetManager.smoothTransitions;
       performance.interval = presetManager.cycleInterval;
@@ -796,6 +797,7 @@ async function start() {
     onShaderNext,
     onPresetPrev,
     onPresetNext,
+    onPlayPauseToggle: () => setUserPaused(!userPaused),
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => tutorial.toggle(),
@@ -823,6 +825,7 @@ async function start() {
     onShaderNext,
     onPresetPrev,
     onPresetNext,
+    onPlayPauseToggle: () => setUserPaused(!userPaused),
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => tutorial.toggle(),
@@ -1066,15 +1069,16 @@ async function start() {
   // e.g. you clicked into your code editor. Off = keeps running on a second screen.
   let rafId = 0;
   let paused = false;
+  let userPaused = false; // the pause button in the menu bar
   const wakeLock = createWakeLock(); // keep the lobby screen from sleeping while it runs
   const pausedBadge = document.createElement('div');
   pausedBadge.id = 'paused-badge';
-  pausedBadge.textContent = 'Paused · click to resume';
+  pausedBadge.addEventListener('click', () => setUserPaused(false));
   pausedBadge.hidden = true;
   document.body.appendChild(pausedBadge);
 
   function shouldRun() {
-    if (document.hidden) return false;
+    if (userPaused || document.hidden) return false;
     if (settings.state.pauseWhenInactive && !document.hasFocus()) return false;
     return true;
   }
@@ -1083,20 +1087,54 @@ async function start() {
     const run = shouldRun();
     if (run && paused) {
       paused = false;
-      pausedBadge.hidden = true;
       musicMode.setPaused(false);
       wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
       if (!rafId) rafId = requestAnimationFrame(tick);
     } else if (!run && !paused) {
       paused = true;
-      pausedBadge.hidden = document.hidden;
       musicMode.setPaused(true);
       wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
+    pausedBadge.hidden = !paused || document.hidden;
+    pausedBadge.textContent = userPaused ? 'Paused · press here to play' : 'Paused · click to resume';
+    // At the bottom and clickable when you pressed pause, so it doesn't cover the frozen picture.
+    pausedBadge.classList.toggle('is-user', userPaused);
   }
+
+  // ---- Pause / play button ----
+  // Nothing is drawn while paused, so a change (slider, preset, visual, MIDI...) could not be
+  // seen. A light check a few times a second notices one and starts playing again.
+  let pauseWatch = 0;
+  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled()]);
+
+  function setUserPaused(on) {
+    if (on === userPaused) return;
+    userPaused = on;
+    clearInterval(pauseWatch);
+    if (on) {
+      const look = lookNow();
+      pauseWatch = setInterval(() => {
+        if (lookNow() !== look) setUserPaused(false);
+      }, 200);
+    }
+    transport?.setPaused(on);
+    phoneBar?.setPaused(on);
+    updateRunState();
+  }
+
+  // Presets that fade in, and auto-play, only change the settings once drawing restarts.
+  presetManager.subscribe((event, detail) => {
+    if (event === 'transitionStart' || event === 'preset' || (event === 'autoCycleChanged' && detail.enabled)) {
+      setUserPaused(false);
+    }
+  });
+  // Resizing the window wipes the canvas: draw the frozen picture once at the new size.
+  window.addEventListener('resize', () => {
+    if (userPaused && !document.hidden) visualizer.render();
+  });
 
   document.addEventListener('visibilitychange', updateRunState);
   window.addEventListener('blur', updateRunState);
@@ -1388,6 +1426,7 @@ async function start() {
     if (on) {
       kiosk.performanceWas = performance.on;
       kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
+      setUserPaused(false);
       setPauseWhenInactiveLive(false);
       setPerformanceMode(true);
       setUiHidden(true);
@@ -1529,6 +1568,12 @@ async function start() {
       },
       get wakeLockHeld() {
         return wakeLock.held;
+      },
+      get paused() {
+        return paused;
+      },
+      get framesDrawn() {
+        return visualizer.frameId;
       },
       get kioskOn() {
         return kiosk.on;

@@ -1,4 +1,5 @@
 import { SAVE_ICON_SVG } from './saveIcon.js';
+import { showPlayPause } from './playPauseIcon.js';
 
 const FLASH_MS = 1000;
 
@@ -30,6 +31,8 @@ function attachTransportFit(guiElement, titleEl) {
   const observer = new ResizeObserver(() => fit());
   observer.observe(guiElement);
   observer.observe(titleEl);
+  // The menu arrow beside the bar can take some of its width after the first fit.
+  observer.observe(titleEl.querySelector('.transport-fit'));
 
   guiElement.addEventListener('menubigmodechange', fit);
   window.addEventListener('resize', fit);
@@ -142,6 +145,10 @@ export function mountTransportBar(guiElement, handlers) {
   );
   bindBtn(presetBtn, handlers.onPresetNext);
 
+  const playPause = createBtn('', 'Pause', 'transport-btn play-pause-btn');
+  showPlayPause(playPause, false);
+  bindBtn(playPause, handlers.onPlayPauseToggle);
+
   const driftAll = createBtn(
     'Drift all',
     'Drift all parameters — toggle slow random blends',
@@ -178,7 +185,7 @@ export function mountTransportBar(guiElement, handlers) {
   help.addEventListener('click', () => handlers.onHelpToggle?.());
 
   actions.append(save, upload, info, help);
-  transport.append(shaderNav.group, presetBtn, driftAll, smoothTransitions, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, playPause, driftAll, smoothTransitions, autocycle, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -231,6 +238,7 @@ export function mountTransportBar(guiElement, handlers) {
     shaderPrev: shaderNav.prev,
     shaderNext: shaderNav.next,
     presetNext: presetBtn,
+    playPause,
     driftAll,
     smoothTransitions,
     autocycle,
@@ -251,6 +259,7 @@ export function mountTransportBar(guiElement, handlers) {
     setAutocycleActive,
     setSmoothTransitionsActive,
     setDriftAllActive,
+    setPaused: (paused) => showPlayPause(playPause, paused),
     setShaderLabel,
     setPresetLabel,
   };

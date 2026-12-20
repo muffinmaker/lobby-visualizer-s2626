@@ -1,4 +1,5 @@
 import { SAVE_ICON_SVG } from './saveIcon.js';
+import { showPlayPause } from './playPauseIcon.js';
 
 const FLASH_MS = 1000;
 
@@ -106,6 +107,10 @@ export function mountMobileBar(handlers) {
   );
   bindBtn(presetBtn, handlers.onPresetNext);
 
+  const playPause = createBtn('', 'Pause', 'transport-btn play-pause-btn');
+  showPlayPause(playPause, false);
+  bindBtn(playPause, handlers.onPlayPauseToggle);
+
   const driftAll = createBtn(
     'Drift all',
     'Drift all parameters — toggle slow random blends',
@@ -155,7 +160,7 @@ export function mountMobileBar(handlers) {
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, rowBreak, driftAll, smooth, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, smooth, autocycle, actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -184,6 +189,7 @@ export function mountMobileBar(handlers) {
     shaderPrev: shaderNav.prev,
     shaderNext: shaderNav.next,
     presetNext: presetBtn,
+    playPause,
     driftAll,
     smoothTransitions: smooth,
     autocycle,
@@ -236,6 +242,7 @@ export function mountMobileBar(handlers) {
     setAutocycleActive(active) {
       setPressed(autocycle, active);
     },
+    setPaused: (paused) => showPlayPause(playPause, paused),
     setSettingsOpen,
     setBarVisible,
     flashControl(id) {

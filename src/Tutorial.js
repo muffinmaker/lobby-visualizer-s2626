@@ -72,6 +72,7 @@ const SECTIONS = [
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
         <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
+        <li><strong>Pause / Play</strong> (transport bar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
         <li><strong>↻ Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
         <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
         <li><strong>⟳ Auto-cycle</strong> (transport bar, end) Toggle auto-cycling presets</li>
