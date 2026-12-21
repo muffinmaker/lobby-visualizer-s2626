@@ -147,8 +147,9 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | — | First-run review (10 users): welcome card, hint bar, plain labels, click-through choices with double-click reset, 6–7 new controls on every visual, Weather & Sparkle and Retro & TV sections (branch `claude/first-run-ux`) | 2026-12-21 |
 | — | Active visual always first in the mixer, mixer moved to third in the menu, toolbar buttons as big as menu buttons (branch `claude/mixer-toolbar`) | 2026-12 |
 | — | Auto mouse in Camera & Motion: 11 patterns that drag the picture or glide the camera at fixed or changing speed (branch `claude/auto-mouse`) | 2026-12 |
+| — | Mouse sensitivity slider in Camera & Motion; dragging and scrolling glide instead of jumping (branch `claude/project-thread-3m1aw3`) | 2026-12 |
 | — | Click effects in Display & Quality: 8 short animations plus Random on anything pressed in the menu, toolbar or phone bar, with strength, size, length, particles and color (branch `claude/click-effects`) | 2026-12-21 |
-| — | Merged everything since 2026-12-17 into one version: undo, Mirroring & Pattern, 3D Effects, bigger text overlay, Life and Cyclic, full-range Zoom, presets saved to a file and clean preset switching, pause button, ripple styles, key list, Instrument mode, first-run help, auto mouse, mixer and toolbar, click effects. Behavior rules are in `CLAUDE.md` | 2026-12-21 |
+| — | Merged everything since 2026-12-17 into one version: undo, Mirroring & Pattern, 3D Effects, bigger text overlay, Life and Cyclic, full-range Zoom, presets saved to a file and clean preset switching, pause button, ripple styles, key list, Instrument mode, first-run help, auto mouse, mixer and toolbar, click effects, mouse sensitivity. Behavior rules are in `CLAUDE.md` | 2026-12-21 |
 | 8, 15, 20, 24 | Merged new shaders, music mode, ribbons, pause when inactive, wake lock, kiosk into one branch | 2026-12-16 |
 | — | Overnight pass: phone bar fix, 8 post effects, Camera & Motion section, tap ripples, clearer menu names, arrow-key menu, distinct presets, QA checks every button and control | 2026-12-16 |
 

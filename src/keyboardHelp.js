@@ -39,7 +39,7 @@ const POINTER = [
   ['Click / tap', 'Send a ripple out from that spot (style and size in Camera & Motion)'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
-  ['Drag', 'Look around'],
+  ['Drag', 'Look around (how far: Mouse sensitivity in Camera & Motion)'],
   ['Scroll / pinch', 'Zoom'],
   ['Phone: slide', 'Rotate (sideways) and speed (up and down)'],
   ['Phone: two fingers', 'Look around'],

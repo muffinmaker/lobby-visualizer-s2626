@@ -15,7 +15,7 @@ const SECTIONS = [
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
         <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
-        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, and ripples (six styles, size, glow, by themselves on the beat or like rain). <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
+        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, Mouse sensitivity (how far dragging moves the picture), and ripples (six styles, size, glow, by themselves on the beat or like rain). <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
         <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
         <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
         <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>

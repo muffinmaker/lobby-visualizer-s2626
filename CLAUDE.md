@@ -13,7 +13,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Presets**
 - Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
-- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Calm and the display settings are not part of a preset.
+- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
 **Settings**
