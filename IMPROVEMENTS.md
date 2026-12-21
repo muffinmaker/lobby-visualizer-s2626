@@ -110,6 +110,12 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 43 | `[ ]` **Undo for menu changes** | Ctrl+Z / Cmd+Z for the last few slider changes. |
 | 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
 | 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |
+| 46 | `[ ]` **Hide the frame-rate line by default** | The "49 fps · 20 ms · particle level…" line at the top left is technical text on a lobby screen. H hides it with the menu. See qa/FIRST-RUN-REVIEW.md. |
+| 47 | `[ ]` **Leave Kiosk without a keyboard** | The lobby show is left with K only; add a visible way out for mouse and touch screens (e.g. a long press or a corner button that appears on movement). |
+| 48 | `[ ]` **Words on the toolbar icons** | ∿ ⟳ ↑ i ? have tooltips only, which never show on touch screens. |
+| 49 | `[ ]` **New visuals people expect** | Fireworks, aurora, Matrix-style code rain, fluid/smoke (see the prediction table in qa/FIRST-RUN-REVIEW.md). |
+| 50 | `[ ]` **Star Spin point shapes** | The Point shape list offers 10 shapes but Star Spin draws only circle, square and star; the rest show as circles. |
+| 51 | `[ ]` **Show off the new controls** | Orb rings/moons and Chamber floor/lamp sit outside the default zoom; Ribbons is so bright that Shimmer and Sparkles barely show. A few presets that use them would help. |
 
 ## Icebox (nice someday)
 
@@ -138,6 +144,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | — | Flow Field boot, Spiro Flow motion, BPM drive, ribbon shapes | 2026-11-06 – 11-08 |
 | — | Post FX category, Shader Mixer, header switches, section resets | 2026-11-11 – 11-16 |
 | 9, 12, 14, 20, 22, 23, 30 | Marked done in the Dec 2026 review | 2026-12-15 |
+| — | First-run review (10 users): welcome card, hint bar, plain labels, click-through choices with double-click reset, 6–7 new controls on every visual, Weather & Sparkle and Retro & TV sections (branch `claude/first-run-ux`) | 2026-12-21 |
 | 8, 15, 20, 24 | Merged new shaders, music mode, ribbons, pause when inactive, wake lock, kiosk into one branch | 2026-12-16 |
 | — | Overnight pass: phone bar fix, 8 post effects, Camera & Motion section, tap ripples, clearer menu names, arrow-key menu, distinct presets, QA checks every button and control | 2026-12-16 |
 
