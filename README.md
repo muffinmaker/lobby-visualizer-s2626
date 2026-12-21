@@ -197,6 +197,8 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion â†
 
 **Click effects** (at the bottom of Display & Quality) is the short animation on whatever you press: a glow around the box (the default), blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or Off. Strength, size, length, number of particles and color (the section's color, white, rainbow or your own) can be changed, and **Try it** shows the result. They are remembered in this browser and are not part of presets or shared links. Calm, or a device set to reduce motion, keeps them gentle: no blinking.
 
+**Pause / Play** (the button after the preset number in the menu bar) freezes the picture and starts it again. Changing a setting or preset also starts it again, so you can see the change. The browser may let the screen sleep while paused.
+
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
 **Calm (slow, no flashes)** (in Visual & Presets â†’ Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch and Zoom pulse, and slows camera spin and sway. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.

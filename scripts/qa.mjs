@@ -386,6 +386,31 @@ try {
   await qa(() => window.__lobbyQA.openMenu());
   await qa(() => window.__lobbyQA.openAllFolders());
   await buttonCheck('Close all sections', () => window.__lobbyQA.openFolderCount, (a, b) => b < a);
+  // Pause / Play in the menu bar: frames stop, then start again; a new preset also starts it.
+  const frames = () => qa(() => window.__lobbyQA.framesDrawn);
+  const drawing = async () => {
+    const from = await frames();
+    await sleep(500);
+    return (await frames()) > from;
+  };
+  const pauseBtn = page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn');
+  await pauseBtn.click();
+  const pausedStops = !(await drawing());
+  await page.screenshot({ path: join(SHOTS, '_paused.png') });
+  await pauseBtn.click();
+  const playStarts = await drawing();
+  await pauseBtn.click();
+  await clickButton('Next preset');
+  const presetStarts = await drawing();
+  await pauseBtn.click();
+  await qa(() => window.__lobbyQA.setValue('uSpeed', window.__lobbyQA.state.uSpeed + 0.1));
+  await sleep(300);
+  const sliderStarts = await drawing();
+  await pauseBtn.click();
+  await page.locator('#paused-badge').click();
+  const badgeStarts = await drawing();
+  const pauseOk = pausedStops && playStarts && presetStarts && sliderStarts && badgeStarts;
+  buttonChecks.push(`${pauseOk ? 'ok' : 'BROKEN'}: Pause / Play ${JSON.stringify({ pausedStops, playStarts, presetStarts, sliderStarts, badgeStarts })}`);
   const brokenButtons = buttonChecks.filter((line) => !line.startsWith('ok'));
   const buttonErrors = takeErrors();
   results.menuButtons = buttonChecks;
