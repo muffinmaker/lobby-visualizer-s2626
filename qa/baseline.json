@@ -1,20 +1,20 @@
 {
-  "savedAt": "2026-12-16T00:09:43.235Z",
+  "savedAt": "2026-12-20T19:58:01.207Z",
   "machine": "darwin-arm64-",
-  "browser": "159.0.4402.55",
+  "browser": "159.0.4402.70",
   "checksPassed": true,
   "fps": {
-    "spocks": 54.3,
+    "spocks": 54.2,
     "spiro": 60.2,
     "kaleido": 60.1,
-    "flow": 60,
-    "metaballs": 60.2,
-    "wormhole": 60.3,
+    "flow": 60.2,
+    "metaballs": 60.1,
+    "wormhole": 60.1,
     "layers": 60,
-    "chamber": 60,
-    "orb": 60,
-    "ribbons": 60.2,
-    "starspin": 60.2,
+    "chamber": 60.1,
+    "orb": 60.3,
+    "ribbons": 60.1,
+    "starspin": 60.3,
     "tunnel": 60.3
   }
 }

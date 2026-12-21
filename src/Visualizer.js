@@ -846,6 +846,7 @@ export class Visualizer {
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
       alpha: false,
+      depth: false, // every pass draws with depthTest off, so a depth buffer is never read
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(this.effectivePixelRatio());
@@ -1061,6 +1062,7 @@ export class Visualizer {
           minFilter: THREE.LinearFilter,
           magFilter: THREE.LinearFilter,
           format: THREE.RGBAFormat,
+          depthBuffer: false,
         }),
       );
     }
@@ -1276,6 +1278,7 @@ export class Visualizer {
     const targetOptions = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
+      depthBuffer: false,
     };
     this.presentTarget = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
     this.overlayTarget?.dispose();
