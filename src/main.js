@@ -1684,11 +1684,8 @@ async function start() {
     showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),
-      menu: () => {
-        if (uiHidden) setUiHidden(false);
-        settings.setVisible(true);
-        settings.gui.open();
-      },
+      // Same path as the phone bar's Settings button, so phones get their settings sheet.
+      menu: () => showMenu(),
     });
   }
 

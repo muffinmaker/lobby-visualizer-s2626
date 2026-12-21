@@ -28,7 +28,7 @@ import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLO
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
-import { canDrift } from './driftUtils.js';
+import { canDrift, inDriftAll } from './driftUtils.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
 import {
@@ -61,7 +61,7 @@ const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
-const DOUBLE_CLICK_MS = 380;
+const DOUBLE_CLICK_MS = 280;
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
 
 const COLOR_KEYS = new Set([
@@ -2005,7 +2005,7 @@ export class SettingsPanel {
     driftAllCtrl.onChange((enabled) => {
       this.setFolderDrift(specs, enabled);
       for (const [key, spec] of Object.entries(specs)) {
-        if (!canDrift(spec)) continue;
+        if (!inDriftAll(spec)) continue;
         const toggle = this.driftToggles.get(key);
         if (toggle) {
           toggle.checked = enabled;
@@ -2244,7 +2244,8 @@ export class SettingsPanel {
   }
 
   setFolderDrift(specs, enabled) {
-    this.driftManager.setEnabledMany(Object.entries(specs), enabled, this.getValues());
+    const entries = Object.entries(specs).filter(([, spec]) => inDriftAll(spec));
+    this.driftManager.setEnabledMany(entries, enabled, this.getValues());
     this.notifyDriftStateChange();
   }
 
@@ -2254,7 +2255,7 @@ export class SettingsPanel {
       ...this.globalSpecs,
       ...(SHADERS[this.state.shader]?.uniforms ?? {}),
     };
-    return Object.entries(specs).filter(([, spec]) => canDrift(spec));
+    return Object.entries(specs).filter(([, spec]) => inDriftAll(spec));
   }
 
   isDriftAllEnabled() {
@@ -2309,7 +2310,7 @@ export class SettingsPanel {
     }
 
     for (const { ctrl, specs, stateKey, state } of this.folderDriftActions) {
-      const keys = Object.keys(specs).filter((key) => canDrift(specs[key]));
+      const keys = Object.keys(specs).filter((key) => inDriftAll(specs[key]));
       const allOn = enabled && keys.length > 0;
       const anyOn = enabled && keys.length > 0;
       state[stateKey] = allOn;
@@ -2327,7 +2328,7 @@ export class SettingsPanel {
   syncFolderDriftToggles(specs) {
     for (const { ctrl, specs: folderSpecs, stateKey, state } of this.folderDriftActions) {
       if (folderSpecs !== specs) continue;
-      const keys = Object.keys(specs).filter((key) => canDrift(specs[key]));
+      const keys = Object.keys(specs).filter((key) => inDriftAll(specs[key]));
       const allOn = keys.length > 0 && keys.every((key) => this.driftManager.isEnabled(key));
       const anyOn = keys.some((key) => this.driftManager.isEnabled(key));
       state[stateKey] = allOn;
@@ -2688,16 +2689,23 @@ export class SettingsPanel {
     field.addEventListener('click', (event) => {
       if (event.target === controller.$select) return;
       event.stopPropagation();
-      const now = window.performance.now();
-      // event.detail is the browser's own click count; the timer covers taps that don't count.
-      const second = event.detail >= 2 || now - (controller._lastCycleClick ?? -Infinity) < DOUBLE_CLICK_MS;
-      if (hasDefault && second) {
-        controller._lastCycleClick = -Infinity;
-        this.resetOption(controller);
-      } else {
-        controller._lastCycleClick = now;
+      if (!hasDefault) {
         this.stepOption(controller, 1);
+        return;
       }
+      // Wait a moment before stepping: a second click in that time makes it a double-click,
+      // which resets instead. Clicking at a steady pace still steps once per click.
+      if (controller._pendingStep) {
+        window.clearTimeout(controller._pendingStep);
+        controller._pendingStep = 0;
+        this.resetOption(controller);
+        return;
+      }
+      controller._pendingStep = window.setTimeout(() => {
+        controller._pendingStep = 0;
+        // The row may be gone by now (another visual was picked in the meantime).
+        if (controller.domElement.isConnected) this.stepOption(controller, 1);
+      }, DOUBLE_CLICK_MS);
     });
     const makeBtn = (text, delta, title) => {
       const btn = document.createElement('button');

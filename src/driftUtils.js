@@ -8,6 +8,11 @@ export function canDrift(spec) {
   return true;
 }
 
+/** Whether "Drift all" (toolbar or a section) turns drift on for this spec. Extras only drift by hand. */
+export function inDriftAll(spec) {
+  return canDrift(spec) && !spec.extra;
+}
+
 export function isDiscreteDriftSpec(spec) {
   return (
     spec?.kind === 'count' ||

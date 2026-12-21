@@ -1,5 +1,5 @@
 import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
-import { center, choice, count, pct, toggle } from '../uniformSpecs.js';
+import { center, choice, count, pct, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
 
 export const SHADERS = {
@@ -203,38 +203,6 @@ export const SHADERS = {
         float radial = clamp(length(uv) / max(uScale * 0.9, 0.15), 0.0, 1.35);
         float iterDenom = max(uIterations - 1.0, 1.0);
 
-        // Two copies of the layer loop: the plain one is the original, used whenever the new
-        // looks (Wobble, Soft glow, Fill, Fade, Rainbow) are all off. A switched-off branch inside
-        // this loop of up to 180 passes still cost about a fifth of the frame rate.
-        bool extras = uSpocksWobble > 0.001 || uSpocksGlow > 0.001 || uSpocksFill > 0.001
-          || uSpocksFade > 0.001 || uSpocksRainbow > 0.001;
-        if (!extras) {
-        for (float i = 0.0; i < 220.0; i++) {
-          if (i >= uIterations) break;
-
-          vec2 scalePow = vec2(pow(sx.x, i), pow(sx.y, i));
-          vec2 local = uv / scalePow;
-          local = rot(-i * ang) * local;
-          local -= offset;
-
-          float layerEdge = stampOutline(local, uStampShape, halfSize, uPolygonSides, lw);
-          if (layerEdge < 0.001) continue;
-
-          float layerDepth = i / iterDenom;
-          float localRadial = clamp(length(local) * scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
-          float hueT = colorLook(
-            layerDepth,
-            local,
-            t * uColorSpeed,
-            layerDepth * 1.45 + radial * 0.55 + localRadial * 0.35 + t * uColorSpeed * 0.55
-          );
-          vec3 layerCol = applyTint(neonPalette(hueT + layerDepth * 0.8));
-
-          accCol += layerCol * layerEdge;
-          accW += layerEdge;
-          edge = max(edge, layerEdge);
-        }
-        } else {
         for (float i = 0.0; i < 220.0; i++) {
           if (i >= uIterations) break;
 
@@ -273,8 +241,6 @@ export const SHADERS = {
           accCol += layerCol * layerEdge;
           accW += layerEdge;
           edge = max(edge, layerEdge);
-        }
-
         }
 
         vec3 col = accW > 1e-5 ? (accCol / accW) * edge * uBrightness * 1.35 : vec3(0.0);
@@ -1192,7 +1158,8 @@ export const SHADERS = {
         float dotShape = floor(uFlowDotShape + 0.5);
         if (dotShape > 0.5) {
           if (dotShape < 1.5) {
-            stamp = exp(-pow((d - 0.2) * 16.0, 2.0));
+            float ring = (d - 0.2) * 16.0;
+            stamp = exp(-ring * ring);
           } else if (dotShape < 2.5) {
             vec2 a = abs(uv);
             float rays = exp(-a.x * 26.0) * exp(-a.y * 4.5) + exp(-a.y * 26.0) * exp(-a.x * 4.5);
@@ -1876,6 +1843,8 @@ export const SHADERS = {
     `,
   },
 };
+
+for (const [id, shader] of Object.entries(SHADERS)) tagModeExtras(id, shader.uniforms);
 
 export const SHADER_IDS = Object.keys(SHADERS);
 

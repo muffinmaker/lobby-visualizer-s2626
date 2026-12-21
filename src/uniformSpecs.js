@@ -102,6 +102,22 @@ export const FILTER_UNIFORMS = {
   uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
 };
 
+/**
+ * Mark a visual's own extra looks (added Dec 2026, named u + ModeName + Something, e.g.
+ * uOrbRings) with `extra: true`. They start off, and Randomize, random presets and
+ * "Drift all" leave them alone, so a random look doesn't switch on every effect at once.
+ * Each one can still be moved or drifted by hand.
+ */
+export function tagModeExtras(modeId, uniforms) {
+  const prefix = `u${modeId.charAt(0).toUpperCase()}${modeId.slice(1)}`;
+  for (const [key, spec] of Object.entries(uniforms ?? {})) {
+    if (key.startsWith(prefix) && /^[A-Z]/.test(key.slice(prefix.length))) {
+      uniforms[key] = { ...spec, extra: true };
+    }
+  }
+  return uniforms;
+}
+
 export const choice = (value, label, names) => ({
   value, min: 0, max: names.length - 1, step: 1, kind: 'options', label,
   options: Object.fromEntries(names.map((name, index) => [name, index])),

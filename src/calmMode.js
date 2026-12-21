@@ -1,5 +1,5 @@
 // "Calm" switch for lobbies where people stand still for a long time: caps speed, turns off
-// flashes (beat punch, glitch, zoom pulse, lightning) and slows camera motion. Your slider values stay as
+// flashes (beat punch, glitch, zoom pulse, lightning, TV static) and slows camera motion. Your slider values stay as
 // they are; Calm only changes what reaches the picture, so turning it off brings everything back.
 
 const STORAGE_KEY = 'lobby-visualizer-calm';
@@ -15,6 +15,7 @@ export const CALM_CAPS = {
   uFxWarp: 40,
   uFx3dSway: 30,
   uFxLightning: 0,
+  uFxStatic: 0,
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
