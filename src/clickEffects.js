@@ -37,21 +37,42 @@ export const CLICK_COLORS = {
 
 export const CLICK_DEFAULTS = {
   clickEffect: 'glow',
-  clickStrength: 50,
-  clickSize: 30,
+  clickStrength: 50, // how far it reaches
+  clickSize: 50, // how big the pieces and lines are
+  clickBrightness: 70,
   clickSeconds: 0.5,
   clickCount: 14,
   clickColor: 'section',
   clickCustom: '#ffcc55',
 };
 
-const RANGES = { clickStrength: [10, 100], clickSize: [10, 100], clickSeconds: [0.2, 2], clickCount: [4, 60] };
+const RANGES = { clickStrength: [10, 100], clickSize: [10, 100], clickBrightness: [10, 100], clickSeconds: [0.2, 2], clickCount: [4, 60] };
 const PARTICLES = new Set(['sparkles', 'burst', 'confetti']);
 const RANDOM_POOL = Object.values(CLICK_EFFECTS).filter((id) => id !== 'off' && id !== 'random');
 /** What may play in Calm: nothing that blinks, bursts or races around. */
 const CALM_POOL = ['glow', 'shine', 'ring', 'sparkles'];
 
 export const usesParticles = (effect) => PARTICLES.has(effect) || effect === 'random';
+
+/** Strength 50 reaches about one row past the box; each end of the slider is six times less or more. */
+const NORMAL_REACH = 22.5;
+const REACH_SPAN = 6;
+const MAX_REACH = 170;
+const reachFor = (strength) => NORMAL_REACH * REACH_SPAN ** ((strength - 50) / 50);
+const sizeFor = (size) => 2 ** ((size - 50) / 40);
+
+/** Until 21 Dec 2026 Strength was the brightness and Size the reach: keep what people had chosen. */
+function fromOldNames(stored) {
+  if ('clickBrightness' in stored) return stored;
+  const out = { ...stored, clickBrightness: stored.clickStrength === 50 ? CLICK_DEFAULTS.clickBrightness : stored.clickStrength };
+  delete out.clickStrength;
+  delete out.clickSize;
+  if (Number.isFinite(stored.clickSize)) {
+    const reach = 6 + stored.clickSize * 0.55;
+    out.clickStrength = Math.round(50 + (50 * Math.log(reach / NORMAL_REACH)) / Math.log(REACH_SPAN));
+  }
+  return out;
+}
 
 export function loadClickSettings() {
   const out = { ...CLICK_DEFAULTS };
@@ -62,6 +83,7 @@ export function loadClickSettings() {
     /* unreadable or blocked storage: use the defaults */
   }
   if (!stored || typeof stored !== 'object') return out;
+  stored = fromOldNames(stored);
   if (Object.values(CLICK_EFFECTS).includes(stored.clickEffect)) out.clickEffect = stored.clickEffect;
   if (Object.values(CLICK_COLORS).includes(stored.clickColor)) out.clickColor = stored.clickColor;
   if (/^#[0-9a-f]{6}$/i.test(stored.clickCustom)) out.clickCustom = stored.clickCustom;
@@ -121,12 +143,16 @@ function drawGlow(ctx, fx, level) {
   ctx.fillStyle = fx.boxPaint;
   ctx.globalAlpha = level * power;
   boxPath(ctx, w, h, radius);
-  ctx.fill();
-  ctx.fill();
+  // The wider the light spreads the thinner it gets, so a far-reaching glow is laid on more often.
+  for (let i = 0; i < 2 + Math.min(4, Math.round(reach / 35)); i += 1) ctx.fill();
+  if (reach > 40) {
+    ctx.shadowBlur = 24 * fx.dpr; // and it keeps a bright core at the box
+    ctx.fill();
+  }
   ctx.restore();
   ctx.globalAlpha = level * Math.min(1, power + 0.25);
   ctx.strokeStyle = fx.boxPaint;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.5 * fx.pieces;
   boxPath(ctx, w, h, radius);
   ctx.stroke();
 }
@@ -170,7 +196,7 @@ const DRAW = {
       const level = Math.sin(life * Math.PI);
       ctx.globalAlpha = level * Math.min(1, fx.power + 0.3);
       ctx.fillStyle = p.color;
-      drawStar(ctx, x, y, (3 + p.size * 5) * fx.scale * level, p.turn + (fx.gentle ? 0 : life));
+      drawStar(ctx, x, y, (3 + p.size * 5) * fx.scale * fx.pieces * level, p.turn + (fx.gentle ? 0 : life));
     }
   },
 
@@ -183,7 +209,7 @@ const DRAW = {
       ctx.globalAlpha = (1 - t) * Math.min(1, fx.power + 0.3);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(x, y, (1 + p.delay * 2) * fx.scale * (1 - t * 0.6), 0, TAU);
+      ctx.arc(x, y, (1 + p.delay * 2) * fx.scale * fx.pieces * (1 - t * 0.6), 0, TAU);
       ctx.fill();
     }
   },
@@ -199,7 +225,8 @@ const DRAW = {
       ctx.scale(1, Math.cos(p.turn + t * p.spin * 1.7));
       ctx.globalAlpha = (1 - t ** 3) * Math.min(1, fx.power + 0.35);
       ctx.fillStyle = p.color;
-      ctx.fillRect(-2.5 * fx.scale, -1.5 * fx.scale, 5 * fx.scale, 3 * fx.scale);
+      const unit = fx.scale * fx.pieces;
+      ctx.fillRect(-2.5 * unit, -1.5 * unit, 5 * unit, 3 * unit);
       ctx.restore();
     }
   },
@@ -211,7 +238,7 @@ const DRAW = {
       if (life <= 0 || life >= 1) continue;
       ctx.globalAlpha = (1 - life) * fx.power * (start ? 0.55 : 1);
       ctx.strokeStyle = fx.boxPaint;
-      ctx.lineWidth = (2.5 - life * 1.5) * fx.scale;
+      ctx.lineWidth = (2.5 - life * 1.5) * fx.scale * fx.pieces;
       boxPath(ctx, fx.w, fx.h, fx.radius, easeOut(life) * fx.reach * 0.85);
       ctx.stroke();
     }
@@ -245,18 +272,20 @@ const DRAW = {
 
   chase(ctx, fx, t) {
     // Two lights run around the edge in opposite places, each with a fading tail.
+    // With more reach they spiral away from the box while they run.
     const { w, h } = fx;
-    const length = 2 * (w + h);
+    const out = Math.max(0, fx.reach - 12 * fx.scale) * 0.6 * smooth(t);
+    const length = 2 * (w + h + out * 4);
     const fade = Math.min(1, (1 - t) * 4);
     ctx.strokeStyle = fx.boxPaint;
     ctx.shadowColor = fx.color(0.5);
     ctx.shadowBlur = fx.reach * 0.5 * fx.dpr;
-    ctx.lineWidth = 2 * fx.scale;
+    ctx.lineWidth = 2 * fx.scale * fx.pieces;
     for (let i = 5; i >= 0; i -= 1) {
       ctx.globalAlpha = fade * Math.min(1, fx.power + 0.2) * (1 - i / 6);
       ctx.setLineDash([length * 0.03, length * 0.47]); // the pieces of the tail join end to end
       ctx.lineDashOffset = -length * (smooth(t) - i * 0.03);
-      boxPath(ctx, w, h, fx.radius);
+      boxPath(ctx, w, h, fx.radius, out);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -265,7 +294,7 @@ const DRAW = {
 };
 
 /** How far each effect draws past the box, as a share of its reach (sets the canvas size). */
-const REACH = { glow: 1.6, blink: 1.6, sparkles: 1.3, burst: 1.5, confetti: 1.7, ring: 1.1, shine: 1.6, chase: 1 };
+const REACH = { glow: 1.6, blink: 1.6, sparkles: 1.3, burst: 1.5, confetti: 1.7, ring: 1.1, shine: 1.6, chase: 1.6 };
 
 // ---------- playing ----------
 
@@ -330,8 +359,11 @@ export function createClickEffects({ isCalm = () => false } = {}) {
     lastPlay = { el, at: now };
 
     const scale = Math.max(0.85, Math.min(2.2, Math.min(rect.width, rect.height) / 24));
-    const reach = (6 + settings.clickSize * 0.55) * scale;
-    const pad = Math.ceil(reach * REACH[effect] + 6 * scale);
+    // Calm keeps it close to the box.
+    const reach = Math.min(MAX_REACH, reachFor(Math.min(settings.clickStrength, gentle ? 65 : 100)) * scale);
+    // Pieces that fly far are a little bigger, or they would be lost out there.
+    const pieces = sizeFor(settings.clickSize) * Math.max(1, reach / (NORMAL_REACH * scale)) ** 0.35;
+    const pad = Math.ceil(reach * REACH[effect] + 8 * scale * pieces);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil((rect.width + pad * 2) * dpr);
@@ -375,7 +407,7 @@ export function createClickEffects({ isCalm = () => false } = {}) {
     });
     const inBox = (value, start, size) => Math.max(0, Math.min(size, value - start));
     const fx = {
-      el, effect, canvas, ctx, parts, color, boxPaint, dpr, scale, reach, pad, gentle,
+      el, effect, canvas, ctx, parts, color, boxPaint, dpr, scale, pieces, reach, pad, gentle,
       home: el.closest('.lil-gui.root'),
       left: rect.left,
       top: rect.top,
@@ -384,7 +416,7 @@ export function createClickEffects({ isCalm = () => false } = {}) {
       px: x === undefined ? rect.width / 2 : inBox(x, rect.left, rect.width),
       py: y === undefined ? rect.height / 2 : inBox(y, rect.top, rect.height),
       radius: Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 3, rect.height / 2),
-      power: settings.clickStrength / 100 * (gentle ? 0.8 : 1),
+      power: settings.clickBrightness / 100 * (gentle ? 0.8 : 1),
       ms: Math.max(gentle ? 600 : 0, settings.clickSeconds * 1000),
       began: 0,
     };

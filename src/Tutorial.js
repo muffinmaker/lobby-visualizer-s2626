@@ -52,7 +52,7 @@ const SECTIONS = [
     title: 'Click effects',
     body: `
       <p>Whatever you press in the menu, the toolbar or the phone bar plays a short animation. Choose it in <strong>Display &amp; Quality → Click effects</strong>: glow, blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or <strong>Off</strong>.</p>
-      <p><strong>Try it</strong> shows the result. Strength, size, length, number of particles and color can be changed; <strong>↻</strong> puts them back. They belong to the menu, so presets and shared links don't change them. Calm, and a device set to reduce motion, only show gentle ones.</p>
+      <p><strong>Try it</strong> shows the result. <strong>Strength</strong> is how far the effect reaches, <strong>Size</strong> how big the pieces are. Brightness, length, number of particles and color can be changed; <strong>↻</strong> puts them back. They belong to the menu, so presets and shared links don't change them. Calm, and a device set to reduce motion, only show gentle ones.</p>
     `,
   },
   {

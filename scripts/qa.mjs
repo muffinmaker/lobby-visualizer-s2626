@@ -674,6 +674,35 @@ try {
       await wait(450);
       expect(fx.idle, `${id} did not finish`);
     }
+    // Strength is how far an effect reaches, whatever its brightness: measure the farthest drawn pixel.
+    ctrl('tryIt').domElement.scrollIntoView({ block: 'center' }); // effects stop on a row that is scrolled away
+    await wait(100);
+    const reachOf = async (id, clickStrength) => {
+      use({ clickEffect: id, clickStrength, clickSeconds: 0.3 });
+      press.button();
+      const box = ctrl('tryIt').$button.getBoundingClientRect();
+      let far = 0;
+      while (!fx.idle) {
+        const canvas = document.querySelector('#click-effects-layer canvas');
+        if (canvas) {
+          const scale = canvas.width / canvas.getBoundingClientRect().width;
+          const pad = (canvas.height - box.height * scale) / 2;
+          const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          let top = 0;
+          while (top < height && !data.subarray(top * width * 4, (top + 1) * width * 4).some((v, i) => i % 4 === 3 && v > 12)) top += 1;
+          far = Math.max(far, (pad - top) / scale);
+        }
+        await wait(30);
+      }
+      return far;
+    };
+    for (const id of effects.filter((e) => e !== 'random')) {
+      const near = await reachOf(id, 20);
+      const far = await reachOf(id, 90);
+      expect(far > near * 1.8, `${id}: strength 20 reaches ${near.toFixed(0)} px, 90 reaches ${far.toFixed(0)} px`);
+    }
+    use({ clickStrength: saved.clickStrength });
+
     use({ clickEffect: 'off' });
     for (const go of Object.values(press)) go();
     expect(fx.idle, 'Off still plays');

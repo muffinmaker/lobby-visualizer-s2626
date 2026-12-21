@@ -1360,7 +1360,7 @@ export class SettingsPanel {
     const refresh = () => {
       const { clickEffect, clickColor } = fx.settings;
       const off = clickEffect === 'off';
-      for (const key of ['clickStrength', 'clickSize', 'clickSeconds', 'clickColor']) rows[key].disable(off);
+      for (const key of ['clickStrength', 'clickSize', 'clickBrightness', 'clickSeconds', 'clickColor']) rows[key].disable(off);
       rows.clickCount.disable(!usesParticles(clickEffect));
       rows.clickCustom.disable(off || clickColor !== 'custom');
       tryCtrl.disable(off);
@@ -1378,8 +1378,9 @@ export class SettingsPanel {
       rows[key] = ctrl;
     };
     add('clickEffect', 'Click effect', 'The little animation on anything you press in the menu, the toolbar or the phone bar. Calm swaps the lively ones for a soft glow.', CLICK_EFFECTS);
-    add('clickStrength', 'Strength', 'How bright the effect is.', 10, 100, 1);
-    add('clickSize', 'Size', 'How far the effect spreads around what you pressed.', 10, 100, 1);
+    add('clickStrength', 'Strength', 'How far the effect reaches from what you pressed. 10 stays close, 100 flies far across the menu. Calm keeps it close.', 10, 100, 1);
+    add('clickSize', 'Size', 'How big the sparkles, dots and confetti are, and how thick the lines are.', 10, 100, 1);
+    add('clickBrightness', 'Brightness', 'How bright or see-through the effect is.', 10, 100, 1);
     add('clickSeconds', 'Length (s)', 'How long the effect lasts. Shorter is quicker.', 0.2, 2, 0.05);
     add('clickCount', 'Particles', 'How many sparkles, dots or pieces of confetti fly. Only for those effects.', 4, 60, 1);
     add('clickColor', 'Effect color', 'Match the section uses the color of the stripe beside each section name.', CLICK_COLORS);
