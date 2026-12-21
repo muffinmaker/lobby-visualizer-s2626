@@ -151,6 +151,7 @@ flowchart TD
 | `src/helpMode.js` | After you click ?, hovering a control shows what it does. |
 | `src/MobileBar.js` and `src/touchGestures.js` | Phone bar and touch controls. |
 | `src/textOverlay.js` | On-screen text and the notepad. |
+| `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
 
 ## Using it
@@ -162,7 +163,7 @@ The menu starts with every section closed except the first, so you see a short l
 | Section | What's in it |
 | --- | --- |
 | **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI. |
-| **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position. |
+| **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
 | **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
@@ -193,6 +194,8 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion â†
 **Auto mouse** (at the bottom of Camera & Motion) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
 
 **Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
+
+**Click effects** (at the bottom of Display & Quality) is the short animation on whatever you press: a glow around the box (the default), blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or Off. Strength, size, length, number of particles and color (the section's color, white, rainbow or your own) can be changed, and **Try it** shows the result. They are remembered in this browser and are not part of presets or shared links. Calm, or a device set to reduce motion, keeps them gentle: no blinking.
 
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 

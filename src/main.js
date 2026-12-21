@@ -923,6 +923,9 @@ async function start() {
   function flashTransport(id) {
     transport?.flashControl?.(id);
     phoneBar?.flashControl?.(id);
+    // Whichever bar is on screen shows the click effect (a hidden button plays nothing).
+    settings.clickEffects.play(transport?.[id]);
+    settings.clickEffects.play(phoneBar?.[id]);
   }
 
   function refreshGamepadLabels() {
@@ -1656,6 +1659,7 @@ async function start() {
       get mixerCount() {
         return settings.state.mixers?.length ?? 0;
       },
+      clickEffects: settings.clickEffects,
       get openFolderCount() {
         return settings.gui.foldersRecursive().filter((folder) => !folder._closed).length;
       },

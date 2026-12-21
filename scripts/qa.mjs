@@ -452,7 +452,7 @@ try {
   const speedBefore = await qa(() => window.__lobbyQA.state.uSpeed);
   // Walk to Overall Look → Speed and nudge it.
   let reached = false;
-  for (let i = 0; i < 80 && !reached; i += 1) {
+  for (let i = 0; i < 140 && !reached; i += 1) {
     await page.keyboard.press('ArrowDown');
     const name = await focusName();
     if (name?.startsWith('Overall Look')) {
@@ -595,6 +595,83 @@ try {
     'Text overlay settings all work and reset',
     text.problems.length === 0 && textErrors.length === 0,
     `${text.count} settings ${text.problems.join(', ')} ${textErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Click effects: every effect plays on every kind of control and leaves nothing behind.
+  await qa(() => window.__lobbyQA.openMenu());
+  await qa(() => window.__lobbyQA.openAllFolders());
+  await sleep(400);
+  const clickFx = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const fx = q.clickEffects;
+    const problems = [];
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const saved = { ...fx.settings };
+    const touched = ['fpsLock', 'uFxBorder'].map((key) => [key, q.state[key]]);
+    const smooth = q.smoothTransitions;
+    const use = (values) => { Object.assign(fx.settings, values); fx.save(); };
+    const ctrl = (key) => q.controllers().find((c) => c.property === key);
+    const down = (el, extra) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', ...extra }));
+    const press = {
+      button: () => ctrl('tryIt').$button.click(),
+      switch: () => ctrl('fpsLock').$input.click(),
+      choice: () => ctrl('uFxBorder').domElement.querySelector('.option-step').click(),
+      slider: () => down(ctrl('clickSize').domElement.querySelector('.slider')),
+      section: () => ctrl('uFxLightning').parent.$title.click(), // not the section the choice row is in
+      toolbar: () => document.querySelector('.lil-gui.root:not(.phone-bar) .smooth-btn').click(),
+    };
+    const effects = ctrl('clickEffect')._values.filter((id) => id !== 'off');
+    for (const id of effects) {
+      use({ clickEffect: id, clickSeconds: 0.2 });
+      for (const [kind, go] of Object.entries(press)) {
+        go();
+        expect(fx.playing === 1, `${id} on ${kind}: ${fx.playing} playing`);
+        fx.cancel();
+        expect(fx.idle, `${id} on ${kind}: left something behind`);
+      }
+      press.button();
+      await wait(450);
+      expect(fx.idle, `${id} did not finish`);
+    }
+    use({ clickEffect: 'off' });
+    for (const go of Object.values(press)) go();
+    expect(fx.idle, 'Off still plays');
+
+    // The visual is changed while its sliders are glowing: the old rows go, and the light with them.
+    use({ clickEffect: 'glow', clickSeconds: 2 });
+    const shader = q.shader;
+    down(ctrl('uSpeed').domElement.querySelector('.slider'));
+    q.controllers().filter((c) => c.property?.startsWith('u') && c.domElement.offsetParent).slice(0, 3).forEach((c) => fx.play(c.domElement));
+    q.setShader(q.shaderIds.find((id) => id !== shader));
+    await wait(2300);
+    expect(fx.idle, 'rebuilding the menu left an effect running');
+    q.setShader(shader);
+
+    // Calm: Blink becomes a glow that fades in, and quick clicks don't restart it.
+    use({ clickEffect: 'blink', clickSeconds: 0.2 });
+    q.setCalm(true);
+    press.button();
+    press.button();
+    expect(fx.nowPlaying.join() === 'glow', `Calm plays ${fx.nowPlaying.join()}`);
+    q.setCalm(false);
+    fx.cancel();
+
+    // They belong to the menu: not in the values that presets, links and Randomize use.
+    expect(!Object.keys({ ...q.state, ...q.values() }).some((key) => key in saved), 'settings leaked into the look');
+    expect(JSON.parse(localStorage.getItem('lobby-click-effects')).clickEffect === 'blink', 'settings were not remembered');
+    use(saved);
+    for (const key of Object.keys(saved)) ctrl(key).updateDisplay();
+    for (const [key, value] of touched) ctrl(key).setValue(value);
+    if (q.smoothTransitions !== smooth) press.toolbar();
+    fx.cancel();
+    return { problems, count: effects.length };
+  });
+  const clickErrors = takeErrors();
+  check(
+    'Click effects play on every kind of control and leave nothing behind',
+    clickFx.problems.length === 0 && clickErrors.length === 0,
+    `${clickFx.count} effects ${clickFx.problems.slice(0, 6).join(', ')} ${clickErrors.slice(0, 2).join(' | ')}`,
   );
 
   // Mixer: third section in the menu, and the active visual is first in it whatever is picked.

@@ -40,6 +40,7 @@ import {
 } from './liteMode.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { loadCalm, saveCalm } from './calmMode.js';
+import { CLICK_COLORS, CLICK_DEFAULTS, CLICK_EFFECTS, createClickEffects, usesParticles } from './clickEffects.js';
 import { showGamepadToast } from './GamepadController.js';
 import { createMixerFaders } from './mixerFaders.js';
 import {
@@ -404,6 +405,7 @@ export class SettingsPanel {
     };
     mergeShaderDefaults(this.state, this.state.shader);
 
+    this.clickEffects = createClickEffects({ isCalm: () => this.state.calm });
     this.gui = new GUI({ title: '', width: 360 });
     this.presetController = null;
     this.complexityByShader = { [this.state.shader]: this.state.uComplexity };
@@ -1330,6 +1332,59 @@ export class SettingsPanel {
       .onChange(() => this.handleValueChange());
     this.trailsNeverDecayCtrl.domElement.dataset.help = tipFor('trailsNeverDecay');
     this.updateTrailsNeverDecayCtrl();
+    this.buildClickEffectsFolder(display);
+  }
+
+  /**
+   * The animation on whatever you press (src/clickEffects.js). These belong to the menu, not to a
+   * look, so they sit outside this.state: presets, share links, Randomize and drift never see them.
+   */
+  buildClickEffectsFolder(parent) {
+    const fx = this.clickEffects;
+    const folder = parent.addFolder('Click effects');
+    this.clickFolder = folder;
+    const tryCtrl = folder.add({ tryIt: () => {} }, 'tryIt').name('Try it'); // the press itself plays it
+    tryCtrl.domElement.dataset.help = 'Plays the effect on this button with the settings below.';
+    const tryIt = () => {
+      const button = tryCtrl.domElement.querySelector('button');
+      fx.cancel(button);
+      fx.play(button);
+    };
+    const rows = {};
+    const refresh = () => {
+      const { clickEffect, clickColor } = fx.settings;
+      const off = clickEffect === 'off';
+      for (const key of ['clickStrength', 'clickSize', 'clickSeconds', 'clickColor']) rows[key].disable(off);
+      rows.clickCount.disable(!usesParticles(clickEffect));
+      rows.clickCustom.disable(off || clickColor !== 'custom');
+      tryCtrl.disable(off);
+    };
+    const add = (key, label, help, ...range) => {
+      const ctrl = key === 'clickCustom' ? folder.addColor(fx.settings, key) : folder.add(fx.settings, key, ...range);
+      ctrl.name(label).onChange(() => {
+        fx.save();
+        refresh();
+      });
+      // Show the result on the Try it button once a choice is made or a slider is let go.
+      ctrl.onFinishChange(tryIt);
+      ctrl.domElement.dataset.help = help;
+      ctrl._defaultValue = CLICK_DEFAULTS[key]; // a double-click on a choice puts this back
+      rows[key] = ctrl;
+    };
+    add('clickEffect', 'Click effect', 'The little animation on anything you press in the menu, the toolbar or the phone bar. Calm swaps the lively ones for a soft glow.', CLICK_EFFECTS);
+    add('clickStrength', 'Strength', 'How bright the effect is.', 10, 100, 1);
+    add('clickSize', 'Size', 'How far the effect spreads around what you pressed.', 10, 100, 1);
+    add('clickSeconds', 'Length (s)', 'How long the effect lasts. Shorter is quicker.', 0.2, 2, 0.05);
+    add('clickCount', 'Particles', 'How many sparkles, dots or pieces of confetti fly. Only for those effects.', 4, 60, 1);
+    add('clickColor', 'Effect color', 'Match the section uses the color of the stripe beside each section name.', CLICK_COLORS);
+    add('clickCustom', 'My color', 'Your own color for the effect. Needs Effect color on My color.');
+    refresh();
+    this.attachResetButton(folder, () => {
+      Object.assign(fx.settings, CLICK_DEFAULTS);
+      for (const ctrl of Object.values(rows)) ctrl.updateDisplay();
+      fx.save();
+      refresh();
+    });
   }
 
   buildDriftSection(dm) {
@@ -2765,6 +2820,7 @@ export class SettingsPanel {
     void el.offsetWidth;
     el.classList.add('just-reset');
     window.setTimeout(() => el.classList.remove('just-reset'), 600);
+    this.clickEffects.cancel(el); // the reset has its own flash
     return true;
   }
 
@@ -3171,8 +3227,10 @@ export class SettingsPanel {
       this.refreshGamepadMenuAfterRebuild(focusKey);
       return;
     }
-    if (el.classList.contains('boolean')) item.controller.setValue(!item.controller.getValue());
-    else this.gamepadAdjust(1);
+    if (el.classList.contains('boolean')) {
+      this.clickEffects.play(el);
+      item.controller.setValue(!item.controller.getValue());
+    } else this.gamepadAdjust(1);
   }
 
   getSpecForKey(key) {
@@ -3234,6 +3292,7 @@ export class SettingsPanel {
     } else {
       folder.close();
     }
+    this.clickEffects.play(folder.$title);
     if (!refresh) return focusKey;
     this.refreshNavigableItems();
     const idx = this.navigableItems.findIndex((item) => item.key === focusKey);
@@ -3314,6 +3373,7 @@ export class SettingsPanel {
 
     if (el.classList.contains('boolean')) {
       if (repeating) return;
+      this.clickEffects.play(el);
       controller.setValue(!controller.getValue());
       return;
     }
@@ -3321,6 +3381,7 @@ export class SettingsPanel {
     if (el.classList.contains('option')) {
       const values = controller._values ?? [];
       if (!values.length) return;
+      if (!repeating) this.clickEffects.play(el.querySelector('.option-field') ?? el);
       const idx = values.indexOf(controller.getValue());
       const next = (idx + delta + values.length) % values.length;
       controller.setValue(values[next]);
@@ -3411,6 +3472,7 @@ export class SettingsPanel {
   }
 
   destroy() {
+    this.clickEffects.destroy();
     this.gui.destroy();
   }
 }

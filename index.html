@@ -1102,6 +1102,12 @@
         animation: transport-btn-pulse-active 1s ease-out;
       }
 
+      /* The click effect (src/clickEffects.js) takes over from this flash unless it is Off. */
+      .click-effects-on .lil-gui .title.gui-title-row .transport-btn.is-flash,
+      .click-effects-on .lil-gui .title.gui-title-row .transport-btn.is-flash::after {
+        animation: none;
+      }
+
       @keyframes transport-btn-glow {
         0% {
           opacity: 1;

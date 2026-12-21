@@ -12,7 +12,7 @@ const SECTIONS = [
     body: `
       <ul class="tutorial-keys">
         <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI.</li>
-        <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position.</li>
+        <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
         <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
         <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, tap ripples. <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
@@ -46,6 +46,13 @@ const SECTIONS = [
     body: `
       <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar away; tap <strong>Menu</strong> to bring it back.</p>
       <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom, <strong>tap</strong> for a ripple.</p>
+    `,
+  },
+  {
+    title: 'Click effects',
+    body: `
+      <p>Whatever you press in the menu, the toolbar or the phone bar plays a short animation. Choose it in <strong>Display &amp; Quality → Click effects</strong>: glow, blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or <strong>Off</strong>.</p>
+      <p><strong>Try it</strong> shows the result. Strength, size, length, number of particles and color can be changed; <strong>↻</strong> puts them back. They belong to the menu, so presets and shared links don't change them. Calm, and a device set to reduce motion, only show gentle ones.</p>
     `,
   },
   {
