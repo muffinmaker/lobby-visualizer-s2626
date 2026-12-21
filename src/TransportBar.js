@@ -178,7 +178,9 @@ export function mountTransportBar(guiElement, handlers) {
   help.addEventListener('click', () => handlers.onHelpToggle?.());
 
   actions.append(save, upload, info, help);
-  transport.append(shaderNav.group, presetBtn, driftAll, smoothTransitions, autocycle, actions);
+  const rowBreak = document.createElement('div');
+  rowBreak.className = 'toolbar-row-break';
+  transport.append(shaderNav.group, presetBtn, rowBreak, driftAll, smoothTransitions, autocycle, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());

@@ -1584,6 +1584,9 @@ async function start() {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
       setShader: (id) => settings.setShader(id),
+      label: (id) => getShaderLabel(id),
+      mixerSnapshot: () => settings.getMixerSnapshot(),
+      restoreMixer: (layers) => settings.restoreMixerSnapshot(layers),
       values: () => settings.getValues(),
       setValue: (key, value) => {
         settings.state[key] = value;

@@ -597,6 +597,31 @@ try {
     `${text.count} settings ${text.problems.join(', ')} ${textErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Mixer: third section in the menu, and the active visual is first in it whatever is picked.
+  const mixer = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const before = { shader: q.shader, layers: q.mixerSnapshot() };
+    const add = q.controllers().find((c) => /Add a layer/.test(c._name));
+    add.$button.click();
+    const problems = [];
+    const section = add.parent.domElement;
+    const third = [...section.parentElement.children].filter((el) => el.classList.contains('lil-gui')).indexOf(section) + 1;
+    if (third !== 3) problems.push(`section is number ${third}`);
+    for (const id of ['orb', 'mandala', 'spiro']) {
+      q.setShader(id);
+      await new Promise((r) => setTimeout(r, 150));
+      const names = [...section.querySelectorAll('.mixer-channel-name')].map((el) => el.textContent);
+      const folder = section.querySelector(':scope > .children > .lil-gui > .title').firstChild.textContent;
+      if (names[0] !== q.label(id)) problems.push(`${id}: first channel is ${names[0]}`);
+      if (folder !== `${q.label(id)} settings`) problems.push(`${id}: first folder is ${folder}`);
+    }
+    q.restoreMixer(before.layers);
+    q.setShader(before.shader);
+    return problems;
+  });
+  const mixerErrors = takeErrors();
+  check('The mixer is third in the menu and starts with the active visual', mixer.length === 0 && mixerErrors.length === 0, `${mixer.join(', ')} ${mixerErrors.slice(0, 2).join(' | ')}`);
+
   // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.
   await qa(() => window.__lobbyQA.setShader('mandala'));
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));

@@ -1066,6 +1066,7 @@ export class SettingsPanel {
     const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add a layer (mix in another visual)');
     this.mixerFaders = createMixerFaders({
       getSlots: () => this.state.mixers,
+      getMain: () => this.state.shader,
       getLabel: (id) => getShaderLabel(id),
       onChange: (_index, final) => {
         this.pushOverlay();
@@ -1440,9 +1441,9 @@ export class SettingsPanel {
     const order = [
       this.menuFolder,
       this.displayFolder,
+      this.overlayFolder,
       this.globalFolder,
       this.cameraFolder,
-      this.overlayFolder,
       this.mirrorFolder,
       this.depthFolder,
       this.postFolder,
@@ -2424,6 +2425,9 @@ export class SettingsPanel {
     const shaderFolderWasOpen = this.shaderFolder ? !this.shaderFolder._closed : true;
     mergeShaderDefaults(this.state, shaderId);
     this.shaderFolder = (this.overlayFolder ?? this.gui).addFolder(`${shader.label} settings`);
+    // The active visual comes first in the mixer: before the layers' folders, right under the faders.
+    this.mixerFaders?.el.after(this.shaderFolder.domElement);
+    this.mixerFaders?.update();
     this.addUniformControls(this.shaderFolder, shader.uniforms);
     this.addModeColorControls(shader.uniforms);
 

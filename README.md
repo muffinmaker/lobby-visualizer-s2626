@@ -163,9 +163,9 @@ The menu starts with every section closed except the first, so you see a short l
 | --- | --- |
 | **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI. |
 | **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position. |
+| **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
 | **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
-| **Visual Settings & Layers** | The sliders that belong to the current visual, and extra visuals mixed on top (Mix, Add, Multiply). |
 | **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
 | **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
 | **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |

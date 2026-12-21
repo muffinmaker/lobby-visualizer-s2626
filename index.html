@@ -300,115 +300,6 @@
         padding: 0.6rem 1.05rem 0.45rem;
       }
 
-      .lil-gui.root.menu-big-mode .transport-cluster {
-        gap: 0.45rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title-actions {
-        gap: 0.6rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group {
-        gap: 0.36rem;
-        padding: 0.15rem 0.6rem 0.15rem 0.36rem;
-        border-radius: 0.9rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group--primary {
-        gap: 0.54rem;
-        height: 5.1rem;
-        min-height: 5.1rem;
-        padding: 0.3rem 0.84rem 0.3rem 0.54rem;
-        border-radius: 0.9rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group--secondary {
-        gap: 0.24rem;
-        padding: 0.12rem 0.42rem 0.12rem 0.3rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group--vertical {
-        gap: 0.3rem;
-        padding: 0.18rem 0.42rem 0.18rem 0.3rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-nav-stack {
-        gap: 0.12rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group + .transport-group {
-        margin-left: 0.3rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group-label {
-        font-size: 1.44rem;
-        padding: 0 0.3rem 0 0.15rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-group--secondary .transport-group-label {
-        font-size: 1.32rem;
-        padding: 0 0.18rem 0 0.12rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-shader-label {
-        flex: 0 1 auto;
-        width: auto;
-        min-width: 0;
-        max-width: 8rem;
-        font-size: 1.74rem;
-        padding: 0 0.36rem;
-      }
-
-      .lil-gui.root.menu-big-mode .transport-preset-label {
-        flex: 0 0 7.05rem;
-        width: 7.05rem;
-        min-width: 7.05rem;
-        max-width: 7.05rem;
-        font-size: 1.68rem;
-        padding: 0 0.24rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn--primary {
-        width: 4.95rem;
-        height: 4.5rem;
-        font-size: 4.05rem;
-        border-radius: 0.9rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn--secondary {
-        width: 3.3rem;
-        height: 3rem;
-        font-size: 2.34rem;
-        border-radius: 0.6rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.info-btn {
-        width: 3.75rem;
-        height: 3.75rem;
-        font-size: 1.86rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.autocycle-btn,
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.smooth-btn,
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.save-btn {
-        width: 4.05rem;
-        height: 3.75rem;
-        font-size: 2.16rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.save-btn .save-icon {
-        width: 2.15rem;
-        height: 2.15rem;
-      }
-
-      .lil-gui.root.menu-big-mode .title.gui-title-row .transport-btn.transport-preset-btn {
-        min-width: 7.05rem;
-        height: 4.5rem;
-        padding: 0 0.6rem;
-        border-radius: 0.9rem;
-        font-size: 1.68rem;
-      }
-
       .lil-gui.root.menu-big-mode .controller.gamepad-menu-focus,
       .lil-gui.root.menu-big-mode .lil-gui:not(.root) > .title.gamepad-menu-focus {
         outline-width: 6px;
@@ -1333,6 +1224,75 @@
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.02em;
+      }
+
+      /* Desktop toolbar: two rows of buttons, exactly as tall and with the same text as the
+         buttons in the menu below, at every menu size. (The phone bar keeps its own sizes.) */
+      .lil-gui.root:not(.phone-bar) .transport-cluster {
+        flex-wrap: wrap;
+        gap: var(--toolbar-gap);
+        --toolbar-gap: calc(var(--widget-height) * 0.18);
+      }
+
+      .lil-gui.root:not(.phone-bar) > .title.gui-title-row {
+        height: auto;
+        min-height: 0;
+        flex-shrink: 0;
+        padding-bottom: calc(var(--widget-height) * 0.25);
+      }
+
+      .lil-gui.root:not(.phone-bar) .toolbar-row-break {
+        flex: 0 0 100%;
+        height: 0;
+        margin-top: calc(var(--toolbar-gap) * -1);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title-actions {
+        display: contents;
+      }
+
+      .lil-gui.root:not(.phone-bar) .transport-group--primary {
+        flex: 1 1 0;
+        min-width: 0;
+        height: var(--widget-height);
+        min-height: 0;
+        gap: var(--toolbar-gap);
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+
+      .lil-gui.root:not(.phone-bar) .transport-shader-label {
+        flex: 1 1 0;
+        max-width: none;
+        font-size: var(--font-size);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-btn {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        height: var(--widget-height);
+        padding: 0;
+        border-radius: var(--widget-border-radius);
+        font-size: var(--font-size);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-btn--primary {
+        flex: 0 0 calc(var(--widget-height) * 1.6);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-preset-btn {
+        flex: 0 0 calc(var(--widget-height) * 2.4);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .drift-all-btn {
+        flex: 2 1 0;
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-btn.save-btn .save-icon {
+        width: calc(var(--widget-height) * 0.7);
+        height: calc(var(--widget-height) * 0.7);
       }
 
       .tutorial {
