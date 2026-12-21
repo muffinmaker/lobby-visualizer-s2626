@@ -164,7 +164,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI. |
 | **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
-| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples. Works on every visual. |
+| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
 | **Visual Settings & Layers** | The sliders that belong to the current visual, and extra visuals mixed on top (Mix, Add, Multiply). |
 | **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
 | **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
@@ -189,6 +189,8 @@ The first time someone opens the site, a small card in the corner offers **Start
 **Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
 
 Click or tap the picture to send a ripple out from that spot (Camera & Motion → Tap ripples sets how strong; 0 turns it off).
+
+**Auto mouse** (at the bottom of Camera & Motion) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
 
 **Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
 

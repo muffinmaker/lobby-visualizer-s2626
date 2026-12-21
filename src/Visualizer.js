@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { UniformSmoother } from './UniformSmoother.js';
@@ -1328,6 +1329,18 @@ export class Visualizer {
     cam.angle = v('uViewRotate') + cam.spinAngle + v('uViewSway') * Math.sin(t * 0.37);
     cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
     cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
+    // Auto mouse, "Glide the camera" part, plus its zoom (see updateAutoMouse).
+    const mouse = this.autoMouse;
+    if (mouse?.active) {
+      cam.zoom *= mouse.zoom;
+      // The offset is added after the camera turns and zooms, so turn and scale it the same way.
+      const glide = (1 - mouse.dragging) / Math.max(cam.zoom, 0.05);
+      const c = Math.cos(cam.angle);
+      const s = Math.sin(cam.angle);
+      const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
+      cam.offsetX -= ((mouse.x * c - mouse.y * s) * glide) / aspect;
+      cam.offsetY -= (mouse.x * s + mouse.y * c) * glide;
+    }
     cam.ripple = v('uViewRipple');
     const sway = smoothed.uFx3dSway ?? 0;
     cam.tiltX = (smoothed.uFx3dTiltX ?? 0) + sway * 0.7 * Math.sin(t * 0.31 + 0.8);
@@ -1337,6 +1350,27 @@ export class Visualizer {
     const shape = smoothed.uFx3dShape ?? 0;
     const period = shape > 2.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
+  }
+
+  /** Move the invisible hand on (src/autoMouse.js). Taps go to the same ripples as real clicks. */
+  updateAutoMouse(dt, smoothed) {
+    const mouse = (this.autoMouse ??= new AutoMouse());
+    const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
+    mouse.update(
+      dt,
+      (key) => smoothed[key] ?? shaderDefault(MOUSE_UNIFORMS[key]),
+      (x, y) => this.addRipple(0.5 + x / aspect, 0.5 + y),
+    );
+  }
+
+  /** Drag one visual's picture to where the hand is, on top of its own pan sliders. */
+  applyAutoDrag(material, shaderId, values) {
+    const mouse = this.autoMouse;
+    const { uPanX, uPanY } = material.uniforms;
+    if (!mouse?.active || !uPanX || !uPanY) return;
+    const [kx, ky] = panPerScreen(shaderId, values, material.uniforms.uAspect?.value || 1);
+    uPanX.value = (values.uPanX ?? 0) + mouse.x * mouse.dragging * kx;
+    uPanY.value = (values.uPanY ?? 0) + mouse.y * mouse.dragging * ky;
   }
 
   /** Pointer position in -0.5…0.5 (y up), for Follow pointer. */
@@ -1496,6 +1530,7 @@ export class Visualizer {
       if (layerMaterial && this.lastSmoothed) {
         this.fixDefaults(layerMaterial, this.lastSmoothed);
         this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
+        this.applyAutoDrag(layerMaterial, layer.shaderId, this.lastSmoothed);
       }
       this.renderShaderTo(layer.shaderId, this.overlayTarget);
       const dest = holds[index % 2];
@@ -1534,6 +1569,8 @@ export class Visualizer {
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
+    this.updateAutoMouse(dt, smoothed);
+    this.applyAutoDrag(material, shaderId, smoothed);
 
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
       setFlowParticleDrawRange(

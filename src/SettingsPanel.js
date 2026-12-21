@@ -23,7 +23,7 @@ import {
   midiChoiceLabel,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
@@ -702,6 +702,7 @@ export class SettingsPanel {
     this.attachPresetOverride(this.weatherFolder, 'Weather');
     this.attachPresetOverride(this.retroFolder, 'Retro');
     this.attachPresetOverride(this.cameraFolder, 'Camera');
+    this.attachPresetOverride(this.mouseFolder, 'Auto mouse');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
     this.attachPresetOverride(this.textFolder, 'Text Overlay');
@@ -741,6 +742,7 @@ export class SettingsPanel {
     if (RETRO_UNIFORMS[key]) return 'Retro';
     if (POST_UNIFORMS[key]) return 'Post Effects';
     if (CAMERA_UNIFORMS[key]) return 'Camera';
+    if (MOUSE_UNIFORMS[key]) return 'Auto mouse';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
     if (key.startsWith('u')) return 'Mode';
     return null;
@@ -1387,6 +1389,10 @@ export class SettingsPanel {
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       this.addUniformRow(camera, key, spec);
     }
+    this.mouseFolder = camera.addFolder('Auto mouse (moves by itself)');
+    for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
+      this.addUniformRow(this.mouseFolder, key, spec);
+    }
   }
 
   /** A section of settings that work on the finished picture, whichever visual is showing. */
@@ -1486,6 +1492,7 @@ export class SettingsPanel {
       [this.weatherFolder, WEATHER_UNIFORMS],
       [this.retroFolder, RETRO_UNIFORMS],
       [this.cameraFolder, CAMERA_UNIFORMS],
+      [this.mouseFolder, MOUSE_UNIFORMS],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
         qualityStep: { value: 0 },
@@ -2393,7 +2400,7 @@ export class SettingsPanel {
     if (this.shaderFolder) {
       for (const key of [...this.uniformControllers.keys()]) {
         // Only the old visual's own settings go; Global, Post Effects and Camera rows stay.
-        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key]) {
+        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key] && !MOUSE_UNIFORMS[key]) {
           if (this.driftManager.isEnabled(key)) savedDrift.set(key, true);
           this.uniformControllers.delete(key);
           this.driftToggles.delete(key);

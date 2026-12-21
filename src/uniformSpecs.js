@@ -199,6 +199,45 @@ export const CAMERA_UNIFORMS = {
   uViewRipple: { ...pct(35, 0, 1), label: 'Tap ripples' },
 };
 
+/**
+ * "Auto mouse", inside Camera & Motion: an invisible hand that drags the picture along a
+ * pattern (src/autoMouse.js). Off by default. Tagged `extra`, so Randomize and "Drift all"
+ * never switch it on; the shaders don't read these keys.
+ */
+export const MOUSE_UNIFORMS = Object.fromEntries(Object.entries({
+  uMousePath: {
+    // Order must match PATHS in src/autoMouse.js.
+    ...choice(0, 'Pattern', [
+      'Off', 'Circle', 'Figure eight', 'Side to side', 'Spiral', 'Flower', 'Loops', 'Star',
+      'Straight sides', 'Heart', 'Bounce', 'Scribble',
+    ]),
+    help: 'Moves the picture by itself, as if someone dragged it with the mouse along this shape. On visuals with trails it draws the shape. Off stops it.',
+  },
+  uMouseAction: {
+    ...choice(0, 'What it moves', ['Drag the picture', 'Glide the camera']),
+    help: 'Drag the picture moves the visual itself, so trails draw the pattern. Glide the camera moves the whole finished picture, trails included.',
+  },
+  uMouseSpeed: { value: 35, min: 0, max: 100, step: 1, kind: 'speed', shaderMin: 0, shaderMax: 1.5, label: 'Move speed', help: 'How fast it goes around. 0 holds still.' },
+  uMouseSize: { ...pct(35, 0, 0.6), label: 'Pattern size', help: 'How far it moves from the middle. 100 goes past the top and bottom edges.' },
+  uMouseStretch: { ...center(50, -1, 1), label: 'Tall or wide', help: 'Squeezes the pattern. 50 is even; left is tall and thin, right is wide and flat.' },
+  uMouseDirection: {
+    ...choice(0, 'Direction', ['Clockwise', 'Other way', 'Back and forth']),
+    help: 'Which way it goes around. Back and forth turns around after every two rounds.',
+  },
+  uMousePoints: { ...count(5, 3, 12), label: 'Points or petals', help: 'How many petals, loops, star points or sides. Used by Flower, Loops, Star and Straight sides.' },
+  uMouseTurn: { ...center(50, -0.8, 0.8), label: 'Turn the pattern', help: 'Slowly rotates the whole pattern, so each round lands somewhere new. 50 is no turning.' },
+  uMouseChange: { ...pct(0, 0, 0.95), label: 'Speed changes', help: 'How much the speed goes up and down. 0 is a steady speed.' },
+  uMouseChangeStyle: {
+    ...choice(0, 'Change style', ['Smooth waves', 'Random', 'Stop and go']),
+    help: 'How the speed changes. Needs Speed changes above 0.',
+  },
+  uMouseChangePace: { ...pct(30, 0.03, 0.6), label: 'Change how often', help: 'How often the speed changes. Needs Speed changes above 0.' },
+  uMouseBreathe: { ...pct(0, 0, 0.9), label: 'Size changes', help: 'Slowly shrinks and grows the pattern while it runs. 0 keeps one size.' },
+  uMouseShake: { ...pct(0, 0, 1), label: 'Shaky hand', help: 'Adds small wobbles, like a real hand. 0 is perfectly smooth.' },
+  uMouseZoom: { ...pct(0, 0, 0.4), label: 'Zoom in and out', help: 'Zooms gently while it moves, like using the scroll wheel. 0 is off.' },
+  uMouseTaps: { ...pct(0, 0, 2), label: 'Taps', help: 'Taps along the way and sends out ripples. 0 is off. Needs Tap ripples above 0.' },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
 export const GLOBAL_UNIFORMS = {
   ...BACKGROUND_UNIFORMS,
   uSpeed: { value: 13, min: 0, max: 100, step: 1, kind: 'speed', shaderMin: 0, shaderMax: 1.2 },

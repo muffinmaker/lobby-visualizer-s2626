@@ -659,6 +659,26 @@ try {
     for (const key of Object.keys(values)) await set(key, defaults[key]);
   }
   const restored = difference(plain, await settled());
+
+  // Auto mouse: moves this still picture, and Off brings it back to where it was.
+  const mouseProblems = [];
+  await set('uMouseSpeed', 50);
+  for (const action of [0, 1]) {
+    await set('uMouseAction', action);
+    await set('uMousePath', 1);
+    await sleep(1500);
+    const first = await grab();
+    await sleep(700);
+    const moved = difference(first, await grab());
+    if (moved < 1) mouseProblems.push(`action ${action} did not move (${moved.toFixed(2)})`);
+    await set('uMousePath', 0);
+    await sleep(3500);
+    const left = difference(plain, await settled());
+    if (left > 0.1) mouseProblems.push(`action ${action} left the picture shifted (${left.toFixed(2)})`);
+  }
+  await set('uMouseAction', 0);
+  const mouseErrors = takeErrors();
+  check('Auto mouse moves the picture and Off brings it back', mouseProblems.length === 0 && mouseErrors.length === 0, `${mouseProblems.join(', ')} ${mouseErrors.slice(0, 2).join(' | ')}`);
   for (const [key, value] of Object.entries(before3d)) await set(key, value);
   await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
   const lookErrors = takeErrors();

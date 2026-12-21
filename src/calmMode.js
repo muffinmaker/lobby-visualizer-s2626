@@ -16,6 +16,11 @@ export const CALM_CAPS = {
   uFx3dSway: 30,
   uFxLightning: 0,
   uFxStatic: 0,
+  uMouseSpeed: 25,
+  uMouseChange: 30,
+  uMouseShake: 0,
+  uMouseZoom: 30,
+  uMouseTaps: 15,
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */

@@ -1,5 +1,5 @@
 import { SHADERS, SHADER_IDS } from './shaders/index.js';
-import { POST_UNIFORMS } from './uniformSpecs.js';
+import { MOUSE_UNIFORMS, POST_UNIFORMS } from './uniformSpecs.js';
 
 const SNAP_KEYS = new Set(['uResolution', 'uAspect', 'uTime']);
 
@@ -16,6 +16,7 @@ function isOptionKey(key) {
   let hit = optionKeys.get(key);
   if (hit === undefined) {
     hit = POST_UNIFORMS[key]?.kind === 'options'
+      || MOUSE_UNIFORMS[key]?.kind === 'options'
       || Object.values(SHADERS).some((shader) => shader.uniforms?.[key]?.kind === 'options');
     optionKeys.set(key, hit);
   }
@@ -36,6 +37,7 @@ const IMMEDIATE_KEYS = new Set([
   'uFxTileStyle',
   'uFxBorder',
   'uFx3dShape',
+  'uMousePoints',
 ]);
 
 const DISCRETE_KEYS = new Set([
