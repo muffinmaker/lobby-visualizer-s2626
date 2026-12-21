@@ -1,13 +1,45 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { choice, pct } from '../../uniformSpecs.js';
 
 // Cyclic cellular automaton: every cell takes on the next colour in a loop once
 // enough neighbours already have it, which grows spirals and waves. Visualizer
 // steps the grid (see src/cellSims.js); R = state, G = flash when a cell moved on.
+// The uCyclic* looks below all start off, so older presets draw exactly as before.
 export default {
   id: 'cyclic',
   label: 'Cyclic',
   simulation: 'cyclic',
-  uniforms: {},
+  uniforms: {
+    uCyclicShape: {
+      ...choice(0, 'Cell shape', ['Squares', 'Dots', 'Diamonds']),
+      help: 'How each cell is drawn. Squares is the normal look.',
+    },
+    uCyclicSmooth: {
+      ...pct(0, 0, 1),
+      label: 'Smooth blend',
+      help: 'Blends neighbouring cells into soft, flowing color instead of blocks. 0 = sharp cells.',
+    },
+    uCyclicStill: {
+      ...pct(0, 0, 1),
+      label: 'Light up still cells',
+      help: 'Makes the cells that are not changing brighter, so the whole screen is colored. 0 = only the moving waves glow.',
+    },
+    uCyclicBorders: {
+      ...pct(0, 0, 1),
+      label: 'Color borders',
+      help: 'Draws bright lines where two different colors meet, like a map. 0 = no lines.',
+    },
+    uCyclicGrid: {
+      ...pct(0, 0, 1),
+      label: 'Grid lines',
+      help: 'Shows faint lines between all cells, like graph paper. 0 = no lines.',
+    },
+    uCyclicBevel: {
+      ...pct(0, 0, 1),
+      label: '3D bevel',
+      help: 'Gives each cell a raised, shiny edge like a tile. 0 = flat cells.',
+    },
+  },
   vertex: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -26,12 +58,34 @@ export default {
     uniform float uPalette;
     uniform float uGlow;
     uniform float uAspect;
+    uniform float uCyclicShape;
+    uniform float uCyclicSmooth;
+    uniform float uCyclicStill;
+    uniform float uCyclicBorders;
+    uniform float uCyclicGrid;
+    uniform float uCyclicBevel;
     uniform sampler2D uState;
     uniform vec2 uStateTexel;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
     varying vec2 vUv;
+
+    // Colour of one cell before its square edge is applied.
+    vec3 cellColor(vec4 s, vec2 p) {
+      float hue = colorLook(s.r, p, uTime * 0.05, s.r + uTime * 0.01);
+      vec3 ink = namedPalette(hue, uPalette);
+      float filled = 1.0 - step(0.5, s.b);
+      float base = 0.16 + 0.64 * uCyclicStill;
+      vec3 col = ink * (base + (1.0 - base) * s.g) * filled;
+      col += ink * s.g * s.g * uGlow * 0.5 * filled;
+      return col;
+    }
+
+    float stateOf(vec2 cell) {
+      vec4 t = texture2D(uState, (cell + 0.5) * uStateTexel);
+      return t.b > 0.5 ? -1.0 : t.r;
+    }
 
     void main() {
       float zoom = max(uZoom, 0.3);
@@ -50,8 +104,44 @@ export default {
       float edge = 1.0 - smoothstep(0.35, 0.5, max(abs(f.x), abs(f.y)));
       // Settled cells stay dim; the moving wave fronts light up.
       float filled = 1.0 - step(0.5, s.b);
-      vec3 col = ink * (0.16 + 0.84 * flash) * mix(1.0, edge, 0.35) * filled;
+      float base = 0.16 + 0.64 * uCyclicStill;
+      vec3 col = ink * (base + (1.0 - base) * flash) * mix(1.0, edge, 0.35) * filled;
       col += ink * flash * flash * uGlow * 0.5 * filled;
+
+      if (uCyclicShape > 0.5) {
+        float d = uCyclicShape < 1.5 ? length(f) - 0.42 : (abs(f.x) + abs(f.y)) * 0.7071 - 0.33;
+        col *= 1.0 - smoothstep(-0.04, 0.03, d);
+      }
+      if (uCyclicSmooth > 0.001) {
+        // Bilinear blend of the four nearest cell colours.
+        vec2 gb = g - 0.5;
+        vec2 c0 = floor(gb);
+        vec2 w = smoothstep(0.0, 1.0, fract(gb));
+        vec3 a = cellColor(texture2D(uState, (c0 + 0.5) * uStateTexel), p);
+        vec3 b = cellColor(texture2D(uState, (c0 + vec2(1.5, 0.5)) * uStateTexel), p);
+        vec3 c = cellColor(texture2D(uState, (c0 + vec2(0.5, 1.5)) * uStateTexel), p);
+        vec3 e = cellColor(texture2D(uState, (c0 + 1.5) * uStateTexel), p);
+        col = mix(col, mix(mix(a, b, w.x), mix(c, e, w.x), w.y), uCyclicSmooth);
+      }
+      if (uCyclicBevel > 0.001) {
+        float rim = smoothstep(0.3, 0.48, max(abs(f.x), abs(f.y)));
+        float facing = dot(normalize(f + 1e-4), vec2(-0.7071, 0.7071));
+        float shine = pow(max(0.0, 1.0 - length(f - vec2(-0.15, 0.15)) * 4.0), 2.0);
+        col = col * (1.0 + uCyclicBevel * rim * facing * 0.9) + ink * shine * uCyclicBevel * 0.35 * filled;
+      }
+      if (uCyclicBorders > 0.001) {
+        float me = stateOf(cell);
+        float line = 0.0;
+        if (abs(stateOf(cell + vec2(1.0, 0.0)) - me) > 0.01) line = max(line, smoothstep(0.36, 0.5, f.x));
+        if (abs(stateOf(cell - vec2(1.0, 0.0)) - me) > 0.01) line = max(line, smoothstep(0.36, 0.5, -f.x));
+        if (abs(stateOf(cell + vec2(0.0, 1.0)) - me) > 0.01) line = max(line, smoothstep(0.36, 0.5, f.y));
+        if (abs(stateOf(cell - vec2(0.0, 1.0)) - me) > 0.01) line = max(line, smoothstep(0.36, 0.5, -f.y));
+        col = mix(col, vec3(0.95) + ink * 0.15, line * uCyclicBorders);
+      }
+      if (uCyclicGrid > 0.001) {
+        float line = smoothstep(0.45, 0.5, max(abs(f.x), abs(f.y)));
+        col += mix(vec3(0.22, 0.24, 0.3), ink * 0.5, 0.4) * line * uCyclicGrid;
+      }
       col *= 1.0 + uBloom * 0.2;
 
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

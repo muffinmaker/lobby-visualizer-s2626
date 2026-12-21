@@ -169,6 +169,8 @@ The menu starts with every section closed except the first, so you see a short l
 | **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
 | **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
 | **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
+| **Weather & Sparkle** | Snow, rain, confetti (with wind), twinkles, floating lights, light leaks and lightning flashes over the picture. Works on every visual. Calm keeps lightning off. |
+| **Retro & TV** | Retro colors (Game Boy, green or amber screen, sepia, heat camera, night vision, black & white), dither dots, a curved old TV screen, tape wobble, a rolling bar, static and old film. Works on every visual. |
 | **Colors** | Palette, invert and color tweaks. |
 | **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
 | **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |
@@ -177,6 +179,12 @@ The menu starts with every section closed except the first, so you see a short l
 | **Text Overlay** | Your own words on top of the picture: font, color, gradient or rainbow, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. |
 
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads).
+
+**Choices** (boxes with ↕ at the end, and on/off switches) click through: one click moves to the next choice, a double-click puts the normal setting back, and the ↕ end opens the whole list. The small square left of a slider is its **drift** switch.
+
+Every visual has its own extra sliders at the end of its settings (for example Glow, Sparkle, Wobble, Rainbow, Spin, Planet rings, Rising sparks, Grid lines). They all start off, so saved presets look the same until you move them.
+
+The first time someone opens the site, a small card in the corner offers **Start the lobby show**, **Play with it** and **Show me around**. It shows once per browser and never in Kiosk mode.
 
 **Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
 

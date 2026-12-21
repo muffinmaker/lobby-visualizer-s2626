@@ -88,6 +88,42 @@
       #paused-badge[hidden] {
         display: none;
       }
+      /* First-visit welcome card (src/welcome.js): bottom left, never covers the menu. */
+      #welcome-card {
+        position: fixed;
+        left: 18px;
+        bottom: 48px;
+        z-index: 60;
+        width: min(380px, calc(100vw - 36px));
+        padding: 16px 18px 14px;
+        border-radius: 12px;
+        background: rgba(14, 16, 24, 0.92);
+        color: #eef0f6;
+        font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(6px);
+      }
+      #welcome-card h2 { margin: 0 24px 6px 0; font-size: 16px; }
+      #welcome-card p { margin: 0 0 10px; color: #c8ccd8; }
+      #welcome-card .welcome-close {
+        position: absolute; top: 8px; right: 10px; border: 0; background: none;
+        color: #aab; font-size: 20px; line-height: 1; cursor: pointer;
+      }
+      #welcome-card .welcome-actions { display: grid; gap: 6px; margin-bottom: 10px; }
+      #welcome-card .welcome-actions button {
+        display: grid; text-align: left; gap: 1px; padding: 8px 10px; border: 0; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; cursor: pointer;
+      }
+      #welcome-card .welcome-actions button:hover,
+      #welcome-card .welcome-actions button:focus-visible { background: rgba(120, 170, 255, 0.25); outline: none; }
+      #welcome-card .welcome-actions span { color: #aeb4c4; font-size: 12.5px; }
+      #welcome-card .welcome-keys { margin: 0; font-size: 12px; color: #9aa0b2; }
+      #welcome-card kbd {
+        padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); font: 11px ui-monospace, monospace;
+      }
+      body.kiosk #welcome-card { display: none; }
+      body.phone-ui #welcome-card { left: 12px; bottom: calc(var(--phone-bar-h, 0px) + 12px); }
+
       #hint {
         position: fixed;
         bottom: 1.25rem;
@@ -492,6 +528,28 @@
       .lil-gui .controller.has-option-stepper .option-field .display {
         flex: 1 1 0;
         min-width: 0;
+      }
+
+      /* Click the value to step to the next choice; only the ↕ end opens the list. */
+      .lil-gui .controller.has-option-stepper .option-field {
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .lil-gui .controller.has-option-stepper .option-field select {
+        left: auto;
+        right: 0;
+        width: 1.9em;
+        height: 100%;
+      }
+
+      .lil-gui .controller.just-reset .option-field .display {
+        animation: choice-reset 0.6s ease-out;
+      }
+
+      @keyframes choice-reset {
+        from { background: var(--focus-color); box-shadow: 0 0 0 1px var(--text-color) inset; }
+        to { box-shadow: 0 0 0 1px transparent inset; }
       }
 
       .lil-gui .controller.has-option-stepper .option-step {
@@ -1919,7 +1977,7 @@
       </div>
     </div>
     <div id="perf-readout" aria-live="polite">Measuring…</div>
-    <div id="hint">Space · settings &nbsp;|&nbsp; ? · tutorial &nbsp;|&nbsp; F · fullscreen &nbsp;|&nbsp; H · fps</div>
+    <div id="hint">Space · menu &nbsp;|&nbsp; ? · help &nbsp;|&nbsp; F · full screen &nbsp;|&nbsp; K · lobby show</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

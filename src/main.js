@@ -69,6 +69,7 @@ import {
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
 import { createIdleCursor } from './idleCursor.js';
+import { showWelcomeOnce } from './welcome.js';
 
 const hint = document.getElementById('hint');
 
@@ -1226,7 +1227,9 @@ async function start() {
     rafId = requestAnimationFrame(tick);
   }
 
-  const desktopHint = 'P · performance  |  M · MIDI  |  pinch · zoom  |  H · fps';
+  // What a first-time visitor needs most: how to open the menu and get help. (M moves the
+  // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
+  const desktopHint = 'Space · menu  |  ? · help  |  F · full screen  |  K · lobby show';
   const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Settings (or double-tap) for every option';
 
   function isPhoneLayout() {
@@ -1674,6 +1677,17 @@ async function start() {
 
   // A shared link (…/#look=…) opens straight on that look.
   applySharedLook(readShareHash());
+
+  // First visit only: a small card with the three things most people came to do.
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('kiosk') && !params.has('qa')) {
+    showWelcomeOnce({
+      kiosk: () => setKioskMode(true),
+      tour: () => tutorial.open(),
+      // Same path as the phone bar's Settings button, so phones get their settings sheet.
+      menu: () => showMenu(),
+    });
+  }
 
   console.info(
     '%cLobby Visualizer',

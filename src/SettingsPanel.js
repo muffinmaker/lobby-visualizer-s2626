@@ -23,12 +23,12 @@ import {
   midiChoiceLabel,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, SPIRO_PALETTE_OPTIONS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
-import { canDrift } from './driftUtils.js';
+import { canDrift, inDriftAll } from './driftUtils.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
 import {
@@ -60,6 +60,8 @@ import { TEXT_POSITIONS } from './textOverlay.js';
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
+/** Two clicks on a choice closer together than this count as a double-click (reset). */
+const DOUBLE_CLICK_MS = 280;
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
 
 const COLOR_KEYS = new Set([
@@ -697,6 +699,8 @@ export class SettingsPanel {
     this.attachPresetOverride(this.postFolder, 'Post Effects');
     this.attachPresetOverride(this.mirrorFolder, 'Mirroring');
     this.attachPresetOverride(this.depthFolder, '3D Effects');
+    this.attachPresetOverride(this.weatherFolder, 'Weather');
+    this.attachPresetOverride(this.retroFolder, 'Retro');
     this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
@@ -733,6 +737,8 @@ export class SettingsPanel {
     if (isColorKey(key)) return 'Colors';
     if (MIRROR_UNIFORMS[key]) return 'Mirroring';
     if (DEPTH_UNIFORMS[key]) return '3D Effects';
+    if (WEATHER_UNIFORMS[key]) return 'Weather';
+    if (RETRO_UNIFORMS[key]) return 'Retro';
     if (POST_UNIFORMS[key]) return 'Post Effects';
     if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
@@ -1371,6 +1377,8 @@ export class SettingsPanel {
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
     this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
+    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', WEATHER_UNIFORMS);
+    this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
   }
 
   buildCameraSection() {
@@ -1432,6 +1440,8 @@ export class SettingsPanel {
       this.mirrorFolder,
       this.depthFolder,
       this.postFolder,
+      this.weatherFolder,
+      this.retroFolder,
       this.colorFolder,
       this.musicFolder,
       this.driftFolder,
@@ -1473,6 +1483,8 @@ export class SettingsPanel {
       [this.mirrorFolder, MIRROR_UNIFORMS],
       [this.depthFolder, DEPTH_UNIFORMS],
       [this.postFolder, FILTER_UNIFORMS],
+      [this.weatherFolder, WEATHER_UNIFORMS],
+      [this.retroFolder, RETRO_UNIFORMS],
       [this.cameraFolder, CAMERA_UNIFORMS],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
@@ -1993,7 +2005,7 @@ export class SettingsPanel {
     driftAllCtrl.onChange((enabled) => {
       this.setFolderDrift(specs, enabled);
       for (const [key, spec] of Object.entries(specs)) {
-        if (!canDrift(spec)) continue;
+        if (!inDriftAll(spec)) continue;
         const toggle = this.driftToggles.get(key);
         if (toggle) {
           toggle.checked = enabled;
@@ -2016,9 +2028,11 @@ export class SettingsPanel {
     this.driftManager.register(key, spec, this.state[key]);
 
     let controller;
-    if (spec.kind === 'options') {
+    if (spec.kind === 'options' || spec.kind === 'toggle') {
+      // On/off switches are a two-entry choice, so they click through like every other choice.
+      const options = spec.kind === 'toggle' ? { Off: 0, On: 1 } : { ...spec.options };
       controller = folder
-        .add(this.state, key, { ...spec.options })
+        .add(this.state, key, options)
         .name(label)
         .onChange(() => this.handleValueChange());
     } else if (spec.kind === 'palette') {
@@ -2192,8 +2206,10 @@ export class SettingsPanel {
     }
 
     this.uniformControllers.set(key, controller);
+    // What a double-click on a choice puts back (see addOptionStepper).
+    controller._defaultValue = spec.value;
     configureNumberController(controller);
-    controller.domElement.dataset.help = tipFor(key, label);
+    controller.domElement.dataset.help = tipFor(key, label, spec);
 
     if (canDrift(spec)) {
       this.attachDriftToggle(controller, key, spec);
@@ -2207,7 +2223,8 @@ export class SettingsPanel {
 
     const wrap = document.createElement('label');
     wrap.className = 'drift-toggle';
-    wrap.title = 'Slowly drift this value over time';
+    wrap.title = 'Drift: let this setting wander slowly on its own (Drift Timing sets how fast)';
+    wrap.setAttribute('aria-label', `Drift ${controller._name}`);
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -2227,7 +2244,8 @@ export class SettingsPanel {
   }
 
   setFolderDrift(specs, enabled) {
-    this.driftManager.setEnabledMany(Object.entries(specs), enabled, this.getValues());
+    const entries = Object.entries(specs).filter(([, spec]) => inDriftAll(spec));
+    this.driftManager.setEnabledMany(entries, enabled, this.getValues());
     this.notifyDriftStateChange();
   }
 
@@ -2237,7 +2255,7 @@ export class SettingsPanel {
       ...this.globalSpecs,
       ...(SHADERS[this.state.shader]?.uniforms ?? {}),
     };
-    return Object.entries(specs).filter(([, spec]) => canDrift(spec));
+    return Object.entries(specs).filter(([, spec]) => inDriftAll(spec));
   }
 
   isDriftAllEnabled() {
@@ -2292,7 +2310,7 @@ export class SettingsPanel {
     }
 
     for (const { ctrl, specs, stateKey, state } of this.folderDriftActions) {
-      const keys = Object.keys(specs).filter((key) => canDrift(specs[key]));
+      const keys = Object.keys(specs).filter((key) => inDriftAll(specs[key]));
       const allOn = enabled && keys.length > 0;
       const anyOn = enabled && keys.length > 0;
       state[stateKey] = allOn;
@@ -2310,7 +2328,7 @@ export class SettingsPanel {
   syncFolderDriftToggles(specs) {
     for (const { ctrl, specs: folderSpecs, stateKey, state } of this.folderDriftActions) {
       if (folderSpecs !== specs) continue;
-      const keys = Object.keys(specs).filter((key) => canDrift(specs[key]));
+      const keys = Object.keys(specs).filter((key) => inDriftAll(specs[key]));
       const allOn = keys.length > 0 && keys.every((key) => this.driftManager.isEnabled(key));
       const anyOn = keys.some((key) => this.driftManager.isEnabled(key));
       state[stateKey] = allOn;
@@ -2454,9 +2472,14 @@ export class SettingsPanel {
       uRotate: 'Rotate',
       uMyTime: 'Time Scale',
       uLineWidth: 'Line Width',
-      uIterations: 'Iterations',
-      uWidthRand: 'Width Random',
-      uHeightRand: 'Height Random',
+      uIterations: 'Number of shapes',
+      uWidthRand: 'Random widths',
+      uHeightRand: 'Random heights',
+      // Plain names for first-time users (the keys stay the same, so presets are unaffected).
+      uParticleCount: 'Number of dots',
+      uTrailAlpha: 'Trail strength',
+      uFieldScale: 'Flow size',
+      uNoiseScale: 'Flow detail',
       uDepthPulse: 'Depth Pulse',
       uTrailPersist: 'Keep trail color',
       uTintRed: 'Tint Red',
@@ -2657,6 +2680,33 @@ export class SettingsPanel {
     const field = document.createElement('div');
     field.className = 'option-field';
     field.append(controller.$select, controller.$display);
+    // Click the value: next choice. Double-click: back to the default (on settings that have
+    // one). The list itself still opens from the ↕ at the right end, where the select sits.
+    const hasDefault = controller._defaultValue !== undefined;
+    field.title = hasDefault
+      ? 'Click: next choice · Double-click: back to default · ↕: pick from the list'
+      : 'Click: next choice · ↕: pick from the list';
+    field.addEventListener('click', (event) => {
+      if (event.target === controller.$select) return;
+      event.stopPropagation();
+      if (!hasDefault) {
+        this.stepOption(controller, 1);
+        return;
+      }
+      // Wait a moment before stepping: a second click in that time makes it a double-click,
+      // which resets instead. Clicking at a steady pace still steps once per click.
+      if (controller._pendingStep) {
+        window.clearTimeout(controller._pendingStep);
+        controller._pendingStep = 0;
+        this.resetOption(controller);
+        return;
+      }
+      controller._pendingStep = window.setTimeout(() => {
+        controller._pendingStep = 0;
+        // The row may be gone by now (another visual was picked in the meantime).
+        if (controller.domElement.isConnected) this.stepOption(controller, 1);
+      }, DOUBLE_CLICK_MS);
+    });
     const makeBtn = (text, delta, title) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2688,6 +2738,23 @@ export class SettingsPanel {
     el.addEventListener('pointerleave', () => {
       if (this.hoveredOptionController === controller) this.hoveredOptionController = null;
     });
+  }
+
+  /** Put a choice back to its default value, with a short flash on the row so the jump is seen. */
+  resetOption(controller) {
+    if (!controller || controller._disabled) return false;
+    const value = controller._defaultValue;
+    if (value === undefined) return false;
+    if (String(controller.getValue()) !== String(value)) {
+      controller.setValue(value);
+      controller._callOnFinishChange?.();
+    }
+    const el = controller.domElement;
+    el.classList.remove('just-reset');
+    void el.offsetWidth;
+    el.classList.add('just-reset');
+    window.setTimeout(() => el.classList.remove('just-reset'), 600);
+    return true;
   }
 
   stepOption(controller, delta) {

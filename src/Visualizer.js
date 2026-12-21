@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { POST_UNIFORMS } from './uniformSpecs.js';
-import { toShaderValues } from './uniformMap.js';
+import { POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
@@ -89,6 +89,21 @@ uniform float uFxHalftone;
 uniform float uFxWarp;
 uniform float uFxFisheye;
 uniform float uFxGlitch;
+uniform float uFxSnow;
+uniform float uFxRain;
+uniform float uFxConfetti;
+uniform float uFxWind;
+uniform float uFxSparkle;
+uniform float uFxBokeh;
+uniform float uFxLeak;
+uniform float uFxLightning;
+uniform float uFxRetroColors;
+uniform float uFxDither;
+uniform float uFxCrt;
+uniform float uFxVhs;
+uniform float uFxRollBar;
+uniform float uFxStatic;
+uniform float uFxOldFilm;
 uniform float uClock;
 uniform float uAspect;
 uniform vec2 uResolution;
@@ -259,10 +274,229 @@ vec3 sampleFold(sampler2D tex, vec2 uv) {
   return color;
 }
 
+// ---- Weather & Sparkle: drawn on top of the finished picture, on real time (weatherClock()). ----
+// Each layer cuts the screen into cells with at most one flake, drop, star or light per cell.
+
+// The weather clock wraps every hour: a lobby screen runs for days, and a clock in the
+// hundreds of thousands of seconds leaves too few float bits for smooth motion and for
+// hash12(). The wrap moves the flakes once an hour, for one frame.
+float weatherClock() {
+  return mod(uClock, 3600.0);
+}
+
+// One layer of falling things. Returns (distance to the thing in this pixel's cell, cell random);
+// the distance is 9 when the cell is empty.
+vec2 fallLayer(vec2 uv, float cells, float fall, float density, float seed) {
+  vec2 p = vec2(uv.x * uAspect, uv.y) * cells;
+  p.y += weatherClock() * fall;
+  p.x += weatherClock() * fall * uFxWind * 0.8 - p.y * uFxWind * 0.25;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h > density) return vec2(9.0, h);
+  vec2 f = fract(p) - 0.5;
+  vec2 o = (vec2(hash12(id + seed + 3.1), hash12(id + seed + 7.7)) - 0.5) * 0.6;
+  o.x += sin(weatherClock() * (0.6 + h) + h * 40.0) * 0.12;
+  return vec2(length(f - o), h);
+}
+
+vec3 addWeather(vec3 color, vec2 uv) {
+  if (uFxSnow > 0.001) {
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      vec2 flake = fallLayer(uv, 7.0 + fi * 6.0, 0.9 - fi * 0.22, uFxSnow * (0.35 + 0.2 * fi), fi * 17.0);
+      float r = 0.16 - fi * 0.035;
+      float m = smoothstep(r, r * 0.35, flake.x);
+      color = mix(color, vec3(0.97, 0.98, 1.0), m * (0.95 - fi * 0.2));
+    }
+  }
+  if (uFxRain > 0.001) {
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 p = vec2(uv.x * uAspect, uv.y) * vec2(70.0 + fi * 40.0, 2.5 + fi);
+      p.y += weatherClock() * (5.5 + fi * 2.0);
+      p.x += p.y * uFxWind * 3.0 / (2.5 + fi) * 0.35;
+      vec2 id = floor(p);
+      float h = hash12(id + fi * 9.0);
+      if (h < uFxRain * 0.55) {
+        vec2 f = fract(p) - 0.5;
+        float streak = smoothstep(0.16, 0.0, abs(f.x - (hash12(id + 2.0) - 0.5) * 0.6)) * smoothstep(0.45, 0.0, abs(f.y));
+        color = mix(color, vec3(0.75, 0.82, 0.95), streak * (0.55 - fi * 0.15));
+      }
+    }
+    color *= 1.0 - uFxRain * 0.18;
+  }
+  if (uFxConfetti > 0.001) {
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 p = vec2(uv.x * uAspect, uv.y) * (9.0 + fi * 6.0);
+      p.y += weatherClock() * (0.8 - fi * 0.2);
+      p.x += weatherClock() * uFxWind * 0.6 - p.y * uFxWind * 0.2;
+      vec2 id = floor(p);
+      float h = hash12(id + 31.0 + fi * 5.0);
+      if (h < uFxConfetti * 0.45) {
+        vec2 f = fract(p) - 0.5 - (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5;
+        float a = weatherClock() * (1.5 + h * 6.0) + h * 20.0;
+        f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f;
+        f.y /= 0.25 + 0.75 * abs(cos(weatherClock() * (2.0 + h * 3.0) + h * 9.0));
+        float m = smoothstep(0.02, 0.0, max(abs(f.x) - 0.1, abs(f.y) - 0.05));
+        vec3 paper = 0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67)));
+        color = mix(color, paper, m);
+      }
+    }
+  }
+  if (uFxSparkle > 0.001) {
+    vec2 p = vec2(uv.x * uAspect, uv.y) * 16.0;
+    vec2 id = floor(p);
+    float h = hash12(id + 51.0);
+    if (h < uFxSparkle * 0.7) {
+      vec2 f = fract(p) - 0.5 - (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6;
+      float tw = pow(max(0.0, sin(weatherClock() * (1.2 + h * 2.5) + h * 60.0)), 6.0);
+      float d = length(f);
+      float star = (smoothstep(0.035, 0.0, abs(f.x)) + smoothstep(0.035, 0.0, abs(f.y))) * smoothstep(0.32, 0.0, d) + smoothstep(0.07, 0.0, d);
+      color += vec3(1.0, 0.97, 0.88) * star * tw * 0.9;
+    }
+  }
+  if (uFxBokeh > 0.001) {
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 p = vec2(uv.x * uAspect, uv.y) * (3.0 + fi * 2.0);
+      p.y -= weatherClock() * (0.05 + fi * 0.04);
+      vec2 id = floor(p);
+      float h = hash12(id + 71.0 + fi * 3.0);
+      if (h < uFxBokeh * 0.8) {
+        vec2 f = fract(p) - 0.5 - (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4;
+        float r = 0.18 + 0.16 * hash12(id + 9.0);
+        float disc = smoothstep(r, r * 0.8, length(f)) * (0.7 + 0.3 * sin(weatherClock() * 0.7 + h * 30.0));
+        vec3 tint = 0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67)));
+        color += tint * disc * 0.22;
+      }
+    }
+  }
+  if (uFxLeak > 0.001) {
+    vec2 a = vec2(0.05 + 0.25 * sin(weatherClock() * 0.13), 0.85 + 0.15 * cos(weatherClock() * 0.11));
+    vec2 b = vec2(0.95 - 0.2 * sin(weatherClock() * 0.09 + 1.0), 0.1 + 0.25 * sin(weatherClock() * 0.07));
+    vec2 k = vec2(uAspect, 1.0);
+    float la = exp(-dot((uv - a) * k, (uv - a) * k) * 3.5);
+    float lb = exp(-dot((uv - b) * k, (uv - b) * k) * 4.5);
+    color = 1.0 - (1.0 - color) * (1.0 - (vec3(1.0, 0.5, 0.18) * la + vec3(1.0, 0.25, 0.55) * lb) * uFxLeak * 0.85);
+  }
+  if (uFxLightning > 0.001) {
+    float slot = floor(weatherClock() * 0.7);
+    float fr = fract(weatherClock() * 0.7);
+    float strike = step(1.0 - uFxLightning * 0.55, hash12(vec2(slot, 7.0)));
+    float flash = strike * smoothstep(0.0, 0.01, fr) * smoothstep(0.16, 0.02, fr) * (0.55 + 0.45 * step(0.5, fract(fr * 24.0)));
+    color = mix(color, vec3(0.85, 0.9, 1.0), flash * 0.75);
+  }
+  return color;
+}
+
+// ---- Retro & TV ----
+float bayer2(vec2 a) {
+  a = floor(a);
+  return fract(a.x * 0.5 + a.y * a.y * 0.75);
+}
+
+float bayer4(vec2 a) {
+  return bayer2(0.5 * a) * 0.25 + bayer2(a);
+}
+
+// Retro colors: 1 Game Boy, 2 green screen, 3 amber screen, 4 sepia, 5 heat camera, 6 night vision, 7 black & white.
+vec3 retroColors(vec3 color, vec2 uv) {
+  // Grain, contrast and hue can push dark pixels just below 0; pow() of a negative is undefined.
+  float l = max(dot(color, vec3(0.299, 0.587, 0.114)), 0.0);
+  if (uFxRetroColors < 1.5) {
+    float s = floor(clamp(l, 0.0, 0.999) * 4.0);
+    vec3 c0 = vec3(0.06, 0.22, 0.06);
+    vec3 c1 = vec3(0.19, 0.38, 0.19);
+    vec3 c2 = vec3(0.55, 0.67, 0.06);
+    vec3 c3 = vec3(0.61, 0.74, 0.06);
+    return s < 0.5 ? c0 : s < 1.5 ? c1 : s < 2.5 ? c2 : c3;
+  }
+  if (uFxRetroColors < 2.5) return vec3(0.1, 1.0, 0.35) * pow(l, 0.8);
+  if (uFxRetroColors < 3.5) return vec3(1.0, 0.68, 0.12) * pow(l, 0.8);
+  if (uFxRetroColors < 4.5) return mix(vec3(0.16, 0.1, 0.05), vec3(1.0, 0.9, 0.72), l);
+  if (uFxRetroColors < 5.5) {
+    vec3 cold = vec3(0.05, 0.0, 0.35);
+    vec3 mid = vec3(0.85, 0.1, 0.45);
+    vec3 hot = vec3(1.0, 0.95, 0.35);
+    return l < 0.5 ? mix(cold, mid, l * 2.0) : mix(mid, hot, l * 2.0 - 1.0);
+  }
+  if (uFxRetroColors < 6.5) {
+    float n = hash12(uv * 300.0 + floor(uClock * 24.0));
+    return vec3(0.25, 1.0, 0.3) * (pow(l, 0.7) * 1.3 + (n - 0.5) * 0.12);
+  }
+  return vec3(l);
+}
+
+vec3 addRetro(vec3 color, vec2 uv) {
+  if (uFxRetroColors > 0.5) color = retroColors(color, uv);
+  if (uFxDither > 0.001) {
+    float levels = mix(8.0, 2.0, uFxDither);
+    float th = bayer4(uv * uResolution / mix(1.0, 3.0, uFxDither)) - 0.5;
+    vec3 stepped = floor(color * (levels - 1.0) + 0.5 + th) / (levels - 1.0);
+    color = mix(color, stepped, smoothstep(0.0, 0.25, uFxDither));
+  }
+  if (uFxOldFilm > 0.001) {
+    float frame = floor(uClock * 18.0);
+    float l = dot(color, vec3(0.299, 0.587, 0.114));
+    vec3 film = mix(vec3(0.12, 0.08, 0.04), vec3(1.0, 0.88, 0.68), l);
+    film *= 0.9 + 0.2 * hash12(vec2(frame, 1.0));
+    float sx = hash12(vec2(frame, 3.0));
+    film *= 1.0 - 0.55 * smoothstep(0.0025, 0.0, abs(uv.x - sx)) * step(0.55, hash12(vec2(frame, 4.0)));
+    vec2 dust = floor(uv * vec2(uAspect, 1.0) * 90.0);
+    film *= 1.0 - 0.7 * step(0.9985, hash12(dust + frame));
+    film *= smoothstep(0.95, 0.3, length((uv - 0.5) * vec2(1.1, 1.0)));
+    color = mix(color, film, uFxOldFilm);
+  }
+  if (uFxStatic > 0.001) {
+    float n = hash12(floor(uv * uResolution * 0.5) + fract(uClock * 13.7) * 91.0);
+    color = mix(color, vec3(n), uFxStatic * 0.6);
+  }
+  if (uFxRollBar > 0.001) {
+    float y = fract(uv.y * 0.8 - uClock * 0.11);
+    float bar = smoothstep(0.0, 0.07, y) * smoothstep(0.22, 0.07, y);
+    color *= 1.0 - uFxRollBar * 0.12 + bar * uFxRollBar * 0.4;
+  }
+  if (uFxCrt > 0.001) {
+    vec3 mask = 0.82 + 0.18 * cos(uv.x * uResolution.x * 2.0943951 + vec3(0.0, 2.0943951, 4.1887902));
+    color *= mix(vec3(1.0), mask * 1.08, uFxCrt * 0.7);
+  }
+  return color;
+}
+
+// Old TV screen bends the picture, video tape wobble shifts lines: both move where the
+// picture is read from, before anything else. Returns how much of the screen shows (0 = black).
+float retroBend(inout vec2 uv) {
+  float shown = 1.0;
+  if (uFxCrt > 0.001) {
+    vec2 d = uv - 0.5;
+    d *= 1.0 + dot(d * vec2(uAspect * 0.6, 1.0), d * vec2(uAspect * 0.6, 1.0)) * uFxCrt * 0.55;
+    uv = d + 0.5;
+    vec2 edge = min(uv, 1.0 - uv);
+    shown = smoothstep(0.0, 0.012 + 0.02 * uFxCrt, min(edge.x, edge.y));
+  }
+  if (uFxVhs > 0.001) {
+    float line = floor(uv.y * uResolution.y * 0.5);
+    float jitter = hash12(vec2(line, floor(uClock * 24.0))) - 0.5;
+    float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 0.5 - uClock * 0.07) - 0.5) - 0.42);
+    uv.x += (jitter * 0.004 + sin(uv.y * 40.0 + uClock * 5.0) * 0.0015 + band * jitter * 0.03) * uFxVhs;
+  }
+  return shown;
+}
+
 vec3 applyPost(sampler2D tex, vec2 uv) {
+  float shown = (uFxCrt > 0.001 || uFxVhs > 0.001) ? retroBend(uv) : 1.0;
   vec2 q = cameraUv(uv);
   vec2 c = uv - 0.5;
   vec3 color = sampleFold(tex, q);
+  // Video tape: colors smear sideways a little.
+  if (uFxVhs > 0.001) {
+    vec2 bleed = vec2(0.0035 * uFxVhs, 0.0);
+    color.r = mix(color.r, sampleFold(tex, q + bleed).r, 0.8);
+    color.b = mix(color.b, sampleFold(tex, q - bleed).b, 0.8);
+    float l = dot(color, vec3(0.299, 0.587, 0.114));
+    color = mix(color, vec3(l), uFxVhs * 0.25);
+  }
   // Red/blue 3D glasses: red from a little to one side, green and blue from the other.
   if (uFx3dGlasses > 0.0001) {
     vec2 eye = vec2(uFx3dGlasses, 0.0);
@@ -339,7 +573,9 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     color *= 1.0 + uBeatPunch * hit * 0.85;
     color += vec3(uBeatPunch * hit * 0.18);
   }
-  return clamp(color, 0.0, 1.0);
+  color = addWeather(color, uv);
+  color = addRetro(color, uv);
+  return clamp(color, 0.0, 1.0) * shown;
 }
 `;
 
@@ -416,6 +652,51 @@ function usesFeedbackTrails(shaderId) {
 
 function isTrailBlended(shaderId, points) {
   return points || shaderId === 'spocks';
+}
+
+// ---- Compiling switched-off looks out of the shaders ----
+// Each visual's extra looks (spec.extra) and the Weather & Retro sections are off by default.
+// Even an "if (uX > 0.001)" that never runs costs frame rate on weaker GPUs (Spirograph lost
+// about a fifth). So while such a value sits at its default, the shader is built with it as a
+// fixed number (#define) instead of a uniform, and the compiler drops the dead code. Moving
+// the slider rebuilds that one shader with the value live (a short pause the first time; three.js
+// keeps built programs, so going back and forth later is quick).
+
+const POST_EXTRAS = { ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS };
+const shaderDefaults = new WeakMap();
+
+function shaderDefault(spec) {
+  let value = shaderDefaults.get(spec);
+  if (value === undefined) {
+    value = uiToShader(spec.value, spec);
+    shaderDefaults.set(spec, value);
+  }
+  return value;
+}
+
+function glslFloat(value) {
+  const text = String(Number(value));
+  return /[.eE]/.test(text) ? `(${text})` : `(${text}.0)`;
+}
+
+/** Turn `uniform float KEY;` into `#define KEY value` for each fixed key, in one shader stage. */
+function fixUniforms(source, fixed) {
+  if (!source || !fixed.length) return source;
+  const defines = [];
+  let out = source;
+  for (const [key, value] of fixed) {
+    out = out.replace(new RegExp(`^[ \\t]*uniform\\s+float\\s+${key}\\s*;[ \\t]*\\n?`, 'm'), '');
+    if (new RegExp(`\\b${key}\\b`).test(out)) defines.push(`#define ${key} ${glslFloat(value)}`);
+  }
+  return defines.length ? `${defines.join('\n')}\n${out}` : out;
+}
+
+/** A key can be fixed only if every stage that mentions it declares it as one plain `uniform float`. */
+function canFix(key, sources) {
+  const word = new RegExp(`\\b${key}\\b`);
+  const decl = new RegExp(`^[ \\t]*uniform\\s+float\\s+${key}\\s*;`, 'm');
+  return sources.some((src) => src && word.test(src))
+    && sources.every((src) => !src || !word.test(src) || decl.test(src));
 }
 
 function wrapFragment(source) {
@@ -621,6 +902,12 @@ export class Visualizer {
       depthTest: false,
       depthWrite: false,
     });
+    this.prepareFixing(
+      this.compositeMaterial,
+      { vertex: FULLSCREEN_VERT, fragment: PRESENT_FRAG },
+      Object.entries(POST_EXTRAS).filter(([key]) => canFix(key, [PRESENT_FRAG])),
+    );
+    this.fixDefaults(this.compositeMaterial, {});
     this.compositeScene.add(new THREE.Mesh(createFullscreenQuad(), this.compositeMaterial));
     this.presentTarget = null;
     this.overlayTarget = null;
@@ -679,9 +966,10 @@ export class Visualizer {
       : createFullscreenQuad();
 
     const trailBlended = isTrailBlended(id, points);
+    const vertex = points ? shader.vertex : shader.vertex || FULLSCREEN_VERT;
     const material = new THREE.ShaderMaterial({
       uniforms: buildUniforms(id, this.values),
-      vertexShader: points ? shader.vertex : shader.vertex || FULLSCREEN_VERT,
+      vertexShader: vertex,
       fragmentShader: wrapFragment(shader.fragment),
       transparent: trailBlended,
       depthTest: false,
@@ -702,6 +990,12 @@ export class Visualizer {
       material.uniforms.uLogoColliderShape = { value: 0 };
     }
 
+    const extras = Object.entries(shader.uniforms ?? {}).filter(
+      ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
+    );
+    this.prepareFixing(material, { vertex, fragment: shader.fragment }, extras);
+    this.fixDefaults(material, {});
+
     const mesh = points
       ? new THREE.Points(geometry, material)
       : new THREE.Mesh(geometry, material);
@@ -715,6 +1009,33 @@ export class Visualizer {
 
   registerShader(id) {
     this.addShaderPass(id);
+  }
+
+  /** Remember a material's own shader text and which keys may be compiled out (see fixUniforms). */
+  prepareFixing(material, sources, entries) {
+    material.userData.fixing = { sources, entries, mask: -1 };
+  }
+
+  /**
+   * Rebuild the material's shaders when the set of keys at their defaults changes. `values` are
+   * this frame's shader values; a key missing from them counts as at its default.
+   */
+  fixDefaults(material, values) {
+    const fixing = material?.userData?.fixing;
+    if (!fixing || !fixing.entries.length) return;
+    let mask = 0;
+    fixing.entries.forEach(([key, spec], index) => {
+      const value = values[key];
+      if (value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7) mask |= 1 << index;
+    });
+    if (mask === fixing.mask) return;
+    fixing.mask = mask;
+    const fixed = fixing.entries
+      .filter((_, index) => mask & (1 << index))
+      .map(([key, spec]) => [key, shaderDefault(spec)]);
+    material.vertexShader = fixUniforms(fixing.sources.vertex, fixed);
+    material.fragmentShader = wrapFragment(fixUniforms(fixing.sources.fragment, fixed));
+    material.needsUpdate = true;
   }
 
   effectivePixelRatio() {
@@ -1041,6 +1362,7 @@ export class Visualizer {
     this.compositeMaterial.uniforms.uBlackout.value = this.blackout ? 1 : 0;
     this.compositeMaterial.uniforms.uStrobe.value = this.strobe ? 1 : 0;
     this.compositeMaterial.uniforms.uTime.value = this.animPhase;
+    this.fixDefaults(this.compositeMaterial, this.postFx || {});
     this.applyPostUniforms(this.compositeMaterial);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.compositeScene, this.quadCamera);
@@ -1171,7 +1493,10 @@ export class Visualizer {
     let source = baseTexture;
     layers.forEach((layer, index) => {
       const layerMaterial = this.materials[layer.shaderId];
-      if (layerMaterial && this.lastSmoothed) this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
+      if (layerMaterial && this.lastSmoothed) {
+        this.fixDefaults(layerMaterial, this.lastSmoothed);
+        this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
+      }
       this.renderShaderTo(layer.shaderId, this.overlayTarget);
       const dest = holds[index % 2];
       this.mixMaterial.uniforms.uA.value = source;
@@ -1207,6 +1532,7 @@ export class Visualizer {
 
     const smoothed = this.uniformSmoother.update(dt);
     this.lastSmoothed = smoothed;
+    this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
 
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {

@@ -1,10 +1,40 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { pct, toggle } from '../../uniformSpecs.js';
 
 export default {
   id: 'starspin',
   label: 'Star Spin',
   points: true,
-  uniforms: {},
+  uniforms: {
+    uStarspinTwinkle: {
+      ...pct(0, 0, 1), label: 'Twinkle',
+      help: 'Makes each star flicker brighter and dimmer on its own, like real stars. 0 = steady.',
+    },
+    uStarspinRainbow: {
+      ...pct(0, 0, 1), label: 'Rainbow',
+      help: 'Paints the stars in every color of the rainbow, cycling over time, instead of the chosen colors. 0 = off.',
+    },
+    uStarspinBurst: {
+      ...pct(0, 0, 1), label: 'Burst',
+      help: 'Every few seconds the whole pattern bursts outward and then pulls back in. 0 = off.',
+    },
+    uStarspinSpiral: {
+      ...pct(0, 0, 1), label: 'Spiral twist',
+      help: 'Twists the pattern into a spiral: stars further out get turned more. 0 = off.',
+    },
+    uStarspinDepth: {
+      ...pct(0, 0, 1), label: 'Size by distance',
+      help: 'Stars near the middle shrink and stars near the edge grow, for a sense of depth. 0 = all the same size.',
+    },
+    uStarspinHalo: {
+      ...pct(0, 0, 1), label: 'Glow halo',
+      help: 'Adds a soft glowing halo around every star. 0 = no halo.',
+    },
+    uStarspinHollow: {
+      ...toggle(0), label: 'Hollow shapes',
+      help: 'Draws only the outline of each star or shape instead of filling it in.',
+    },
+  },
   vertex: /* glsl */ `
     uniform float uTime;
     uniform float uScale;
@@ -27,6 +57,11 @@ export default {
     uniform float uColorSpeed;
     uniform float uColorSpread;
     uniform float uObjectScale;
+    uniform float uStarspinTwinkle;
+    uniform float uStarspinRainbow;
+    uniform float uStarspinBurst;
+    uniform float uStarspinSpiral;
+    uniform float uStarspinDepth;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -74,15 +109,37 @@ export default {
       float n = sin(orbit * 12.9898 + t * 3.1) * sin(orbit * 78.233 + a * 2.0);
       pos += vec2(n, sin(n * 6.2 + t)) * uNoise * 0.22 * R;
       pos *= 1.0 + uPulse * 0.12 * sin(t * 1.6 + orbit);
+      if (uStarspinSpiral > 0.001) {
+        float sa = length(pos) / max(uScale, 0.05) * uStarspinSpiral * 5.0;
+        float sc = cos(sa), ss = sin(sa);
+        pos = mat2(sc, ss, -ss, sc) * pos;
+      }
+      if (uStarspinBurst > 0.001) {
+        float beat = pow(0.5 + 0.5 * sin(uTime * 1.4), 3.0);
+        pos *= 1.0 + uStarspinBurst * beat * (0.9 + 0.5 * fract(orbit * 0.618));
+      }
+      float distFrac = length(pos) / max(uScale * 0.85 * clamp(uPointSize, 0.2, 3.2), 0.02);
       pos.x /= max(uAspect, 0.75);
       pos /= clamp(max(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.09), 0.09, 2.4);
       pos -= vec2(uPanX, uPanY);
       float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 + t * uColorSpeed * 0.4 + uHueShift);
       vColor = namedPalette(hue, uPalette);
+      if (uStarspinRainbow > 0.001) {
+        float rh = lane * 1.5 + uTime * 0.25;
+        vec3 rain = clamp(abs(fract(rh + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        vColor = mix(vColor, rain, uStarspinRainbow);
+      }
+      if (uStarspinTwinkle > 0.001) {
+        float tw = 0.5 + 0.5 * sin(uTime * (5.0 + fract(orbit * 0.7548) * 6.0) + orbit * 3.71);
+        tw = pow(tw, 3.0);
+        vColor *= mix(1.0, 0.15 + 1.6 * tw, uStarspinTwinkle);
+      }
       vPenAngle = a + uPointRotation;
       vec4 mv = modelViewMatrix * vec4(pos, 0.0, 1.0);
       gl_Position = projectionMatrix * mv;
-      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3), 8.0, 420.0);
+      float sizeMul = 1.0;
+      if (uStarspinDepth > 0.001) sizeMul = mix(1.0, 0.25 + 1.75 * clamp(distFrac, 0.0, 1.4), uStarspinDepth);
+      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul, 8.0, 420.0);
     }
   `,
   fragment: /* glsl */ `
@@ -91,6 +148,8 @@ export default {
     uniform float uBloom;
     uniform float uPointShape;
     uniform float uTransparency;
+    uniform float uStarspinHalo;
+    uniform float uStarspinHollow;
     varying vec3 vColor;
     varying float vPenAngle;
 
@@ -101,15 +160,27 @@ export default {
       return length(q - vec2(0.28, 0.0)) * sign(q.x - 0.12);
     }
 
+    float shapeD(vec2 uv, float id) {
+      float d = id > 3.5 && id < 4.5 ? star(uv) : length(uv) - 0.32;
+      if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
+      return d;
+    }
+
     void main() {
       vec2 uv = gl_PointCoord - 0.5;
       float c = cos(vPenAngle);
       float s = sin(vPenAngle);
       uv = mat2(c, -s, s, c) * uv;
       float id = floor(uPointShape + 0.5);
-      float d = id > 3.5 && id < 4.5 ? star(uv) : length(uv) - 0.32;
-      if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
+      float d = shapeD(uv, id);
       float stamp = 1.0 - smoothstep(0.0, 0.04, d);
+      // Hollow: cut a smaller copy of the shape out of the middle, leaving the rim.
+      if (uStarspinHollow > 0.5) stamp *= smoothstep(0.0, 0.04, shapeD(uv * 1.45, id));
+      float halo = 0.0;
+      if (uStarspinHalo > 0.001) {
+        halo = exp(-max(d, 0.0) * 14.0) * smoothstep(0.5, 0.3, length(uv)) * uStarspinHalo * 0.7;
+        stamp = max(stamp, halo);
+      }
       if (stamp < 0.02) discard;
       vec3 col = vColor;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

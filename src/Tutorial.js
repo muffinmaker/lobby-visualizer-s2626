@@ -19,6 +19,8 @@ const SECTIONS = [
         <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
         <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
         <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
+        <li><strong>Weather &amp; Sparkle</strong> Snow, rain, confetti, wind, twinkles, floating lights, light leaks and lightning over any visual.</li>
+        <li><strong>Retro &amp; TV</strong> Game Boy and old-screen colors, dither dots, a curved old TV, tape wobble, a rolling bar, static and old film.</li>
         <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
         <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
       </ul>
@@ -47,10 +49,17 @@ const SECTIONS = [
     `,
   },
   {
-    title: 'Drift ↻',
+    title: 'Drift',
     body: `
-      <p>The <strong>↻</strong> toggle beside a slider slowly drifts that value over time — pause, then blend to a new random target.</p>
-      <p><strong>↻ Drift all</strong> in a folder turns drift on for every parameter in that section. Use <strong>Drift Timing (slow change)</strong> to set how long it waits and how long each blend takes.</p>
+      <p>The small square to the left of a slider is its <strong>drift</strong> switch. Tick it and that value slowly wanders on its own: a pause, then a slow blend to a new value.</p>
+      <p><strong>Drift all in this section</strong> ticks every square in a section. <strong>Drift Timing (slow change)</strong> sets how long it waits and how long each blend takes.</p>
+    `,
+  },
+  {
+    title: 'Choices and switches',
+    body: `
+      <p>Click a choice (a box with ↕ at its end) to move to the <strong>next choice</strong>. <strong>Double-click</strong> it to put it back to its normal setting. To pick from the whole list, click the <strong>↕</strong>. On/off switches work the same way: click for On or Off.</p>
+      <p>Each section header has <strong>↻</strong> to put the whole section back, and <strong>Ctrl+Z</strong> (<strong>⌘Z</strong> on a Mac) undoes the last slider change.</p>
     `,
   },
   {
@@ -70,11 +79,12 @@ const SECTIONS = [
         <li><kbd>F</kbd> Fullscreen</li>
         <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave)</li>
         <li><kbd>H</kbd> Hide settings UI</li>
+        <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
         <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
-        <li><strong>↻ Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
+        <li><strong>Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
         <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
         <li><strong>⟳ Auto-cycle</strong> (transport bar, end) Toggle auto-cycling presets</li>
         <li><kbd>Z</kbd> Random <em>motion</em> on current preset (speed, bloom, trails…)</li>

@@ -50,6 +50,9 @@ export function randomizeSpecs(specs, target = {}, keys = null, { allowRebuild =
     : Object.entries(specs);
 
   for (const [key, spec] of entries) {
+    // A visual's extra looks stay as they are (see tagModeExtras); drifting one by hand
+    // still rolls values through randomizeUniform.
+    if (spec.extra) continue;
     const value = randomizeUniform(key, spec, { allowRebuild });
     if (value !== null) result[key] = value;
   }

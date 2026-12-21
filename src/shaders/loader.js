@@ -1,5 +1,5 @@
 import { SHADERS, SHADER_IDS } from './index.js';
-import { SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
+import { SHADER_UNIFORM_TEMPLATES, tagModeExtras } from '../uniformSpecs.js';
 
 /**
  * Load additional shader modules from src/shaders/custom/*.js
@@ -23,10 +23,10 @@ export async function loadCustomShaders() {
         points: Boolean(shader.points),
         audio: Boolean(shader.audio),
         simulation: shader.simulation ?? null,
-        uniforms: {
+        uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),
-        },
+        }),
         vertex: shader.vertex,
         fragment: shader.fragment,
       };
