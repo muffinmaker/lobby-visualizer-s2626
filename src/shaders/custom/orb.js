@@ -1,9 +1,35 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { choice, count, pct } from '../../uniformSpecs.js';
 
 export default {
   id: 'orb',
   label: 'Orb',
-  uniforms: {},
+  uniforms: {
+    uOrbRings: {
+      ...pct(0, 0, 1), label: 'Planet rings',
+      help: 'A ring around the orb like Saturn. 0 = no ring.',
+    },
+    uOrbMoons: {
+      ...count(0, 0, 4), label: 'Moons',
+      help: 'Small moons that circle the orb. 0 = none.',
+    },
+    uOrbPattern: {
+      ...choice(0, 'Surface pattern', ['Plain', 'Stripes', 'Spots', 'Checks', 'Lava']),
+      help: 'Paints a pattern on the orb that turns with it. Plain is the normal look.',
+    },
+    uOrbHalo: {
+      ...pct(0, 0, 1), label: 'Halo',
+      help: 'A soft glow in the air around the orb. 0 = no halo.',
+    },
+    uOrbSparkles: {
+      ...pct(0, 0, 1), label: 'Sparkles',
+      help: 'Twinkling stars in the space around the orb. 0 = empty background.',
+    },
+    uOrbPulse: {
+      ...pct(0, 0, 1), label: 'Pulse',
+      help: 'Makes the orb swell and glow like a heartbeat. 0 = steady size.',
+    },
+  },
   vertex: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -28,6 +54,12 @@ export default {
     uniform float uPalette;
     uniform vec2 uResolution;
     uniform float uAspect;
+    uniform float uOrbRings;
+    uniform float uOrbMoons;
+    uniform float uOrbPattern;
+    uniform float uOrbHalo;
+    uniform float uOrbSparkles;
+    uniform float uOrbPulse;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -38,10 +70,25 @@ export default {
       return mat2(c, -s, s, c);
     }
 
-    float mapScene(vec3 p) {
+    const float TAU = 6.2831853;
+
+    // World point -> point on the turning orb.
+    vec3 orbSpace(vec3 p) {
       p.xz = rot(uTime * (0.25 + uSpin) ) * p.xz;
       p.xy = rot(uTime * 0.17 * uSpin) * p.xy;
+      return p;
+    }
+
+    float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+    float orbBeat() {
+      return 0.5 + 0.5 * sin(uTime * 3.2);
+    }
+
+    float mapScene(vec3 p) {
+      p = orbSpace(p);
       float radius = 0.72;
+      if (uOrbPulse > 0.001) radius += uOrbPulse * (0.04 + 0.08 * orbBeat());
       float freq = 3.0 + uWarp * 6.0;
       float wobble = sin(p.x * freq + uTime) * sin(p.y * freq) * sin(p.z * freq);
       wobble += sin(p.x * 13.0 + p.z * 9.0) * uNoise * 0.35;
@@ -83,6 +130,81 @@ export default {
         vec3 ink = namedPalette(hue, uPalette);
         col = ink * (0.18 + light * 0.9) + ink * rim * (0.25 + uGlow);
         col += namedPalette(hue + 0.2, uPalette) * uBloom * rim * (0.2 + uGlow * 0.45);
+
+        float pat = floor(uOrbPattern + 0.5);
+        if (pat > 0.5) {
+          vec3 q = normalize(orbSpace(p));
+          float m;
+          if (pat < 1.5) m = smoothstep(-0.2, 0.2, sin(q.y * 22.0));
+          else if (pat < 2.5) m = 1.0 - smoothstep(0.25, 0.45, length(fract(vec2(atan(q.z, q.x) / TAU * 10.0, q.y * 5.0)) - 0.5));
+          else if (pat < 3.5) m = step(0.0, sin(atan(q.z, q.x) * 8.0) * sin(asin(clamp(q.y, -1.0, 1.0)) * 8.0));
+          else m = pow(0.5 + 0.5 * sin(q.x * 9.0 + sin(q.y * 7.0 + uTime) * 2.0 + sin(q.z * 5.0 - uTime * 0.7)), 4.0);
+          vec3 patInk = namedPalette(hue + 0.45, uPalette);
+          if (pat > 3.5) col = col * 0.35 + patInk * m * 1.6 + vec3(1.0, 0.6, 0.2) * m * m * 0.4;
+          else col = mix(col * 0.35, col * 1.1 + patInk * 0.35, m);
+        }
+        if (uOrbPulse > 0.001) col *= 1.0 + uOrbPulse * orbBeat() * 0.6;
+      }
+
+      // Things around the orb: halo, sparkles, ring and moons.
+      if (uOrbHalo > 0.001 && hit < 0.5) {
+        float tc = max(-dot(ro, rd), 0.0);
+        float dm = length(ro + rd * tc);
+        float halo = exp(-max(dm - 0.7, 0.0) * 4.5);
+        col += namedPalette(uTime * 0.04 + 0.1, uPalette) * halo * uOrbHalo * 1.1;
+      }
+      if (uOrbSparkles > 0.001 && hit < 0.5) {
+        vec2 g = uv * 24.0;
+        vec2 cell = floor(g);
+        float h = hash2(cell);
+        if (h > 0.82) {
+          vec2 off = vec2(hash2(cell + 7.1), hash2(cell + 3.7)) * 0.6 + 0.2;
+          vec2 f = fract(g) - off;
+          float d = length(f);
+          float tw = 0.5 + 0.5 * sin(uTime * (2.0 + h * 4.0) + h * 40.0);
+          float star = smoothstep(0.12, 0.0, d) + smoothstep(0.03, 0.0, min(abs(f.x), abs(f.y))) * smoothstep(0.4, 0.0, d) * 0.9;
+          col += mix(namedPalette(h * 3.0, uPalette), vec3(1.0), 0.5) * star * tw * uOrbSparkles * 1.6;
+        }
+      }
+      if (uOrbRings > 0.001) {
+        vec3 N = normalize(vec3(0.0, 1.0, -0.38));
+        float dn = dot(rd, N);
+        if (abs(dn) > 0.0001) {
+          float tr = -dot(ro, N) / dn;
+          if (tr > 0.0 && (hit < 0.5 || tr < t)) {
+            vec3 pr = ro + rd * tr;
+            float rad = length(pr);
+            float band = smoothstep(0.98, 1.01, rad) * smoothstep(1.6, 1.57, rad);
+            float grooves = 0.55 + 0.45 * sin(rad * 55.0) * sin(rad * 13.0 + 1.0);
+            vec3 ringInk = namedPalette(rad * 0.6 + uTime * 0.03, uPalette);
+            float a = band * (0.35 + 0.55 * grooves) * uOrbRings;
+            col = mix(col, ringInk * (0.5 + grooves * 0.8), clamp(a, 0.0, 1.0));
+          }
+        }
+      }
+      if (uOrbMoons > 0.5) {
+        float tBest = (hit > 0.5) ? t : 1e5;
+        for (int i = 0; i < 4; i++) {
+          float fi = float(i);
+          if (fi >= uOrbMoons) break;
+          float ang = uTime * (0.5 - fi * 0.08) + fi * TAU / max(uOrbMoons, 1.0);
+          float orbitR = 1.15 + fi * 0.18;
+          vec3 c = vec3(cos(ang) * orbitR, sin(ang * 0.7 + fi) * 0.25, sin(ang) * orbitR);
+          float mr = 0.085 + 0.02 * mod(fi, 2.0);
+          vec3 oc = ro - c;
+          float bq = dot(oc, rd);
+          float disc = bq * bq - (dot(oc, oc) - mr * mr);
+          if (disc > 0.0) {
+            float tm = -bq - sqrt(disc);
+            if (tm > 0.0 && tm < tBest) {
+              tBest = tm;
+              vec3 mn = normalize(ro + rd * tm - c);
+              float ml = clamp(dot(mn, normalize(vec3(0.4, 0.7, 0.5))), 0.0, 1.0);
+              vec3 moonInk = namedPalette(fi * 0.23 + 0.55, uPalette);
+              col = moonInk * (0.15 + ml * 0.95) + moonInk * pow(1.0 - clamp(dot(mn, -rd), 0.0, 1.0), 2.0) * 0.5;
+            }
+          }
+        }
       }
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation);

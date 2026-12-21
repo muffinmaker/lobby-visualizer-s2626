@@ -1,4 +1,26 @@
+import { SHADERS, SHADER_IDS } from './shaders/index.js';
+import { POST_UNIFORMS } from './uniformSpecs.js';
+
 const SNAP_KEYS = new Set(['uResolution', 'uAspect', 'uTime']);
+
+// Choice lists (kind 'options') jump straight to the new choice: easing between two
+// list entries would show neither. Looked up once per key; the cache starts over when
+// more modes are registered (custom modes load after start-up).
+const optionKeys = new Map();
+let modeCount = 0;
+function isOptionKey(key) {
+  if (SHADER_IDS.length !== modeCount) {
+    optionKeys.clear();
+    modeCount = SHADER_IDS.length;
+  }
+  let hit = optionKeys.get(key);
+  if (hit === undefined) {
+    hit = POST_UNIFORMS[key]?.kind === 'options'
+      || Object.values(SHADERS).some((shader) => shader.uniforms?.[key]?.kind === 'options');
+    optionKeys.set(key, hit);
+  }
+  return hit;
+}
 
 const IMMEDIATE_KEYS = new Set([
   'uInvert',
@@ -91,7 +113,7 @@ export class UniformSmoother {
   update(dt) {
     for (const key of Object.keys(this.targets)) {
       const target = this.targets[key];
-      if (DISCRETE_KEYS.has(key) || IMMEDIATE_KEYS.has(key)) {
+      if (DISCRETE_KEYS.has(key) || IMMEDIATE_KEYS.has(key) || isOptionKey(key)) {
         this.current[key] = target;
         continue;
       }

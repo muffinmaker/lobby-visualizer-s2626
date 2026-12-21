@@ -88,7 +88,8 @@ const TIPS = {
   resolutionScale: 'Render resolution. Lower is lighter.',
 };
 
-export function tipFor(key, label) {
+export function tipFor(key, label, spec) {
+  if (spec?.help) return spec.help;
   if (TIPS[key]) return TIPS[key];
   if (label) return `${label} changes this part of the picture.`;
   return 'Changes this part of the picture.';

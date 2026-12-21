@@ -1,6 +1,6 @@
 // UI specs: integers 0–100 unless noted. Mapped to shader ranges in uniformMap.js
 
-const pct = (value, shaderMin, shaderMax) => ({
+export const pct = (value, shaderMin, shaderMax) => ({
   value,
   min: 0,
   max: 100,
@@ -9,7 +9,7 @@ const pct = (value, shaderMin, shaderMax) => ({
   shaderMax,
 });
 
-const center = (value, shaderMin, shaderMax) => ({
+export const center = (value, shaderMin, shaderMax) => ({
   value,
   min: 0,
   max: 100,
@@ -19,8 +19,8 @@ const center = (value, shaderMin, shaderMax) => ({
 });
 
 const rgb = (value) => ({ value, min: 0, max: 255, step: 1, kind: 'rgb' });
-const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
-const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
+export const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
+export const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
 
 export const BASE_PALETTE_OPTIONS = {
   Classic: 0,
@@ -102,7 +102,7 @@ export const FILTER_UNIFORMS = {
   uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
 };
 
-const choice = (value, label, names) => ({
+export const choice = (value, label, names) => ({
   value, min: 0, max: names.length - 1, step: 1, kind: 'options', label,
   options: Object.fromEntries(names.map((name, index) => [name, index])),
 });
@@ -135,8 +135,38 @@ export const DEPTH_UNIFORMS = {
   uFx3dGlasses: { ...pct(0, 0, 0.02), label: 'Red/blue 3D glasses' },
 };
 
-/** Everything the final pass reads: filters, mirroring and 3D. Defaults leave the picture untouched. */
-export const POST_UNIFORMS = { ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS };
+/** "Weather & Sparkle" section: things that fall, float or flash over the picture, on every visual. */
+export const WEATHER_UNIFORMS = {
+  uFxSnow: { ...pct(0, 0, 1), label: 'Snow', help: 'Soft snowflakes drift down over the picture. 0 is off; higher means more and closer flakes.' },
+  uFxRain: { ...pct(0, 0, 1), label: 'Rain', help: 'Thin rain streaks fall over the picture. 0 is off.' },
+  uFxConfetti: { ...pct(0, 0, 1), label: 'Confetti', help: 'Colorful paper confetti tumbles down. 0 is off. Good for celebrations.' },
+  uFxWind: { ...center(50, -1, 1), label: 'Wind', help: 'Blows snow, rain and confetti sideways. 50 is still air; left of the middle blows left, right blows right.' },
+  uFxSparkle: { ...pct(0, 0, 1), label: 'Twinkles', help: 'Little four-point stars twinkle on and off across the picture. 0 is off.' },
+  uFxBokeh: { ...pct(0, 0, 1), label: 'Floating lights', help: 'Big soft out-of-focus circles of light float slowly upward. 0 is off.' },
+  uFxLeak: { ...pct(0, 0, 1), label: 'Light leaks', help: 'Warm orange and pink glows wander in from the edges, like an old camera. 0 is off.' },
+  uFxLightning: { ...pct(0, 0, 1), label: 'Lightning flashes', help: 'Now and then the whole picture flashes like lightning. 0 is off; higher means more often. Calm turns it off.' },
+};
+
+/** "Retro & TV" section: old screens, tapes and film, on every visual. */
+export const RETRO_UNIFORMS = {
+  uFxRetroColors: {
+    ...choice(0, 'Retro colors', [
+      'Off', 'Game Boy', 'Green screen', 'Amber screen', 'Sepia photo', 'Heat camera', 'Night vision', 'Black & white',
+    ]),
+    help: 'Repaints the picture with the colors of an old device: a Game Boy, a green or amber computer screen, an old photo, a heat camera, night vision. Off keeps the real colors.',
+  },
+  uFxDither: { ...pct(0, 0, 1), label: 'Dither dots', help: 'Fewer colors, mixed with a fine checker pattern like old computer games. 0 is off.' },
+  uFxCrt: { ...pct(0, 0, 1), label: 'Old TV screen', help: 'Bends the picture like a curved tube TV, with rounded dark corners and a fine color grid. 0 is flat.' },
+  uFxVhs: { ...pct(0, 0, 1), label: 'Video tape wobble', help: 'Lines jitter sideways and colors bleed, like a worn VHS tape. 0 is off.' },
+  uFxRollBar: { ...pct(0, 0, 1), label: 'Rolling bar', help: 'A bright band slowly rolls up the screen, like an old TV. 0 is off.' },
+  uFxStatic: { ...pct(0, 0, 1), label: 'TV static', help: 'Mixes in black-and-white TV snow. 0 is off.' },
+  uFxOldFilm: { ...pct(0, 0, 1), label: 'Old film', help: 'Brown tint, flicker, scratches and dust, like a very old movie. 0 is off.' },
+};
+
+/** Everything the final pass reads. Defaults leave the picture untouched. */
+export const POST_UNIFORMS = {
+  ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS,
+};
 
 /**
  * Camera moves for the finished picture, on every visual (applied in the final pass).
