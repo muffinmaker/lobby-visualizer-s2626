@@ -494,6 +494,28 @@
         min-width: 0;
       }
 
+      /* Click the value to step to the next choice; only the ↕ end opens the list. */
+      .lil-gui .controller.has-option-stepper .option-field {
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .lil-gui .controller.has-option-stepper .option-field select {
+        left: auto;
+        right: 0;
+        width: 1.9em;
+        height: 100%;
+      }
+
+      .lil-gui .controller.just-reset .option-field .display {
+        animation: choice-reset 0.6s ease-out;
+      }
+
+      @keyframes choice-reset {
+        from { background: var(--focus-color); box-shadow: 0 0 0 1px var(--text-color) inset; }
+        to { box-shadow: 0 0 0 1px transparent inset; }
+      }
+
       .lil-gui .controller.has-option-stepper .option-step {
         flex: 0 0 auto;
         width: 1.35em;

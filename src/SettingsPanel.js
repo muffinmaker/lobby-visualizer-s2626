@@ -60,6 +60,8 @@ import { TEXT_POSITIONS } from './textOverlay.js';
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
+/** Two clicks on a choice closer together than this count as a double-click (reset). */
+const DOUBLE_CLICK_MS = 380;
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
 
 const COLOR_KEYS = new Set([
@@ -2026,9 +2028,11 @@ export class SettingsPanel {
     this.driftManager.register(key, spec, this.state[key]);
 
     let controller;
-    if (spec.kind === 'options') {
+    if (spec.kind === 'options' || spec.kind === 'toggle') {
+      // On/off switches are a two-entry choice, so they click through like every other choice.
+      const options = spec.kind === 'toggle' ? { Off: 0, On: 1 } : { ...spec.options };
       controller = folder
-        .add(this.state, key, { ...spec.options })
+        .add(this.state, key, options)
         .name(label)
         .onChange(() => this.handleValueChange());
     } else if (spec.kind === 'palette') {
@@ -2202,6 +2206,8 @@ export class SettingsPanel {
     }
 
     this.uniformControllers.set(key, controller);
+    // What a double-click on a choice puts back (see addOptionStepper).
+    controller._defaultValue = spec.value;
     configureNumberController(controller);
     controller.domElement.dataset.help = tipFor(key, label, spec);
 
@@ -2667,6 +2673,26 @@ export class SettingsPanel {
     const field = document.createElement('div');
     field.className = 'option-field';
     field.append(controller.$select, controller.$display);
+    // Click the value: next choice. Double-click: back to the default (on settings that have
+    // one). The list itself still opens from the ↕ at the right end, where the select sits.
+    const hasDefault = controller._defaultValue !== undefined;
+    field.title = hasDefault
+      ? 'Click: next choice · Double-click: back to default · ↕: pick from the list'
+      : 'Click: next choice · ↕: pick from the list';
+    field.addEventListener('click', (event) => {
+      if (event.target === controller.$select) return;
+      event.stopPropagation();
+      const now = window.performance.now();
+      // event.detail is the browser's own click count; the timer covers taps that don't count.
+      const second = event.detail >= 2 || now - (controller._lastCycleClick ?? -Infinity) < DOUBLE_CLICK_MS;
+      if (hasDefault && second) {
+        controller._lastCycleClick = -Infinity;
+        this.resetOption(controller);
+      } else {
+        controller._lastCycleClick = now;
+        this.stepOption(controller, 1);
+      }
+    });
     const makeBtn = (text, delta, title) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2698,6 +2724,23 @@ export class SettingsPanel {
     el.addEventListener('pointerleave', () => {
       if (this.hoveredOptionController === controller) this.hoveredOptionController = null;
     });
+  }
+
+  /** Put a choice back to its default value, with a short flash on the row so the jump is seen. */
+  resetOption(controller) {
+    if (!controller || controller._disabled) return false;
+    const value = controller._defaultValue;
+    if (value === undefined) return false;
+    if (String(controller.getValue()) !== String(value)) {
+      controller.setValue(value);
+      controller._callOnFinishChange?.();
+    }
+    const el = controller.domElement;
+    el.classList.remove('just-reset');
+    void el.offsetWidth;
+    el.classList.add('just-reset');
+    window.setTimeout(() => el.classList.remove('just-reset'), 600);
+    return true;
   }
 
   stepOption(controller, delta) {
