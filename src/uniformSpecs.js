@@ -65,6 +65,13 @@ const fullPalette = (value = 0) => ({
   label: 'Colors (palette)',
 });
 
+/**
+ * Spiro and Star Spin zoom: past UI 58 the shader used to hit its closest zoom (11×) and below
+ * UI 12 its farthest, so those parts of the slider did nothing. Now 100 reaches 3× closer and
+ * 0 a bit farther; everything between 12 and 58 is unchanged. Exponents are log2 of uZoom.
+ */
+const POINT_ZOOM_ENDS = { low: [12, 6.15], high: [58, -4.71] };
+
 const objectScale = () => ({ ...pct(50, 0.25, 1.75), shaderFar: 16, label: 'Object scale' });
 
 export const BACKGROUND_UNIFORMS = {
@@ -303,7 +310,9 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uOrbitCount: count(36, 1, 200),
     uTwist: pct(28, 0, 3),
     uPulse: pct(12, 0, 0.8),
-    uZoom: { value: 64, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    // Zoom: the shader stops zooming past 58 (in) and below 12 (out); zoomEnds keep going instead.
+    // Default was 64, which looked the same as 58.
+    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: POINT_ZOOM_ENDS },
     uPalette: fullPalette(0),
     uObjectScale: objectScale(),
     uHueShift: pct(50, 0, 1),
@@ -341,7 +350,8 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uFieldShape: { value: 0, min: 0, max: 8, step: 1, kind: 'fieldShape', label: 'Field shape' },
     uShapeSize: { value: 50, min: 0, max: 100, step: 1, shaderMin: 0.2, shaderMax: 1.8, label: 'Shape size' },
     uMotion: { value: 0, min: 0, max: 8, step: 1, kind: 'flowMotion', label: 'Motion' },
-    uZoom: { value: 64, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    // Zoom: the shader stopped zooming past 62 (in) and below 22 (out). Default was 64, same look as 62.
+    uZoom: { value: 62, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: { low: [22, 5.45], high: [62, -6.52] } },
     uParticleCount: {
       value: 35,
       min: 5,
@@ -490,7 +500,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uOrbitCount: count(48, 1, 200),
     uTwist: pct(36, 0, 3),
     uPulse: pct(28, 0, 0.8),
-    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: POINT_ZOOM_ENDS },
     uPalette: fullPalette(5),
     uObjectScale: objectScale(),
     uHueShift: pct(40, 0, 1),

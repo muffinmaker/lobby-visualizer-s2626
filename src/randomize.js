@@ -24,7 +24,7 @@ const SPIRO_DRIFT_UI_RANGES = {
   uOrbitCount: [8, 80],
   uTwist: [12, 55],
   uPulse: [4, 45],
-  uZoom: [48, 78],
+  uZoom: [48, 62],
 };
 
 export function randomizeUniform(key, spec, { allowRebuild = false, shaderId = null } = {}) {

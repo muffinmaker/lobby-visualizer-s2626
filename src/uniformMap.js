@@ -73,6 +73,48 @@ function undoFar(shader, spec) {
   return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
 }
 
+/** The zoom exponent from the plain slider mapping, before any zoomEnds. */
+function zoomExp(ui, spec) {
+  const t = stretchNegative(uiToT(ui, spec), spec);
+  return spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
+}
+
+/**
+ * zoomEnds: { low: [ui, exp], high: [ui, exp] }. Past that UI value the zoom used to hit the
+ * shader's limit and stop changing. Instead, ease on to the given exponent at the slider's end,
+ * so the whole slider does something. Values between the two stay exactly as before.
+ */
+function zoomExpWithEnds(ui, spec) {
+  const ends = spec.zoomEnds;
+  if (ends?.high && ui > ends.high[0]) {
+    const from = zoomExp(ends.high[0], spec);
+    const f = (ui - ends.high[0]) / (spec.max - ends.high[0] || 1);
+    return from + clamp(f, 0, 1) * (ends.high[1] - from);
+  }
+  if (ends?.low && ui < ends.low[0]) {
+    const from = zoomExp(ends.low[0], spec);
+    const f = (ends.low[0] - ui) / (ends.low[0] - spec.min || 1);
+    return from + clamp(f, 0, 1) * (ends.low[1] - from);
+  }
+  return zoomExp(ui, spec);
+}
+
+function zoomEndsToUi(exp, spec) {
+  const ends = spec.zoomEnds;
+  for (const side of ['high', 'low']) {
+    const end = ends?.[side];
+    if (!end) continue;
+    const from = zoomExp(end[0], spec);
+    const span = end[1] - from;
+    const f = span ? (exp - from) / span : 0;
+    if (f > 0) {
+      const edge = side === 'high' ? spec.max : spec.min;
+      return Math.round(end[0] + clamp(f, 0, 1) * (edge - end[0]));
+    }
+  }
+  return null;
+}
+
 function tToUi(t, spec) {
   t = clamp(t, 0, 1);
   if (spec.invert) t = 1 - t;
@@ -92,9 +134,7 @@ export function uiToShader(ui, spec) {
     return (spec.shaderMin ?? 0) + eased * ((spec.shaderMax ?? 1) - (spec.shaderMin ?? 0));
   }
   if (spec.kind === 'zoom') {
-    const t = stretchNegative(uiToT(ui, spec), spec);
-    const exp = spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
-    return Math.pow(2, exp);
+    return Math.pow(2, zoomExpWithEnds(ui, spec));
   }
   if (spec.kind === 'flowPoint') {
     return flowPointToShader(uiToT(ui, spec));
@@ -137,6 +177,8 @@ export function shaderToUi(shader, spec) {
   }
   if (spec.kind === 'zoom') {
     const exp = Math.log2(Math.max(shader, 1e-6));
+    const end = zoomEndsToUi(exp, spec);
+    if (end != null) return end;
     const t = (exp - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
     return tToUi(unstretchNegative(t, spec), spec);
   }

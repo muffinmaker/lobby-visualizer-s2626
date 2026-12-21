@@ -120,7 +120,7 @@ export default {
       }
       float distFrac = length(pos) / max(uScale * 0.85 * clamp(uPointSize, 0.2, 3.2), 0.02);
       pos.x /= max(uAspect, 0.75);
-      pos /= clamp(max(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.09), 0.09, 2.4);
+      pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
       float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 + t * uColorSpeed * 0.4 + uHueShift);
       vColor = namedPalette(hue, uPalette);
