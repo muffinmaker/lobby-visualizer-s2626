@@ -2223,7 +2223,8 @@ export class SettingsPanel {
 
     const wrap = document.createElement('label');
     wrap.className = 'drift-toggle';
-    wrap.title = 'Slowly drift this value over time';
+    wrap.title = 'Drift: let this setting wander slowly on its own (Drift Timing sets how fast)';
+    wrap.setAttribute('aria-label', `Drift ${controller._name}`);
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -2470,9 +2471,14 @@ export class SettingsPanel {
       uRotate: 'Rotate',
       uMyTime: 'Time Scale',
       uLineWidth: 'Line Width',
-      uIterations: 'Iterations',
-      uWidthRand: 'Width Random',
-      uHeightRand: 'Height Random',
+      uIterations: 'Number of shapes',
+      uWidthRand: 'Random widths',
+      uHeightRand: 'Random heights',
+      // Plain names for first-time users (the keys stay the same, so presets are unaffected).
+      uParticleCount: 'Number of dots',
+      uTrailAlpha: 'Trail strength',
+      uFieldScale: 'Flow size',
+      uNoiseScale: 'Flow detail',
       uDepthPulse: 'Depth Pulse',
       uTrailPersist: 'Keep trail color',
       uTintRed: 'Tint Red',
