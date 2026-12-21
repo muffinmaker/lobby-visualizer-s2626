@@ -1306,7 +1306,7 @@ async function start() {
 
   // What a first-time visitor needs most: how to open the menu and get help. (M moves the
   // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
-  const desktopHint = 'Space · menu  |  ? · help  |  F · full screen  |  K · lobby show';
+  const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
   const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Settings (or double-tap) for every option';
 
   function isPhoneLayout() {

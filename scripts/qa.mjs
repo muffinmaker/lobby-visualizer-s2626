@@ -843,8 +843,9 @@ try {
     q.goToPreset(first);
     await wait(100);
     // Only what the menu shows for this visual: other visuals' sliders are reset when you go to them.
+    // The logo is not part of a preset, so its settings stay on purpose.
     const shown = new Set(q.controllers().map((c) => c.property));
-    const keys = Object.keys(clean).filter((key) => key.startsWith('u') && shown.has(key) && typeof clean[key] === 'number');
+    const keys = Object.keys(clean).filter((key) => /^u(?!Logo)/.test(key) && shown.has(key) && typeof clean[key] === 'number');
     for (const key of keys) q.state[key] = clean[key] > 0 ? clean[key] - 1 : clean[key] + 1;
     q.setValue('uSpeed', q.state.uSpeed);
     q.goToPreset(second);
