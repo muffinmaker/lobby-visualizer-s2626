@@ -15,7 +15,7 @@ const SECTIONS = [
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
         <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
-        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, tap ripples. <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
+        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, and ripples (six styles, size, glow, by themselves on the beat or like rain). <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
         <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
         <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
         <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
@@ -24,7 +24,7 @@ const SECTIONS = [
         <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
         <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
       </ul>
-      <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads).</p>
+      <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so nothing is left over from the look before.</p>
     `,
   },
   {
@@ -85,7 +85,9 @@ const SECTIONS = [
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
         <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave)</li>
-        <li><kbd>H</kbd> Hide settings UI</li>
+        <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
+        <li><kbd>H</kbd> Hide the menu and the fps line (H again brings them back)</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change</li>
         <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
@@ -103,7 +105,7 @@ const SECTIONS = [
         <li><kbd>?</kbd> This tutorial</li>
         <li><kbd>/</kbd> A list of every key and button</li>
         <li><kbd>I</kbd> Instrument mode: letters and numbers play presets (<kbd>I</kbd> or <kbd>Esc</kbd> stops it)</li>
-        <li><kbd>Esc</kbd> Close tutorial</li>
+        <li><kbd>Esc</kbd> Close the tutorial, key list or notepad, or fold the menu</li>
       </ul>
     `,
   },
@@ -142,7 +144,7 @@ const SECTIONS = [
       <p><strong>Motion Trails</strong> (0–100) controls trail strength on shaders that support it (Spirograph, Spiro, Flow). Per-shader trail decay sliders in each shader folder fine-tune persistence at full strength. Enable <strong>Trails never decay</strong> to keep trails permanently (no fade between frames).</p>
       <p>For weak lobby GPUs running <strong>Spirograph</strong>, pick the built-in <strong>Lobby Safe</strong> preset: it lowers iterations, turns motion trails off, sets Resolution % to 75, and uses conservative speed and brightness.</p>
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
-      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear), and <strong>▲ ▼</strong> beside the <strong>preset number</strong> (e.g. <strong>3/11</strong>) to step through saved combinations for that shader. <strong>↻</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>↺ Reset preset</strong> in the settings panel restores built-in defaults for the current preset name.</p>
+      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear). Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Drift all</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
       <p><strong>Background Red / Green / Blue</strong> (Display) sets the canvas and trail fade color — independent of square, tint, or palette colors in each shader.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride symbols). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo.</p>
     `,

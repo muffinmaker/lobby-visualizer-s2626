@@ -823,7 +823,7 @@ async function start() {
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
-  document.addEventListener('lobby-tutorial', () => tutorial.toggle());
+  document.addEventListener('lobby-tutorial', () => toggleTutorial());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
 
   // ---- Instrument mode (I) and the key list (/) ----
@@ -848,7 +848,16 @@ async function start() {
       visual: getShaderLabel(settings.state.shader),
     }),
   });
-  document.addEventListener('lobby-keys-help', () => keysHelp.toggle());
+  // One help screen at a time: opening the key list closes the tutorial, and the other way round.
+  function toggleKeysHelp() {
+    tutorial.close();
+    keysHelp.toggle();
+  }
+  function toggleTutorial() {
+    keysHelp.close();
+    tutorial.toggle();
+  }
+  document.addEventListener('lobby-keys-help', toggleKeysHelp);
   document.addEventListener('lobby-instrument', () => instrument.toggle());
 
   function refreshPresetTransportLabel() {
@@ -885,7 +894,7 @@ async function start() {
     onPlayPauseToggle: () => setUserPaused(!userPaused),
     onSave: onSavePreset,
     onUpload: openPresetFile,
-    onInfo: () => tutorial.toggle(),
+    onInfo: () => toggleTutorial(),
     onHelpToggle: () => helpMode?.toggle(),
   });
 
@@ -913,7 +922,7 @@ async function start() {
     onPlayPauseToggle: () => setUserPaused(!userPaused),
     onSave: onSavePreset,
     onUpload: openPresetFile,
-    onInfo: () => tutorial.toggle(),
+    onInfo: () => toggleTutorial(),
     onHide: () => setUiHidden(true),
     onShow: () => setUiHidden(false),
     onSettingsToggle: () => {
@@ -1520,6 +1529,9 @@ async function start() {
       setUserPaused(false);
       setPauseWhenInactiveLive(false);
       setPerformanceMode(true);
+      if (instrument.on) instrument.setOn(false); // its badge and keys don't belong on a lobby screen
+      tutorial.close();
+      keysHelp.close();
       setUiHidden(true);
       hintHidden = true;
       hint.classList.add('hidden');
@@ -1587,18 +1599,19 @@ async function start() {
       keysHelp.close();
       return;
     }
-    // / (without Shift, which is ?) opens the list of every key and button.
-    if (e.code === 'Slash' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+    // / opens the list of every key and button. / and ? go by the character typed, not the key's
+    // place, because they sit on other keys outside US keyboards (Finnish: Shift+7 and Shift++).
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
       && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       e.preventDefault();
-      keysHelp.toggle();
+      toggleKeysHelp();
       return;
     }
     // Instrument mode: I turns it on and off; while on, letters and numbers play presets.
     if (instrument.handleKey(e)) return;
-    if (e.code === 'Slash' && e.shiftKey) {
+    if (e.key === '?' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       e.preventDefault();
-      tutorial.toggle();
+      toggleTutorial();
       return;
     }
     // With the full menu open, the arrow keys, Enter and Esc drive the menu.

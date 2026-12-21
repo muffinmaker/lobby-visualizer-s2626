@@ -7,8 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 branch="$(git rev-parse --abbrev-ref HEAD)"
-if [[ "$branch" != "cursor/menu-gestures-7b1a" ]]; then
-  echo "Refusing to push '$branch'. Checkout cursor/menu-gestures-7b1a first."
+# main is the live site, so it is never pushed from here.
+if [[ "$branch" == "main" || "$branch" == "HEAD" ]]; then
+  echo "Refusing to push '$branch': main goes straight to the live site. Work on another branch."
   exit 1
 fi
 

@@ -53,7 +53,7 @@ npm run dev
 
 `npm run dev` starts a local site. Open http://localhost:5173/ in a browser. Leave that terminal window open while you use it. Press Ctrl+C in the terminal when you want to stop.
 
-From anywhere, `./viz.sh` (or the full path to that file) checks out `cursor/menu-gestures-7b1a`, pulls it, installs, and starts the dev server.
+`./viz.sh` does the last two steps in one go: it installs the libraries and starts the dev server for the version you have open.
 
 To make a production build:
 
@@ -68,7 +68,8 @@ npm run preview
 
 - every shader loads with no console errors and draws a picture (one screenshot each),
 - FPS per shader is no more than 20% below the saved baseline in `qa/baseline.json`,
-- the keyboard shortcuts, MIDI (with a fake controller) and Performance mode still work.
+- the keyboard shortcuts, MIDI (with a fake controller), Performance, Kiosk, Calm and Instrument mode still work,
+- every menu button and control works, and picking a preset leaves nothing over from the look before.
 
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
 `npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
@@ -77,24 +78,9 @@ The page exposes a small test hook (`window.__lobbyQA`) only when opened with `?
 
 ## Deploy
 
-The live site (https://s2626.netlify.app/) is deployed by hand with the Netlify command-line tool. Pushing to GitHub does not update it yet.
+Netlify builds the live site (https://s2626.netlify.app/) from the `main` branch by itself: every push to `main` on GitHub goes live a minute or so later. Pushing any other branch changes nothing on the live site.
 
-The first time on a computer:
-
-```bash
-npm install -g netlify-cli
-netlify login      # opens the browser to sign in
-netlify link       # pick the existing site s2626
-```
-
-Every deploy after that:
-
-```bash
-netlify deploy --build            # builds, then gives you a draft URL to check
-netlify deploy --build --prod     # publishes to https://s2626.netlify.app/
-```
-
-`netlify.toml` tells Netlify to run `npm run build` and publish the `dist` folder. Deploy from the branch you have checked out, so check `git status` and the branch name first. After a production deploy, open the live site and look at Spirograph, Spiro Flow, and Flow Field on a phone and on a computer.
+`netlify.toml` tells Netlify to run `npm run build` and publish the `dist` folder. After a push to `main`, check the build in Netlify's **Deploys** tab, then open the live site and look at Spirograph, Spiro Flow, and Flow Field on a phone and on a computer.
 
 ## Code structure
 
@@ -138,7 +124,7 @@ flowchart TD
 | `src/main.js` | Starts the app, connects the menu, presets, music, gamepad, logos, and gestures. |
 | `src/Visualizer.js` | Three.js renderer, trail buffer, and the draw loop. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, and Reaction. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, and Cyclic. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
@@ -147,10 +133,13 @@ flowchart TD
 | `src/PresetManager.js` | Built-in presets and smooth changes between them. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
 | `src/MusicMode.js` | Microphone or tab audio, bands, and channels that can drive settings. |
-| `src/TransportBar.js` | Desktop toolbar: mode, preset, save, tutorial, and help. |
+| `src/TransportBar.js` | Desktop toolbar: mode, preset, pause, save, tutorial, and help. |
 | `src/helpMode.js` | After you click ?, hovering a control shows what it does. |
 | `src/MobileBar.js` and `src/touchGestures.js` | Phone bar and touch controls. |
 | `src/textOverlay.js` | On-screen text and the notepad. |
+| `src/autoMouse.js` | The invisible hand that moves the picture in patterns. |
+| `src/keyboardHelp.js` and `src/instrumentMode.js` | The list of every key and button (/), and playing presets from the keyboard (I). |
+| `src/calmMode.js` | The limits Calm puts on speed, flashes and motion. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
 
@@ -162,11 +151,11 @@ The menu starts with every section closed except the first, so you see a short l
 
 | Section | What's in it |
 | --- | --- |
-| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI. |
+| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, and the list of keys. |
 | **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
-| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, Tap ripples, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
+| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples (style, size, glow, by themselves), and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
 | **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
 | **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
 | **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
@@ -179,7 +168,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Logo Overlay** | A logo on top of the picture. |
 | **Text Overlay** | Your own words on top of the picture: font, color, gradient or rainbow, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. |
 
-Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads).
+Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so mirrors, filters or camera moves from the look before don't carry over.
 
 **Choices** (boxes with ↕ at the end, and on/off switches) click through: one click moves to the next choice, a double-click puts the normal setting back, and the ↕ end opens the whole list. The small square left of a slider is its **drift** switch.
 
@@ -187,9 +176,11 @@ Every visual has its own extra sliders at the end of its settings (for example G
 
 The first time someone opens the site, a small card in the corner offers **Start the lobby show**, **Play with it** and **Show me around**. It shows once per browser and never in Kiosk mode.
 
-**Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing.
+**Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other; **Population** sets how full Life, Cyclic and Reaction are.
 
-Click or tap the picture to send a ripple out from that spot (Camera & Motion → Tap ripples sets how strong; 0 turns it off).
+Click or tap the picture to send a ripple out from that spot (Camera & Motion → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself, on the beat of the music or like rain.
+
+**Instrument mode** (the I key, or the button in Visual & Presets) lets you play the picture like a keyboard: every letter and number jumps to a preset of the current visual and sends a ripple from that key's spot. I or Esc stops it. Lock Camera & Motion first if you want to keep your own ripple style while you play. Starting Kiosk turns it off.
 
 **Auto mouse** (at the bottom of Camera & Motion) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
 
@@ -201,13 +192,15 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion �
 
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
-**Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch and Zoom pulse, and slows camera spin and sway. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
+**Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static, ripple glow and ripples on the beat, and slows camera spin, sway and Auto mouse. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
 
 **Copy link to this look** (in Visual & Presets) copies a web link that opens the same mode, preset and slider settings on any computer or phone. Send it to the lobby PC and open it there. To also start in Kiosk mode, put `?kiosk` before the `#`, like `https://s2626.netlify.app/?kiosk#look=…`.
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.
 
 **MIDI** (the MIDI button in Visual & Presets; it reads MIDI · on / off) listens for a controller. Visual & Presets → MIDI controller setup has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
+
+**Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
 
 **Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Trail Decay at 100 keeps the color instead of fading it.
 
@@ -223,8 +216,11 @@ These work on a computer when the notepad is closed.
 | **F** | Fullscreen on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |
 | **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
-| **?** (Shift + /) | Open or close the tutorial. |
-| **Esc** | Close the tutorial or the notepad. |
+| **I** | Instrument mode on or off: letters and numbers play presets, so the other letter keys below wait until it is off. |
+| **/** | Open or close the list of every key and button (Shift + 7 on a Finnish keyboard). |
+| **?** | Open or close the tutorial. |
+| **Ctrl + Z** (**⌘ Z** on a Mac) | Undo the last slider change. |
+| **Esc** | Close the tutorial, the key list or the notepad, stop Instrument mode, or fold the menu. |
 | **↑ / ↓** | Zoom in or out on the current visual (while the full menu is closed). |
 | **← / →** | Change the visual's main count (for example orbits, mirrors, particles, or blobs). |
 | **Z** | Random motion: speed, bloom, and trails. |
@@ -251,7 +247,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), **Settings** (every option) and **Hide**. After Hide, tap **Menu** to bring the bar back. On the picture: drag to look around, pinch to zoom, tap for a ripple, double-tap for Settings. A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, the next button pauses and plays, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), **Settings** (every option) and **Hide**. After Hide, tap **Menu** to bring the bar back. On the picture: drag to look around, pinch to zoom, tap for a ripple, double-tap for Settings. A computer keeps the desktop menu.
 
 ## Lobby setup checklist
 

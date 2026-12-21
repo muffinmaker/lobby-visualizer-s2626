@@ -1,0 +1,40 @@
+# Lobby Visualizer: rules for working on it
+
+Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md explains the features and the files; this page is the short list of rules that every change must keep true. If a change makes a rule wrong, update the rule in the same commit.
+
+## Working together
+
+- Captain J is new to coding: explain in plain words. When they need to run something, give one copy-paste Terminal block that starts with `cd /Users/s21/lobby-visualizer-s2626`.
+- `main` is the live site: Netlify publishes every push to it. Never push to `main` without Captain J's OK. Other branches don't go live.
+- Start new work from `main`, on its own branch. Several threads share this folder, so commit named files only (never `git commit -a` or `git add -A`) and leave other people's uncommitted changes alone.
+- Before saying something is done: `npm run qa`. On this Mac it needs Edge: `QA_CHROME="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" npm run qa`.
+
+## How the visualizer must behave
+
+**Presets**
+- Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
+- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Calm and the display settings are not part of a preset.
+- Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
+
+**Settings**
+- A new effect is off at its normal value, so older presets look the same. Declare its spec in `src/uniformSpecs.js` (or the visual's `uniforms`), so presets, reset, undo, share links, drift and MIDI pick it up by themselves.
+- Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
+- A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. Choices jump, they never fade or drift.
+- Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
+- Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
+
+**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
+
+**Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
+
+**Kiosk** shows only the picture: no menu, help screens or Instrument mode. K leaves it and puts everything back.
+
+**Keys**
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
+- While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
+- Keys do nothing while someone types in a text box.
+- For signs such as `/` and `?` test `event.key`, not `event.code`: Captain J's keyboard is Finnish, where they sit on other keys.
+- Only one help screen is open at a time (the `/` list or the `?` tutorial).
+- A new or changed key goes in all four places: `src/keyboardHelp.js`, `src/Tutorial.js`, README.md and the list above.
+
+**Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer.

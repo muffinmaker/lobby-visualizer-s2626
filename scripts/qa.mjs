@@ -9,7 +9,8 @@
  * Steps: vite build → vite preview → headless Chrome:
  *   1. every shader loads with no console errors, one screenshot each
  *   2. FPS per shader, compared with the saved baseline
- *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests, text overlay settings
+ *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests, text overlay settings,
+ *      presets leaving nothing over, key list, Instrument mode
  * Writes qa-output/<timestamp>/report.md, report.json and screenshots/.
  * Exit code 0 = pass, 1 = a check failed.
  *
@@ -17,6 +18,7 @@
  * Google Chrome, otherwise Playwright's own Chromium (npx playwright install chromium).
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +32,7 @@ const FPS_SECONDS = Number(argValue('--fps-seconds') ?? 3);
 const FPS_WARN_DROP = 0.1; // 10% slower than baseline: warning
 const FPS_FAIL_DROP = 0.2; // 20% slower than baseline: failure
 const BLANK_CONTRAST = 3; // brightness spread below this counts as a blank screen
-const PORT = Number(argValue('--port') ?? 4179);
+const PORT = await freePort(Number(argValue('--port') ?? 4179));
 const BASELINE_PATH = join(ROOT, 'qa', 'baseline.json');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = join(ROOT, 'qa-output', stamp);
@@ -40,6 +42,19 @@ mkdirSync(SHOTS, { recursive: true });
 function argValue(name) {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+/** The wanted port, or the next free one: on a busy port this would test another thread's build. */
+async function freePort(wanted) {
+  for (let port = wanted; port < wanted + 50; port += 1) {
+    const free = await new Promise((done) => {
+      const probe = createServer();
+      probe.once('error', () => done(false));
+      probe.listen(port, '127.0.0.1', () => probe.close(() => done(true)));
+    });
+    if (free) return port;
+  }
+  throw new Error(`No free port from ${wanted} up`);
 }
 
 const results = { startedAt: new Date().toISOString(), checks: [], shaders: {}, fps: {}, warnings: [] };
@@ -814,6 +829,84 @@ try {
     unchanged.length === 0 && restored < 0.1 && lookErrors.length === 0,
     `${looks.length} looks, difference after reset ${restored.toFixed(3)} ${unchanged.join(', ')} ${lookErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Switching presets: nothing from the look before may be left over, in any section.
+  const leftovers = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    q.setShader('orb');
+    await wait(200);
+    const [first, second] = q.presetNames('orb');
+    q.goToPreset(second);
+    await wait(100);
+    const clean = { ...q.values() };
+    q.goToPreset(first);
+    await wait(100);
+    // Only what the menu shows for this visual: other visuals' sliders are reset when you go to them.
+    const shown = new Set(q.controllers().map((c) => c.property));
+    const keys = Object.keys(clean).filter((key) => key.startsWith('u') && shown.has(key) && typeof clean[key] === 'number');
+    for (const key of keys) q.state[key] = clean[key] > 0 ? clean[key] - 1 : clean[key] + 1;
+    q.setValue('uSpeed', q.state.uSpeed);
+    q.goToPreset(second);
+    await wait(100);
+    const after = q.values();
+    return { count: keys.length, left: keys.filter((key) => after[key] !== clean[key]) };
+  });
+  const leftoverErrors = takeErrors();
+  check(
+    'Picking a preset leaves nothing over from the look before',
+    leftovers.count > 80 && leftovers.left.length === 0 && leftoverErrors.length === 0,
+    `${leftovers.count} settings ${leftovers.left.slice(0, 8).join(', ')} ${leftoverErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Key list (/), Instrument mode (I), and how they get along with the tutorial and Kiosk.
+  const press = async (key) => {
+    await page.keyboard.press(key);
+    await sleep(250);
+  };
+  // A keyboard where / and ? sit on other keys (Finnish: Shift+7 and Shift+plus).
+  const typeKey = async (key, code) => {
+    await page.evaluate(([k, c]) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: c, shiftKey: true, bubbles: true })), [key, code]);
+    await sleep(150);
+  };
+  const helpState = () => qa(() => `${window.__lobbyQA.keysHelpOpen ? 'keys' : ''}${window.__lobbyQA.tutorialOpen ? 'tutorial' : ''}`);
+  const keyProblems = [];
+  const expectHelp = async (want, what) => {
+    const got = await helpState();
+    if (got !== want) keyProblems.push(`${what}: "${got}" is open, not "${want}"`);
+  };
+  await page.mouse.click(640, 360);
+  await press('Slash');
+  await expectHelp('keys', '/');
+  await page.screenshot({ path: join(SHOTS, '_key-list.png') });
+  await press('Shift+Slash');
+  await expectHelp('tutorial', '? over the key list');
+  await press('Slash');
+  await expectHelp('keys', '/ over the tutorial');
+  await press('Escape');
+  await expectHelp('', 'Esc');
+  await typeKey('/', 'Digit7');
+  await expectHelp('keys', 'Finnish /');
+  await typeKey('?', 'Minus');
+  await expectHelp('tutorial', 'Finnish ?');
+  await press('Escape');
+  await press('KeyI');
+  if (!(await qa(() => window.__lobbyQA.instrumentOn))) keyProblems.push('I did not start Instrument mode');
+  await press('Digit2');
+  const played = await qa(() => window.__lobbyQA.presetName === window.__lobbyQA.presetNames(window.__lobbyQA.shader)[1]);
+  if (!played) keyProblems.push('2 did not play the second preset');
+  await press('KeyK');
+  if (await qa(() => window.__lobbyQA.kioskOn)) keyProblems.push('K started Kiosk while it should play a preset');
+  await qa(() => document.dispatchEvent(new CustomEvent('lobby-kiosk')));
+  await sleep(300);
+  if (await qa(() => window.__lobbyQA.instrumentOn)) keyProblems.push('Instrument mode stayed on in Kiosk');
+  await press('KeyK');
+  if (await qa(() => window.__lobbyQA.kioskOn)) keyProblems.push('K did not leave Kiosk');
+  await press('KeyI');
+  await press('Escape');
+  if (await qa(() => window.__lobbyQA.instrumentOn)) keyProblems.push('Esc did not stop Instrument mode');
+  const instrumentErrors = takeErrors();
+  check('Key list, tutorial, Instrument mode and Kiosk work together', keyProblems.length === 0 && instrumentErrors.length === 0, `${keyProblems.join(', ')} ${instrumentErrors.slice(0, 2).join(' | ')}`);
 
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));

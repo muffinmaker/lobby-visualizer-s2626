@@ -107,7 +107,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 40 | `[ ]` **Look-alike presets** | Flow Field and Spiro Flow presets are still close to each other in shape (mostly color changes). Give each a different motion or field shape. |
 | 41 | `[ ]` **Gamepad / remote for camera** | Map a gamepad stick or MIDI knobs to Camera zoom and pan for live shows. |
 | 42 | `[x]` **"Calm" switch** | Done 2026-12-17: **Calm (slow, no flashes)** in Performance & kiosk options, or `?calm`. Caps Speed at 20, turns off Beat punch, Glitch and Zoom pulse, limits spin, sway, orbit and wave warp. Sliders keep their values. |
-| 43 | `[ ]` **Undo for menu changes** | Ctrl+Z / Cmd+Z for the last few slider changes. |
+| 43 | `[x]` **Undo for menu changes** | Done 2026-12-20: Ctrl+Z / Cmd+Z. |
 | 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
 | 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |
 | 46 | `[ ]` **Hide the frame-rate line by default** | The "49 fps · 20 ms · particle level…" line at the top left is technical text on a lobby screen. H hides it with the menu. See qa/FIRST-RUN-REVIEW.md. |
@@ -148,9 +148,10 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | — | Active visual always first in the mixer, mixer moved to third in the menu, toolbar buttons as big as menu buttons (branch `claude/mixer-toolbar`) | 2026-12 |
 | — | Auto mouse in Camera & Motion: 11 patterns that drag the picture or glide the camera at fixed or changing speed (branch `claude/auto-mouse`) | 2026-12 |
 | — | Click effects in Display & Quality: 8 short animations plus Random on anything pressed in the menu, toolbar or phone bar, with strength, size, length, particles and color (branch `claude/click-effects`) | 2026-12-21 |
+| — | Merged everything since 2026-12-17 into one version: undo, Mirroring & Pattern, 3D Effects, bigger text overlay, Life and Cyclic, full-range Zoom, presets saved to a file and clean preset switching, pause button, ripple styles, key list, Instrument mode, first-run help, auto mouse, mixer and toolbar, click effects. Behavior rules are in `CLAUDE.md` | 2026-12-21 |
 | 8, 15, 20, 24 | Merged new shaders, music mode, ribbons, pause when inactive, wake lock, kiosk into one branch | 2026-12-16 |
 | — | Overnight pass: phone bar fix, 8 post effects, Camera & Motion section, tap ripples, clearer menu names, arrow-key menu, distinct presets, QA checks every button and control | 2026-12-16 |
 
 ---
 
-*Last updated: 2026-12-16 (overnight review)*
+*Last updated: 2026-12-21 (all December work merged and checked together)*

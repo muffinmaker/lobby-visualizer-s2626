@@ -1,5 +1,5 @@
 // "Calm" switch for lobbies where people stand still for a long time: caps speed, turns off
-// flashes (beat punch, glitch, zoom pulse, lightning, TV static) and slows camera motion. Your slider values stay as
+// flashes (beat punch, glitch, zoom pulse, lightning, TV static, ripple glow) and slows camera motion. Your slider values stay as
 // they are; Calm only changes what reaches the picture, so turning it off brings everything back.
 
 const STORAGE_KEY = 'lobby-visualizer-calm';
@@ -12,6 +12,7 @@ export const CALM_CAPS = {
   uViewPulse: 0,
   uViewOrbit: 30,
   uViewSway: 30,
+  uViewRippleGlow: 0,
   uFxWarp: 40,
   uFx3dSway: 30,
   uFxLightning: 0,
@@ -34,6 +35,9 @@ export function calmValues(values) {
   for (const [key, reach] of Object.entries(CALM_CENTRED)) {
     if (typeof out[key] === 'number') out[key] = Math.max(50 - reach, Math.min(50 + reach, out[key]));
   }
+  // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat.
+  if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
+  if (out.uViewRippleAuto === 1) out.uViewRippleAuto = 0;
   return out;
 }
 

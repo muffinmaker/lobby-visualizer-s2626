@@ -23,6 +23,7 @@ const KEYS = [
   ['B', 'Party burst: random motion, colors and shapes together'],
   ['V Y R', 'Jump to a random preset of this visual'],
   ['[ ]', 'Previous or next logo in a logo pack'],
+  ['Ctrl + Z', 'Undo the last slider change (⌘Z on a Mac)'],
   ['Esc', 'Close this list, the tutorial or the notepad, fold the menu, or leave Instrument mode'],
 ];
 
@@ -37,6 +38,7 @@ const MENU_KEYS = [
 const POINTER = [
   ['Click / tap', 'Send a ripple out from that spot (style and size in Camera & Motion)'],
   ['Double-click / double-tap', 'Open the menu'],
+  ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
   ['Drag', 'Look around'],
   ['Scroll / pinch', 'Zoom'],
   ['Phone: slide', 'Rotate (sideways) and speed (up and down)'],
@@ -48,7 +50,9 @@ const MENU_BUTTONS = [
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
   ['Save as my own preset', 'Keep what is on screen as a new preset'],
+  ['Rename / Delete my preset', 'Shown while one of your own presets is on screen'],
   ['Load a preset file…', 'Open a preset someone shared with you'],
+  ['Copy link to this look', 'A web link that opens exactly what you see now'],
   ['Drift all', 'Every slider slowly wanders on its own'],
   ['Smooth transitions', 'Fade between presets instead of jumping'],
   ['Auto-play presets', 'Change presets on a timer'],
@@ -59,7 +63,7 @@ const MENU_BUTTONS = [
   ['Keys & buttons list', 'This list (same as /)'],
   ['Tutorial: how it works', 'A longer guide (same as ?)'],
   ['Help: explain what I point at', 'Point at any control to read what it does'],
-  ['↻ and 🔒 on a section', 'Reset that section, or keep it as it is when a preset loads'],
+  ['↻ and 🔒 on a section', 'Reset that section, or keep it as it is when a preset loads (everything unlocked goes back to normal first)'],
 ];
 
 const GAMEPAD = [
@@ -172,6 +176,7 @@ export function createKeyboardHelp({ getInstrument } = {}) {
         <p>${state} While it is on, each letter and number jumps straight to a preset and sends a ripple from that key's spot.
         Space, the arrows, <kbd>/</kbd>, <kbd>?</kbd> and <kbd>Esc</kbd> keep working. Keys for ${escapeHtml(info.visual || 'this visual')}:</p>
         ${map}
+        <p>Each preset puts Camera &amp; Motion back to normal. Lock 🔒 that section to keep your own ripple style while you play.</p>
       </section>
     `;
   }

@@ -85,7 +85,7 @@ const TIPS = {
   trailsNeverDecay: 'When on, trails are forced to fade instead of holding.',
   menuScale: 'Size of this menu. Phone uses the screen width.',
   shareLook: 'Copies a web link that opens this exact mode, preset and slider settings on any computer or phone. Add ?kiosk before the # to start that screen in Kiosk mode.',
-  calm: 'For lobbies where people stand still a long time: keeps Speed low, turns off Beat punch, Glitch and Zoom pulse, and slows camera spin and sway. Your sliders stay as they are; turn Calm off to get them back. Open the site with ?calm to start this way.',
+  calm: 'For lobbies where people stand still a long time: keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static and ripple flashes, and slows camera spin, sway and Auto mouse. Your sliders stay as they are; turn Calm off to get them back. Open the site with ?calm to start this way.',
   kiosk: 'One switch for a lobby screen: fullscreen, Performance mode, menu hidden, never pauses, screen stays awake. Press K again to leave. Open the site with ?kiosk to start this way.',
   pauseWhenInactive: 'Stops drawing while this window is in the background, to save battery and fans. Turn off for a second screen or lobby display.',
   performancePreset: 'Stepped slider: Full, Balanced, or Lite. Lite caps the heavy settings.',
