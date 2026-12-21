@@ -31,6 +31,11 @@ const CSS = `
 }
 .mixer-channel.is-off { opacity: 0.55; }
 .mixer-channel.is-main { box-shadow: inset 0 0 0 1px var(--number-color, #2cc9ff); }
+.mixer-channel.gamepad-menu-focus {
+  outline: 2px solid #8fd3ff;
+  outline-offset: -1px;
+  background: rgba(143, 211, 255, 0.14);
+}
 .mixer-channel-main { pointer-events: none; }
 .mixer-channel.is-main .mixer-fader { cursor: default; }
 .mixer-channel-on {
@@ -291,5 +296,14 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     slots.forEach((slot, index) => paint(channels[index], slot));
   }
 
-  return { el: root, refresh, update };
+  /** The layer faders, left to right, for the menu's arrow keys (the main channel has nothing to move). */
+  function items() {
+    return channels.map((channel, index) => ({
+      el: channel.el,
+      nudge: (delta) => setMix(index, (getSlots()[index]?.mix ?? 0) + delta, true),
+      toggle: () => channel.on.click(),
+    }));
+  }
+
+  return { el: root, refresh, update, items };
 }

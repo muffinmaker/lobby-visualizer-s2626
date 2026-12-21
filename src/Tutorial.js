@@ -33,9 +33,9 @@ const SECTIONS = [
       <p>Open the full menu with <kbd>Space</kbd> (twice from hidden). Then:</p>
       <ul class="tutorial-keys">
         <li><kbd>↑</kbd> <kbd>↓</kbd> Move between rows and section headers</li>
-        <li><kbd>←</kbd> <kbd>→</kbd> Change the value. On a header: open or close the section. On a button: <kbd>→</kbd> presses it.</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> Change the value or a mixer fader. On a header: open or close the section. On a button: <kbd>→</kbd> presses it.</li>
         <li><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> Bigger steps</li>
-        <li><kbd>Enter</kbd> Press a button, flip a switch, open a section</li>
+        <li><kbd>Enter</kbd> Press a button, flip a switch, turn a mixer layer on or off, open a section</li>
         <li><kbd>Home</kbd> <kbd>End</kbd> First / last row</li>
         <li><kbd>Esc</kbd> Fold the menu back to the toolbar (the arrows then move the picture again)</li>
       </ul>

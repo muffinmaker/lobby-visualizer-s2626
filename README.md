@@ -241,9 +241,9 @@ Press **Space** until the full menu is open. Then:
 | Key | What it does |
 | --- | --- |
 | **↑ / ↓** | Move between rows and section headers (a blue outline shows where you are). |
-| **← / →** | Change the value. On a section header: open or close it. On a button: → presses it. |
+| **← / →** | Change the value, or move a mixer fader. On a section header: open or close it. On a button: → presses it. |
 | **Shift + ← / →** | Ten steps at a time. |
-| **Enter** | Press a button, flip a switch, or open/close a section. |
+| **Enter** | Press a button, flip a switch, turn a mixer layer on or off, or open/close a section. |
 | **Home / End** | Jump to the first or last row. |
 | **Esc** | Fold the menu back to the toolbar; the arrows then move the picture again. |
 
