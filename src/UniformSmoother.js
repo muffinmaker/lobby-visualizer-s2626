@@ -38,6 +38,8 @@ const IMMEDIATE_KEYS = new Set([
   'uFxBorder',
   'uFx3dShape',
   'uMousePoints',
+  'uViewRippleStyle',
+  'uViewRippleAuto',
 ]);
 
 const DISCRETE_KEYS = new Set([

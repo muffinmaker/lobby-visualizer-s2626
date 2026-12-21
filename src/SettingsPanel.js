@@ -1049,6 +1049,10 @@ export class SettingsPanel {
     this.midiCtrl.domElement.dataset.help = MIDI_MAP_NOTE;
     this.setMidiActive(false);
     this.buildMidiMapFolder(menu);
+    this.instrumentCtrl = menu.add({ instrument: () => fire('lobby-instrument') }, 'instrument').name('Instrument mode (keys play presets)');
+    this.instrumentCtrl.domElement.classList.add('drift-all-wide');
+    this.instrumentCtrl.domElement.dataset.help = 'Press I or this button, then hit letters and numbers: each one jumps to a preset and sends a ripple. I or Esc stops it.';
+    menu.add({ keysHelp: () => fire('lobby-keys-help') }, 'keysHelp').name('Keys & buttons list (/)');
     menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
     menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
   }
