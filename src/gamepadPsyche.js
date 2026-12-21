@@ -1,5 +1,6 @@
 import { GLOBAL_UNIFORMS } from './shaders/index.js';
-import { getSpecMap } from './uniformMap.js';
+import { panStepsPerPixel } from './mouseSensitivity.js';
+import { getSpecMap, toShaderValues } from './uniformMap.js';
 
 /** Per-shader D-pad: ▲▼ zoom, ◀▶ element counts. */
 const PSYCHE_PROFILES = {
@@ -72,8 +73,6 @@ function clampValue(value, spec) {
 export function createGamepadPsyche({ settings, onToast }) {
   const dragCarryX = { value: 0 };
   const dragCarryY = { value: 0 };
-  const panCarryX = { value: 0 };
-  const panCarryY = { value: 0 };
   const rotateCarry = { value: 0 };
   let lastGestureLabel = '';
 
@@ -185,28 +184,29 @@ export function createGamepadPsyche({ settings, onToast }) {
     return changes;
   }
 
+  /**
+   * Look around: dx and dy are pixels of dragging or scrolling. Unlike the other gestures this
+   * keeps the fractions instead of moving in whole slider steps, so the picture glides.
+   */
   function adjustPan(dx, dy) {
-    const xEntry = { key: 'uPanX', label: 'Look X', global: true };
-    const yEntry = { key: 'uPanY', label: 'Look Y', global: true };
-    const changes = [];
-
-    const xSteps = consumeAxis(panCarryX, dx, 3);
-    const ySteps = consumeAxis(panCarryY, -dy, 3);
-
-    if (xSteps) {
-      const result = nudgeEntry(xEntry, xSteps);
-      if (result) changes.push(result);
+    const { state } = settings;
+    const [stepX, stepY] = panStepsPerPixel(
+      state.shader,
+      toShaderValues(state, state.shader),
+      state.mouseSensitivity,
+      window.innerWidth,
+      window.innerHeight,
+    );
+    let moved = false;
+    for (const [key, delta] of [['uPanX', dx * stepX], ['uPanY', -dy * stepY]]) {
+      const spec = GLOBAL_UNIFORMS[key];
+      const current = state[key] ?? spec.value;
+      const next = Math.max(spec.min, Math.min(spec.max, current + delta));
+      if (next === current) continue;
+      settings.uniformControllers.get(key)?.setValue(next); // also redraws and updates the menu
+      moved = true;
     }
-    if (ySteps) {
-      const result = nudgeEntry(yEntry, ySteps);
-      if (result) changes.push(result);
-    }
-    if (changes.length) {
-      lastGestureLabel = `Look ${settings.state.uPanX},${settings.state.uPanY}`;
-    }
-
-    applyChanges(changes, false);
-    return changes;
+    if (moved) lastGestureLabel = `Look ${Math.round(state.uPanX)},${Math.round(state.uPanY)}`;
   }
 
   function adjustRotate(deltaDegrees) {
@@ -227,8 +227,6 @@ export function createGamepadPsyche({ settings, onToast }) {
   function resetGestureCarry() {
     dragCarryX.value = 0;
     dragCarryY.value = 0;
-    panCarryX.value = 0;
-    panCarryY.value = 0;
     rotateCarry.value = 0;
   }
 

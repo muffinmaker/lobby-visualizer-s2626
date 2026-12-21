@@ -40,6 +40,7 @@ import {
 } from './liteMode.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { loadCalm, saveCalm } from './calmMode.js';
+import { MOUSE_SENSITIVITY_DEFAULT, loadMouseSensitivity, saveMouseSensitivity } from './mouseSensitivity.js';
 import { CLICK_COLORS, CLICK_DEFAULTS, CLICK_EFFECTS, createClickEffects, usesParticles } from './clickEffects.js';
 import { showGamepadToast } from './GamepadController.js';
 import { createMixerFaders } from './mixerFaders.js';
@@ -380,6 +381,7 @@ export class SettingsPanel {
       liteMode: loadLiteMode(),
       pauseWhenInactive: loadPauseWhenInactive(),
       calm: loadCalm(),
+      mouseSensitivity: loadMouseSensitivity(),
       qualityStep: loadLiteMode() ? 2 : 0,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
@@ -1445,6 +1447,11 @@ export class SettingsPanel {
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       this.addUniformRow(camera, key, spec);
     }
+    camera
+      .add(this.state, 'mouseSensitivity', 0, 100, 1)
+      .name('Mouse sensitivity')
+      .onChange(saveMouseSensitivity)
+      .domElement.dataset.help = tipFor('mouseSensitivity');
     this.mouseFolder = camera.addFolder('Auto mouse (moves by itself)');
     for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
       this.addUniformRow(this.mouseFolder, key, spec);
@@ -1547,7 +1554,7 @@ export class SettingsPanel {
       [this.postFolder, FILTER_UNIFORMS],
       [this.weatherFolder, WEATHER_UNIFORMS],
       [this.retroFolder, RETRO_UNIFORMS],
-      [this.cameraFolder, CAMERA_UNIFORMS],
+      [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
@@ -1600,6 +1607,7 @@ export class SettingsPanel {
         controller.updateDisplay();
       }
     });
+    if (specs.mouseSensitivity) saveMouseSensitivity(this.state.mouseSensitivity);
     this.handleValueChange(false, true);
   }
 

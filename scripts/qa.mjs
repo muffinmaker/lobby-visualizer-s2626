@@ -790,6 +790,45 @@ try {
     `${looks.length} looks, difference after reset ${restored.toFixed(3)} ${unchanged.join(', ')} ${lookErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Dragging the picture: small moves count (no jumps), and Mouse sensitivity scales them.
+  const dragPan = async (sensitivity, px) => {
+    await page.evaluate((v) => {
+      window.__lobbyQA.controllers().find((c) => c.property === 'mouseSensitivity').setValue(v);
+      window.__lobbyQA.setValue('uPanX', 50);
+      window.__lobbyQA.setValue('uPanY', 50);
+    }, sensitivity);
+    await page.mouse.move(640, 360);
+    await page.mouse.down();
+    const steps = [];
+    let last = 50;
+    for (let i = 1; i <= px; i += 1) {
+      await page.mouse.move(640 + i, 360);
+      const now = await qa(() => window.__lobbyQA.state.uPanX);
+      steps.push(now - last);
+      last = now;
+    }
+    await page.mouse.up();
+    return { total: last - 50, smallest: Math.min(...steps), largest: Math.max(...steps) };
+  };
+  await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  // The click-effects check above pressed with made-up pointers that never let go; release them.
+  await qa(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 0 })));
+  const dragSlow = await dragPan(25, 24);
+  const dragNormal = await dragPan(50, 24);
+  const dragFast = await dragPan(75, 24);
+  await qa(() => {
+    window.__lobbyQA.controllers().find((c) => c.property === 'mouseSensitivity').setValue(50);
+    window.__lobbyQA.setValue('uPanX', 50);
+    document.querySelector('.lil-gui.root').style.removeProperty('visibility');
+  });
+  const dragErrors = takeErrors();
+  check(
+    'Dragging moves the picture evenly and Mouse sensitivity changes how far',
+    dragNormal.smallest > 0 && dragNormal.largest < dragNormal.smallest * 1.5
+      && dragFast.total > dragNormal.total * 2 && dragSlow.total < dragNormal.total / 2 && dragErrors.length === 0,
+    `24 px moves Pan by ${[dragSlow, dragNormal, dragFast].map((d) => d.total.toFixed(2)).join(' / ')} at 25 / 50 / 75 ${dragErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
   await page.evaluate(() => document.querySelector('.lil-gui.root').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));

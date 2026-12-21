@@ -29,6 +29,7 @@ const TIPS = {
   uViewPulse: 'The picture slowly zooms in and out, like breathing.',
   uViewOrbit: 'The view drifts around in a slow loop.',
   uViewSway: 'The picture rocks gently left and right.',
+  mouseSensitivity: 'How far the picture moves when you drag or scroll on it, with the mouse or a finger. 50 moves it as far as your hand moves; lower is slower and finer, higher is faster. Remembered in this browser.',
   uViewFollow: 'The picture leans toward the mouse pointer or your finger.',
   uViewRipple: 'Click or tap the picture to send a ripple out from that spot. 0 turns it off.',
   uSpeed: 'How fast the picture moves. 0 holds still.',
