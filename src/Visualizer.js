@@ -1035,6 +1035,8 @@ export class Visualizer {
     }
     if (shader.simulation) {
       material.uniforms.uState = { value: null };
+      material.uniforms.uStatePrev = { value: null };
+      material.uniforms.uStatePhase = { value: 1 };
       material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
     }
     if (id === 'flow') {
@@ -1566,6 +1568,9 @@ export class Visualizer {
       aspect: size.x / Math.max(size.y, 1),
     }, this.frameId);
     u.uState.value = sim.texture;
+    // Cell sims only: the step before, and how far to animate from it to the newest one.
+    u.uStatePrev.value = sim.previousTexture ?? sim.texture;
+    u.uStatePhase.value = sim.phase ?? 1;
     u.uStateTexel.value.copy(sim.texel);
   }
 

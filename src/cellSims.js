@@ -217,6 +217,9 @@ class CellSim {
     this.seedTimer = 0;
     this.beatCooldown = 0;
     this.lastStep = -1;
+    /** How far the picture is from the previous step (0) to the newest one (1). */
+    this.phase = 1;
+    this.frameTime = 1 / 60;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -253,6 +256,11 @@ class CellSim {
     return this.targets[0]?.texture ?? null;
   }
 
+  /** The grid one step ago, so a shader can animate from it to `texture`. */
+  get previousTexture() {
+    return this.targets[1]?.texture ?? null;
+  }
+
   get texel() {
     return this.simMaterial.uniforms.uTexel.value;
   }
@@ -285,8 +293,11 @@ class CellSim {
     this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(this.targets[0]);
-    this.renderer.render(this.scene, this.camera);
+    // Both grids get the same cells, so nothing animates in from an old or empty grid.
+    for (const target of this.targets) {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.camera);
+    }
     this.renderer.setRenderTarget(prevTarget);
     this.quad.material = this.simMaterial;
   }
@@ -316,6 +327,13 @@ class CellSim {
     this.stepCarry = Math.min(this.stepCarry + dt * perSecond, cap);
     const steps = Math.floor(this.stepCarry);
     this.stepCarry -= steps;
+    if (dt > 0) {
+      // stepCarry is how much of the wait for the next step has passed. When steps come almost
+      // every frame there is no time to animate between them, so show the newest one directly.
+      this.frameTime += (dt - this.frameTime) * 0.05;
+      const fast = smoothstep(0.35, 0.8, perSecond * this.frameTime);
+      this.phase = this.stepCarry + (1 - this.stepCarry) * fast;
+    }
     if (!steps) return;
     const u = this.simMaterial.uniforms;
     const prevTarget = this.renderer.getRenderTarget();
@@ -344,6 +362,11 @@ class CellSim {
 }
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+const smoothstep = (from, to, x) => {
+  const t = clamp01((x - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
 
 /** Rows of cells from the Cell size slider (0 = big cells, 1 = tiny cells). */
 function cellRows(cells, lite) {
