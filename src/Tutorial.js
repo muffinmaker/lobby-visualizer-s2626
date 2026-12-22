@@ -19,7 +19,7 @@ const SECTIONS = [
         <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
         <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
         <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
-        <li><strong>Weather &amp; Sparkle</strong> Snow, rain, confetti, wind, twinkles, floating lights, light leaks and lightning over any visual.</li>
+        <li><strong>Weather &amp; Sparkle</strong> Snow, rain, confetti, wind, twinkles, floating lights, light leaks and lightning over any visual. <strong>Settings for all of them</strong> changes their direction, speed, size, population, color and more, all at once.</li>
         <li><strong>Retro &amp; TV</strong> Game Boy and old-screen colors, dither dots, a curved old TV, tape wobble, a rolling bar, static and old film.</li>
         <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
         <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>

@@ -23,7 +23,7 @@ import {
   midiChoiceLabel,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
@@ -1442,7 +1442,11 @@ export class SettingsPanel {
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
     this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
-    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', WEATHER_UNIFORMS);
+    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', WEATHER_EFFECT_UNIFORMS);
+    this.weatherSharedFolder = this.weatherFolder.addFolder('Settings for all of them');
+    for (const [key, spec] of Object.entries(WEATHER_SHARED_UNIFORMS)) {
+      this.addUniformRow(this.weatherSharedFolder, key, spec);
+    }
     this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
   }
 
@@ -1558,6 +1562,7 @@ export class SettingsPanel {
       [this.depthFolder, DEPTH_UNIFORMS],
       [this.postFolder, FILTER_UNIFORMS],
       [this.weatherFolder, WEATHER_UNIFORMS],
+      [this.weatherSharedFolder, WEATHER_SHARED_UNIFORMS],
       [this.retroFolder, RETRO_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
