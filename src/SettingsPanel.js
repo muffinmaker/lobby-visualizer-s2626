@@ -688,9 +688,29 @@ export class SettingsPanel {
     this.menuFolder?.open();
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
+    this.showCutTextOnHover();
     this.gui.close();
     this.gui.onOpenClose((changed) => {
       if (changed === this.gui && !changed._closed) this.refreshAllDisplays();
+    });
+  }
+
+  /** A name, choice or header that is cut off with … shows its whole text as a tooltip. */
+  showCutTextOnHover() {
+    this.gui.domElement.addEventListener('pointerover', (event) => {
+      const el = event.target.closest?.(
+        '.controller > .name, .section-title, .option-field, .midi-field, .controller.function button',
+      );
+      if (!el) return;
+      const shown = el.querySelector(':scope > .display') ?? el;
+      el.dataset.ownTitle ??= el.title;
+      // A header also holds the ↻ and 🔒 buttons: only its own words count.
+      const text = el.classList.contains('section-title')
+        ? [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join('')
+        : shown.textContent;
+      const cut = shown.scrollWidth > shown.clientWidth;
+      const title = [cut ? text.trim() : '', el.dataset.ownTitle].filter(Boolean).join('\n');
+      if (el.title !== title) el.title = title;
     });
   }
 
