@@ -1725,6 +1725,70 @@ const PRESET_LIST = [
       uStyle: 1, uPopulation: 50, uSeeds: 10, uCellSize: 55, uTrail: 45, uGlow: 40, uZoom: 50,
     },
   },
+  {
+    name: 'Rotating Snakes',
+    shader: 'illusions',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 0, uTrick: 100, uDensity: 35, uTint: 75, uSway: 0, uZoom: 50,
+    },
+  },
+  {
+    name: 'False Spiral',
+    shader: 'illusions',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 1, uTrick: 100, uDensity: 40, uTint: 45, uSway: 20, uZoom: 50,
+    },
+  },
+  {
+    name: 'Slanted Wall',
+    shader: 'illusions',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 2, uTrick: 100, uDensity: 40, uTint: 70, uSway: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Checker Bulge',
+    shader: 'illusions',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 3, uTrick: 100, uDensity: 50, uTint: 80, uSway: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Sparkle Grid',
+    shader: 'illusions',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 4, uTrick: 100, uDensity: 40, uTint: 20, uSway: 25, uZoom: 50,
+    },
+  },
+  {
+    name: 'Rolling Dots',
+    shader: 'illusions',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 5, uTrick: 85, uDensity: 40, uTint: 85, uSway: 15, uZoom: 50, uIllusionsRainbow: 60,
+    },
+  },
+  {
+    name: 'Moire Rings',
+    shader: 'illusions',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 6, uTrick: 100, uDensity: 45, uTint: 85, uSway: 40, uZoom: 50, uIllusionsRainbow: 60,
+    },
+  },
+  {
+    name: 'Hypno Spiral',
+    shader: 'illusions',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 75, uBloom: 30,
+      uIllusion: 7, uTrick: 100, uDensity: 30, uTint: 70, uSway: 25, uZoom: 50,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -1836,6 +1900,14 @@ const PRESET_COLOR_PROFILES = {
   'Living Maze': { uPalette: 12 },
   'Spiral Storm': { uPalette: 9 },
   'Ripple Grid': { uPalette: 2 },
+  'Rotating Snakes': { uPalette: 6 },
+  'False Spiral': { uPalette: 14 },
+  'Slanted Wall': { uPalette: 5 },
+  'Checker Bulge': { uPalette: 19 },
+  'Sparkle Grid': { uPalette: 2 },
+  'Rolling Dots': { uPalette: 8 },
+  'Moire Rings': { uPalette: 9 },
+  'Hypno Spiral': { uPalette: 12 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {

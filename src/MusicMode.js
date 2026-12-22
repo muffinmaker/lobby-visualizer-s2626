@@ -96,6 +96,7 @@ const SHADER_MODS = {
   spectrum: ['uGlow', 'uZoom'],
   mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
   fractals: ['uGlow', 'uBands', 'uZoom'],
+  illusions: ['uTrick', 'uSway', 'uZoom'],
   reaction: ['uMorph', 'uGlow', 'uZoom'],
   life: ['uGlow', 'uTrail', 'uZoom'],
   cyclic: ['uGlow', 'uTrail', 'uZoom'],

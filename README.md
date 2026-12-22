@@ -124,7 +124,7 @@ flowchart TD
 | `src/main.js` | Starts the app, connects the menu, presets, music, gamepad, logos, and gestures. |
 | `src/Visualizer.js` | Three.js renderer, trail buffer, and the draw loop. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, and Fractals. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, and Optical Illusions. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
@@ -176,7 +176,7 @@ Every visual has its own extra sliders at the end of its settings (for example G
 
 The first time someone opens the site, a small card in the corner offers **Start the lobby show**, **Play with it** and **Show me around**. It shows once per browser and never in Kiosk mode.
 
-**Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other; **Population** sets how full Life, Cyclic and Reaction are.
+**Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other; **Population** sets how full Life, Cyclic and Reaction are. Optical Illusions has eight tricks for the eye, picked with **Illusion**; slide **Illusion strength** to 0 to see what is really there, or turn up **Show the secret** to let it reveal itself now and then.
 
 **Fractals** draws patterns that repeat themselves smaller and smaller. Pick one with **Fractal**: Julia, Mandelbrot, Burning Ship, Newton, Triangles, Snowflake, Bubbles or Crystal. **Dive** sets how deep it slowly zooms in before it comes back out (0 stays at the surface), **Morph** how much the shape changes over time, **Arms** how many arms or corners it has, and **Complexity** how fine the detail is. Light threads, Raised look, Map lines and Light waves are extra looks that start off.
 

@@ -5,7 +5,7 @@ export function randomBetween(min, max) {
 }
 
 export function randomValue(spec) {
-  return Math.round(randomBetween(spec.min, spec.max));
+  return Math.round(randomBetween(spec.randomMin ?? spec.min, spec.max));
 }
 
 const SPOCKS_DRIFT_UI_RANGES = {
