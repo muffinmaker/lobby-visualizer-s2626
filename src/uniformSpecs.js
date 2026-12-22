@@ -479,6 +479,19 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
     uZoom: { ...pct(50, 0.5, 2.5) },
   },
+  illusions: {
+    uPalette: fullPalette(6),
+    uIllusion: choice(0, 'Illusion', [
+      'Rotating snakes', 'False spiral', 'Slanted wall', 'Checker bulge',
+      'Sparkle grid', 'Rolling dots', 'Moiré rings', 'Hypno spiral',
+    ]),
+    // randomMin: Randomize and drift stay above it, because a weak trick is no illusion.
+    uTrick: { ...pct(100, 0, 1), label: 'Illusion strength', randomMin: 70 },
+    uDensity: { ...pct(35, 0, 1), label: 'How much pattern' },
+    uTint: { ...pct(70, 0, 1), label: 'Color amount' },
+    uSway: { ...pct(20, 0, 1), label: 'Sway' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   tunnel: {
     uPalette: fullPalette(3),
     uTwist: { ...pct(35, 0, 2.4), label: 'Twist' },

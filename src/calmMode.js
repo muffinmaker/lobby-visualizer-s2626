@@ -13,6 +13,8 @@ export const CALM_CAPS = {
   uViewOrbit: 30,
   uViewSway: 30,
   uViewRippleGlow: 0,
+  uSway: 50,
+  uIllusionsWave: 50,
   uFxWarp: 40,
   uFx3dSway: 30,
   uFxLightning: 0,
