@@ -12,6 +12,10 @@ export default {
   label: 'Cyclic',
   simulation: 'cyclic',
   uniforms: {
+    uCyclicDrop: {
+      ...choice(0, 'Drop shape', ['Circle', 'Mixed', 'Square', 'Diamond', 'Triangle', 'Star', 'Heart', 'Ring', 'Cross']),
+      help: 'The shape of the fresh bursts of cells (Seed drops sets how often they land). Circle is the normal look; Mixed picks a new shape each time.',
+    },
     uCyclicShape: {
       ...choice(0, 'Cell shape', ['Squares', 'Dots', 'Diamonds']),
       help: 'How each cell is drawn. Squares is the normal look.',

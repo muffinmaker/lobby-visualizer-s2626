@@ -1560,6 +1560,7 @@ export class Visualizer {
       population: u.uPopulation?.value,
       rule: u.uRule?.value,
       style: u.uStyle?.value,
+      dropShape: u.uCyclicDrop?.value,
       cells: u.uCellSize?.value,
       trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
