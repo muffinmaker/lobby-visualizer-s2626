@@ -986,6 +986,29 @@ try {
     `24 px moves Pan by ${[dragSlow, dragNormal, dragFast].map((d) => d.total.toFixed(2)).join(' / ')} at 25 / 50 / 75 ${dragErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Colors: every palette and every Color along choice gives a different picture, and Custom is last.
+  await qa(() => window.__lobbyQA.setShader('mandala'));
+  await qa(() => window.__lobbyQA.setValue('uSpeed', 0));
+  const colorLists = await qa(() => ['uPalette', 'uColorMode'].map((key) => window.__lobbyQA.controllers().find((c) => c.property === key)._values));
+  const colorTwins = [];
+  for (const [index, key] of ['uPalette', 'uColorMode'].entries()) {
+    const seen = new Map();
+    for (const value of colorLists[index]) {
+      await page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, value]);
+      await sleep(150);
+      const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
+      if (seen.has(shot)) colorTwins.push(`${key} ${value} looks like ${seen.get(shot)}`);
+      seen.set(shot, value);
+    }
+    await page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, index === 0 ? 10 : 0]);
+  }
+  const colorErrors = takeErrors();
+  check(
+    'Every color palette and Color along choice looks different',
+    colorLists[0].length === 51 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
+    `${colorLists[0].length} palettes, ${colorLists[1].length} patterns ${colorTwins.slice(0, 4).join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
   await page.evaluate(() => document.querySelector('.lil-gui.root').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));

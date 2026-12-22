@@ -67,6 +67,12 @@ export const COLOR_ALONG_OPTIONS = {
   Noise: 3,
   Bands: 4,
   'Gradient phase': 5,
+  Rings: 6,
+  Spiral: 7,
+  'Left to right': 8,
+  'Top to bottom': 9,
+  Checkers: 10,
+  Marble: 11,
 };
 
 export const STAR_MOTION_OPTIONS = {

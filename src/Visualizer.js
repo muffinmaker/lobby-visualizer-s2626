@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { blendPaletteStops, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
@@ -1219,6 +1219,12 @@ export class Visualizer {
       if (key in values && key !== 'uTime') {
         uniform.value = values[key];
       }
+    }
+    // Ready-made three-color palettes: their colors stand in for the Custom stops, so the
+    // sliders keep the person's own Custom colors.
+    const stops = blendPaletteStops(values.uPalette ?? 0);
+    if (stops) {
+      for (const key in stops) if (material.uniforms[key]) material.uniforms[key].value = stops[key];
     }
 
     this.applyTrailDecay(values);

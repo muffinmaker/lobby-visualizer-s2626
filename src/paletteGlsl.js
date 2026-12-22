@@ -55,11 +55,20 @@ float colorLook(float along, vec2 p, float motion, float fallback) {
   if (m < 2.5) return ang * 2.0 + along * 0.25 + uColorPhase;
   if (m < 3.5) return n + uColorPhase;
   if (m < 4.5) return floor((along + ang) * 6.0) / 6.0 + uColorPhase;
-  return uColorPhase * 4.0 + along * 1.6;
+  if (m < 5.5) return uColorPhase * 4.0 + along * 1.6;
+  if (m < 6.5) return length(p) * 0.9 - motion * 0.5 + uColorPhase;
+  // Folded, so the two ends of the circle meet without a seam.
+  if (m < 7.5) return abs(fract(ang + length(p) * 0.6 - motion * 0.25) - 0.5) * 2.0 + uColorPhase;
+  if (m < 8.5) return p.x * 0.5 + motion * 0.5 + uColorPhase;
+  if (m < 9.5) return p.y * 0.5 + motion * 0.5 + uColorPhase;
+  if (m < 10.5) return mod(floor(p.x * 3.0) + floor(p.y * 3.0), 2.0) * 0.4 + along * 0.15 + uColorPhase;
+  vec2 q = p * 2.2 + vec2(sin(p.y * 2.7 + motion), cos(p.x * 2.3 - motion));
+  return 0.35 * sin(q.x + sin(q.y * 1.6)) + 0.15 * along + uColorPhase;
 }
 
 vec3 namedPalette(float hue, float paletteId) {
   float p = floor(paletteId + 0.5);
+  // Custom, and the ready-made three-color palettes (Visualizer.js fills in their stops).
   if (p > 24.5) return tonePalette(customPalette(hue));
   vec3 offset = vec3(0.0, 0.33, 0.67);
   float chroma = 1.65;
