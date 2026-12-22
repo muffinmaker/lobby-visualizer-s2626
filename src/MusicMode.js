@@ -95,6 +95,7 @@ const SHADER_MODS = {
   chamber: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
   spectrum: ['uGlow', 'uZoom'],
   mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
+  fractals: ['uGlow', 'uBands', 'uZoom'],
   reaction: ['uMorph', 'uGlow', 'uZoom'],
   life: ['uGlow', 'uTrail', 'uZoom'],
   cyclic: ['uGlow', 'uTrail', 'uZoom'],

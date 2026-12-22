@@ -210,6 +210,8 @@ export function panPerScreen(shaderId, values, aspect) {
       return same(1 / 0.28);
     case 'mandala':
       return same(1 / (0.05 * Math.max(zoom, 0.25)));
+    case 'fractals':
+      return same(1 / (0.05 * Math.max(zoom, 0.1) * Math.sqrt(Math.max(values.uScale ?? 1.0678, 0.05) / 1.0678)));
     case 'spectrum':
       return same(1 / (0.06 * Math.max(zoom, 0.3)));
     case 'life':

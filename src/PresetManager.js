@@ -1574,6 +1574,78 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Julia Drift',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 0, uArms: 2, uDive: 45, uMorph: 45, uBands: 40, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Seahorse Dive',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 1, uArms: 2, uDive: 80, uMorph: 15, uBands: 45, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Burning Ship',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 2, uArms: 2, uDive: 30, uMorph: 20, uBands: 35, uGlow: 55, uZoom: 50,
+    },
+  },
+  {
+    name: 'Newton Petals',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 3, uArms: 4, uDive: 40, uMorph: 50, uBands: 30, uGlow: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Endless Triangles',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 4, uArms: 2, uDive: 70, uMorph: 45, uBands: 45, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Snowflake Dive',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 5, uArms: 2, uDive: 65, uMorph: 30, uBands: 40, uGlow: 50, uZoom: 50,
+    },
+  },
+  {
+    name: 'Bubble Foam',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 6, uArms: 2, uDive: 30, uMorph: 50, uBands: 35, uGlow: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Crystal Garden',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 7, uArms: 6, uDive: 40, uMorph: 45, uBands: 30, uGlow: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Julia Star',
+    shader: 'fractals',
+    values: {
+      uSpeed: 15, uBrightness: 62, uSaturation: 80, uBloom: 36,
+      uFractal: 0, uArms: 5, uDive: 20, uMorph: 50, uBands: 45, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
     name: 'Coral Growth',
     shader: 'reaction',
     values: {
@@ -1745,6 +1817,15 @@ const PRESET_COLOR_PROFILES = {
   'Lotus Mandala': { uPalette: 10 },
   'Temple Mandala': { uPalette: 14 },
   'Bloom Mandala': { uPalette: 16 },
+  'Julia Drift': { uPalette: 9 },
+  'Seahorse Dive': { uPalette: 10 },
+  'Burning Ship': { uPalette: 5 },
+  'Newton Petals': { uPalette: 16 },
+  'Endless Triangles': { uPalette: 14 },
+  'Snowflake Dive': { uPalette: 15 },
+  'Bubble Foam': { uPalette: 19 },
+  'Crystal Garden': { uPalette: 21 },
+  'Julia Star': { uPalette: 12 },
   'Coral Growth': { uPalette: 6 },
   'Cell Split': { uPalette: 22 },
   'Fingerprint': { uPalette: 18 },

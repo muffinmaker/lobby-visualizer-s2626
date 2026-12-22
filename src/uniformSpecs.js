@@ -448,6 +448,21 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uLineWidth: { ...pct(30, 0, 1), label: 'Line width' },
     uZoom: { ...pct(50, 0.5, 2.2), shaderFar: 6 },
   },
+  fractals: {
+    uPalette: fullPalette(6),
+    uFractal: {
+      ...choice(0, 'Fractal', [
+        'Julia', 'Mandelbrot', 'Burning Ship', 'Newton', 'Triangles', 'Snowflake', 'Bubbles', 'Crystal',
+      ]),
+      help: 'Which fractal is drawn. A fractal is a pattern that keeps repeating itself, smaller and smaller, however far you zoom in.',
+    },
+    uArms: { ...count(2, 2, 8), label: 'Arms', help: 'How many arms, corners or mirrored slices the fractal has. 2 is the classic shape.' },
+    uDive: { ...pct(45, 0, 1), label: 'Dive', help: 'How deep the picture zooms into the fractal before it comes back out. 0 stays at the surface.' },
+    uMorph: { ...pct(40, 0, 1), label: 'Morph', help: 'How much the shape bends and changes over time. 0 keeps one shape.' },
+    uBands: { ...pct(40, 0.25, 2.5), label: 'Color bands', help: 'How many color steps run through the pattern. Low is smooth, high is stripy.' },
+    uGlow: { ...pct(40, 0, 1), label: 'Edge glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   reaction: {
     uPalette: fullPalette(6),
     uPattern: { value: 0, min: 0, max: 5, step: 1, kind: 'rdPattern', label: 'Pattern' },
