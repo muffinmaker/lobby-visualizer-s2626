@@ -128,7 +128,7 @@ flowchart TD
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
-| `src/paletteGlsl.js` | Shared color palettes, including whiteness and blackness. |
+| `src/paletteGlsl.js` | Shared color palettes, including whiteness and blackness. Three-color palettes such as Sunrise are listed in `BLEND_PALETTES` in `src/uniformSpecs.js`. |
 | `src/SettingsPanel.js` | The menu. Display is first. Colors has its own folder. Folders start closed. |
 | `src/PresetManager.js` | Built-in presets and smooth changes between them. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
@@ -161,7 +161,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
 | **Weather & Sparkle** | Snow, rain, confetti (with wind), twinkles, floating lights, light leaks and lightning flashes over the picture. Works on every visual. Calm keeps lightning off. |
 | **Retro & TV** | Retro colors (Game Boy, green or amber screen, sepia, heat camera, night vision, black & white), dither dots, a curved old TV screen, tape wobble, a rolling bar, static and old film. Works on every visual. |
-| **Colors** | Palette, invert and color tweaks. |
+| **Colors** | 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
 | **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
 | **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |
 | **Auto-play Presets** | Step through presets on a timer. |

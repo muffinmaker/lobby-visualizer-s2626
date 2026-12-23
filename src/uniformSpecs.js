@@ -33,6 +33,51 @@ export const BASE_PALETTE_OPTIONS = {
   Mono: 7,
 };
 
+/**
+ * Three-color palettes that blend first → second → third → first, like Custom with the colors
+ * already picked. To add one, put it at the end: the number is its place in this list
+ * (FIRST_BLEND_PALETTE + index) and saved presets store that number, so never reorder them.
+ */
+export const FIRST_BLEND_PALETTE = 26;
+export const BLEND_PALETTES = [
+  ['Sunrise', '#ff5e62', '#ff9966', '#ffe29a'],
+  ['Cherry Blossom', '#ffb7c5', '#ff6f91', '#fff0f3'],
+  ['Lavender', '#b497ff', '#e6d6ff', '#7a5cff'],
+  ['Mint', '#3fe0b0', '#c8ffe9', '#1c9c86'],
+  ['Peach', '#ffb48a', '#ff7f6e', '#ffe3c9'],
+  ['Coral Reef', '#ff6b5e', '#12c2c2', '#ffd56b'],
+  ['Tropical', '#ff3d81', '#ffc400', '#00c9a7'],
+  ['Lagoon', '#004f9d', '#00b4d8', '#90f1e6'],
+  ['Northern Lights', '#2cff9a', '#5a4bff', '#0a5b7c'],
+  ['Deep Space', '#2a1a90', '#7b2ff7', '#ff5fa2'],
+  ['Autumn', '#b3261e', '#f28c28', '#f5c84c'],
+  ['Berry', '#7a1254', '#d6226f', '#ff8fb8'],
+  ['Wine & Gold', '#7b1220', '#d4a017', '#f7e3a1'],
+  ['Emerald & Gold', '#047b55', '#e0b13a', '#1fd18b'],
+  ['Blue & Orange', '#1e5bff', '#ff8a1f', '#ffe0bd'],
+  ['Red, White & Blue', '#ff2b3a', '#f4f6ff', '#2b4dff'],
+  ['Black & Gold', '#120c02', '#c8921a', '#ffe9a8'],
+  ['Silver', '#5b6670', '#f2f6fa', '#a7b4c0'],
+  ['Eighties', '#ff2fd0', '#2de2e6', '#6a1bff'],
+  ['Seventies', '#d9622b', '#e8b23a', '#3b7a78'],
+  ['Bubblegum', '#ff8ad8', '#8ad8ff', '#fff3a3'],
+  ['Midnight', '#0b1a4a', '#2f6bff', '#b8d4ff'],
+  ['Lava', '#2a0500', '#ff3b00', '#ffd23c'],
+  ['Toxic', '#0e2a05', '#8dff1a', '#eaff7a'],
+  ['Holiday', '#c4161c', '#0f8a3c', '#fff4d6'],
+];
+
+const STOP_KEYS = ['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'];
+const BLEND_STOPS = BLEND_PALETTES.map(([, ...colors]) => Object.fromEntries(
+  colors.flatMap((hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
+    .map((value, index) => [STOP_KEYS[index], value]),
+));
+
+/** The nine color-stop values (0–1) of a blend palette, or null for every other palette. */
+export function blendPaletteStops(paletteId) {
+  return BLEND_STOPS[Math.round(paletteId) - FIRST_BLEND_PALETTE] ?? null;
+}
+
 export const SPIRO_PALETTE_OPTIONS = {
   ...BASE_PALETTE_OPTIONS,
   Prism: 8,
@@ -52,13 +97,15 @@ export const SPIRO_PALETTE_OPTIONS = {
   'Neon Lime': 22,
   'Neon Orange': 23,
   'Neon Violet': 24,
+  ...Object.fromEntries(BLEND_PALETTES.map(([name], index) => [name, FIRST_BLEND_PALETTE + index])),
+  // Last in the list, but 25 because saved presets already use that number.
   Custom: 25,
 };
 
 const fullPalette = (value = 0) => ({
   value,
   min: 0,
-  max: 25,
+  max: FIRST_BLEND_PALETTE + BLEND_PALETTES.length - 1,
   step: 1,
   kind: 'palette',
   paletteOptions: 'spiro',
@@ -264,7 +311,7 @@ export const GLOBAL_UNIFORMS = {
   uBrightness: pct(50, 0.2, 2.5),
   uSaturation: pct(67, 0, 1.5),
   uBloom: pct(40, 0, 2),
-  uColorMode: { value: 0, min: 0, max: 5, step: 1, kind: 'colorMode', label: 'Color along' },
+  uColorMode: { value: 0, min: 0, max: 11, step: 1, kind: 'colorMode', label: 'Color along' },
   uColorPhase: { ...pct(0, 0, 1), label: 'Color phase' },
   uWhiteness: { ...pct(0, 0, 1), label: 'Whiteness' },
   uBlackness: { ...pct(0, 0, 1), label: 'Blackness' },
