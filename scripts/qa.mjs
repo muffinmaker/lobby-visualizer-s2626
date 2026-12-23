@@ -1223,6 +1223,53 @@ try {
   const undoSpeed = await qa(() => window.__lobbyQA.state.uSpeed);
   const undoErrors = takeErrors();
   check('Ctrl+Z undoes the last slider change', undoSpeed === 30 && undoErrors.length === 0, `Speed 30 -> 55 -> undo -> ${undoSpeed} ${undoErrors.slice(0, 2).join(' | ')}`);
+
+  // Toolbar: the visual's name steps on a click and its list picks one; Reset and its undo.
+  const barProblems = [];
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(300);
+  const ids = await qa(() => window.__lobbyQA.shaderIds);
+  await qa(() => window.__lobbyQA.setShader('mandala'));
+  await page.click('.lil-gui.root:not(.phone-bar) .visual-picker-name');
+  await sleep(300);
+  const stepped = await qa(() => window.__lobbyQA.shader);
+  if (stepped !== ids[(ids.indexOf('mandala') + 1) % ids.length]) barProblems.push(`click went to ${stepped}`);
+  await page.selectOption('.lil-gui.root:not(.phone-bar) .visual-picker-list', 'kaleido');
+  await sleep(300);
+  const picked = await qa(() => ({
+    shader: window.__lobbyQA.shader,
+    name: document.querySelector('.lil-gui.root:not(.phone-bar) .visual-picker-name').textContent,
+    label: window.__lobbyQA.label('kaleido'),
+  }));
+  if (picked.shader !== 'kaleido' || picked.name !== picked.label) barProblems.push(`list gave ${picked.shader} (${picked.name})`);
+  const resetState = () => qa(() => {
+    const defaults = window.__lobbyQA.defaultValues();
+    const values = window.__lobbyQA.values();
+    return { off: Object.keys(defaults).filter((key) => key in values && values[key] !== defaults[key]), values };
+  });
+  const lockColors = () => page.evaluate(() => document.querySelector('.lil-gui.root').querySelectorAll('.preset-override input').forEach((input) => {
+    if (input.closest('.title').textContent.includes('Colors')) input.click();
+  }));
+  await lockColors();
+  await qa(() => window.__lobbyQA.setValue('uSpeed', 77));
+  await qa(() => window.__lobbyQA.setValue('uSaturation', 13));
+  const beforeReset = await resetState();
+  await page.click('.lil-gui.root:not(.phone-bar) .reset-btn');
+  await sleep(300);
+  const lockedReset = await resetState();
+  if (lockedReset.off.includes('uSpeed') || lockedReset.values.uSaturation !== 13) barProblems.push('Reset ignored the Colors lock or left Speed');
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(200);
+  const undone = await resetState();
+  const notBack = Object.keys(beforeReset.values).filter((key) => undone.values[key] !== beforeReset.values[key]);
+  if (notBack.length) barProblems.push(`undo missed ${notBack.slice(0, 4).join(', ')}`);
+  await lockColors();
+  await page.click('.lil-gui.root:not(.phone-bar) .reset-btn');
+  await sleep(300);
+  const fullReset = await resetState();
+  if (fullReset.off.length) barProblems.push(`Reset left ${fullReset.off.slice(0, 4).join(', ')}`);
+  const barErrors = takeErrors();
+  check('Toolbar: the visual name steps and picks, Reset goes to defaults and undoes', barProblems.length === 0 && barErrors.length === 0, `${barProblems.join(', ')} ${barErrors.slice(0, 2).join(' | ')}`);
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {
