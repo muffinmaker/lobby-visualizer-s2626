@@ -1449,14 +1449,20 @@ export class SettingsPanel {
   buildCameraSection() {
     const camera = this.gui.addFolder('Camera & Motion');
     this.cameraFolder = camera;
+    // All ripple settings sit together in their own fold-out; the Camera lock and reset cover them too.
+    const isRipple = (key) => key.startsWith('uViewRipple');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
-      this.addUniformRow(camera, key, spec);
+      if (!isRipple(key)) this.addUniformRow(camera, key, spec);
     }
     camera
       .add(this.state, 'mouseSensitivity', 0, 100, 1)
       .name('Mouse sensitivity')
       .onChange(saveMouseSensitivity)
       .domElement.dataset.help = tipFor('mouseSensitivity');
+    const ripples = camera.addFolder('Ripples (click the picture)');
+    for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
+      if (isRipple(key)) this.addUniformRow(ripples, key, spec);
+    }
     this.mouseFolder = camera.addFolder('Auto mouse (moves by itself)');
     for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
       this.addUniformRow(this.mouseFolder, key, spec);

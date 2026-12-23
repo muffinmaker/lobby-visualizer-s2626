@@ -155,7 +155,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
-| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples (style, size, glow, by themselves), **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
+| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples (style, size, speed, length, color, by themselves or while dragging), **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
 | **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
 | **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
 | **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
@@ -178,7 +178,15 @@ The first time someone opens the site, a small card in the corner offers **Start
 
 **Visuals** are the pictures. Orb, Tunnel, and Chamber are the 3D ones. Look around with drag, a trackpad scroll, or Pan left/right and up/down. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other; **Population** sets how full Life, Cyclic and Reaction are.
 
-Click or tap the picture to send a ripple out from that spot (Camera & Motion → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself, on the beat of the music or like rain.
+Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
+
+More ripple options, all at today's normal look until you move them:
+
+- **Ripple speed** and **Ripple length**: slow motion to quick, and how long one keeps going.
+- **Ripples per click**: 1 to 5 following each other from the same spot.
+- **Ripple color**: rainbow, a new color each time, gold, blue, pink, green or violet.
+- **Ripples do**: bend the picture, or only light it up.
+- **Ripples while dragging**: leaves a trail behind the mouse or finger. 0 is off.
 
 **Instrument mode** (the I key, or the button in Visual & Presets) lets you play the picture like a keyboard: every letter and number jumps to a preset of the current visual and sends a ripple from that key's spot. I or Esc stops it. Lock Camera & Motion first if you want to keep your own ripple style while you play. Starting Kiosk turns it off.
 
@@ -194,7 +202,7 @@ Click or tap the picture to send a ripple out from that spot (Camera & Motion �
 
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
-**Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static, ripple glow and ripples on the beat, and slows camera spin, sway and Auto mouse. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
+**Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static, ripple glow, light-only ripples and ripples on the beat, keeps ripples slow and few, and slows camera spin, sway and Auto mouse. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
 
 **Copy link to this look** (in Visual & Presets) copies a web link that opens the same mode, preset and slider settings on any computer or phone. Send it to the lobby PC and open it there. To also start in Kiosk mode, put `?kiosk` before the `#`, like `https://s2626.netlify.app/?kiosk#look=…`.
 

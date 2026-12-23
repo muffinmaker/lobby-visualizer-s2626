@@ -212,8 +212,40 @@ export const CAMERA_UNIFORMS = {
   uViewRippleSize: { ...pct(50, 0.4, 1.6), label: 'Ripple size' },
   uViewRippleGlow: { ...pct(0, 0, 1), label: 'Ripple glow' },
   uViewRippleAuto: {
-    value: 0, min: 0, max: 2, step: 1, kind: 'options', label: 'Auto ripples',
-    options: { Off: 0, 'On the beat': 1, Rain: 2 },
+    value: 0, min: 0, max: 3, step: 1, kind: 'options', label: 'Auto ripples',
+    options: { Off: 0, 'On the beat': 1, Rain: 2, 'Beat, from the middle': 3 },
+  },
+  // More ripple options. 50 on the first two and on Rain amount is ×1, so the defaults change nothing.
+  uViewRippleSpeed: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.6, shaderMax: 1.6, label: 'Ripple speed',
+    help: 'How fast ripples run. 50 is normal, left is slow motion, right is quick.',
+  },
+  uViewRippleLast: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.4, shaderMax: 1.4, label: 'Ripple length',
+    help: 'How long a ripple keeps going before it fades away. 50 is normal.',
+  },
+  uViewRippleRings: {
+    ...count(1, 1, 5), label: 'Ripples per click',
+    help: 'How many ripples follow each other out from the same spot. Works with every Ripple style, and with taps, beats and rain.',
+  },
+  uViewRippleColor: {
+    // Order must match RIPPLE_TINTS in src/Visualizer.js.
+    ...choice(0, 'Ripple color', [
+      'No color', 'Rainbow', 'New color each time', 'Gold', 'Blue', 'Pink', 'Green', 'Violet',
+    ]),
+    help: 'Colors the picture where a ripple passes. No color leaves the colors alone. Ripple glow adds light on top.',
+  },
+  uViewRippleLight: {
+    ...choice(0, 'Ripples do', ['Bend the picture', 'Only light it up']),
+    help: 'Bend the picture pushes it around. Only light it up leaves the shapes still and sends rings of light instead; Ripple glow sets how bright.',
+  },
+  uViewRippleDrag: {
+    ...pct(0, 0, 1), label: 'Ripples while dragging',
+    help: 'Leaves a trail of ripples behind the mouse or finger while you drag. 0 is off, higher puts them closer together.',
+  },
+  uViewRippleRain: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.5, shaderMax: 1.5, label: 'Rain amount',
+    help: 'How many ripples fall when Auto ripples is set to Rain. 50 is normal.',
   },
 };
 

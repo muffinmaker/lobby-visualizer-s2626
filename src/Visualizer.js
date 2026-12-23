@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
@@ -111,12 +111,17 @@ uniform vec2 uResolution;
 uniform vec2 uCamOffset;
 uniform float uCamZoom;
 uniform float uCamAngle;
-uniform vec3 uRipples[8];
+uniform vec4 uRipples[16];
+uniform int uRippleCount;
+uniform float uRippleLife;
+uniform vec3 uRippleTint;
+uniform float uViewRippleColor;
 uniform float uRipple;
 uniform float uRippleStyle;
 uniform float uRippleSize;
 uniform float uRippleGlow;
 float gRippleGlow = 0.0;
+vec3 gRippleTint = vec3(0.0);
 
 // Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge
 // (the default for "Past the edges").
@@ -126,6 +131,11 @@ vec2 foldUv(vec2 uv) {
 
 float hash12(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// A full-strength color from around the color wheel (0–1).
+vec3 wheelColor(float hue) {
+  return 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.6667, 0.3333)));
 }
 
 // Depth shading for this pixel, set by tiltPlane and wrapShape (1 = full brightness).
@@ -221,58 +231,68 @@ vec2 cameraUv(vec2 uv) {
   }
   // Tap ripples: run out from where you clicked or tapped. uRippleStyle picks the kind:
   // 0 rings, 1 splash, 2 swirl, 3 shockwave, 4 jelly, 5 bubble. uRippleSize sets how far they go.
+  // uRipples holds only the ones on screen: spot (xy), age (z) and strength (w), see updateRipples.
   gRippleGlow = 0.0;
-  if (uRipple > 0.001) {
+  if (uRippleCount > 0) {
     float sz = max(uRippleSize, 0.2);
-    for (int i = 0; i < 8; i++) {
-      vec3 rp = uRipples[i];
-      float age = uClock - rp.z;
-      if (age < 0.0 || age > 2.6) continue;
+    for (int i = 0; i < 16; i++) {
+      if (i >= uRippleCount) break;
+      vec4 rp = uRipples[i];
+      float age = rp.z;
+      float bend = uRipple * rp.w;
       vec2 at = vec2((rp.x - 0.5) * uAspect, rp.y - 0.5);
       vec2 d = p - at;
       float dist = length(d);
       vec2 dir = normalize(d + 1e-5);
-      float fade = 1.0 - age / 2.6;
+      float fade = max(1.0 - age / uRippleLife, 0.0);
       float f2 = fade * fade;
       float glow = 0.0;
       if (uRippleStyle < 0.5) {
         // Rings: one smooth ring.
         float ring = exp(-pow((dist - age * 0.55 * sz) * 14.0, 2.0));
-        p -= dir * ring * f2 * 0.035 * uRipple;
+        p -= dir * ring * f2 * 0.035 * bend;
         glow = ring * f2;
       } else if (uRippleStyle < 1.5) {
         // Splash: a bundle of waves, like a stone dropped in water.
         float x = dist - age * 0.45 * sz;
         float wave = sin(x * 70.0) * exp(-pow(x * 7.0, 2.0));
-        p -= dir * wave * f2 * 0.022 * uRipple;
+        p -= dir * wave * f2 * 0.022 * bend;
         glow = abs(wave) * f2 * 0.8;
       } else if (uRippleStyle < 2.5) {
         // Swirl: twists the picture around the spot, then lets go.
         float r = 0.06 + age * 0.22 * sz;
-        float turn = 3.2 * uRipple * f2 * exp(-pow(dist / r, 2.0));
+        float twist = f2 * exp(-pow(dist / r, 2.0));
+        float turn = 3.2 * bend * twist;
         float cs = cos(turn);
         float sn = sin(turn);
         p = at + mat2(cs, sn, -sn, cs) * d;
-        glow = turn * 0.15;
+        glow = 0.48 * twist * (uRipple > 0.0 ? uRipple : 0.6);
       } else if (uRippleStyle < 3.5) {
         // Shockwave: one fast, sharp, strong ring that is over quickly.
-        float life = clamp(1.0 - age / 1.3, 0.0, 1.0);
+        float life = clamp(1.0 - age / (uRippleLife * 0.5), 0.0, 1.0);
         float ring = exp(-pow((dist - age * 1.1 * sz) * 32.0, 2.0));
-        p -= dir * ring * life * life * 0.09 * uRipple;
+        p -= dir * ring * life * life * 0.09 * bend;
         glow = ring * life * 1.4;
       } else if (uRippleStyle < 4.5) {
         // Jelly: the area around the spot wobbles like jelly.
         float reach = exp(-dist * 3.5 / sz);
-        p += vec2(sin(age * 17.0 + d.y * 28.0), cos(age * 15.0 + d.x * 28.0)) * reach * f2 * 0.022 * uRipple;
+        p += vec2(sin(age * 17.0 + d.y * 28.0), cos(age * 15.0 + d.x * 28.0)) * reach * f2 * 0.022 * bend;
         glow = reach * f2 * 0.25;
       } else {
         // Bubble: a magnifying bubble grows from the spot and pops.
         float r = 0.05 + age * 0.3 * sz;
         float inside = clamp(1.0 - dist / r, 0.0, 1.0);
-        p = at + d * (1.0 - inside * inside * 0.8 * uRipple * f2);
+        p = at + d * (1.0 - inside * inside * 0.8 * bend * f2);
         glow = smoothstep(0.0, 0.12, inside) * smoothstep(0.35, 0.0, inside) * f2;
       }
+      glow *= rp.w;
       gRippleGlow += glow;
+      if (uViewRippleColor > 0.5) {
+        vec3 tint = uRippleTint;
+        if (uViewRippleColor < 1.5) tint = wheelColor(atan(dir.y, dir.x) / 6.2831853 + age * 0.15);
+        else if (uViewRippleColor < 2.5) tint = wheelColor(hash12(rp.xy * 7.0));
+        gRippleTint += tint * glow;
+      }
     }
   }
   if (abs(uTilt.x) + abs(uTilt.y) > 0.0005) p = tiltPlane(p);
@@ -550,7 +570,15 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     color = vec3(sampleFold(tex, q - eye).r, sampleFold(tex, q + eye).gb);
   }
   // Ripple glow: the ripples light up the picture as they pass.
-  if (uRippleGlow > 0.001) color += (0.2 + color) * clamp(gRippleGlow, 0.0, 1.5) * uRippleGlow * 0.6;
+  vec3 rippleLight = vec3(0.2);
+  if (uViewRippleColor > 0.5 && gRippleGlow > 0.001) {
+    // Ripple color: repaint the picture in the ripple's color, with a little of it on black too.
+    vec3 tint = gRippleTint / gRippleGlow;
+    float lum = max(color.r, max(color.g, color.b));
+    color = mix(color, tint * (0.35 + lum), 0.85 * (1.0 - exp(-3.0 * gRippleGlow)));
+    rippleLight *= tint;
+  }
+  if (uRippleGlow > 0.001) color += (rippleLight + color) * clamp(gRippleGlow, 0.0, 1.5) * uRippleGlow * 0.6;
   if (uChroma > 0.001) {
     vec2 dir = normalize(c + vec2(0.0001));
     float shift = uChroma * 0.012;
@@ -666,7 +694,18 @@ void main() {
 
 // Post-effect and camera settings the final pass reads from the smoothed values.
 const POST_KEYS = Object.keys(POST_UNIFORMS);
-const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35, uViewRippleStyle: 0, uViewRippleSize: 1, uViewRippleGlow: 0, uViewRippleAuto: 0 };
+const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35, uViewRippleStyle: 0, uViewRippleSize: 1, uViewRippleGlow: 0, uViewRippleAuto: 0, uViewRippleSpeed: 1, uViewRippleLast: 1, uViewRippleRings: 1, uViewRippleColor: 0, uViewRippleLight: 0, uViewRippleDrag: 0, uViewRippleRain: 1 };
+
+// Ripples (see addRipple and updateRipples).
+const RIPPLE_SLOTS = 16; // the size of uRipples in the shader
+const RIPPLE_CROWD = 12; // with more than this on screen, the oldest fade out early
+const RIPPLE_SECONDS = 2.6; // how long one lasts at Ripple length 50 and Ripple speed 50
+const RIPPLE_GAP = 0.3; // seconds between the ripples of one click
+const RIPPLE_LIGHT = 0.6; // glow of "Only light it up" while Ripple glow is lower than this
+// Fixed colors of Ripple color, by option number. 0–2 are worked out in the shader.
+const RIPPLE_TINTS = {
+  3: [1, 0.72, 0.15], 4: [0.15, 0.5, 1], 5: [1, 0.25, 0.6], 6: [0.2, 1, 0.4], 7: [0.6, 0.3, 1],
+};
 
 function buildUniforms(shaderId, uiValues = {}) {
   const shader = SHADERS[shaderId];
@@ -711,7 +750,7 @@ function isTrailBlended(shaderId, points) {
 // the slider rebuilds that one shader with the value live (a short pause the first time; three.js
 // keeps built programs, so going back and forth later is quick).
 
-const POST_EXTRAS = { ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS };
+const POST_EXTRAS = { ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor };
 const shaderDefaults = new WeakMap();
 
 function shaderDefault(spec) {
@@ -945,7 +984,11 @@ export class Visualizer {
         uRippleStyle: { value: 0 },
         uRippleSize: { value: 1 },
         uRippleGlow: { value: 0 },
-        uRipples: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0.5, 0.5, -100)) },
+        uRipples: { value: Array.from({ length: RIPPLE_SLOTS }, () => new THREE.Vector4(0.5, 0.5, 0, 0)) },
+        uRippleCount: { value: 0 },
+        uRippleLife: { value: RIPPLE_SECONDS },
+        uRippleTint: { value: new THREE.Vector3(1, 1, 1) },
+        uViewRippleColor: { value: 0 },
         uContrast: { value: 1 },
         ...Object.fromEntries(POST_KEYS.filter((k) => k !== 'uContrast').map((k) => [k, { value: 0 }])),
         uBeat: { value: 0 },
@@ -1356,10 +1399,14 @@ export class Visualizer {
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
       uniforms.uTravel.value = cam.travel;
-      uniforms.uRipple.value = cam.ripple;
+      uniforms.uRipple.value = cam.rippleLight ? 0 : cam.ripple;
       uniforms.uRippleStyle.value = cam.rippleStyle;
       uniforms.uRippleSize.value = cam.rippleSize;
-      uniforms.uRippleGlow.value = cam.rippleGlow;
+      uniforms.uRippleGlow.value = cam.rippleLight ? Math.max(cam.rippleGlow, RIPPLE_LIGHT) : cam.rippleGlow;
+      uniforms.uRippleLife.value = cam.rippleLife;
+      uniforms.uViewRippleColor.value = cam.rippleColor;
+      uniforms.uRippleTint.value.fromArray(RIPPLE_TINTS[cam.rippleColor] ?? [1, 1, 1]);
+      this.uploadRipples(uniforms);
       uniforms.uClock.value = cam.clock;
     }
   }
@@ -1372,7 +1419,8 @@ export class Visualizer {
     const cam = (this.camera ??= {
       clock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
       pointerX: 0, pointerY: 0, followX: 0, followY: 0, tiltX: 0, tiltY: 0, travel: 0,
-      rippleStyle: 0, rippleSize: 1, rippleGlow: 0,
+      rippleStyle: 0, rippleSize: 1, rippleGlow: 0, rippleRings: 1, rippleColor: 0, rippleLight: false,
+      rippleDrag: 0, rippleLife: RIPPLE_SECONDS,
     });
     const v = (key) => smoothed[key] ?? CAMERA_DEFAULTS[key];
     cam.clock += dt;
@@ -1403,7 +1451,14 @@ export class Visualizer {
     cam.rippleStyle = Math.round(v('uViewRippleStyle'));
     cam.rippleSize = v('uViewRippleSize');
     cam.rippleGlow = v('uViewRippleGlow');
-    this.updateAutoRipples(dt, Math.round(v('uViewRippleAuto')));
+    cam.rippleRings = Math.round(v('uViewRippleRings'));
+    cam.rippleColor = Math.round(v('uViewRippleColor'));
+    cam.rippleLight = Math.round(v('uViewRippleLight')) === 1;
+    cam.rippleDrag = v('uViewRippleDrag');
+    cam.rippleLife = RIPPLE_SECONDS * v('uViewRippleLast');
+    this.postFx.uViewRippleColor = cam.rippleColor; // read by fixDefaults
+    this.updateRipples(dt, v('uViewRippleSpeed'));
+    this.updateAutoRipples(dt, Math.round(v('uViewRippleAuto')), v('uViewRippleRain'));
     const sway = smoothed.uFx3dSway ?? 0;
     cam.tiltX = (smoothed.uFx3dTiltX ?? 0) + sway * 0.7 * Math.sin(t * 0.31 + 0.8);
     cam.tiltY = (smoothed.uFx3dTiltY ?? 0) + sway * Math.sin(t * 0.43);
@@ -1444,17 +1499,20 @@ export class Visualizer {
   }
 
   /**
-   * Auto ripples: 1 = one on each music beat, 2 = rain (a few every second at random spots).
+   * Auto ripples: 1 = one on each music beat, 2 = rain (a few every second at random spots,
+   * `rain` times as many), 3 = on each beat, from the middle.
    * Beats come from the microphone or Music mode; with no music, "on the beat" waits quietly.
    */
-  updateAutoRipples(dt, mode) {
+  updateAutoRipples(dt, mode, rain) {
     const beat = this.audioBeat ?? 0;
     const wasHigh = this.rippleBeatHigh ?? false;
     this.rippleBeatHigh = beat > 0.6;
     if (mode === 1 && this.rippleBeatHigh && !wasHigh) {
       this.addRipple(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6);
+    } else if (mode === 3 && this.rippleBeatHigh && !wasHigh) {
+      this.addRipple(0.5, 0.5);
     } else if (mode === 2) {
-      this.rippleRainWait = (this.rippleRainWait ?? 0) - dt;
+      this.rippleRainWait = (this.rippleRainWait ?? 0) - dt * rain;
       if (this.rippleRainWait <= 0) {
         this.rippleRainWait = 0.25 + Math.random() * 0.6;
         this.addRipple(Math.random(), Math.random());
@@ -1462,13 +1520,73 @@ export class Visualizer {
     }
   }
 
-  /** Start a ripple at a screen point (0–1, y up). Up to 8 run at once. */
-  addRipple(x, y) {
+  /** Start a ripple at a screen point (0–1, y up), or several in a row (Ripples per click). */
+  addRipple(x, y, { rings = this.camera?.rippleRings ?? 1, strength = 1 } = {}) {
     const cam = this.camera;
-    const list = this.compositeMaterial.uniforms.uRipples.value;
     if (!cam || cam.ripple <= 0.001) return;
-    this.rippleIndex = ((this.rippleIndex ?? -1) + 1) % list.length;
-    list[this.rippleIndex].set(x, y, cam.clock);
+    const list = (this.ripples ??= []);
+    // The followers wait with an age below 0, and each is a bit weaker than the one before.
+    for (let i = 0; i < rings; i += 1) {
+      list.push({ x, y, age: -i * RIPPLE_GAP, strength: strength * 0.85 ** i, leaving: 1 });
+    }
+    if (list.length > 80) list.splice(0, list.length - 80);
+  }
+
+  /**
+   * Ripples while dragging: call for every pointer move of a drag. A ripple starts each time the
+   * pointer has gone far enough; Ripples while dragging sets how far that is.
+   */
+  dragRipple(x, y) {
+    const cam = this.camera;
+    const amount = cam?.rippleDrag ?? 0;
+    if (amount <= 0.001) return;
+    const last = this.rippleDragLast;
+    const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
+    if (last) {
+      if (cam.clock - last.clock < 0.22 - 0.14 * amount) return;
+      if (Math.hypot((x - last.x) * aspect, y - last.y) < 0.26 - 0.21 * amount) return;
+    }
+    this.rippleDragLast = { x, y, clock: cam.clock };
+    this.addRipple(x, y, { rings: 1, strength: 0.7 });
+  }
+
+  /** The next drag starts its trail right away. */
+  endDragRipples() {
+    this.rippleDragLast = null;
+  }
+
+  /** Age the ripples and drop the finished ones. When it gets crowded the oldest fade out early. */
+  updateRipples(dt, speed) {
+    const list = this.ripples;
+    if (!list?.length) return;
+    let crowd = -RIPPLE_CROWD;
+    for (const ripple of list) {
+      ripple.age += dt * speed;
+      if (ripple.age >= 0 && ripple.leaving === 1) crowd += 1;
+    }
+    for (const ripple of list) {
+      if (ripple.age < 0) continue;
+      if (ripple.leaving < 1 || crowd > 0) {
+        if (ripple.leaving === 1) crowd -= 1;
+        ripple.leaving -= dt / 0.3;
+      }
+    }
+    const life = this.camera.rippleLife;
+    this.ripples = list.filter((ripple) => ripple.age < life && ripple.leaving > 0);
+  }
+
+  /** Hand the running ripples to the final pass, the newest ones if there are too many. */
+  uploadRipples(uniforms) {
+    const slots = uniforms.uRipples.value;
+    let count = 0;
+    if (this.camera.ripple > 0.001) {
+      const running = (this.ripples ?? []).filter((ripple) => ripple.age >= 0).slice(-slots.length);
+      for (const { x, y, age, strength, leaving } of running) {
+        slots[count].set(x, y, age, strength * leaving);
+        count += 1;
+      }
+    }
+    uniforms.uRippleCount.value = count;
   }
 
   present(texture) {

@@ -1555,10 +1555,18 @@ async function start() {
   let rippleDown = null;
   window.addEventListener('pointermove', (event) => {
     visualizer.setPointer(event.clientX / window.innerWidth - 0.5, 0.5 - event.clientY / window.innerHeight);
+    // Ripples while dragging, once the mouse or finger has really moved. A second finger means
+    // zooming or turning, so that leaves no trail.
+    if (!rippleDown?.first || event.pointerId !== rippleDown.id || !event.buttons) return;
+    rippleDown.moved ||= Math.hypot(event.clientX - rippleDown.x, event.clientY - rippleDown.y) > 12;
+    if (rippleDown.moved) visualizer.dragRipple(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
   }, { passive: true });
   window.addEventListener('pointerdown', (event) => {
-    rippleDown = isMenuGestureTarget(event.target) ? { x: event.clientX, y: event.clientY, t: event.timeStamp } : null;
+    rippleDown = isMenuGestureTarget(event.target)
+      ? { x: event.clientX, y: event.clientY, t: event.timeStamp, id: event.pointerId, first: event.isPrimary } : null;
+    visualizer.endDragRipples();
   }, { passive: true });
+  window.addEventListener('pointercancel', () => { rippleDown = null; }, { passive: true });
   window.addEventListener('pointerup', (event) => {
     const down = rippleDown;
     rippleDown = null;
