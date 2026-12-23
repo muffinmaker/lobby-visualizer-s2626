@@ -280,6 +280,9 @@ export const SHADERS = {
       uSpiroColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Slowly rolls every pen through the colors of the palette. 0 = colors stay put.' },
       uSpiroSparkle: { ...pct(0, 0, 1), label: 'Sparkle', help: 'Pens flash white now and then, like glitter. 0 = no flashes.' },
       uSpiroHalo: { ...pct(0, 0, 1), label: 'Glow halo', help: 'Puts a soft glowing ring of light around every pen. 0 = no halo.' },
+      uSpiroMelt: { ...pct(0, 0, 1), label: 'Melt together', help: 'Trails run into each other like drops of liquid, with smooth rounded edges. 0 = separate marks.' },
+      uSpiroShine: { ...pct(0, 0, 1), label: 'Wet shine', help: 'Lights the trails so they look like glossy, wet paint with reflections. 0 = flat color.' },
+      uSpiroFlow: { ...pct(0, 0, 1), label: 'Flowing trails', help: 'Trails drift and curl away like ink in water. Needs Motion trails above 0 and When trails overlap on Normal. 0 = trails stay put.' },
       uSpiroHollow: { ...toggle(0), label: 'Hollow pens', help: 'On draws each pen shape as an outline only, so the trails look like lace. Off = solid pens.' },
     },
     vertex: /* glsl */ `
@@ -312,6 +315,8 @@ export const SHADERS = {
       uniform float uSpiroColorCycle;
       uniform float uSpiroSparkle;
       uniform float uSpiroHalo;
+      uniform float uSpiroMelt;
+      uniform vec2 uResolution;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
 
@@ -406,7 +411,9 @@ export const SHADERS = {
         pos += gdir * pull * (0.85 + lane * 0.45);
         pos += gdir * uGravity * sin(a) * 0.22;
         float radial = clamp(length(pos) / max(uScale * 0.45, 0.12), 0.0, 1.35);
-        pos.x /= max(uAspect, 0.75);
+        // Plain pens are squeezed sideways on wide screens; melted ones make full round loops.
+        pos.x /= mix(max(uAspect, 0.75), 1.0, uSpiroMelt);
+        pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), uSpiroMelt); // phones held upright: fit the width
         pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
         pos -= vec2(uPanX, uPanY);
 
@@ -432,7 +439,9 @@ export const SHADERS = {
         if (uSpiroSizePulse > 0.001) sizeMul *= 1.0 + uSpiroSizePulse * 0.85 * sin(t * 2.2 + orbit * 1.3);
         if (uSpiroSparkle > 0.001) sizeMul *= 1.0 + sparkleFlash * 0.6;
         if (uSpiroHalo > 0.001) sizeMul *= 1.0 + uSpiroHalo * 1.2;
-        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul, 2.0, 96.0);
+        // Melted trails keep the same thickness on every screen; plain pens are a fixed number of pixels.
+        float screenSize = mix(1.0, min(uResolution.x, uResolution.y) / 720.0, uSpiroMelt);
+        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize, 2.0, 96.0 * max(screenSize, 1.0));
       }
     `,
     fragment: /* glsl */ `

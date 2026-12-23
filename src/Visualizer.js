@@ -5,6 +5,7 @@ import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { TrailOverlap } from './trailOverlap.js';
+import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
@@ -31,10 +32,24 @@ uniform float uPreserveHue;
 uniform float uTrailPersist;
 uniform float uLongFade;
 uniform float uGhost;
+uniform float uCarry;
+uniform float uCarryClock;
+uniform float uAspect;
 varying vec2 vUv;
 
+// Flowing trails (uSpiroFlow): older paint is carried along by slow, winding currents.
+vec2 carried(vec2 uv) {
+  vec2 p = (uv - 0.5) * vec2(uAspect, 1.0);
+  float t = uCarryClock;
+  vec2 v = vec2(
+    sin(p.y * 6.3 + t * 0.31) + 0.6 * sin(p.y * 13.1 - t * 0.47 + p.x * 3.0),
+    sin(p.x * 5.9 - t * 0.27) + 0.6 * sin(p.x * 12.3 + t * 0.41 - p.y * 3.0));
+  v += p * 1.3;
+  return uv - v * uCarry / vec2(uAspect, 1.0);
+}
+
 void main() {
-  vec4 prev = texture2D(uPrev, vUv);
+  vec4 prev = texture2D(uPrev, uCarry > 0.0 ? carried(vUv) : vUv);
   if (uTrailPersist > 0.5 || uDecay > 0.9995) {
     gl_FragColor = prev;
     return;
@@ -988,6 +1003,8 @@ function createFullscreenQuad() {
 }
 
 const SPOCKS_RESOLUTION_MULT = 3;
+// Flowing trails at 100: screen heights the currents travel per unit of animation time.
+const CARRY_SPEED = 0.16;
 
 function feedbackScale(shaderId, resolutionScale = 100, liteMode = false) {
   let base = shaderId === 'spocks' ? (liteMode ? 0.42 : 0.55) : liteMode ? 0.42 : 0.7;
@@ -1076,6 +1093,9 @@ export class Visualizer {
         uTrailPersist: { value: 0 },
         uLongFade: { value: 0 },
         uGhost: { value: 0 },
+        uCarry: { value: 0 },
+        uCarryClock: { value: 0 },
+        uAspect: { value: 1 },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: wrapFragment(TRAIL_FRAG),
@@ -1278,6 +1298,7 @@ export class Visualizer {
     this.trailTargets.forEach((rt) => rt.dispose());
     this.trailTargets = [];
     this.trailOverlap?.dispose();
+    this.liquidTrails?.dispose();
 
     for (let i = 0; i < 2; i++) {
       this.trailTargets.push(
@@ -1823,6 +1844,8 @@ export class Visualizer {
     if (!shader?.simulation) return;
     const material = this.materials[shaderId];
     if (!material) return;
+    // Tunnel only needs its pattern while Living walls is on.
+    if (shaderId === 'tunnel' && !(material.uniforms.uTunnelLiving?.value > 0.001)) return;
     let sim = this.sims[shaderId];
     if (!sim) {
       const SimClass = SIM_CLASSES[shader.simulation] ?? ReactionDiffusionSim;
@@ -1832,9 +1855,9 @@ export class Visualizer {
     const u = material.uniforms;
     const size = this.renderer.getDrawingBufferSize(this._simSize || (this._simSize = new THREE.Vector2()));
     sim.step(this.lastDt, {
-      pattern: u.uPattern?.value,
-      morph: u.uMorph?.value,
-      seeds: u.uSeeds?.value,
+      pattern: u.uPattern?.value ?? u.uTunnelPattern?.value,
+      morph: u.uMorph?.value ?? 0.3,
+      seeds: u.uSeeds?.value ?? 0.5,
       population: u.uPopulation?.value,
       rule: u.uRule?.value,
       style: u.uStyle?.value,
@@ -1844,7 +1867,8 @@ export class Visualizer {
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
       lite: this.liteMode,
-      aspect: size.x / Math.max(size.y, 1),
+      // Wrapped once around the tunnel, so there it is square whatever the screen.
+      aspect: shaderId === 'tunnel' ? 1 : size.x / Math.max(size.y, 1),
     }, this.frameId);
     u.uState.value = sim.texture;
     // Cell sims only: the step before, and how far to animate from it to the newest one.
@@ -1921,6 +1945,18 @@ export class Visualizer {
     }
   }
 
+  /** Spiro Flow's liquid look, laid over the finished trails. Hands back the plain picture when it is off. */
+  liquify(source, values) {
+    const melt = values.uSpiroMelt ?? 0;
+    const shine = values.uSpiroShine ?? 0;
+    if (this.currentShaderId !== 'spiro' || melt + shine < 0.002) {
+      this.liquidTrails?.dispose();
+      return source.texture;
+    }
+    this.liquidTrails ??= new LiquidTrails(this.renderer);
+    return this.liquidTrails.render(source, { melt, shine, clock: this.animPhase, background: this.backgroundColor });
+  }
+
   render() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.lastDt = dt;
@@ -1985,13 +2021,19 @@ export class Visualizer {
           dt,
           drawMarks: (target) => this.renderScene(target),
         });
-        this.presentMix(next.texture);
+        this.presentMix(this.liquify(next, smoothed));
         this.trailTargets.reverse();
         return dt;
       }
       this.trailOverlap?.dispose();
 
       this.trailMaterial.uniforms.uPrev.value = prev.texture;
+      // Moves with the animation, so Speed (and Calm) slow the currents down too.
+      this.trailMaterial.uniforms.uCarry.value = shaderId === 'spiro'
+        ? (smoothed.uSpiroFlow ?? 0) * CARRY_SPEED * dt * nextSpeed
+        : 0;
+      this.trailMaterial.uniforms.uCarryClock.value = this.animPhase;
+      this.trailMaterial.uniforms.uAspect.value = next.width / next.height;
       this.renderer.setRenderTarget(next);
       this.renderer.setClearColor(this.backgroundColor, 1);
       this.renderer.clear();
@@ -2001,12 +2043,12 @@ export class Visualizer {
       this.renderScene(next);
 
       this.renderer.autoClear = true;
-      this.presentMix(next.texture);
+      this.presentMix(this.liquify(next, smoothed));
 
       this.trailTargets.reverse();
     } else if (this.presentTarget) {
       this.renderScene(this.presentTarget);
-      this.presentMix(this.presentTarget.texture);
+      this.presentMix(this.liquify(this.presentTarget, smoothed));
     } else {
       this.renderer.setRenderTarget(null);
       this.renderer.setClearColor(this.backgroundColor, 1);
@@ -2025,6 +2067,7 @@ export class Visualizer {
     for (const mat of Object.values(this.materials)) mat.dispose();
     this.trailMaterial.dispose();
     this.trailOverlap?.destroy();
+    this.liquidTrails?.destroy();
     this.presentTarget?.dispose();
     this.overlayTarget?.dispose();
     this.mixMaterial?.dispose();

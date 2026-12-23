@@ -124,6 +124,7 @@ flowchart TD
 | `src/main.js` | Starts the app, connects the menu, presets, music, gamepad, logos, and gestures. |
 | `src/Visualizer.js` | Three.js renderer, trail buffer, and the draw loop. |
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
+| `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, and Optical Illusions. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
@@ -214,6 +215,11 @@ The mouse pointer hides by itself after 3 still seconds over the picture, in any
 **MIDI** (the MIDI button in Visual & Presets; it reads MIDI · on / off) listens for a controller. Visual & Presets → MIDI controller setup has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
 
 **Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
+
+**Liquid looks:** Spiro Flow and Tunnel have extra sliders that make them glossy and alive, like Reaction. All of them are off at 0, and every built-in preset of the two visuals uses them.
+
+- Spiro Flow: **Melt together** (trails run into each other like drops), **Wet shine** (glossy reflections) and **Flowing trails** (trails drift away like ink in water).
+- Tunnel: **Living walls** (Reaction's growing pattern on the walls; **Living pattern** picks which one), **Wet shine** and **Organic shape** (the tunnel winds and swells softly).
 
 **Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Each of them has three trail settings:
 

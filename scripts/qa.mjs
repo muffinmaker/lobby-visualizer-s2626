@@ -508,6 +508,28 @@ try {
     `${dullTrails.join(', ')} ${oldForever} ${oldFading} ${trailErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Liquid looks: every step of them draws, on its own and all together, and switching them off frees their buffers.
+  const dullLiquid = [];
+  for (const [id, keys] of [
+    ['spiro', ['uSpiroMelt', 'uSpiroShine', 'uSpiroFlow']],
+    ['tunnel', ['uTunnelLiving', 'uTunnelShine', 'uTunnelOrganic']],
+  ]) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    for (const on of [...keys.map((key) => [key]), keys]) {
+      await page.evaluate(([all, up]) => all.forEach((key) => window.__lobbyQA.setValue(key, up.includes(key) ? 100 : 0)), [keys, on]);
+      await sleep(900);
+      if ((await imageContrast(await page.screenshot())) < BLANK_CONTRAST) dullLiquid.push(`${id} ${on.join('+')}`);
+    }
+    await page.evaluate((all) => all.forEach((key) => window.__lobbyQA.setValue(key, 0)), keys);
+  }
+  await page.evaluate((s) => window.__lobbyQA.setShader(s), trailShader);
+  const liquidErrors = takeErrors();
+  check(
+    'Liquid looks of Spiro Flow and Tunnel draw with no errors',
+    dullLiquid.length === 0 && liquidErrors.length === 0,
+    `${dullLiquid.join(', ')} ${liquidErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Keyboard only: open the menu, walk it with the arrows, change a value, fold it with Esc.
   await qa(() => window.__lobbyQA.openMenu());
   await sleep(200);

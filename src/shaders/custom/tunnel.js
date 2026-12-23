@@ -4,7 +4,25 @@ import { choice, pct } from '../../uniformSpecs.js';
 export default {
   id: 'tunnel',
   label: 'Tunnel',
+  // Living walls: the same growing pattern as Reaction, wrapped around the tunnel. Runs only while that slider is up.
+  simulation: 'reactionDiffusion',
   uniforms: {
+    uTunnelLiving: {
+      ...pct(0, 0, 1), label: 'Living walls',
+      help: 'A living pattern, like the one in Reaction, grows over the walls in raised shapes. 0 = plain walls.',
+    },
+    uTunnelPattern: {
+      ...choice(0, 'Living pattern', ['Coral', 'Cells', 'Maze', 'Spots', 'Waves', 'Holes']),
+      help: 'Which pattern grows on the walls. Needs Living walls above 0.',
+    },
+    uTunnelShine: {
+      ...pct(0, 0, 1), label: 'Wet shine',
+      help: 'Makes the walls glossy and wet, with soft reflections that slide along them. 0 = matte walls.',
+    },
+    uTunnelOrganic: {
+      ...pct(0, 0, 1), label: 'Organic shape',
+      help: 'The tunnel winds and swells softly, like something alive, instead of having hard ribs. 0 = straight tunnel.',
+    },
     uTunnelShape: {
       ...choice(0, 'Tunnel shape', ['Round', 'Square', 'Hexagon', 'Triangle', 'Flower']),
       help: 'The outline of the tunnel you fly through. Round is the classic tube.',
@@ -59,6 +77,11 @@ export default {
     uniform float uTunnelStreaks;
     uniform float uTunnelEnd;
     uniform float uTunnelStripes;
+    uniform float uTunnelLiving;
+    uniform float uTunnelShine;
+    uniform float uTunnelOrganic;
+    uniform sampler2D uState;
+    uniform vec2 uStateTexel;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -71,8 +94,37 @@ export default {
 
     const float TAU = 6.2831853;
 
+    // Where the middle of a winding tunnel is, at this distance along it.
+    vec2 windAt(float z) {
+      float w = 0.4 * sin(z * 0.89 + 1.0);
+      return vec2(sin(z * 0.43) + w, cos(z * 0.36) - w) * 0.42;
+    }
+
+    // Set once per pixel in main: where the camera's own bend is, and whether the fine ribs count.
+    vec2 gCamWind = vec2(0.0);
+    float gRibs = 1.0;
+
+    mat2 twistAt(float z) {
+      return rot(z * uTwist * 0.35 + uTime * (0.35 + uSpeed * 0.55) * 0.2);
+    }
+
+    // World point -> point in the winding tunnel's own space, before the twist. The camera rides
+    // along the middle, so the bends only show further ahead.
+    vec3 bentSpace(vec3 p) {
+      float travel = uTime * (0.35 + uSpeed * 0.55);
+      p.z += travel;
+      p.xy -= (windAt(p.z) - gCamWind) * uTunnelOrganic;
+      p.x += sin(p.z * (1.5 + uWarp * 4.0) + travel) * uWarp * 0.18;
+      return p;
+    }
+
     // World point -> point in the moving, twisting tunnel's own space.
     vec3 tunnelSpace(vec3 p) {
+      if (uTunnelOrganic > 0.001) {
+        p = bentSpace(p);
+        p.xy = twistAt(p.z) * p.xy;
+        return p;
+      }
       float travel = uTime * (0.35 + uSpeed * 0.55);
       p.z += travel;
       p.xy = rot(p.z * uTwist * 0.35 + travel * 0.2) * p.xy;
@@ -97,23 +149,122 @@ export default {
       return smoothstep(w, 0.0, abs(fract(x + 0.5) - 0.5));
     }
 
+    // The winding tunnel. Dozens of these run for every pixel, so it uses as few waves as it can:
+    // directions instead of angles, no twist where it can't be seen, and ribs only for the shading.
+    float mapOrganic(vec3 p) {
+      vec3 q = bentSpace(p);
+      float len = length(q.xy);
+      vec2 c = q.xy / max(len, 0.2);
+      float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
+      float swell = 0.15 * sin(q.z * 1.1 + 1.2 * c.y + uTime * 0.1)
+        + 0.22 * c.x * c.y * sin(q.z * 0.8 - uTime * 0.21);
+      float wall = mix(1.05 + 0.16 * calm * sin(q.z * (1.2 + uDetail * 2.0)), 1.08 + swell * mix(1.0, calm, 0.6), uTunnelOrganic);
+      if (uTunnelShape > 0.5 || gRibs > 0.5) {
+        q.xy = twistAt(q.z) * q.xy;
+        len = shapeRadius(q.xy);
+        if (gRibs > 0.5) {
+          wall += 0.045 * calm * sin(atan(q.y, q.x) * floor(6.5 + uDetail * 6.0) + q.z * 3.0) * (1.0 - 0.85 * uTunnelOrganic);
+        }
+      }
+      return wall - len;
+    }
+
     float mapScene(vec3 p) {
+      if (uTunnelOrganic > 0.001) return mapOrganic(p);
       p = tunnelSpace(p);
       // Non-round shapes calm the bulges and ribs so the outline reads clearly.
       float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
       float radius = 1.05 + 0.16 * calm * sin(p.z * (1.2 + uDetail * 2.0));
-      float ribs = 0.045 * calm * sin(atan(p.y, p.x) * (6.0 + uDetail * 6.0) + p.z * 3.0);
+      float ribCount = 6.0 + uDetail * 6.0;
+      // A whole number of ribs closes the ring without a crack.
+      if (uTunnelOrganic + uTunnelShine + uTunnelLiving > 0.001) ribCount = floor(ribCount + 0.5);
+      float ribs = 0.045 * calm * sin(atan(p.y, p.x) * ribCount + p.z * 3.0);
       return radius - shapeRadius(p.xy) + ribs;
     }
 
     vec3 normalAt(vec3 p) {
       float e = 0.003;
+      if (uTunnelOrganic > 0.001) {
+        // Two thirds of the work of the plain way below.
+        vec2 k = vec2(1.0, -1.0) * e;
+        return normalize(k.xyy * mapScene(p + k.xyy) + k.yyx * mapScene(p + k.yyx)
+          + k.yxy * mapScene(p + k.yxy) + k.xxx * mapScene(p + k.xxx));
+      }
       vec2 h = vec2(e, 0.0);
       return normalize(vec3(
         mapScene(p + h.xyy) - mapScene(p - h.xyy),
         mapScene(p + h.yxy) - mapScene(p - h.yxy),
         mapScene(p + h.yyx) - mapScene(p - h.yyx)
       ));
+    }
+
+    // The living pattern (0 to about 0.4). Smooth (bicubic) read: the walls are close, and plain
+    // filtering would show the grid as facets in the shine.
+    float living(vec2 at) {
+      vec2 st = at / uStateTexel - 0.5;
+      vec2 f = fract(st);
+      st -= f;
+      vec2 f2 = f * f;
+      vec2 f3 = f2 * f;
+      vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+      vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+      vec2 w3 = f3 / 6.0;
+      vec2 g0 = w0 + w1;
+      vec2 g1 = 1.0 - g0;
+      vec2 a = (st - 0.5 + w1 / g0) * uStateTexel;
+      vec2 b = (st + 1.5 + w3 / g1) * uStateTexel;
+      return (texture2D(uState, a).g * g0.x + texture2D(uState, vec2(b.x, a.y)).g * g1.x) * g0.y
+           + (texture2D(uState, vec2(a.x, b.y)).g * g0.x + texture2D(uState, b).g * g1.x) * g1.y;
+    }
+
+    // Wall color and light for Living walls, Wet shine and Organic shape.
+    vec3 aliveWall(vec3 q, float ang, vec3 rd, vec3 n, float t, float fog, float hue, vec3 ink) {
+      float grown = 0.0;
+      float rim = 0.0;
+      if (uTunnelLiving > 0.001) {
+        // Once around the tunnel is one copy of the grid, and it is as long as it is wide.
+        vec2 at = vec2(ang / TAU, q.z / 6.6);
+        vec2 e = uStateTexel * 1.3;
+        float v = living(at);
+        vec2 slope = vec2(living(at + vec2(e.x, 0.0)) - v, living(at + vec2(0.0, e.y)) - v);
+        grown = smoothstep(0.07, 0.30, v) * uTunnelLiving;
+        rim = (1.0 - abs(smoothstep(0.05, 0.36, v) - 0.5) * 2.0) * uTunnelLiving;
+        // Lean the wall's direction by the pattern's slope, along the two ways to walk on the wall.
+        vec3 around = normalize(vec3(n.y, -n.x, 0.0) + vec3(1e-4, 0.0, 0.0));
+        vec3 along = cross(n, around);
+        if (along.z < 0.0) along = -along;
+        slope.y -= slope.x * uTwist * 0.35;
+        float raise = 13.0 * uTunnelLiving * exp(-t * 0.16);
+        n = normalize(n - (around * slope.x + along * slope.y) * raise);
+      }
+
+      if (grown > 0.0) ink = mix(ink, namedPalette(hue + 0.16, uPalette), grown);
+      vec3 deep = namedPalette(hue + 0.3, uPalette);
+      vec3 base = mix(ink, mix(deep * 0.22, ink, grown), uTunnelLiving);
+
+      vec3 l = normalize(vec3(-0.35, 0.55, -0.55));
+      float light = clamp(dot(n, l) * 0.6 + 0.4, 0.0, 1.0);
+      float facing = clamp(dot(n, -rd), 0.0, 1.0);
+      vec3 col = base * (0.10 + 0.95 * light * light) + ink * rim * (0.12 + uGlow * 0.32);
+      col += base * (uBloom + uGlow) * 0.14;
+
+      if (uTunnelShine > 0.001) {
+        // A made-up room mirrored in the wall: soft bands of light, brighter at a low angle.
+        vec3 m = reflect(rd, n);
+        float room = 0.5 + 0.5 * sin(m.y * 4.0 + m.x * 2.4 + 0.7 + 0.4 * sin(q.z * 0.7 + uTime * 0.3));
+        float graze = pow(1.0 - facing, 3.0);
+        vec3 gloss = (vec3(0.16) + ink * 0.95) * room * room * room * (0.25 + 0.8 * graze);
+        gloss += mix(deep, ink, facing) * graze * 0.45;
+        float spec = max(0.0, dot(n, normalize(l - rd)));
+        gloss += vec3(1.0, 0.97, 0.92) * (pow(spec, 90.0) * 1.1 + pow(spec, 18.0) * 0.22);
+        col = mix(col, col * 0.72 + gloss, uTunnelShine);
+      }
+      // Far away the walls fade into a soft glow of their own color, not into black.
+      // Ease very bright walls down so they keep their color and shading instead of going flat.
+      float peak = max(max(col.r, col.g), col.b);
+      float eased = min(peak, 0.6) + 0.4 * (1.0 - exp(-max(peak - 0.6, 0.0) * 1.6));
+      col = mix(col * eased / max(peak, 1e-3), vec3(eased), smoothstep(1.2, 3.2, peak) * 0.6);
+      return col * fog + deep * (1.0 - fog) * 0.16;
     }
 
     void main() {
@@ -124,12 +275,28 @@ export default {
       vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
       float t = 0.0;
       float hit = 0.0;
+      float alive = max(uTunnelLiving, max(uTunnelShine, uTunnelOrganic));
+      if (uTunnelOrganic > 0.001) {
+        gCamWind = windAt(uTime * (0.35 + uSpeed * 0.55) - 0.2);
+        gRibs = 0.0;
+      }
+      // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
+      float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
       for (int i = 0; i < 56; i++) {
         vec3 p = ro + rd * t;
         float d = mapScene(p);
-        if (d < 0.004) { hit = 1.0; break; }
-        t += max(d, 0.02);
-        if (t > 14.0) break;
+        // Close enough: in the winding tunnel that means less exact further away (it settles below).
+        if (d < 0.004 + (uTunnelOrganic > 0.001 ? 0.004 + 0.006 * t : 0.0)) { hit = 1.0; break; }
+        t += max(d * stride, 0.02);
+        // Nothing past 10 can be made out in a winding tunnel.
+        if (t > 14.0 - 4.0 * uTunnelOrganic) break;
+      }
+      // Rays that run out of steps are next to a wall or very far off: draw that instead of a black crack.
+      if (alive > 0.001) {
+        hit = 1.0;
+        // Settle exactly on the wall, or the shine shows the steps the ray took.
+        for (int i = 0; i < 4; i++) t += mapScene(ro + rd * t) * stride;
+        gRibs = 1.0;
       }
       vec3 col = vec3(0.012, 0.01, 0.02);
       if (hit > 0.5) {
@@ -137,10 +304,20 @@ export default {
         vec3 n = normalAt(p);
         float light = clamp(dot(n, normalize(vec3(0.2, 0.35, 0.8))), 0.0, 1.0);
         float fog = exp(-t * (0.08 + uFog * 0.28));
-        float hue = colorLook(p.z * 0.05, p.xy, uTime * 0.1, 0.08 + atan(p.y, p.x) * 0.08 + p.z * 0.05);
+        float hue;
+        vec3 wall = vec3(0.0);
+        if (alive > 0.001) {
+          // Color runs around the wall in whole waves, so its two ends meet without a seam.
+          wall = tunnelSpace(p);
+          float a = atan(wall.y, wall.x);
+          hue = colorLook(wall.z * 0.05, p.xy, uTime * 0.1, 0.08 + wall.z * 0.05 + 0.10 * sin(a + wall.z * 0.35) + 0.05 * sin(a * 2.0 - uTime * 0.2));
+        } else {
+          hue = colorLook(p.z * 0.05, p.xy, uTime * 0.1, 0.08 + atan(p.y, p.x) * 0.08 + p.z * 0.05);
+        }
         vec3 ink = namedPalette(hue, uPalette);
         col = ink * (0.12 + light) * fog;
         col += ink * (uBloom + uGlow) * fog * 0.28;
+        if (alive > 0.001) col = mix(col, aliveWall(wall, atan(wall.y, wall.x), rd, n, t, fog, hue, ink), smoothstep(0.0, 0.25, alive));
 
         if (uTunnelLights + uTunnelGrid + uTunnelStreaks + uTunnelStripes > 0.001) {
           vec3 q = tunnelSpace(p);
