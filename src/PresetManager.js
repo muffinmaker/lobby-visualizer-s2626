@@ -2212,6 +2212,14 @@ export class PresetManager {
     return this.activeShader;
   }
 
+  /** Stop a cross-fade where it is, so it can't write over values that are set next. */
+  cancelTransition() {
+    this.isTransitioning = false;
+    this.fromState = null;
+    this.toState = null;
+    this.transitionElapsed = 0;
+  }
+
   setAutoCycle(enabled) {
     const next = Boolean(enabled);
     if (this.autoCycle === next) return;

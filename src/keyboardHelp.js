@@ -23,7 +23,7 @@ const KEYS = [
   ['B', 'Party burst: random motion, colors and shapes together'],
   ['V Y R', 'Jump to a random preset of this visual'],
   ['[ ]', 'Previous or next logo in a logo pack'],
-  ['Ctrl + Z', 'Undo the last slider change (⌘Z on a Mac)'],
+  ['Ctrl + Z', 'Undo the last slider change or Reset (⌘Z on a Mac)'],
   ['Esc', 'Close this list, the tutorial or the notepad, fold the menu, or leave Instrument mode'],
 ];
 

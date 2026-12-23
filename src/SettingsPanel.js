@@ -497,6 +497,12 @@ export class SettingsPanel {
   undoLastChange() {
     while (this.undoStack.length) {
       const step = this.undoStack.pop();
+      if (step.values) {
+        if (step.shader !== this.state.shader) continue;
+        this.applyLookValues(step.values);
+        this.undoGestureKeys.clear();
+        return step.label;
+      }
       const ctrl = this.uniformControllers.get(step.key);
       if (step.shader !== this.state.shader || !ctrl?.domElement.isConnected) continue;
       this.undoing = true;
@@ -509,6 +515,40 @@ export class SettingsPanel {
       return step.label || step.key;
     }
     return null;
+  }
+
+  /**
+   * The toolbar's Reset: every setting of the look goes to its normal value, on this visual.
+   * It leaves alone what a preset leaves alone: locked sections, logo, text, display and so on.
+   * One Ctrl+Z brings everything back. Returns how many settings changed.
+   */
+  resetToDefaults() {
+    const defaults = this.withoutLockedPresetValues(this.presetManager.defaultValues());
+    const before = {};
+    for (const [key, value] of Object.entries(defaults)) {
+      if (this.state[key] !== undefined && this.state[key] !== value) before[key] = this.state[key];
+    }
+    const wasFading = this.presetManager.isTransitioning;
+    const count = Object.keys(before).length;
+    if (!count && !wasFading) return 0;
+    if (count) {
+      this.undoStack.push({ shader: this.state.shader, values: before, label: 'Reset to defaults' });
+      if (this.undoStack.length > 30) this.undoStack.shift();
+    }
+    this.applyLookValues(defaults);
+    return count;
+  }
+
+  /** Jump several look settings at once and bring the menu, drift and music in step. */
+  applyLookValues(values) {
+    this.presetManager.cancelTransition();
+    Object.assign(this.state, values);
+    for (const [key, value] of Object.entries(values)) this.driftManager.resetFrom(key, value);
+    this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
+    this.ensureInvertRow();
+    this.visualizer.clearTrailBuffers();
+    this.handleValueChange(false, true);
+    if (this.musicMode?.enabled) this.musicMode.captureBaseline(this.getValues());
   }
 
   flattenValues(preset) {

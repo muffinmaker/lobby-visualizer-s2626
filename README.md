@@ -134,7 +134,8 @@ flowchart TD
 | `src/PresetManager.js` | Built-in presets and smooth changes between them. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
 | `src/MusicMode.js` | Microphone or tab audio, bands, and channels that can drive settings. |
-| `src/TransportBar.js` | Desktop toolbar: mode, preset, pause, save, tutorial, and help. |
+| `src/TransportBar.js` | Desktop toolbar: mode, preset, pause, reset, save, tutorial, and help. |
+| `src/visualPicker.js` | The visual's name in the toolbar and phone bar: click for the next one, ↕ for the list. |
 | `src/helpMode.js` | After you click ?, hovering a control shows what it does. |
 | `src/MobileBar.js` and `src/touchGestures.js` | Phone bar and touch controls. |
 | `src/textOverlay.js` | On-screen text and the notepad. |
@@ -248,7 +249,7 @@ These work on a computer when the notepad is closed.
 | **I** | Instrument mode on or off: letters and numbers play presets, so the other letter keys below wait until it is off. |
 | **/** | Open or close the list of every key and button (Shift + 7 on a Finnish keyboard). |
 | **?** | Open or close the tutorial. |
-| **Ctrl + Z** (**⌘ Z** on a Mac) | Undo the last slider change. |
+| **Ctrl + Z** (**⌘ Z** on a Mac) | Undo the last slider change, or the toolbar's Reset. |
 | **Esc** | Close the tutorial, the key list or the notepad, stop Instrument mode, or fold the menu. |
 | **↑ / ↓** | Zoom in or out on the current visual (while the full menu is closed). |
 | **← / →** | Change the visual's main count (for example orbits, mirrors, particles, or blobs). |
@@ -259,7 +260,7 @@ These work on a computer when the notepad is closed.
 | **R**, **V**, or **Y** | Jump to another preset of the same mode. |
 | **[ / ]** | Previous or next logo pack. |
 
-Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual.
+Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual. Click the visual's name for the next one, or the ↕ beside it to pick from the list. **Reset** puts every setting of the picture back to normal (locked sections, logo, text and display settings stay as they are).
 
 ### Using the menu with only the keyboard
 
