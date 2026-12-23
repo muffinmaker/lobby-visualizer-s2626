@@ -20,6 +20,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A new effect is off at its normal value, so older presets look the same. Declare its spec in `src/uniformSpecs.js` (or the visual's `uniforms`), so presets, reset, undo, share links, drift and MIDI pick it up by themselves.
 - Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
 - A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. Choices jump, they never fade or drift.
+- Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
 - Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
 

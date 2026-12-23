@@ -161,22 +161,28 @@
       .lil-gui {
         --background-color: rgb(31 31 31 / var(--menu-bg-alpha));
         --title-background-color: rgb(17 17 17 / var(--menu-bg-alpha));
-        --name-width: 42%;
-        --name-frac: 0.42; /* same as --name-width, as a number */
+        --name-width: 44%;
+        --name-frac: 0.44; /* same as --name-width, as a number */
         --spacing: 2px;
-        /* One gap for everything that sits side by side inside a row (◀ ▾ ▶, drift box + slider, Learn). */
+        /*
+         * The columns of a row: name | box | slider or choice | value.
+         * box = drift square, checkbox or ◀ (--check-size). value = number box (--value-width).
+         * --inline-gap is the space between them.
+         */
         --inline-gap: 2px;
         --check-size: 14px;
+        --checkbox-size: var(--check-size);
+        --value-width: 36px;
+        --head-icon: var(--widget-height); /* the ↻ and 🔒 columns of a section header */
         --widget-padding: 0 1px 0 1.5px;
-        --slider-input-width: 2.65rem;
-        --slider-input-min-width: 2.65rem;
         max-width: 100%;
         overflow-x: hidden;
       }
 
       .lil-gui.root:not(.phone-bar) {
-        width: min(92vw, 292px);
-        max-width: min(92vw, 292px);
+        --menu-width: 256px;
+        width: min(92vw, var(--menu-width));
+        max-width: min(92vw, var(--menu-width));
       }
 
       .lil-gui.root {
@@ -203,20 +209,22 @@
         --padding: calc(4px * var(--menu-scale));
         --widget-padding: 0 0 0 calc(4.5px * var(--menu-scale));
         --title-height: calc(var(--widget-height) + var(--spacing) * 1.25);
-        --name-width: 42%;
-        --slider-input-width: calc(2.65rem * var(--menu-scale));
-        --slider-input-min-width: calc(2.65rem * var(--menu-scale));
+        --value-width: calc(36px * var(--menu-scale));
         --slider-knob-width: calc(2px * var(--menu-scale));
         --scrollbar-width: calc(5px * var(--menu-scale));
         --folder-indent: calc(7px * var(--menu-scale));
-        --checkbox-size: calc(0.75 * var(--widget-height));
         --widget-border-radius: calc(2px * var(--menu-scale));
         font-size: var(--font-size);
       }
 
+      /* Wider in step with the text, but never past about half the screen at 300. */
       .lil-gui.root.menu-big-mode {
-        width: calc(292px + (52vw - 292px) * (var(--menu-scale) - 1) / 2);
-        max-width: min(92vw, calc(292px + (52vw - 292px) * (var(--menu-scale) - 1) / 2));
+        --big-width: min(
+          calc(var(--menu-width) * var(--menu-scale)),
+          calc(var(--menu-width) + (52vw - var(--menu-width)) * (var(--menu-scale) - 1) / 2)
+        );
+        width: var(--big-width);
+        max-width: min(92vw, var(--big-width));
       }
 
       .lil-gui.root.menu-big-mode .controller {
@@ -240,7 +248,7 @@
         padding-right: var(--slider-knob-width);
       }
 
-      .lil-gui.root.menu-big-mode .controller.number input {
+      .lil-gui.root.menu-big-mode .controller.number input:not([type=checkbox]) {
         height: var(--widget-height);
         min-height: var(--widget-height);
         font-size: var(--input-font-size);
@@ -269,44 +277,12 @@
         cursor: pointer;
       }
 
-      .lil-gui .section-reset {
-        margin-left: 0.35rem;
-        border: 0;
-        background: #111;
-        color: #fff;
-        font: inherit;
-        font-size: 0.68rem;
-        font-weight: 800;
-        padding: 0.1rem 0.35rem;
-        cursor: pointer;
-      }
-
-      .lil-gui .shader-remove {
-        margin-left: auto;
-        border: 0;
-        background: #111;
-        color: #fff;
-        font-weight: 800;
-        width: 1.45rem;
-        height: 1.45rem;
-        line-height: 1;
-        cursor: pointer;
-      }
-
       .lil-gui.root.menu-big-mode .title:not(.gui-title-row) {
         height: var(--title-height);
         min-height: var(--title-height);
         font-size: var(--font-size);
         line-height: var(--title-height);
       }
-
-      .lil-gui.root.menu-big-mode .controller.number.hasSlider input {
-        width: var(--slider-input-min-width);
-        min-width: var(--slider-input-min-width);
-        max-width: var(--slider-input-min-width);
-        flex: 0 0 var(--slider-input-min-width);
-      }
-
 
       .lil-gui.root.menu-big-mode .title.gui-title-row {
         min-height: auto;
@@ -434,6 +410,12 @@
         min-width: 0;
       }
 
+      .lil-gui .controller.option .display {
+        padding: 0 1.4em 0 0.4em;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
       /* Click the value to step to the next choice; only the ↕ end opens the list. */
       .lil-gui .controller.has-option-stepper .option-field {
         cursor: pointer;
@@ -458,7 +440,7 @@
 
       .lil-gui .controller.has-option-stepper .option-step {
         flex: 0 0 auto;
-        width: 1.35em;
+        width: var(--check-size);
         height: var(--widget-height);
         padding: 0;
         border: 0;
@@ -483,11 +465,22 @@
         pointer-events: none;
       }
 
-      .lil-gui .controller.number.hasSlider input {
-        width: 2.65rem;
-        min-width: 2.65rem;
-        max-width: 2.65rem;
-        flex: 0 0 2.65rem;
+      .lil-gui .controller.number.hasSlider .widget {
+        gap: var(--inline-gap);
+      }
+
+      /* No drift square on this row: keep its place empty, so the slider still starts and ends
+         where the others do. */
+      .lil-gui .controller.number.hasSlider:not(.param-row) .slider {
+        margin-left: calc(var(--check-size) + var(--inline-gap));
+      }
+
+      .lil-gui .controller.number.hasSlider input:not([type=checkbox]) {
+        width: var(--value-width);
+        min-width: var(--value-width);
+        max-width: var(--value-width);
+        flex: 0 0 var(--value-width);
+        margin-left: 0;
         font-variant-numeric: tabular-nums;
         text-align: right;
         overflow: hidden;
@@ -540,12 +533,11 @@
         align-items: center;
         justify-content: center;
         flex: 0 0 auto;
-        margin: 0 var(--inline-gap) 0 0;
+        margin: 0;
         cursor: pointer;
       }
 
       .lil-gui .controller .drift-toggle input[type=checkbox] {
-        appearance: none;
         width: var(--check-size) !important;
         height: var(--check-size) !important;
         min-width: var(--check-size);
@@ -553,11 +545,6 @@
         flex: 0 0 var(--check-size);
         margin: 0;
         cursor: pointer;
-      }
-
-      .lil-gui .controller .drift-toggle input[type=checkbox]:checked:before {
-        font-size: 12px;
-        line-height: var(--check-size);
       }
 
       .lil-gui .invert-row {
@@ -570,38 +557,9 @@
         align-items: center;
       }
 
-      .lil-gui .invert-row input[type=checkbox] {
-        appearance: auto;
-        width: var(--check-size) !important;
-        height: var(--check-size) !important;
-        min-width: var(--check-size);
-        min-height: var(--check-size);
-        margin: 0;
-        accent-color: rgb(180, 200, 255);
-        cursor: pointer;
-      }
-
       .lil-gui:not(.root) > .title {
         display: flex;
         align-items: center;
-      }
-
-      .lil-gui .preset-override {
-        margin-left: auto;
-        display: inline-flex;
-        align-items: center;
-        cursor: pointer;
-      }
-
-      .lil-gui .preset-override input[type=checkbox] {
-        appearance: auto;
-        width: var(--check-size) !important;
-        height: var(--check-size) !important;
-        min-width: var(--check-size);
-        min-height: var(--check-size);
-        margin: 0;
-        accent-color: rgb(180, 200, 255);
-        cursor: pointer;
       }
 
       .lil-gui .controller.drift-all-wide {
@@ -674,8 +632,8 @@
       }
 
       .lil-gui .controller.midi-row .midi-learn {
-        flex: 0 0 3.4em;
-        width: 3.4em;
+        flex: 0 0 var(--value-width);
+        width: var(--value-width);
         height: var(--widget-height);
         padding: 0;
         border: 0;
@@ -1343,11 +1301,11 @@
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-btn--primary,
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .play-pause-btn {
-        flex: 0 0 calc(var(--widget-height) * 1.6);
+        flex: 0 0 calc(var(--widget-height) * 1.2);
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-preset-btn {
-        flex: 0 0 calc(var(--widget-height) * 2.4);
+        flex: 0 0 calc(var(--widget-height) * 2);
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .drift-all-btn {
@@ -1751,10 +1709,6 @@
         --padding: 6px;
         --inline-gap: 4px;
         --check-size: 18px;
-        --name-width: 44%;
-        --name-frac: 0.44;
-        --slider-input-width: 3.1rem;
-        --slider-input-min-width: 3.1rem;
         position: fixed !important;
         width: min(92vw, 22rem) !important;
         max-width: min(92vw, 22rem) !important;
@@ -1762,6 +1716,12 @@
         border-radius: 0.35rem;
         box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.45);
         font-size: 15px;
+      }
+
+      /* Every section sets these again for itself (.lil-gui above), so give them the phone sizes. */
+      body.phone-ui .lil-gui.root:not(.phone-bar) .lil-gui {
+        --check-size: 20px;
+        --value-width: 3.1rem;
       }
 
       body.phone-ui .lil-gui.root.menu-pos-bottom-right,
@@ -1830,20 +1790,6 @@
         background: rgba(255, 255, 255, 0.12);
       }
 
-      .lil-gui .section-reset,
-      .lil-gui .shader-remove {
-        background: transparent;
-        color: rgba(255, 255, 255, 0.55);
-        border-radius: 4px;
-        font-weight: 600;
-      }
-
-      .lil-gui .section-reset:hover,
-      .lil-gui .shader-remove:hover {
-        background: rgba(255, 255, 255, 0.14);
-        color: #fff;
-      }
-
       .lil-gui .controller.function button {
         border-radius: 4px;
       }
@@ -1860,45 +1806,76 @@
         background: rgba(143, 211, 255, 0.14);
       }
 
-      /* Section headers: name on the left (one line), ↻ reset and 🔒 lock together on the right. */
+      /*
+       * Section headers: name on the left (one line), then two fixed columns on the right:
+       * ↻ reset (or − remove, on a layer) and 🔒 lock. They are pinned, so a section without one
+       * of them leaves that column empty. All sizes follow the row height, so Menu size scales them.
+       */
       .lil-gui .title.section-title {
+        display: block;
+        position: relative;
+        padding-right: calc(var(--padding) + 2 * var(--head-icon));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
 
-      .lil-gui .title.section-title > .section-reset {
-        margin-left: auto;
+      .lil-gui .title.section-title::before {
+        margin-right: 0.45em;
       }
 
-      .lil-gui .title.section-title > .section-reset + .preset-override,
-      .lil-gui .title.section-title > .shader-remove + .preset-override {
-        margin-left: 0.25rem;
+      .lil-gui .title.section-title > .section-reset,
+      .lil-gui .title.section-title > .shader-remove,
+      .lil-gui .title.section-title > .preset-override {
+        position: absolute;
+        top: calc(50% - var(--head-icon) / 2);
+        right: calc(var(--padding) + var(--head-icon));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--head-icon);
+        height: var(--head-icon);
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.55);
+        font: inherit;
+        font-size: var(--font-size);
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .lil-gui .title.section-title > .section-reset:hover,
+      .lil-gui .title.section-title > .shader-remove:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
       }
 
       /* The lock: keep this section's settings when a preset loads. Shown as 🔓 / 🔒. */
+      .lil-gui .title.section-title > .preset-override {
+        right: var(--padding);
+        opacity: 0.45;
+        filter: grayscale(1);
+      }
+
       .lil-gui .preset-override input[type=checkbox] {
         position: absolute;
         opacity: 0;
         pointer-events: none;
       }
 
-      .lil-gui .preset-override {
-        position: relative;
-        width: 1.35rem;
-        height: 1.35rem;
-        justify-content: center;
-        border-radius: 4px;
-        opacity: 0.45;
-        filter: grayscale(1);
-      }
-
       .lil-gui .preset-override::before {
         content: '🔓';
-        font-size: 0.72rem;
       }
 
-      .lil-gui .preset-override:has(input:checked) {
+      .lil-gui .title.section-title > .preset-override:hover {
+        opacity: 0.9;
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      .lil-gui .title.section-title > .preset-override:has(input:checked) {
         opacity: 1;
         filter: none;
         background: rgba(255, 210, 120, 0.18);
@@ -1906,11 +1883,6 @@
 
       .lil-gui .preset-override:has(input:checked)::before {
         content: '🔒';
-      }
-
-      .lil-gui .preset-override:hover {
-        opacity: 0.9;
-        background: rgba(255, 255, 255, 0.12);
       }
 
       /* "Drift all in this section": checkbox first, then the words. */
