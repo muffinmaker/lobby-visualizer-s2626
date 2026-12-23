@@ -1,3 +1,5 @@
+import { upgradeTrailValues } from './uniformMap.js';
+
 // Share a look as one link: mode, preset name and every slider value, packed into the URL hash
 // (…/#look=…). The hash never reaches the server, so links work on Netlify and offline copies alike.
 
@@ -45,7 +47,7 @@ export function readShareHash(hash = window.location.hash) {
   try {
     const data = JSON.parse(fromBase64Url(packed));
     if (!data || typeof data.s !== 'string' || !data.v || typeof data.v !== 'object') return null;
-    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: compactValues(data.v) };
+    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: upgradeTrailValues(compactValues(data.v)) };
   } catch {
     return null;
   }

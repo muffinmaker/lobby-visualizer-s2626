@@ -1,4 +1,5 @@
 import projectPresetFile from '../presets/saved-presets.json';
+import { upgradeTrailValues } from './uniformMap.js';
 
 // Saved presets live in two places:
 // 1. presets/saved-presets.json, a project file kept in git (and on GitHub). It is
@@ -95,7 +96,7 @@ export function presetsFromImport(data) {
     .map((entry) => ({
       name: typeof entry.name === 'string' ? entry.name.trim() : '',
       shader: typeof entry.shader === 'string' ? entry.shader : '',
-      values: entry.values && typeof entry.values === 'object' ? { ...entry.values } : null,
+      values: entry.values && typeof entry.values === 'object' ? upgradeTrailValues({ ...entry.values }) : null,
     }))
     .filter((entry) => entry.name && entry.shader && entry.values);
 }

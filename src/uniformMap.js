@@ -25,6 +25,40 @@ function flowPointToT(shader) {
   return FLOW_POINT_ANCHOR_T + u * (1 - FLOW_POINT_ANCHOR_T);
 }
 
+/**
+ * Trails stay for: the part of a mark that fades each frame (at 60 a second). Up to 80 the marks are
+ * gone within seconds; from 80 to 99 the time grows to about 5 minutes; 100 never fades.
+ */
+const TRAIL_LONG_T = 0.8;
+const TRAIL_LAST_T = 0.99;
+const TRAIL_LONG_FADE = 0.62 * (1 - TRAIL_LONG_T) ** 3;
+const TRAIL_LAST_FADE = 0.000118;
+
+function trailFade(t) {
+  if (t <= TRAIL_LONG_T) return 0.62 * (1 - t) ** 3;
+  if (t > TRAIL_LAST_T + 0.005) return 0;
+  const u = Math.min(1, (t - TRAIL_LONG_T) / (TRAIL_LAST_T - TRAIL_LONG_T));
+  return TRAIL_LONG_FADE * (TRAIL_LAST_FADE / TRAIL_LONG_FADE) ** u;
+}
+
+function trailFadeToT(fade) {
+  if (fade >= TRAIL_LONG_FADE) return 1 - Math.cbrt(fade / 0.62);
+  if (fade < TRAIL_LAST_FADE * 0.5) return 1;
+  const u = Math.log(fade / TRAIL_LONG_FADE) / Math.log(TRAIL_LAST_FADE / TRAIL_LONG_FADE);
+  return TRAIL_LONG_T + Math.min(1, u) * (TRAIL_LAST_T - TRAIL_LONG_T);
+}
+
+/**
+ * Looks saved before "When trails overlap" existed: Trail decay 80 and up all meant "forever" then,
+ * and only 100 does now; and faster fades always left a faint shadow, which is now a switch.
+ * A look without uTrailBlend is an old one, so it gets the settings that look the same as before.
+ */
+export function upgradeTrailValues(values) {
+  if (!values || values.uTrailDecay === undefined || values.uTrailBlend !== undefined) return values;
+  const forever = values.uTrailDecay >= 80;
+  return { ...values, uTrailBlend: 0, uTrailGhost: forever ? 0 : 1, uTrailDecay: forever ? 100 : values.uTrailDecay };
+}
+
 function uiToT(ui, spec) {
   let t = (ui - spec.min) / (spec.max - spec.min || 1);
   t = clamp(t, 0, 1);
@@ -140,9 +174,7 @@ export function uiToShader(ui, spec) {
     return flowPointToShader(uiToT(ui, spec));
   }
   if (spec.kind === 'trailDecay') {
-    const t = uiToT(ui, spec);
-    const fade = (1 - t) * (1 - t) * (1 - t);
-    return 1 - fade * 0.62;
+    return 1 - trailFade(uiToT(ui, spec));
   }
   if (spec.kind === 'particles') {
     const t = (ui - spec.min) / (spec.max - spec.min || 1);
@@ -186,9 +218,7 @@ export function shaderToUi(shader, spec) {
     return tToUi(flowPointToT(shader), spec);
   }
   if (spec.kind === 'trailDecay') {
-    const fade = Math.max(0, (1 - shader) / 0.62);
-    const t = 1 - Math.cbrt(fade);
-    return tToUi(t, spec);
+    return tToUi(trailFadeToT(Math.max(0, 1 - shader)), spec);
   }
 
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {

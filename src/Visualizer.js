@@ -4,6 +4,7 @@ import { blendPaletteStops, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATH
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
+import { TrailOverlap } from './trailOverlap.js';
 import { UniformSmoother } from './UniformSmoother.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
@@ -28,6 +29,8 @@ uniform float uDecay;
 uniform vec3 uFadeColor;
 uniform float uPreserveHue;
 uniform float uTrailPersist;
+uniform float uLongFade;
+uniform float uGhost;
 varying vec2 vUv;
 
 void main() {
@@ -36,9 +39,18 @@ void main() {
     gl_FragColor = prev;
     return;
   }
-  if (uPreserveHue > 0.5) {
+  if (uLongFade > 0.5) {
+    // Long fades: small steps toward the background, never smaller than the buffer can store.
+    vec3 off = prev.rgb - uFadeColor;
+    if (uGhost < 0.5 || max(max(abs(off.r), abs(off.g)), abs(off.b)) > 0.11) {
+      prev.rgb -= sign(off) * min(max(abs(off) * (1.0 - uDecay), vec3(1.0 / 255.0)), abs(off));
+    }
+  } else if (uPreserveHue > 0.5) {
     // Keep the stroke color. Only crush bright buildup when the trail is set to fade.
-    prev.rgb *= uDecay;
+    // The buffer has 256 steps per color: without the extra step, faint marks would round back up
+    // to the same value forever. That is the "Faint leftovers" look (uGhost), kept for older presets.
+    float fadeStep = uGhost > 0.5 ? 0.0 : 1.0 / 255.0;
+    prev.rgb = min(prev.rgb * uDecay, max(prev.rgb - fadeStep, min(prev.rgb, uFadeColor)));
     if (uDecay < 0.9) {
       float peak = max(max(prev.r, prev.g), prev.b);
       if (peak > 0.98) prev.rgb *= 0.98 / peak;
@@ -691,6 +703,12 @@ function buildUniforms(shaderId, uiValues = {}) {
   return uniforms;
 }
 
+// Trails that keep at least this much of a mark per frame count as "forever".
+const FOREVER_DECAY = 0.99995;
+// From here up (Trails stay for 80–99) trails fade by the clock, in steps of LONG_FADE_STEP.
+const LONG_FADE_DECAY = 0.995;
+const LONG_FADE_STEP = 0.012;
+
 function isPointShader(id) {
   return id === 'spiro' || id === 'flow' || id === 'starspin' || Boolean(SHADERS[id]?.points);
 }
@@ -917,6 +935,8 @@ export class Visualizer {
         uFadeColor: { value: new THREE.Color(0x020208) },
         uPreserveHue: { value: 0 },
         uTrailPersist: { value: 0 },
+        uLongFade: { value: 0 },
+        uGhost: { value: 0 },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: wrapFragment(TRAIL_FRAG),
@@ -1108,6 +1128,7 @@ export class Visualizer {
     const h = Math.max(1, Math.floor(this.renderer.domElement.height * scale));
     this.trailTargets.forEach((rt) => rt.dispose());
     this.trailTargets = [];
+    this.trailOverlap?.dispose();
 
     for (let i = 0; i < 2; i++) {
       this.trailTargets.push(
@@ -1154,6 +1175,7 @@ export class Visualizer {
       this.renderer.clear();
     }
     this.renderer.setRenderTarget(null);
+    this.trailOverlap?.clear();
   }
 
   setShader(shaderId, uiValues = this.values) {
@@ -1268,12 +1290,33 @@ export class Visualizer {
     const minDecay = 0.68 + (1 - trailStrength) * 0.22;
     let decay = minDecay + (baseDecay - minDecay) * trailStrength;
     const persistTrails = this.currentShaderId === 'spocks' && (values.uTrailPersist ?? 0) > 0.5;
-    if (persistTrails || this.trailsNeverDecay || baseDecay >= 0.995) {
+    if (persistTrails || this.trailsNeverDecay || baseDecay >= FOREVER_DECAY) {
       decay = 1;
     }
-    this.trailMaterial.uniforms.uDecay.value = decay;
+    this.trailDecay = decay;
     this.trailMaterial.uniforms.uPreserveHue.value = usesFeedbackTrails(this.currentShaderId) ? 1 : 0;
     this.trailMaterial.uniforms.uTrailPersist.value = persistTrails ? 1 : 0;
+  }
+
+  /**
+   * Set this frame's fade. The buffer stores 256 steps per color, so a slow fade done a little every
+   * frame would round to nothing and leave ghosts: it waits until a real step is due instead.
+   */
+  updateTrailFade(dt) {
+    const u = this.trailMaterial.uniforms;
+    let decay = this.trailDecay ?? 1;
+    const long = decay < 1 && decay >= LONG_FADE_DECAY;
+    if (long) {
+      this.trailFadeDue = (this.trailFadeDue ?? 0) + (1 - decay) * 60 * dt;
+      decay = 1;
+      if (this.trailFadeDue >= LONG_FADE_STEP) {
+        decay = Math.exp(-this.trailFadeDue);
+        this.trailFadeDue = 0;
+      }
+    }
+    u.uDecay.value = decay;
+    u.uLongFade.value = long ? 1 : 0;
+    u.uGhost.value = this.lastSmoothed?.uTrailGhost > 0.5 ? 1 : 0;
   }
 
   applyTrailSettingsFromUi(uiValues) {
@@ -1694,9 +1737,30 @@ export class Visualizer {
     this.updateCamera(dt, smoothed);
 
     const useTrails = this.usesTrails(shaderId);
+    if (!useTrails) this.trailOverlap?.dispose();
 
     if (useTrails && this.trailTargets.length >= 2) {
       const [prev, next] = this.trailTargets;
+      this.updateTrailFade(dt);
+      const overlapMode = Math.round(smoothed.uTrailBlend ?? 0);
+
+      if (overlapMode > 0) {
+        this.trailOverlap ??= new TrailOverlap(this.renderer);
+        this.trailOverlap.render({
+          mode: overlapMode,
+          prev,
+          next,
+          decay: this.trailMaterial.uniforms.uDecay.value,
+          ghost: this.trailMaterial.uniforms.uGhost.value,
+          background: this.backgroundColor,
+          dt,
+          drawMarks: (target) => this.renderScene(target),
+        });
+        this.presentMix(next.texture);
+        this.trailTargets.reverse();
+        return dt;
+      }
+      this.trailOverlap?.dispose();
 
       this.trailMaterial.uniforms.uPrev.value = prev.texture;
       this.renderer.setRenderTarget(next);
@@ -1731,6 +1795,7 @@ export class Visualizer {
     for (const geo of Object.values(this.geometries)) geo.dispose();
     for (const mat of Object.values(this.materials)) mat.dispose();
     this.trailMaterial.dispose();
+    this.trailOverlap?.destroy();
     this.presentTarget?.dispose();
     this.overlayTarget?.dispose();
     this.mixMaterial?.dispose();

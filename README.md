@@ -123,6 +123,7 @@ flowchart TD
 | --- | --- |
 | `src/main.js` | Starts the app, connects the menu, presets, music, gamepad, logos, and gestures. |
 | `src/Visualizer.js` | Three.js renderer, trail buffer, and the draw loop. |
+| `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, and Optical Illusions. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
@@ -206,7 +207,23 @@ The mouse pointer hides by itself after 3 still seconds over the picture, in any
 
 **Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
 
-**Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Trail Decay at 100 keeps the color instead of fading it.
+**Trails** are the marks left by Spirograph, Spiro Flow, Flow Field, and Star Spin. Each of them has three trail settings:
+
+- **Trails stay for** sets how long marks stay: 100 is forever, 99 about 5 minutes, 90 about a minute, 80 about 9 seconds, 0 gone in a moment. (It used to be called Trail decay. There 80 and up was all "forever", so older presets and links with 80 or more open at 100.)
+- **Faint leftovers** keeps a faint shadow of faded marks. Off lets them disappear completely. Older presets with fading trails have it on, because they always looked that way.
+- **When trails overlap** sets what happens where a new mark crosses an older one:
+
+| Choice | What it does |
+| --- | --- |
+| Normal | The new mark covers the old one. |
+| Glow | Light adds up, so crossings get brighter. White spots start over, so the screen never stays white. |
+| Color shift | Crossings move on around the color wheel. |
+| Deepen | Crossings get darker and richer. Almost black spots start over. |
+| Invert | The new mark is painted in its opposite color. Calm uses Color shift instead. |
+| Lighten | The brighter color wins. |
+| Multiply | Colors mix like ink. |
+
+In Display & Quality, **Motion trails** is the master switch (0 is no trails, Lite turns them off) and **Trails always stay** keeps marks forever on every visual.
 
 ## Keyboard shortcuts
 

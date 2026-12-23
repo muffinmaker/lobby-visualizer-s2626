@@ -1,6 +1,6 @@
 import { randomizeSpecs, getSpecsForScope, randomBetween } from './randomize.js';
 import { getKeysForChaosMode } from './chaosModes.js';
-import { getSpecMap } from './uniformMap.js';
+import { getSpecMap, upgradeTrailValues } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
 import { SHADERS, SHADER_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
@@ -1912,8 +1912,7 @@ const PRESET_COLOR_PROFILES = {
 
 export const PRESETS = PRESET_LIST.map((preset) => {
   const colors = PRESET_COLOR_PROFILES[preset.name];
-  if (!colors) return preset;
-  return { ...preset, values: { ...preset.values, ...colors } };
+  return { ...preset, values: upgradeTrailValues({ ...preset.values, ...colors }) };
 });
 
 export class PresetManager {
@@ -1946,7 +1945,7 @@ export class PresetManager {
         id: entry.id ?? `saved-${entry.name}`,
         name: entry.name,
         shader: entry.shader,
-        values: { ...entry.values },
+        values: upgradeTrailValues({ ...entry.values }),
         custom: true,
         saved: true,
         savedAt: entry.savedAt,

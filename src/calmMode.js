@@ -2,7 +2,12 @@
 // flashes (beat punch, glitch, zoom pulse, lightning, TV static, ripple glow) and slows camera motion. Your slider values stay as
 // they are; Calm only changes what reaches the picture, so turning it off brings everything back.
 
+import { TRAIL_OVERLAP_NAMES } from './uniformSpecs.js';
+
 const STORAGE_KEY = 'lobby-visualizer-calm';
+
+const INVERT_TRAILS = TRAIL_OVERLAP_NAMES.indexOf('Invert');
+const COLOR_SHIFT_TRAILS = TRAIL_OVERLAP_NAMES.indexOf('Color shift');
 
 /** Highest value each menu slider (0–100) may reach while Calm is on. */
 export const CALM_CAPS = {
@@ -41,6 +46,8 @@ export function calmValues(values) {
   // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat.
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
   if (out.uViewRippleAuto === 1) out.uViewRippleAuto = 0;
+  // Overlapping trails may change color, but not flip to the opposite.
+  if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;
 }
 
