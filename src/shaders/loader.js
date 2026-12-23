@@ -6,12 +6,14 @@ import { SHADER_UNIFORM_TEMPLATES, tagModeExtras } from '../uniformSpecs.js';
  * Each module should export: { id, label, uniforms, vertex, fragment }
  */
 export async function loadCustomShaders() {
-  const modules = import.meta.glob('./custom/*.js');
+  // eager: the visuals ship inside the main file. Loading them one by one cost a network
+  // round trip each (12 in a row, about 0.8 s on Wi-Fi) before the first picture.
+  const modules = import.meta.glob('./custom/*.js', { eager: true });
   const loaded = [];
 
   for (const path of Object.keys(modules).sort()) {
     try {
-      const mod = await modules[path]();
+      const mod = modules[path];
       const shader = mod.default ?? mod.shader;
       if (!shader?.vertex || !shader?.fragment || !shader?.id) {
         console.warn(`Skipping ${path}: missing id, vertex, or fragment`);

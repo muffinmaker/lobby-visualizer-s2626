@@ -108,7 +108,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 41 | `[ ]` **Gamepad / remote for camera** | Map a gamepad stick or MIDI knobs to Camera zoom and pan for live shows. |
 | 42 | `[x]` **"Calm" switch** | Done 2026-12-17: **Calm (slow, no flashes)** in Performance & kiosk options, or `?calm`. Caps Speed at 20, turns off Beat punch, Glitch and Zoom pulse, limits spin, sway, orbit and wave warp. Sliders keep their values. |
 | 43 | `[x]` **Undo for menu changes** | Done 2026-12-20: Ctrl+Z / Cmd+Z. |
-| 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
+| 44 | `[x]` **Load time** | Done 2026-12-23: the 12 extra visuals used to load one after another (12 network round trips); they now ship in the main file. three.js and lil-gui sit in their own cached `vendor` file. First picture on simulated Wi-Fi (60 ms, 20 Mbit/s): 1.2 s → 0.4 s, 14 → 3 downloads. Splitting MIDI or the tutorial would save under 10 KB, so it was left. |
 | 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |
 | 46 | `[ ]` **Hide the frame-rate line by default** | The "49 fps · 20 ms · particle level…" line at the top left is technical text on a lobby screen. H hides it with the menu. See qa/FIRST-RUN-REVIEW.md. |
 | 47 | `[ ]` **Leave Kiosk without a keyboard** | The lobby show is left with K only; add a visible way out for mouse and touch screens (e.g. a long press or a corner button that appears on movement). |

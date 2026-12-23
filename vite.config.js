@@ -55,5 +55,16 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
+    // three.js and lil-gui go in their own file. They rarely change, so a lobby screen that
+    // already has them keeps them cached after each new deploy and only downloads our code.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three') || id.includes('node_modules/lil-gui')) return 'vendor';
+          return undefined;
+        },
+      },
+    },
   },
 });
