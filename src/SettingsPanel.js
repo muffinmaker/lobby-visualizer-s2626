@@ -1334,7 +1334,7 @@ export class SettingsPanel {
     this.motionTrailsCtrl.domElement.dataset.help = tipFor('motionTrails');
     this.trailsNeverDecayCtrl = display
       .add(this.state, 'trailsNeverDecay')
-      .name('Trails never decay')
+      .name('Trails always stay')
       .onChange(() => this.handleValueChange());
     this.trailsNeverDecayCtrl.domElement.dataset.help = tipFor('trailsNeverDecay');
     this.updateTrailsNeverDecayCtrl();

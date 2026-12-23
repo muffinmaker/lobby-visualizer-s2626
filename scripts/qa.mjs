@@ -10,7 +10,7 @@
  *   1. every shader loads with no console errors, one screenshot each
  *   2. FPS per shader, compared with the saved baseline
  *   3. keyboard shortcuts, MIDI (fake controller), Performance and Kiosk mode smoke tests, text overlay settings,
- *      presets leaving nothing over, key list, Instrument mode
+ *      trail overlaps, presets leaving nothing over, key list, Instrument mode
  * Writes qa-output/<timestamp>/report.md, report.json and screenshots/.
  * Exit code 0 = pass, 1 = a check failed.
  *
@@ -475,6 +475,37 @@ try {
     'Every slider, switch and dropdown moves with no errors',
     sweepErrors.length === 0 && sweep.moved > 50 && sweepContrast >= BLANK_CONTRAST,
     `${sweep.moved} controls, contrast ${sweepContrast.toFixed(1)} ${sweepErrors.slice(0, 3).join(' | ')}`,
+  );
+
+  // Trails: every overlap choice draws on every visual with trails, and old looks keep their trails.
+  const trailShader = await qa(() => window.__lobbyQA.shader);
+  const dullTrails = [];
+  for (const id of ['spocks', 'spiro', 'flow', 'starspin']) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    for (let mode = 0; mode < 7; mode += 1) {
+      await page.evaluate((m) => window.__lobbyQA.setValue('uTrailBlend', m), mode);
+      await sleep(250);
+    }
+    if ((await imageContrast(await page.screenshot())) < BLANK_CONTRAST) dullTrails.push(id);
+    await qa(() => window.__lobbyQA.setValue('uTrailBlend', 0));
+  }
+  const openOldLook = async (values) => {
+    const look = Buffer.from(JSON.stringify({ s: 'spiro', n: '', v: values })).toString('base64url');
+    await page.evaluate((h) => { window.location.hash = `look=${h}`; }, look);
+    await sleep(500);
+    return qa(() => {
+      const v = window.__lobbyQA.values();
+      return `${v.uTrailDecay}/${v.uTrailGhost}/${v.uTrailBlend}`;
+    });
+  };
+  const oldForever = await openOldLook({ uTrailDecay: 92 });
+  const oldFading = await openOldLook({ uTrailDecay: 70 });
+  await page.evaluate((s) => window.__lobbyQA.setShader(s), trailShader);
+  const trailErrors = takeErrors();
+  check(
+    'Trail overlaps draw on every trail visual, and older looks keep their trails',
+    dullTrails.length === 0 && trailErrors.length === 0 && oldForever === '100/0/0' && oldFading === '70/1/0',
+    `${dullTrails.join(', ')} ${oldForever} ${oldFading} ${trailErrors.slice(0, 2).join(' | ')}`,
   );
 
   // Keyboard only: open the menu, walk it with the arrows, change a value, fold it with Esc.

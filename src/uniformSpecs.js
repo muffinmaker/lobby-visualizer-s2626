@@ -130,6 +130,28 @@ export const choice = (value, label, names) => ({
   options: Object.fromEntries(names.map((name, index) => [name, index])),
 });
 
+/**
+ * How a new mark combines with an older one under it (src/trailOverlap.js; same order as there).
+ * Only the visuals that leave trails have it. `extra`, so Randomize never switches it on.
+ */
+export const TRAIL_OVERLAP_NAMES = ['Normal', 'Glow', 'Color shift', 'Deepen', 'Invert', 'Lighten', 'Multiply'];
+
+const trailControls = () => ({
+  uTrailDecay: {
+    value: 100, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trails stay for',
+    help: 'How long marks stay on screen. 100 is forever. 99 is about 5 minutes, 90 about a minute, 80 about 9 seconds, and 0 is gone in a moment. Needs Motion trails (in Display & Quality) above 0.',
+  },
+  uTrailGhost: {
+    ...toggle(0), label: 'Faint leftovers', extra: true,
+    help: 'On leaves a faint shadow of marks that have faded. Off lets them disappear completely. Does nothing while Trails stay for is at 100, because nothing fades then.',
+  },
+  uTrailBlend: {
+    ...choice(0, 'When trails overlap', TRAIL_OVERLAP_NAMES),
+    extra: true,
+    help: 'What happens where a new mark crosses an older one. Normal paints over it. Glow adds light. Color shift moves to the next color. Deepen gets darker and richer. Invert paints the new mark in its opposite color. Lighten keeps the brighter colors. Multiply mixes them like ink.',
+  },
+});
+
 /** "Mirroring & Pattern" section: folds and repeats the finished picture, on every visual. */
 export const MIRROR_UNIFORMS = {
   uFxMirror: choice(0, 'Mirror', [
@@ -300,7 +322,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uBlue: rgb(155),
     uLineWidth: { ...pct(36, 0.5, 5), label: 'Line thickness' },
     uIterations: count(80, 20, 180),
-    uTrailDecay: { value: 92, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uWidthRand: toggle(0),
     uHeightRand: toggle(0),
     uDepthPulse: toggle(1),
@@ -315,7 +337,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uPointShape: { value: 1, min: 0, max: 9, step: 1, kind: 'pointShape', label: 'Point shape' },
     uPointRotation: { ...center(50, -3.1416, 3.1416), label: 'Point rotation' },
     uTransparency: { ...pct(8, 1, 0.08), label: 'Transparency' },
-    uTrailDecay: { value: 96, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uGravity: { ...pct(0, 0, 1.6), label: 'Gravity' },
     uGravityAngle: { ...center(50, 0, 6.2831853), label: 'Gravity direction' },
     uOrbitCount: count(36, 1, 200),
@@ -376,7 +398,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uFieldScale: pct(40, 0.5, 6),
     uNoiseScale: pct(32, 0.3, 5),
     uTrailAlpha: pct(24, 0.02, 0.25),
-    uTrailDecay: { value: 96, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uHueShift: pct(22, 0, 1),
     uColorSpeed: pct(40, 0, 2),
     uLogoCollider: toggle(0),
@@ -507,7 +529,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uArms: { ...pct(60, 3, 9), label: 'Star arms' },
     uPointRotation: { ...center(50, -3.1416, 3.1416), label: 'Point rotation' },
     uTransparency: { ...pct(18, 1, 0.08), label: 'Transparency' },
-    uTrailDecay: { value: 100, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uOrbitCount: count(48, 1, 200),
     uTwist: pct(36, 0, 3),
     uPulse: pct(28, 0, 0.8),
