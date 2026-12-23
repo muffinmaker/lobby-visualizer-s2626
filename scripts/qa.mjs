@@ -868,9 +868,11 @@ try {
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
   const set = (key, value) => page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, value]);
   // Off-center and still, so every fold has something to show.
+  // Zoomed in, so the picture reaches its edges: a small mandala on black gives "Past the edges" nothing to show.
   // Camera moves run even at Speed 0, and the random keys tested above may have turned them on.
   const stillLook = {
     uSpeed: 0, uPanX: 56, uPanY: 46, uViewZoom: 40, uFx3dTravel: 50,
+    uZoom: 80, uRings: 5,
     uViewRotate: 50, uViewSpin: 50, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0,
     uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0,
   };
@@ -997,8 +999,9 @@ try {
     ['default', {}, 400, true],
     ['Rainbow', { uViewRippleColor: 1 }, 400, true],
     ['Only light', { uViewRippleLight: 1 }, 400, true],
-    ['Length 0', { uViewRippleLast: 0, uViewRippleColor: 3 }, 2200, false],
-    ['Length 100', { uViewRippleLast: 100, uViewRippleColor: 3 }, 2200, true],
+    // At normal speed a ring has run off the screen after about 2.2 s, whatever its length, so look sooner.
+    ['Length 0', { uViewRippleLast: 0, uViewRippleColor: 3 }, 1500, false],
+    ['Length 100', { uViewRippleLast: 100, uViewRippleColor: 3 }, 1500, true],
     ['Speed 100', { uViewRippleSpeed: 100, uViewRippleColor: 3 }, 2200, false],
     ['Speed 0', { uViewRippleSpeed: 0, uViewRippleColor: 3 }, 2200, true],
   ]) {
@@ -1008,7 +1011,8 @@ try {
     if (difference(plain, await settled()) > 0.1) rippleProblems.push(`${name} did not fade away`);
   }
   for (const drag of [0, 60]) {
-    await setAll({ ...rippleDefaults, uViewRippleDrag: drag, uViewRippleLast: 100, uViewRippleColor: 1 });
+    // Slow ripples, so the trail is still on screen once the drag has stopped gliding.
+    await setAll({ ...rippleDefaults, uViewRippleDrag: drag, uViewRippleSpeed: 20, uViewRippleLast: 100, uViewRippleColor: 1 });
     await sleep(1500);
     await page.mouse.move(400, 300);
     await page.mouse.down();
