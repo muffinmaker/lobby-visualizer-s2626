@@ -227,8 +227,8 @@ export const DEPTH_UNIFORMS = {
   uFx3dGlasses: { ...pct(0, 0, 0.02), label: 'Red/blue 3D glasses' },
 };
 
-/** "Weather & Sparkle" section: things that fall, float or flash over the picture, on every visual. */
-export const WEATHER_UNIFORMS = {
+/** The effects of the "Weather & Sparkle" section: things that fall, float or flash over the picture. */
+export const WEATHER_EFFECT_UNIFORMS = {
   uFxSnow: { ...pct(0, 0, 1), label: 'Snow', help: 'Soft snowflakes drift down over the picture. 0 is off; higher means more and closer flakes.' },
   uFxRain: { ...pct(0, 0, 1), label: 'Rain', help: 'Thin rain streaks fall over the picture. 0 is off.' },
   uFxConfetti: { ...pct(0, 0, 1), label: 'Confetti', help: 'Colorful paper confetti tumbles down. 0 is off. Good for celebrations.' },
@@ -238,6 +238,30 @@ export const WEATHER_UNIFORMS = {
   uFxLeak: { ...pct(0, 0, 1), label: 'Light leaks', help: 'Warm orange and pink glows wander in from the edges, like an old camera. 0 is off.' },
   uFxLightning: { ...pct(0, 0, 1), label: 'Lightning flashes', help: 'Now and then the whole picture flashes like lightning. 0 is off; higher means more often. Calm turns it off.' },
 };
+
+/**
+ * "Settings for all of them", inside Weather & Sparkle: ten settings that every weather effect
+ * shares. The normal values draw the effects as they always were. Tagged `extra`, because on
+ * their own (with no weather on) they show nothing.
+ */
+export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
+  uWxDirection: { ...center(50, -3.1416, 3.1416), label: 'Direction', help: 'Which way everything moves. 50 is the normal way (snow falls down). 75 goes right, 25 goes left, and 0 or 100 turns it upside down.' },
+  uWxSpeed: { ...pct(50, 0, 2), label: 'Speed', help: 'How fast everything moves and twinkles. 0 hangs still in the air, 50 is normal, 100 is three times faster. Lightning keeps its own pace.' },
+  uWxSize: { ...center(50, -1.6, 1.6), label: 'Size', help: 'How big each flake, drop, star or light is. 50 is normal, 100 is three times bigger. Bigger ones are also farther apart.' },
+  uWxCount: { ...center(50, -3, 3), label: 'Population', help: 'How many there are at once. 0 is only a few, 50 is normal, 100 fills the screen. Light leaks and lightning get weaker or stronger.' },
+  uWxRandom: { ...pct(50, 0, 2), label: 'Randomness', help: 'How messy it looks. 0 lines everything up in neat rows, 50 is normal, 100 mixes big and small and gathers them in groups.' },
+  uWxSoft: { ...pct(50, 0.05, 1.95), label: 'Softness', help: 'The edges. 0 is sharp like cut paper, 50 is normal, 100 is blurry like far out of focus.' },
+  uWxStrength: { ...pct(100, 0, 1), label: 'Visibility', help: 'How solid everything looks. 100 is fully visible, lower lets the picture show through, 0 hides it all.' },
+  uWxGlow: { ...pct(0, 0, 1), label: 'Glow', help: 'A soft light around every flake, drop and star. 0 is off.' },
+  uWxSwirl: { ...pct(0, 0, 1), label: 'Swirl', help: 'Bends the paths, so things float along curves as if in moving air. 0 is straight.' },
+  uWxColor: {
+    ...choice(0, 'Color', ['Their own', 'White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture']),
+    help: 'One color for all the weather effects. Their own keeps the normal colors. From the picture takes the color of whatever is behind.',
+  },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
+/** Whole "Weather & Sparkle" section, on every visual. */
+export const WEATHER_UNIFORMS = { ...WEATHER_EFFECT_UNIFORMS, ...WEATHER_SHARED_UNIFORMS };
 
 /** "Retro & TV" section: old screens, tapes and film, on every visual. */
 export const RETRO_UNIFORMS = {

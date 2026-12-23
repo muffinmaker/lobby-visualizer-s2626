@@ -926,6 +926,37 @@ try {
   }
   const restored = difference(plain, await settled());
 
+  // Weather: the settings all effects share each change still snow, and do nothing without weather.
+  const shared = {
+    uWxDirection: [50, 75], uWxSize: [50, 100], uWxCount: [50, 100], uWxRandom: [50, 0], uWxSoft: [50, 0],
+    uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2],
+  };
+  const weatherProblems = [];
+  for (const [key, [, value]] of Object.entries(shared)) await set(key, value);
+  if (difference(plain, await settled()) > 0.1) weatherProblems.push('changed the picture with no weather on');
+  for (const [key, [normal]] of Object.entries(shared)) await set(key, normal);
+  await set('uFxSnow', 70);
+  await sleep(1500);
+  const falling = await grab();
+  await sleep(500);
+  if (difference(falling, await grab()) < 0.1) weatherProblems.push('snow does not fall');
+  await set('uWxSpeed', 0);
+  const snow = await settled();
+  if (difference(plain, snow) < 0.1) weatherProblems.push('no snow');
+  for (const [key, [normal, value]] of Object.entries(shared)) {
+    await set(key, value);
+    const changed = difference(snow, await settled());
+    if (changed < 0.1) weatherProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
+    await set(key, normal);
+  }
+  const snowBack = difference(snow, await settled());
+  if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
+  await set('uFxSnow', 0);
+  await set('uWxSpeed', 50);
+  await settled();
+  const weatherErrors = takeErrors();
+  check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
+
   // Auto mouse: moves this still picture, and Off brings it back to where it was.
   const mouseProblems = [];
   await set('uMouseSpeed', 50);

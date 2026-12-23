@@ -29,6 +29,7 @@ export const CALM_CAPS = {
   uFxLightning: 0,
   uFxStatic: 0,
   uFractalsWaves: 35,
+  uWxSpeed: 50,
   uMouseSpeed: 25,
   uMouseChange: 30,
   uMouseShake: 0,
