@@ -20,6 +20,10 @@ export const CALM_CAPS = {
   uViewRippleGlow: 0,
   uSway: 50,
   uIllusionsWave: 50,
+  uViewRippleSpeed: 50,
+  uViewRippleRings: 2,
+  uViewRippleDrag: 30,
+  uViewRippleRain: 50,
   uFxWarp: 40,
   uFx3dSway: 30,
   uFxLightning: 0,
@@ -43,9 +47,11 @@ export function calmValues(values) {
   for (const [key, reach] of Object.entries(CALM_CENTRED)) {
     if (typeof out[key] === 'number') out[key] = Math.max(50 - reach, Math.min(50 + reach, out[key]));
   }
-  // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat.
+  // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat,
+  // no rings of light (they bend the picture instead).
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
-  if (out.uViewRippleAuto === 1) out.uViewRippleAuto = 0;
+  if (out.uViewRippleAuto === 1 || out.uViewRippleAuto === 3) out.uViewRippleAuto = 0;
+  if (out.uViewRippleLight === 1) out.uViewRippleLight = 0;
   // Overlapping trails may change color, but not flip to the opposite.
   if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;

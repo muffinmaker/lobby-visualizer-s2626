@@ -945,6 +945,58 @@ try {
   await set('uMouseAction', 0);
   const mouseErrors = takeErrors();
   check('Auto mouse moves the picture and Off brings it back', mouseProblems.length === 0 && mouseErrors.length === 0, `${mouseProblems.join(', ')} ${mouseErrors.slice(0, 2).join(' | ')}`);
+
+  // Ripples: a real click with each option shows, fades away again, and a drag leaves a trail only when asked.
+  const rippleProblems = [];
+  const rippleDefaults = {
+    uViewRipple: 35, uViewRippleStyle: 0, uViewRippleSize: 50, uViewRippleGlow: 0, uViewRippleAuto: 0, uViewRippleSpeed: 50,
+    uViewRippleLast: 50, uViewRippleRings: 1, uViewRippleColor: 0, uViewRippleLight: 0, uViewRippleDrag: 0, uViewRippleRain: 50,
+  };
+  const setAll = async (values) => {
+    for (const [key, value] of Object.entries(values)) if (!(await set(key, value))) rippleProblems.push(`no control for ${key}`);
+  };
+  const clickAndWait = async (values, ms) => {
+    await setAll({ ...rippleDefaults, ...values });
+    await sleep(1500); // sliders glide to their new values
+    await page.mouse.click(500, 330);
+    await sleep(ms);
+    return difference(plain, await grab());
+  };
+  for (const [name, values, ms, shows] of [
+    ['default', {}, 400, true],
+    ['Rainbow', { uViewRippleColor: 1 }, 400, true],
+    ['Only light', { uViewRippleLight: 1 }, 400, true],
+    ['Length 0', { uViewRippleLast: 0, uViewRippleColor: 3 }, 2200, false],
+    ['Length 100', { uViewRippleLast: 100, uViewRippleColor: 3 }, 2200, true],
+    ['Speed 100', { uViewRippleSpeed: 100, uViewRippleColor: 3 }, 2200, false],
+    ['Speed 0', { uViewRippleSpeed: 0, uViewRippleColor: 3 }, 2200, true],
+  ]) {
+    const seen = await clickAndWait(values, ms);
+    if (seen > 0.1 !== shows) rippleProblems.push(`${name}: difference ${seen.toFixed(2)} after ${ms} ms`);
+    await setAll({ uViewRippleLast: 0, uViewRippleSpeed: 100 });
+    if (difference(plain, await settled()) > 0.1) rippleProblems.push(`${name} did not fade away`);
+  }
+  for (const drag of [0, 60]) {
+    await setAll({ ...rippleDefaults, uViewRippleDrag: drag, uViewRippleLast: 100, uViewRippleColor: 1 });
+    await sleep(1500);
+    await page.mouse.move(400, 300);
+    await page.mouse.down();
+    for (let i = 1; i <= 20; i += 1) {
+      await page.mouse.move(400 + i * 12, 300);
+      await sleep(30);
+    }
+    await page.mouse.up();
+    await sleep(2200);
+    const trail = await grab();
+    await setAll({ uViewRippleLast: 0 });
+    const left = difference(trail, await settled());
+    if (left > 0.15 !== drag > 0) rippleProblems.push(`dragging at ${drag}: difference ${left.toFixed(2)}`);
+    await setAll({ uPanX: stillLook.uPanX, uPanY: stillLook.uPanY });
+  }
+  await setAll(rippleDefaults);
+  const rippleErrors = takeErrors();
+  check('Ripple options show on a click, fade away, and follow a drag only when on', rippleProblems.length === 0 && rippleErrors.length === 0, `${rippleProblems.join(', ')} ${rippleErrors.slice(0, 2).join(' | ')}`);
+
   for (const [key, value] of Object.entries(before3d)) await set(key, value);
   await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
   const lookErrors = takeErrors();
