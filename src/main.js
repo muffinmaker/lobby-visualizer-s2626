@@ -19,7 +19,7 @@ import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
 import { createGamepadChaos } from './gamepadChaos.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
-import { getShaderLabel } from './shaders/index.js';
+import { getShaderChoices, getShaderLabel } from './shaders/index.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -487,6 +487,16 @@ async function start() {
     refreshShaderTransportLabel();
   }
 
+  function onShaderPick(id) {
+    settings.setShader(id);
+    refreshShaderTransportLabel();
+  }
+
+  function onResetDefaults() {
+    const changed = settings.resetToDefaults();
+    showGamepadToast(changed ? 'Settings reset to defaults' : 'Settings are already at their defaults');
+  }
+
   function onShaderNext() {
     settings.cycleShader(1);
     refreshShaderTransportLabel();
@@ -872,6 +882,9 @@ async function start() {
 
   const transport = mountTransportBar(settings.gui.domElement, {
     getShaderLabel: () => getShaderLabel(settings.state.shader),
+    getShaderChoices,
+    getShaderId: () => settings.state.shader,
+    onShaderPick,
     getPresetLabel: () => {
       const { current, total } = presetManager.getPresetPosition(settings.state.shader);
       return total > 0 ? `${current}/${total}` : '—';
@@ -892,6 +905,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onResetDefaults,
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => toggleTutorial(),
@@ -900,6 +914,9 @@ async function start() {
 
   phoneBar = mountMobileBar({
     getShaderLabel: () => getShaderLabel(settings.state.shader),
+    getShaderChoices,
+    getShaderId: () => settings.state.shader,
+    onShaderPick,
     getPresetLabel: () => {
       const { current, total } = presetManager.getPresetPosition(settings.state.shader);
       return total > 0 ? `${current}/${total}` : '—';
@@ -1739,6 +1756,7 @@ async function start() {
       },
       state: settings.state,
       presetNames: (shader) => presetManager.getPresetNames(shader),
+      defaultValues: () => presetManager.defaultValues(),
       // Set one menu value the way a slider or dropdown would.
       setValue: (key, value) => {
         const ctrl = settings.uniformControllers.get(key);

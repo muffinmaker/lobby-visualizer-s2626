@@ -1,5 +1,6 @@
 import { SAVE_ICON_SVG } from './saveIcon.js';
 import { showPlayPause } from './playPauseIcon.js';
+import { createVisualPicker } from './visualPicker.js';
 
 const FLASH_MS = 1000;
 
@@ -40,7 +41,7 @@ function createNavGroup({
   nextTitle,
   onPrev,
   onNext,
-  labelClassName = '',
+  labelElement = null,
   size = 'secondary',
   labelPosition = 'before',
   orientation = 'horizontal',
@@ -51,9 +52,11 @@ function createNavGroup({
     group.classList.add('transport-group--vertical');
   }
 
-  const groupLabel = document.createElement('span');
-  groupLabel.className = ['transport-group-label', labelClassName].filter(Boolean).join(' ');
-  groupLabel.textContent = label;
+  const groupLabel = labelElement ?? document.createElement('span');
+  if (!labelElement) {
+    groupLabel.className = 'transport-group-label';
+    groupLabel.textContent = label;
+  }
 
   const btnClass =
     size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
@@ -89,13 +92,20 @@ export function mountMobileBar(handlers) {
   const transport = document.createElement('div');
   transport.className = 'transport-cluster';
 
+  const visualPicker = createVisualPicker({
+    choices: handlers.getShaderChoices?.(),
+    getId: handlers.getShaderId,
+    onNext: handlers.onShaderNext,
+    onPick: handlers.onShaderPick,
+  });
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
   const shaderNav = createNavGroup({
     label: handlers.getShaderLabel?.() ?? 'Shader',
     prevTitle: 'Previous shader',
     nextTitle: 'Next shader',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
-    labelClassName: 'transport-shader-label',
+    labelElement: visualPicker.element,
     size: 'primary',
     labelPosition: 'between',
   });
@@ -221,9 +231,7 @@ export function mountMobileBar(handlers) {
     showButton: showBtn,
     ...controls,
     setShaderLabel(name) {
-      const text = name || 'Shader';
-      shaderNav.groupLabel.textContent = text;
-      shaderNav.groupLabel.setAttribute('title', text);
+      visualPicker.setLabel(name || 'Shader');
     },
     setPresetLabel(current, total) {
       const text = total > 0 ? `${current}/${total}` : '—';

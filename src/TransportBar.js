@@ -1,5 +1,6 @@
 import { SAVE_ICON_SVG } from './saveIcon.js';
 import { showPlayPause } from './playPauseIcon.js';
+import { createVisualPicker } from './visualPicker.js';
 
 const FLASH_MS = 1000;
 
@@ -78,7 +79,7 @@ function createNavGroup({
   nextTitle,
   onPrev,
   onNext,
-  labelClassName = '',
+  labelElement = null,
   size = 'secondary',
   labelPosition = 'before',
   orientation = 'horizontal',
@@ -89,9 +90,11 @@ function createNavGroup({
     group.classList.add('transport-group--vertical');
   }
 
-  const groupLabel = document.createElement('span');
-  groupLabel.className = ['transport-group-label', labelClassName].filter(Boolean).join(' ');
-  groupLabel.textContent = label;
+  const groupLabel = labelElement ?? document.createElement('span');
+  if (!labelElement) {
+    groupLabel.className = 'transport-group-label';
+    groupLabel.textContent = label;
+  }
 
   const btnClass =
     size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
@@ -128,13 +131,20 @@ export function mountTransportBar(guiElement, handlers) {
   const actions = document.createElement('div');
   actions.className = 'title-actions';
 
+  const visualPicker = createVisualPicker({
+    choices: handlers.getShaderChoices?.(),
+    getId: handlers.getShaderId,
+    onNext: handlers.onShaderNext,
+    onPick: handlers.onShaderPick,
+  });
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
   const shaderNav = createNavGroup({
     label: handlers.getShaderLabel?.() ?? 'Shader',
     prevTitle: 'Previous shader',
     nextTitle: 'Next shader',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
-    labelClassName: 'transport-shader-label',
+    labelElement: visualPicker.element,
     size: 'primary',
     labelPosition: 'between',
   });
@@ -173,6 +183,13 @@ export function mountTransportBar(guiElement, handlers) {
   autocycle.setAttribute('aria-pressed', 'false');
   bindBtn(autocycle, handlers.onAutoCycleToggle);
 
+  const reset = createBtn(
+    'Reset',
+    'Reset to defaults: every setting of this picture back to normal (Ctrl+Z brings them back)',
+    'transport-btn reset-btn',
+  );
+  bindBtn(reset, handlers.onResetDefaults);
+
   const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
@@ -187,7 +204,7 @@ export function mountTransportBar(guiElement, handlers) {
   actions.append(save, upload, info, help);
   const rowBreak = document.createElement('div');
   rowBreak.className = 'toolbar-row-break';
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, smoothTransitions, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, smoothTransitions, autocycle, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -220,9 +237,7 @@ export function mountTransportBar(guiElement, handlers) {
   setDriftAllActive(Boolean(handlers.getDriftAll?.()));
 
   function setShaderLabel(name) {
-    const text = name || 'Shader';
-    shaderNav.groupLabel.textContent = text;
-    shaderNav.groupLabel.setAttribute('title', text);
+    visualPicker.setLabel(name || 'Shader');
     refit();
   }
 
@@ -244,6 +259,7 @@ export function mountTransportBar(guiElement, handlers) {
     driftAll,
     smoothTransitions,
     autocycle,
+    reset,
     save,
     upload,
     info,
