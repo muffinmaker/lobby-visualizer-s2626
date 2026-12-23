@@ -122,8 +122,26 @@ uniform float uSeedOn;
 uniform vec2 uSeedPos;
 uniform float uSeedRadius;
 uniform float uAspect;
+uniform float uSeedShape;
 varying vec2 vUv;
 ${HASH}
+
+// Where a spot is in the dropped shape: 0 in the middle, 1 on the rim, more outside. y is up.
+float dropDepth(vec2 q) {
+  vec2 a = abs(q);
+  if (uSeedShape < 0.5) return length(q);                       // circle
+  if (uSeedShape < 1.5) return max(a.x, a.y) / 0.85;            // square
+  if (uSeedShape < 2.5) return (a.x + a.y) / 1.15;              // diamond
+  if (uSeedShape < 3.5) return max(-q.y / 0.6, a.x * 1.75 + q.y); // triangle
+  if (uSeedShape < 4.5) {                                       // star
+    float slice = 6.2831853 / 5.0;
+    float turn = abs(mod(atan(q.x, q.y) + slice * 0.5, slice) - slice * 0.5);
+    return length(q) * (cos(turn) + sin(turn) * 2.1) / 1.15;
+  }
+  if (uSeedShape < 5.5) return length(vec2(q.x, q.y * 1.1 + 0.1 - 0.6 * sqrt(a.x))) / 0.9; // heart
+  if (uSeedShape < 6.5) return abs(length(q) - 0.75) / 0.25;    // ring
+  return max(min(a.x, a.y) / 0.32, max(a.x, a.y));              // cross
+}
 
 // State of a neighbour, or -10 when it is empty (so it never matches).
 float stateAt(vec2 o) {
@@ -176,8 +194,14 @@ void main() {
     vec2 d = vUv - uSeedPos;
     d -= floor(d + 0.5);
     d.x *= uAspect;
-    if (length(d) < uSeedRadius) {
-      ns = floor(hash(vUv * 211.0 + uRand) * uStates);
+    float depth = dropDepth(d / uSeedRadius);
+    if (depth < 1.0) {
+      float pick = floor(hash(vUv * 211.0 + uRand) * uStates);
+      // The circle is a burst of random cells. In the other shapes that would hide the outline,
+      // so they are bands of color, each one step ahead of the band around it: the shape
+      // shows clearly and then spreads outward as a wave.
+      if (uSeedShape > 0.5) pick = mod(floor(hash(vec2(uRand, 7.0)) * uStates) + 2.0 - floor(depth * 3.0), uStates);
+      ns = pick;
       empty = 0.0;
       flash = 1.0;
     }
@@ -205,6 +229,25 @@ export const CYCLIC_STYLES = [
   { name: 'Storm', states: 8, threshold: 2, moore: true },
 ];
 
+/** Drop shapes the shader can draw (see dropDepth). Circle is the normal one. */
+const DROP_SHAPES = 8;
+/** Drop shape menu: 0 = Circle, 1 = Mixed (a new shape each time), then the other shapes in order. */
+const DROP_MIXED = 1;
+
+/** Part of the Speed slider (0..1) from which Cyclic runs at its full pace: slider 30. */
+const CYCLIC_FULL_PACE = 0.3;
+
+/**
+ * How much slower than its normal pace Cyclic runs at low Speed. The rules used to take at least
+ * 6 steps a second, so slow was never slow. Now it goes from a tenth of that at 0 up to 1 (no
+ * change) at 30, without a jump on the way.
+ */
+function cyclicPace(speed) {
+  const slider = Math.pow(speed / 1.2, 1 / 1.75); // undo the slider's curve: 0..1
+  const below = 1 - clamp01(slider / CYCLIC_FULL_PACE);
+  return Math.pow(10, -below * below);
+}
+
 /* ------------------------------ Shared base ---------------------------- */
 
 class CellSim {
@@ -217,6 +260,9 @@ class CellSim {
     this.seedTimer = 0;
     this.beatCooldown = 0;
     this.lastStep = -1;
+    /** How far the picture is from the previous step (0) to the newest one (1). */
+    this.phase = 1;
+    this.frameTime = 1 / 60;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -253,6 +299,11 @@ class CellSim {
     return this.targets[0]?.texture ?? null;
   }
 
+  /** The grid one step ago, so a shader can animate from it to `texture`. */
+  get previousTexture() {
+    return this.targets[1]?.texture ?? null;
+  }
+
   get texel() {
     return this.simMaterial.uniforms.uTexel.value;
   }
@@ -285,8 +336,11 @@ class CellSim {
     this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(this.targets[0]);
-    this.renderer.render(this.scene, this.camera);
+    // Both grids get the same cells, so nothing animates in from an old or empty grid.
+    for (const target of this.targets) {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.camera);
+    }
     this.renderer.setRenderTarget(prevTarget);
     this.quad.material = this.simMaterial;
   }
@@ -316,6 +370,13 @@ class CellSim {
     this.stepCarry = Math.min(this.stepCarry + dt * perSecond, cap);
     const steps = Math.floor(this.stepCarry);
     this.stepCarry -= steps;
+    if (dt > 0) {
+      // stepCarry is how much of the wait for the next step has passed. When steps come almost
+      // every frame there is no time to animate between them, so show the newest one directly.
+      this.frameTime += (dt - this.frameTime) * 0.05;
+      const fast = smoothstep(0.35, 0.8, perSecond * this.frameTime);
+      this.phase = this.stepCarry + (1 - this.stepCarry) * fast;
+    }
     if (!steps) return;
     const u = this.simMaterial.uniforms;
     const prevTarget = this.renderer.getRenderTarget();
@@ -344,6 +405,11 @@ class CellSim {
 }
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+const smoothstep = (from, to, x) => {
+  const t = clamp01((x - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
 
 /** Rows of cells from the Cell size slider (0 = big cells, 1 = tiny cells). */
 function cellRows(cells, lite) {
@@ -405,11 +471,12 @@ export class CyclicSim extends CellSim {
       uEasy: { value: 0 },
       uCull: { value: 0 },
       uRevive: { value: 0.3 },
+      uSeedShape: { value: 0 },
     }, { uStates: { value: 3 } });
     this.lastStyle = -1;
   }
 
-  /** params: { style, population, seeds, cells, trail, speed, beat, lite, aspect } */
+  /** params: { style, population, seeds, dropShape, cells, trail, speed, beat, lite, aspect } */
   step(dt, params, frameId) {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
@@ -433,9 +500,19 @@ export class CyclicSim extends CellSim {
     u.uRevive.value = 0.35 * (1 - low) * (1 - low);
     u.uFade.value = 0.55 + clamp01(params.trail ?? 0.5) * 0.44;
 
-    this.updateSeeds(dt, params, 0.06);
     const speed = Math.max(0, params.speed ?? 0);
-    if (speed < 0.002) return;
-    this.runSteps(dt, 6 + speed * 80, params.lite ? 2 : 4);
+    const pace = cyclicPace(speed);
+    // Drops slow down with the rest, and wait for the next step so none gets lost.
+    if (!u.uSeedOn.value) {
+      const choice = Math.round(params.dropShape ?? 0);
+      // Shapes are drawn larger than the circle, so their outline shows on big cells too.
+      this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * pace }, choice === 0 ? 0.06 : 0.12);
+      if (u.uSeedOn.value) {
+        u.uSeedShape.value = choice === DROP_MIXED
+          ? Math.floor(Math.random() * DROP_SHAPES)
+          : Math.max(0, choice - 1);
+      }
+    }
+    this.runSteps(dt, (6 + speed * 80) * pace, params.lite ? 2 : 4);
   }
 }

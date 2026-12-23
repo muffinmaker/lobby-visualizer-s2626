@@ -529,7 +529,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTrail: { ...pct(55, 0, 1), label: 'Trails' },
     uRound: { ...pct(60, 0, 1), label: 'Roundness' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5) },
+    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
   },
   cyclic: {
     uPalette: fullPalette(9),
@@ -539,7 +539,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uCellSize: { ...pct(55, 1, 0), label: 'Cell size' },
     uTrail: { ...pct(50, 0, 1), label: 'Trails' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5) },
+    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
   },
   illusions: {
     uPalette: fullPalette(6),
