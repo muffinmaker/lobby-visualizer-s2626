@@ -3205,6 +3205,8 @@ export class SettingsPanel {
         const item = this.navigableItems[this.gamepadFocusIndex];
         if (item?.kind === 'folder') {
           this.keyboardFolder(item.folder, delta);
+        } else if (item?.kind === 'fader') {
+          item.fader.nudge(delta * big);
         } else if (item?.controller?.domElement.classList.contains('function')) {
           if (delta > 0 && !event.repeat) this.pressFocused();
         } else {
@@ -3253,6 +3255,10 @@ export class SettingsPanel {
       this.toggleGamepadFolder(item.folder);
       return;
     }
+    if (item.kind === 'fader') {
+      item.fader.toggle();
+      return;
+    }
     const el = item.controller.domElement;
     if (el.classList.contains('function')) {
       const focusKey = item.key;
@@ -3275,8 +3281,15 @@ export class SettingsPanel {
     // Walk in on-screen order: placeMenuOrder moves sections around in the page, so the
     // order they were created in (gui.children) is not the order you see.
     const byElement = new Map(gui.children.map((child) => [child.domElement, child]));
+    // The mixer's faders are not lil-gui rows, but they sit between them.
+    const faders = this.mixerFaders;
+    if (faders && gui === this.overlayFolder) byElement.set(faders.el, faders);
     const ordered = [...(gui.$children?.children ?? [])].map((el) => byElement.get(el)).filter(Boolean);
     for (const child of ordered.length ? ordered : gui.children) {
+      if (child === faders) {
+        faders.items().forEach((fader, index) => items.push({ kind: 'fader', fader, key: `fader:${index}` }));
+        continue;
+      }
       if (gui.folders.includes(child)) {
         items.push({
           kind: 'folder',
@@ -3307,6 +3320,10 @@ export class SettingsPanel {
       item.folder.$title.classList.remove('gamepad-menu-focus');
       return;
     }
+    if (item.kind === 'fader') {
+      item.fader.el.classList.remove('gamepad-menu-focus');
+      return;
+    }
     item.controller?.domElement?.classList.remove('gamepad-menu-focus');
   }
 
@@ -3328,7 +3345,8 @@ export class SettingsPanel {
     this.clickEffects.play(folder.$title);
     if (!refresh) return focusKey;
     this.refreshNavigableItems();
-    const idx = this.navigableItems.findIndex((item) => item.key === focusKey);
+    // By folder, not by title: two layers can show the same visual.
+    const idx = this.navigableItems.findIndex((item) => item.folder === folder);
     this.setGamepadFocusIndex(idx >= 0 ? idx : this.gamepadFocusIndex);
     return focusKey;
   }
@@ -3346,6 +3364,11 @@ export class SettingsPanel {
     if (item.kind === 'folder') {
       item.folder.$title.classList.add('gamepad-menu-focus');
       item.folder.$title.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    if (item.kind === 'fader') {
+      item.fader.el.classList.add('gamepad-menu-focus');
+      item.fader.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
       return;
     }
     item.controller.domElement.classList.add('gamepad-menu-focus');
@@ -3393,6 +3416,10 @@ export class SettingsPanel {
     if (item.kind === 'folder') {
       if (repeating) return;
       this.toggleGamepadFolder(item.folder);
+      return;
+    }
+    if (item.kind === 'fader') {
+      item.fader.nudge(delta);
       return;
     }
 
@@ -3446,6 +3473,10 @@ export class SettingsPanel {
 
     if (item.kind === 'folder') {
       this.toggleGamepadFolder(item.folder);
+      return;
+    }
+    if (item.kind === 'fader') {
+      item.fader.toggle();
       return;
     }
 

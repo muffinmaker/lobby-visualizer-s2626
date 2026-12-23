@@ -768,6 +768,70 @@ try {
   const mixerErrors = takeErrors();
   check('The mixer is third in the menu and starts with the active visual', mixer.length === 0 && mixerErrors.length === 0, `${mixer.join(', ')} ${mixerErrors.slice(0, 2).join(' | ')}`);
 
+  // Mixer by keyboard: two layers of the same visual (the tricky case), walked with the arrows only.
+  const mixerBefore = await qa(() => window.__lobbyQA.mixerSnapshot());
+  await qa(() => {
+    const layer = { on: true, shader: 'orb', mix: 40, blend: 'Mix', audio: false };
+    window.__lobbyQA.restoreMixer([{ ...layer }, { ...layer }]);
+    window.__lobbyQA.openMenu();
+  });
+  await sleep(200);
+  const layerNow = (i) => page.evaluate((n) => window.__lobbyQA.mixerSnapshot()[n], i);
+  /** Which mixer thing has the blue outline: "fader 1", "layer 1", "1 Visual"… */
+  const mixerFocus = () => page.evaluate(() => {
+    const el = document.querySelector('.gamepad-menu-focus');
+    if (!el) return '';
+    const channels = [...document.querySelectorAll('.mixer-channel:not(.is-main)')];
+    if (channels.includes(el)) return `fader ${channels.indexOf(el)}`;
+    const section = document.querySelector('.mixer-faders').parentElement;
+    // The first folder is the active visual's own; the layers' folders follow it.
+    const folder = [...section.querySelectorAll(':scope > .lil-gui')].findIndex((f) => f.contains(el)) - 1;
+    if (el.classList.contains('title')) return el.closest('.lil-gui').contains(section) ? 'mixer' : `layer ${folder}`;
+    return `${folder} ${el.querySelector('.name')?.textContent ?? ''}`;
+  });
+  const arrowTo = async (wanted, limit = 200) => {
+    for (let i = 0; i < limit; i += 1) {
+      if ((await mixerFocus()) === wanted) return true;
+      await page.keyboard.press('ArrowDown');
+    }
+    return false;
+  };
+  const mixerKeys = [];
+  const expectMixer = (ok, what) => { if (!ok) mixerKeys.push(what); };
+  await page.keyboard.press('Home');
+  expectMixer(await arrowTo('mixer'), 'mixer section not reached');
+  if (await page.evaluate(() => document.querySelector('.mixer-faders').closest('.lil-gui').classList.contains('closed'))) {
+    await page.keyboard.press('ArrowRight');
+  }
+  for (let i = 0; i < 2; i += 1) {
+    expectMixer(await arrowTo(`fader ${i}`), `fader ${i} not reached`);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    expectMixer((await layerNow(i)).mix === 51, `fader ${i} went 40 -> ${(await layerNow(i)).mix}, not 51`);
+    await page.keyboard.press('Enter');
+    expectMixer(!(await layerNow(i)).on, `Enter did not turn layer ${i} off`);
+    await page.keyboard.press('Enter');
+    expectMixer((await layerNow(i)).on, `Enter did not turn layer ${i} back on`);
+  }
+  for (let i = 0; i < 2; i += 1) {
+    expectMixer(await arrowTo(`layer ${i}`), `layer ${i} not reached`);
+    await page.keyboard.press('ArrowLeft'); // close the section, then open it again
+    await page.keyboard.press('ArrowRight');
+    expectMixer((await mixerFocus()) === `layer ${i}`, `opening layer ${i} jumped to ${await mixerFocus()}`);
+    expectMixer(await arrowTo(`${i} Visual`, 6), `Visual of layer ${i} not reached`);
+    await page.keyboard.press('ArrowRight');
+    expectMixer((await layerNow(i)).shader !== 'orb', `Visual of layer ${i} did not change`);
+    expectMixer((await mixerFocus()) === `${i} Visual`, `changing Visual ${i} jumped to ${await mixerFocus()}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.evaluate((layers) => window.__lobbyQA.restoreMixer(layers), mixerBefore);
+  const mixerKeyErrors = takeErrors();
+  check(
+    'Arrow keys reach the mixer faders and each layer\'s Visual',
+    mixerKeys.length === 0 && mixerKeyErrors.length === 0,
+    `${mixerKeys.slice(0, 5).join(', ')} ${mixerKeyErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.
   await qa(() => window.__lobbyQA.setShader('mandala'));
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));

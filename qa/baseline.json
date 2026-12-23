@@ -1,20 +1,25 @@
 {
-  "savedAt": "2026-12-20T19:58:01.207Z",
+  "savedAt": "2026-12-21T19:17:08.042Z",
   "machine": "darwin-arm64-",
   "browser": "159.0.4402.70",
   "checksPassed": true,
   "fps": {
-    "spocks": 54.2,
-    "spiro": 60.2,
-    "kaleido": 60.1,
-    "flow": 60.2,
-    "metaballs": 60.1,
-    "wormhole": 60.1,
-    "layers": 60,
-    "chamber": 60.1,
-    "orb": 60.3,
+    "spocks": 49.6,
+    "spiro": 60.3,
+    "kaleido": 60.3,
+    "flow": 60.3,
+    "metaballs": 60,
+    "wormhole": 60.2,
+    "layers": 60.3,
+    "chamber": 60.2,
+    "cyclic": 60.3,
+    "life": 60.2,
+    "mandala": 60.1,
+    "orb": 60.4,
+    "reaction": 60.2,
     "ribbons": 60.1,
-    "starspin": 60.3,
-    "tunnel": 60.3
+    "spectrum": 60.3,
+    "starspin": 60.2,
+    "tunnel": 60.2
   }
 }

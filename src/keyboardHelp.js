@@ -29,9 +29,9 @@ const KEYS = [
 
 const MENU_KEYS = [
   ['↑ ↓', 'Move between rows and section headers'],
-  ['← →', 'Change the value, open or close a section, or press a button'],
+  ['← →', 'Change the value (or a mixer fader), open or close a section, or press a button'],
   ['Shift + ← →', 'Bigger steps'],
-  ['Enter', 'Press a button, flip a switch, open a section'],
+  ['Enter', 'Press a button, flip a switch, turn a mixer layer on or off, open a section'],
   ['Home End', 'First or last row'],
 ];
 
