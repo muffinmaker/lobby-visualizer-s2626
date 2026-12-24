@@ -1805,6 +1805,86 @@ const PRESET_LIST = [
       uIllusion: 7, uTrick: 100, uDensity: 30, uTint: 70, uSway: 25, uZoom: 50,
     },
   },
+  // Showcase presets: each one shows off a filter from Filters, Mirroring & Pattern or 3D Effects,
+  // most of them with a gentle camera move. One per visual, last in its list. They use Sway and not
+  // Auto spin, because the angle of a spin stays on when the next preset opens.
+  {
+    name: 'Comic Dots',
+    shader: 'mandala',
+    values: {
+      uSpeed: 14, uBrightness: 66, uSaturation: 84, uBloom: 40,
+      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 50, uWarp: 35, uLineWidth: 30, uZoom: 50, uPalette: 5,
+      uFxHalftone: 80, uViewSway: 25,
+    },
+  },
+  {
+    name: 'Arcade Bars',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 16, uBrightness: 68, uSaturation: 92, uBloom: 30,
+      uLayout: 1, uBarCount: 32, uGap: 30, uGain: 60, uGlow: 35, uRound: 0, uCaps: 1, uZoom: 50, uPalette: 3,
+      uFxPixelate: 70,
+    },
+  },
+  {
+    name: 'Neon Outline',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 24, uComplexity: 80, uBrightness: 45, uSaturation: 90, uBloom: 40,
+      uSpin: 40, uDetail: 45, uZoom: 58, uPalette: 3, uHueShift: 60,
+      uFxEdges: 100, uFxGlow: 20, uViewOrbit: 30,
+    },
+  },
+  {
+    name: 'Silk Kaleidoscope',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 38, uSaturation: 85, uBloom: 30,
+      uRibbonCount: 4, uThickness: 12, uTwistAmount: 28, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 45, uGlow: 35, uSpread: 20, uAngle: 30, uNoise: 10,
+      uShapeWaves: 45, uShapeSharp: 0, uShapeCurl: 62, uShapeTaper: 0, uShapeVariety: 30,
+      uPalette: 9, uHueShift: 40,
+      uFxMirror: 4, uMirSlices: 8, uViewSway: 35,
+    },
+  },
+  {
+    name: 'Lens Dive',
+    shader: 'wormhole',
+    values: {
+      uSpeed: 13, uScale: 12, uComplexity: 44, uBrightness: 58, uSaturation: 85, uBloom: 50,
+      uChevrons: 7, uRingSize: 58, uRingWidth: 42, uTunnelDepth: 62, uSwirl: 48, uHorizonGlow: 65,
+      uChevronGlow: 50, uTrailShape: 3, uZoom: 13, uPalette: 10, uHueShift: 20, uColorSpeed: 40, uColorSpread: 78,
+      uFxFisheye: 70, uViewPulse: 20, uViewSway: 20,
+    },
+  },
+  {
+    name: 'Underwater Pond',
+    shader: 'layers',
+    values: {
+      uSpeed: 11, uScale: 12, uComplexity: 40, uBrightness: 45, uSaturation: 80, uBloom: 36,
+      uLayerCount: 4, uMix: 55, uLayerScale: 40, uSpeedOffset: 35, uZoom: 13, uPalette: 11,
+      uFxWarp: 60, uFxGlow: 10, uViewSway: 30,
+    },
+  },
+  {
+    name: 'Lost Signal',
+    shader: 'tunnel',
+    values: {
+      uSpeed: 16, uScale: 18, uComplexity: 55, uBrightness: 68, uSaturation: 86, uBloom: 45,
+      uTwist: 58, uDetail: 70, uZoom: 52, uPalette: 20, uHueShift: 64,
+      uTunnelLiving: 100, uTunnelPattern: 0, uTunnelShine: 85, uTunnelOrganic: 70,
+      uFxGlitch: 35, uViewOrbit: 25,
+    },
+  },
+  {
+    name: 'Dream Fractal',
+    shader: 'fractals',
+    values: {
+      uSpeed: 13, uBrightness: 56, uSaturation: 78, uBloom: 36,
+      uFractal: 0, uArms: 2, uDive: 40, uMorph: 45, uBands: 40, uGlow: 40, uZoom: 50, uPalette: 16,
+      uFxGlow: 65, uViewOrbit: 40,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
