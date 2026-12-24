@@ -488,7 +488,7 @@ async function start() {
   }
 
   function onShaderPick(id) {
-    settings.setShader(id);
+    settings.openVisual(id);
     refreshShaderTransportLabel();
   }
 
@@ -1704,6 +1704,7 @@ async function start() {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
       setShader: (id) => settings.setShader(id),
+      openVisual: (id) => settings.openVisual(id),
       label: (id) => getShaderLabel(id),
       mixerSnapshot: () => settings.getMixerSnapshot(),
       restoreMixer: (layers) => settings.restoreMixerSnapshot(layers),

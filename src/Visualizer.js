@@ -1869,6 +1869,7 @@ export class Visualizer {
       lite: this.liteMode,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
       aspect: shaderId === 'tunnel' ? 1 : size.x / Math.max(size.y, 1),
+      freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
     u.uState.value = sim.texture;
     // Cell sims only: the step before, and how far to animate from it to the newest one.

@@ -60,6 +60,10 @@ import {
 import { TEXT_POSITIONS } from './textOverlay.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
+
+/** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
+const OPENS_ON_PRESET = new Set(['spiro', 'tunnel']);
+
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
@@ -282,6 +286,7 @@ export class SettingsPanel {
     onOpenNotepad,
   }) {
     this.presetManager = presetManager;
+    this.leftPresets = new Map(); // visual -> the preset it was on when someone switched away
     this.visualizer = visualizer;
     this.driftManager = driftManager;
     this.musicMode = musicMode;
@@ -1040,7 +1045,7 @@ export class SettingsPanel {
     const fire = (name) => document.dispatchEvent(new CustomEvent(name));
 
     const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Visual').onChange((id) => {
-      this.setShader(id);
+      this.openVisual(id);
       // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
       fire('lobby-shader-changed');
     });
@@ -2109,7 +2114,24 @@ export class SettingsPanel {
     const idx = SHADER_IDS.indexOf(this.state.shader);
     if (idx < 0) return null;
     const nextIdx = (idx + delta + SHADER_IDS.length) % SHADER_IDS.length;
-    return this.setShader(SHADER_IDS[nextIdx]);
+    return this.openVisual(SHADER_IDS[nextIdx]);
+  }
+
+  /**
+   * Open a visual the way a person does: from the menu, the toolbar or ◀ ▶. Most visuals keep the
+   * sliders as they are. Those in OPENS_ON_PRESET start on their preset, or the one you were last on
+   * (a preset remembers slider changes until the page reloads, so it comes back as you left it).
+   */
+  openVisual(shaderId) {
+    const pm = this.presetManager;
+    const from = pm.activeShader;
+    if (!shaderId || shaderId === from) return shaderId;
+    if (OPENS_ON_PRESET.has(from)) this.leftPresets.set(from, pm.currentPreset);
+    this.setShader(shaderId);
+    if (!OPENS_ON_PRESET.has(shaderId)) return shaderId;
+    const left = pm.presets.indexOf(this.leftPresets.get(shaderId));
+    pm.goTo(left >= 0 ? left : pm.currentIndex, { immediate: true, randomize: false });
+    return shaderId;
   }
 
   refreshPresetDropdown() {
@@ -3548,7 +3570,7 @@ export class SettingsPanel {
       }
       if (key === 'shader') {
         const idx = Math.floor(Math.random() * SHADER_IDS.length);
-        this.setShader(SHADER_IDS[idx]);
+        this.openVisual(SHADER_IDS[idx]);
         this.refreshNavigableItems();
         this.setGamepadFocusIndex(this.gamepadFocusIndex);
         return;
