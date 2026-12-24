@@ -53,6 +53,8 @@ function angleOf(a, b) {
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 28;
 const TAP_MOVE_SLOP = 18;
+// Fingers never keep exactly the same distance, so a small change is not a pinch yet.
+const PINCH_SLOP = 0.05;
 
 export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGestureEnd, onDoubleTap } = {}) {
   const pointers = new Map();
@@ -103,7 +105,7 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
         angle: angleOf(pts[0], pts[1]),
         x: center.x,
         y: center.y,
-        pinchCarry: 0,
+        pinching: false,
         blocked: pts.some((point) => point.blocked),
         moved: false,
       };
@@ -128,7 +130,7 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
       if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
       const travel = Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY);
       if (travel > TAP_MOVE_SLOP) drag.moved = true;
-      onDrag?.(dx, dy);
+      onDrag?.(dx, dy, event.pointerType);
       return;
     }
 
@@ -142,16 +144,18 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
     let turn = angleOf(pts[0], pts[1]) - duo.angle;
     if (turn > Math.PI) turn -= Math.PI * 2;
     if (turn < -Math.PI) turn += Math.PI * 2;
-    duo.dist = dist;
+    if (!duo.pinching && Math.abs(Math.log(ratio)) > PINCH_SLOP) {
+      duo.pinching = true;
+      duo.dist = dist; // start from here, so the picture doesn't jump
+    }
     duo.angle = angleOf(pts[0], pts[1]);
     duo.x = center.x;
     duo.y = center.y;
 
-    const pinch = consumePinch(duo.pinchCarry, ratio);
-    duo.pinchCarry = pinch.carry;
-    if (pinch.steps !== 0) {
+    if (duo.pinching && dist !== duo.dist) {
       duo.moved = true;
-      onPinch?.(pinch.steps);
+      onPinch?.(dist / duo.dist);
+      duo.dist = dist;
     }
     if (Math.abs(panDx) >= 0.2 || Math.abs(panDy) >= 0.2) {
       duo.moved = true;
@@ -194,9 +198,15 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
 
     if (duo && pointers.size < 2) {
       const moved = !duo.blocked && duo.moved;
+      const blocked = duo.blocked;
       duo = null;
       drag = null;
       if (moved) onGestureEnd?.('duo');
+      // The finger still down goes on dragging.
+      const [id, rest] = [...pointers][0] ?? [];
+      if (rest && !blocked) {
+        drag = { id, x: rest.x, y: rest.y, originX: rest.x, originY: rest.y, moved: true };
+      }
     }
   }
 
@@ -205,10 +215,8 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
   document.addEventListener('pointerup', finishPointer);
   document.addEventListener('pointercancel', finishPointer);
 
-  return () => {
-    document.removeEventListener('pointerdown', onPointerDown);
-    document.removeEventListener('pointermove', onPointerMove);
-    document.removeEventListener('pointerup', finishPointer);
-    document.removeEventListener('pointercancel', finishPointer);
+  return {
+    /** True while a finger (or a pressed mouse button) is down. */
+    isDown: () => pointers.size > 0,
   };
 }

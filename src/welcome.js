@@ -32,6 +32,7 @@ export function showWelcomeOnce({ tour, kiosk, menu }) {
 
   const card = document.createElement('section');
   card.id = 'welcome-card';
+  card.className = 'corner-card';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', 'welcome-title');
   card.innerHTML = `

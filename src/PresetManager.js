@@ -30,7 +30,9 @@ const MOTION_BLEND_KEYS = new Set([
   'uRingSize',
 ]);
 
-const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions';
+// The -2: Performance mode used to write "on" under the old name, so what is stored there may not
+// be anyone's choice. Everyone starts once from the normal setting, off.
+const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-2';
 
 function loadSmoothTransitionsPreference() {
   try {
@@ -39,7 +41,7 @@ function loadSmoothTransitionsPreference() {
   } catch {
     /* ignore */
   }
-  return true;
+  return false;
 }
 
 function saveSmoothTransitionsPreference(enabled) {
@@ -2242,11 +2244,12 @@ export class PresetManager {
     this.notify('autoCycleChanged', { enabled: next });
   }
 
-  setSmoothTransitions(enabled) {
+  /** remember: false is for Performance mode, which only borrows the setting while it runs. */
+  setSmoothTransitions(enabled, { remember = true } = {}) {
     const next = Boolean(enabled);
     if (this.smoothTransitions === next) return;
     this.smoothTransitions = next;
-    saveSmoothTransitionsPreference(next);
+    if (remember) saveSmoothTransitionsPreference(next);
     if (!next && this.isTransitioning && this.toState) {
       const preset = this.currentPreset;
       const values = this.toState.values;
@@ -2264,7 +2267,8 @@ export class PresetManager {
   }
 
   resolveImmediate(immediate = false) {
-    return immediate || !this.smoothTransitions;
+    // Calm never jumps from one look to the next, whatever this switch says.
+    return immediate || !(this.smoothTransitions || this.isCalm?.());
   }
 
   subscribe(fn) {

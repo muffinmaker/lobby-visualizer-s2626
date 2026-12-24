@@ -68,11 +68,22 @@ const DISCRETE_KEYS = new Set([
   'uChevrons',
 ]);
 
+// While fingers move the picture it stays this close behind them (seconds), instead of gliding
+// after them at the slider smoothing time.
+const FOLLOW_SECONDS = 0.035;
+const FOLLOW_HOLD = 0.3;
+
 export class UniformSmoother {
   constructor(smoothTime = 1.4) {
     this.smoothTime = smoothTime;
     this.current = {};
     this.targets = {};
+    this.following = new Map(); // key -> seconds left of following closely
+  }
+
+  /** Follow these values closely for a moment: a finger is moving them. */
+  follow(keys) {
+    for (const key of keys) this.following.set(key, FOLLOW_HOLD);
   }
 
   setEaseSeconds(seconds) {
@@ -122,7 +133,13 @@ export class UniformSmoother {
       }
       const current = this.current[key] ?? target;
       const delta = target - current;
-      const smoothTime = this.smoothTimeFor();
+      let smoothTime = this.smoothTimeFor();
+      const left = this.following.get(key);
+      if (left !== undefined) {
+        smoothTime = Math.min(smoothTime, FOLLOW_SECONDS);
+        if (left > dt) this.following.set(key, left - dt);
+        else this.following.delete(key);
+      }
       if (smoothTime <= 0.02) {
         this.current[key] = target;
         continue;

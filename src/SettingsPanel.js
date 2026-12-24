@@ -1076,6 +1076,8 @@ export class SettingsPanel {
     menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
+    const fullscreenCtrl = menu.add({ fullscreen: () => fire('lobby-fullscreen') }, 'fullscreen').name('Full screen');
+    fullscreenCtrl.domElement.dataset.help = tipFor('fullscreen');
     this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby screen)');
     this.kioskCtrl.domElement.classList.add('drift-all-wide');
     this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');

@@ -1306,6 +1306,51 @@ try {
   if (fullReset.off.length) barProblems.push(`Reset left ${fullReset.off.slice(0, 4).join(', ')}`);
   const barErrors = takeErrors();
   check('Toolbar: the visual name steps and picks, Reset goes to defaults and undoes', barProblems.length === 0 && barErrors.length === 0, `${barProblems.join(', ')} ${barErrors.slice(0, 2).join(' | ')}`);
+
+  // Phone: the bar's layout, Hide, one-finger drag and pinch, on a visual of each zoom and pan direction.
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  const phone = await phoneContext.newPage();
+  const phoneErrors = [];
+  phone.on('pageerror', (err) => phoneErrors.push(err.message));
+  await phone.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await phone.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(1000);
+  const phoneProblems = await phone.evaluate(() => {
+    const problems = [];
+    const top = (selector) => document.querySelector(`.phone-bar ${selector}`).getBoundingClientRect().top;
+    if (window.__lobbyQA.smoothTransitions) problems.push('Smooth transitions starts on');
+    if (Math.abs(top('.phone-settings-btn') - top('.transport-preset-btn')) > 8) problems.push('Mix is not in the top row');
+    if (document.querySelector('.phone-bar .play-pause-btn').nextElementSibling !== document.querySelector('.phone-hide-btn')) problems.push('Pause is not right before Hide');
+    return problems;
+  });
+  const shown = () => phone.evaluate(() => ['.phone-bar', '#perf-readout'].map((s) => getComputedStyle(document.querySelector(s)).display !== 'none'));
+  await phone.tap('.phone-hide-btn');
+  if ((await shown()).some(Boolean)) phoneProblems.push('Hide left the bar or the fps line');
+  await phone.tap('.phone-show-btn');
+  if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
+  const cdp = await phoneContext.newCDPSession(phone);
+  const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom }));
+  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1]]) {
+    await phone.evaluate((s) => {
+      window.__lobbyQA.setShader(s);
+      window.__lobbyQA.setValue('uZoom', window.__lobbyQA.defaultValues().uZoom);
+    }, id);
+    await sleep(300);
+    const start = await look();
+    await fingers('touchStart', [[150, 300]]);
+    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[150 + i * 12, 300]]);
+    await fingers('touchEnd', []);
+    const dragged = await look();
+    if ((dragged.pan - start.pan) * panSign <= 0) phoneProblems.push(`${id}: drag went ${start.pan} to ${dragged.pan}`);
+    await fingers('touchStart', [[195, 250], [195, 400]]);
+    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[195, 250 - i * 6], [195, 400 + i * 6]]);
+    await fingers('touchEnd', []);
+    const zoomed = await look();
+    if (zoomed.zoom - dragged.zoom < 3) phoneProblems.push(`${id}: pinching apart went ${dragged.zoom} to ${zoomed.zoom}`);
+  }
+  await phoneContext.close();
+  check('Phone: bar layout, Hide, drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {

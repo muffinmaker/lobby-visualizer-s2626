@@ -18,6 +18,7 @@ import { getSpecMap } from './uniformMap.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
 import { createGamepadChaos } from './gamepadChaos.js';
+import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
 import { getShaderChoices, getShaderLabel } from './shaders/index.js';
 import {
@@ -290,6 +291,7 @@ async function start() {
   }
 
   const presetManager = new PresetManager();
+  presetManager.isCalm = () => Boolean(visualizer?.calm);
   const driftManager = new DriftManager();
   const musicMode = new MusicMode();
   visualizer = new Visualizer(document.body);
@@ -695,7 +697,7 @@ async function start() {
   const performance = {
     on: false,
     autoCycle: false,
-    smooth: true,
+    smooth: false,
     interval: 45,
     randomize: true,
     driftKeys: [],
@@ -737,7 +739,7 @@ async function start() {
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
       if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
-      presetManager.setSmoothTransitions(true);
+      presetManager.setSmoothTransitions(true, { remember: false });
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
       showGamepadToast('Performance on');
@@ -751,7 +753,7 @@ async function start() {
       }
       settings.setPerformanceDrift(false, performance.driftKeys);
       performance.driftKeys = [];
-      presetManager.setSmoothTransitions(performance.smooth);
+      presetManager.setSmoothTransitions(performance.smooth, { remember: false });
       presetManager.setAutoCycle(performance.autoCycle);
       showGamepadToast('Performance off');
     }
@@ -830,6 +832,7 @@ async function start() {
   }
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
+  document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
@@ -1324,7 +1327,7 @@ async function start() {
   // What a first-time visitor needs most: how to open the menu and get help. (M moves the
   // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
   const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
-  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Settings (or double-tap) for every option';
+  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Mix (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -1420,25 +1423,43 @@ async function start() {
   }
 
   let pinchZoomLabel = '';
-  mountTouchGestures({
+
+  // Phones report finger moves more often than the screen draws, so add them up and move the
+  // picture once per frame.
+  const finger = { dx: 0, dy: 0, ratio: 1, frame: 0 };
+  function moveByFinger() {
+    cancelAnimationFrame(finger.frame);
+    const { dx, dy, ratio } = finger;
+    Object.assign(finger, { dx: 0, dy: 0, ratio: 1, frame: 0 });
+    if (ratio !== 1) pinchZoomLabel = `Zoom ${psyche.adjustPinch(ratio)}`;
+    if (dx || dy) psyche.adjustPan(dx, dy, { finger: true });
+  }
+  function onFinger({ dx = 0, dy = 0, ratio = 1 }) {
+    finger.dx += dx;
+    finger.dy += dy;
+    finger.ratio *= ratio;
+    finger.frame ||= requestAnimationFrame(moveByFinger);
+  }
+
+  const touch = mountTouchGestures({
     onDoubleTap() {
       showMenu();
     },
-    onDrag(dx, dy) {
-      psyche.adjustPan(dx, dy);
+    onDrag(dx, dy, pointerType) {
+      if (pointerType === 'mouse') psyche.adjustPan(dx, dy);
+      else onFinger({ dx, dy });
     },
     onPan(dx, dy) {
-      psyche.adjustPan(dx, dy);
+      onFinger({ dx, dy });
     },
     onRotate(degrees) {
       psyche.adjustRotate(degrees);
     },
-    onPinch(steps) {
-      psyche.adjustVertical(steps, { silent: true });
-      const zoom = settings.state.uZoom ?? settings.state.uScale;
-      if (zoom != null) pinchZoomLabel = `Zoom ${Math.round(zoom)}`;
+    onPinch(ratio) {
+      onFinger({ ratio });
     },
     onGestureEnd(kind) {
+      if (finger.frame) moveByFinger();
       psyche.resetGestureCarry();
       if (kind === 'duo') {
         if (pinchZoomLabel) showGamepadToast(pinchZoomLabel);
@@ -1483,6 +1504,8 @@ async function start() {
   window.addEventListener('gesturechange', (event) => {
     if (!isMenuGestureTarget(event.target)) return;
     event.preventDefault();
+    // iPhones send this next to the finger moves that already zoom. It is for Mac trackpads.
+    if (touch.isDown()) return;
     const next = event.scale || 1;
     const ratio = next / (gestureScale || 1);
     gestureScale = next;
@@ -1490,8 +1513,10 @@ async function start() {
   }, { passive: false });
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.();
+    if (!canGoFullscreen()) {
+      showFullscreenHelp();
+    } else if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
     } else {
       document.exitFullscreen?.();
     }
@@ -1553,7 +1578,8 @@ async function start() {
       hintHidden = true;
       hint.classList.add('hidden');
       enterFullscreenSoon();
-      showGamepadToast('Kiosk on · K to leave');
+      if (canGoFullscreen() || isHomeScreenApp()) showGamepadToast('Kiosk on · K to leave');
+      else showFullscreenHelp();
     } else {
       setPauseWhenInactiveLive(kiosk.pauseWas);
       if (!kiosk.performanceWas) setPerformanceMode(false);
@@ -1822,7 +1848,7 @@ async function start() {
     showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),
-      // Same path as the phone bar's Settings button, so phones get their settings sheet.
+      // Same path as the phone bar's Mix button, so phones get their settings sheet.
       menu: () => showMenu(),
     });
   }
