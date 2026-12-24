@@ -100,7 +100,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | # | Item | Notes |
 |---|------|--------|
 | 35 | `[x]` **Mixer faders by keyboard** | Done 2026-12-21 on branch `nightly/2026-12-21-mixer-keyboard`: ↑ ↓ stop at each layer fader, ← → move it (Shift = ten steps), Enter turns the layer on or off. The game controller's menu buttons work on them too. Opening a layer's section no longer jumps to another layer that shows the same visual. |
-| 36 | `[ ]` **Presets that use the new effects** | The 8 new post effects (glow, edges, mirror, pixelate, halftone, warp, fisheye, glitch) and Camera & Motion are off in every built-in preset. Add a few showcase presets. |
+| 36 | `[x]` **Presets that use the new effects** | Done 2026-12-24 on branch `nightly/2026-12-24-showcase-presets`: eight showcase presets, each last in its visual's list. Comic Dots (Mandala, halftone), Arcade Bars (Spectrum, pixelate), Neon Outline (Orb, edge glow), Silk Kaleidoscope (Ribbons, mirror), Lens Dive (Wormhole, fisheye and zoom pulse), Underwater Pond (Ripple Layers, wave warp), Lost Signal (Tunnel, glitch), Dream Fractal (Fractals, soft glow). Most add a gentle camera Sway or Orbit drift. |
 | 37 | `[ ]` **Phone sheet polish** | The phone Settings sheet works but is long. Add a "jump to section" row at the top. |
 | 38 | `[ ]` **Tablet check** | Look at the full menu and the phone bar on an iPad, portrait and landscape. |
 | 39 | `[ ]` **Preview thumbnails** | Show a small picture of each preset in the preset dropdown so you can pick by look. |
@@ -117,6 +117,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 50 | `[ ]` **Star Spin point shapes** | The Point shape list offers 10 shapes but Star Spin draws only circle, square and star; the rest show as circles. |
 | 51 | `[ ]` **Show off the new controls** | Orb rings/moons and Chamber floor/lamp sit outside the default zoom; Ribbons is so bright that Shimmer and Sparkles barely show. A few presets that use them would help. |
 | 52 | `[ ]` **Presets that use the trail overlaps** | Glow, Color shift, Deepen, Invert, Lighten and Multiply are off in every built-in preset. A few showcase presets would help people find them. |
+| 53 | `[ ]` **Auto spin leaves the picture tilted** | After a preset or slider uses Auto spin, the angle it reached stays on when the next preset opens (`spinAngle` in `src/Visualizer.js` is never set back). This breaks the "nothing is left over" rule in `CLAUDE.md`. The fix has to work with cross-fades, Calm (no sudden turn) and a locked Camera section. |
 
 ## Icebox (nice someday)
 
