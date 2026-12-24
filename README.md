@@ -217,7 +217,7 @@ The mouse pointer hides by itself after 3 still seconds over the picture, in any
 
 **Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
 
-**Liquid looks:** Spiro Flow and Tunnel have extra sliders that make them glossy and alive, like Reaction. All of them are off at 0, and every built-in preset of the two visuals uses them.
+**Liquid looks:** Spiro Flow and Tunnel have extra sliders that make them glossy and alive, like Reaction. All of them are off at 0, and every built-in preset of the two visuals uses them. Picking one of these two visuals starts on its preset, and when you switch away and back it looks as you left it. (Other visuals keep the sliders as they are.)
 
 - Spiro Flow: **Melt together** (trails run into each other like drops), **Wet shine** (glossy reflections) and **Flowing trails** (trails drift away like ink in water).
 - Tunnel: **Living walls** (Reaction's growing pattern on the walls; **Living pattern** picks which one), **Wet shine** and **Organic shape** (the tunnel winds and swells softly).

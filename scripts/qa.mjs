@@ -530,6 +530,42 @@ try {
     `${dullLiquid.join(', ')} ${liquidErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Opening Spiro Flow or Tunnel by name shows their preset look, and coming back keeps the preset and your changes.
+  // On a fresh page: presets remember slider changes until a reload, and the checks above changed some.
+  const openPage = await context.newPage();
+  const openErrors = [];
+  openPage.on('pageerror', (err) => openErrors.push(err.message));
+  await openPage.goto(page.url().split('#')[0], { waitUntil: 'load' });
+  await openPage.waitForFunction(() => window.__lobbyQA, null, { timeout: 30000 });
+  const plainOpens = await openPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const problems = [];
+    const list = document.querySelector('.visual-picker-list');
+    const pick = (id) => {
+      list.value = id;
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+      return new Promise((r) => { setTimeout(r, 300); });
+    };
+    for (const [id, key] of [['spiro', 'uSpiroMelt'], ['tunnel', 'uTunnelLiving']]) {
+      await pick('mandala');
+      await pick(id);
+      if (q.shader !== id || !(q.values()[key] > 0)) problems.push(`${id} opened plain`);
+      q.nextPreset();
+      const preset = q.presetName;
+      q.setValue(key, 33);
+      await pick('mandala');
+      await pick(id);
+      if (q.values()[key] !== 33 || q.presetName !== preset) problems.push(`${id} came back as ${q.presetName} ${q.values()[key]}`);
+    }
+    return problems;
+  });
+  await openPage.close();
+  check(
+    'Spiro Flow and Tunnel open on their preset look, and come back as you left them',
+    plainOpens.length === 0 && openErrors.length === 0,
+    `${plainOpens.join(', ')} ${openErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Keyboard only: open the menu, walk it with the arrows, change a value, fold it with Esc.
   await qa(() => window.__lobbyQA.openMenu());
   await sleep(200);
