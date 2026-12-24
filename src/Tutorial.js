@@ -44,8 +44,9 @@ const SECTIONS = [
   {
     title: 'Phone',
     body: `
-      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar away; tap <strong>Menu</strong> to bring it back.</p>
-      <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom, <strong>tap</strong> for a ripple.</p>
+      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Mix</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
+      <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
+      <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
   },
   {
@@ -75,7 +76,7 @@ const SECTIONS = [
       <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. Turn it off for instant preset switches.</p>
+      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. It is off to begin with, so presets switch at once. Calm and Performance always fade.</p>
     `,
   },
   {
@@ -170,6 +171,7 @@ export function createTutorial() {
       <div class="tutorial-backdrop" data-tutorial-close></div>
       <div class="tutorial-panel">
         <button type="button" class="tutorial-close" aria-label="Close tutorial" data-tutorial-close>×</button>
+        <p class="tutorial-credit">Made by @jasonkakku<br />@jasoncake (tele)</p>
         <h2 id="tutorial-title">Help</h2>
         <p class="tutorial-lead">Visuals, presets, the menu, keyboard and phone controls.</p>
         ${renderSections()}

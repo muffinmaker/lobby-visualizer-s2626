@@ -1,5 +1,5 @@
 import { GLOBAL_UNIFORMS } from './shaders/index.js';
-import { panStepsPerPixel } from './mouseSensitivity.js';
+import { panStepsPerPixel, zoomAfterPinch } from './mouseSensitivity.js';
 import { getSpecMap, toShaderValues } from './uniformMap.js';
 
 /** Per-shader D-pad: ▲▼ zoom, ◀▶ element counts. */
@@ -187,8 +187,9 @@ export function createGamepadPsyche({ settings, onToast }) {
   /**
    * Look around: dx and dy are pixels of dragging or scrolling. Unlike the other gestures this
    * keeps the fractions instead of moving in whole slider steps, so the picture glides.
+   * finger: the picture goes where the finger goes on every visual, and keeps up with it.
    */
-  function adjustPan(dx, dy) {
+  function adjustPan(dx, dy, { finger = false } = {}) {
     const { state } = settings;
     const [stepX, stepY] = panStepsPerPixel(
       state.shader,
@@ -196,7 +197,9 @@ export function createGamepadPsyche({ settings, onToast }) {
       state.mouseSensitivity,
       window.innerWidth,
       window.innerHeight,
+      { signed: finger },
     );
+    if (finger) settings.visualizer.followClosely(['uPanX', 'uPanY']);
     let moved = false;
     for (const [key, delta] of [['uPanX', dx * stepX], ['uPanY', -dy * stepY]]) {
       const spec = GLOBAL_UNIFORMS[key];
@@ -207,6 +210,17 @@ export function createGamepadPsyche({ settings, onToast }) {
       moved = true;
     }
     if (moved) lastGestureLabel = `Look ${Math.round(state.uPanX)},${Math.round(state.uPanY)}`;
+  }
+
+  /** Two fingers moving apart (ratio above 1) zoom in, moving together zoom out. */
+  function adjustPinch(ratio) {
+    const entry = getZoomEntry(settings.state.shader);
+    const spec = getSpec(settings, entry.key, entry.global);
+    const current = settings.state[entry.key] ?? spec.value;
+    const next = zoomAfterPinch(settings.state.shader, spec, current, ratio);
+    settings.visualizer.followClosely([entry.key]);
+    if (Math.abs(next - current) > 1e-4) setControllerValue(entry, next);
+    return Math.round(next);
   }
 
   function adjustRotate(deltaDegrees) {
@@ -240,6 +254,7 @@ export function createGamepadPsyche({ settings, onToast }) {
     adjustHorizontal,
     adjustSlideDrag,
     adjustPan,
+    adjustPinch,
     adjustRotate,
     resetGestureCarry,
     toastLastGesture,

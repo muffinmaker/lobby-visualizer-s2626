@@ -283,7 +283,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, the next button pauses and plays, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), **Settings** (every option) and **Hide**. After Hide, tap **Menu** to bring the bar back. On the picture: drag to look around, pinch to zoom, tap for a ripple, double-tap for Settings. A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: drag to look around, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 ## Lobby setup checklist
 

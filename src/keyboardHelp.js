@@ -57,6 +57,7 @@ const MENU_BUTTONS = [
   ['Smooth transitions', 'Fade between presets instead of jumping'],
   ['Auto-play presets', 'Change presets on a timer'],
   ['Performance', 'Hands-free show (same as P)'],
+  ['Full screen', 'Fill the whole screen (same as F). On an iPhone it shows how to do it from the Home Screen'],
   ['Kiosk', 'Lobby screen mode (same as K)'],
   ['MIDI', 'Use a MIDI controller'],
   ['Instrument mode', 'Letters and numbers play presets (same as I)'],

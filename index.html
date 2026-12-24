@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Lobby Visualizer</title>
+    <!-- Opened from a phone's Home Screen there is no address bar. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Visualizer" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#000000" />
     <style>
       * {
         margin: 0;
@@ -101,8 +109,8 @@
       #paused-badge[hidden] {
         display: none;
       }
-      /* First-visit welcome card (src/welcome.js): bottom left, never covers the menu. */
-      #welcome-card {
+      /* First-visit welcome card (src/welcome.js) and the full screen help (src/fullscreenHelp.js): bottom left, never covers the menu. */
+      .corner-card {
         position: fixed;
         left: 18px;
         bottom: 48px;
@@ -116,26 +124,29 @@
         box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
         backdrop-filter: blur(6px);
       }
-      #welcome-card h2 { margin: 0 24px 6px 0; font-size: 16px; }
-      #welcome-card p { margin: 0 0 10px; color: #c8ccd8; }
-      #welcome-card .welcome-close {
+      body.phone-ui #fullscreen-help { bottom: calc(var(--phone-bar-h, 0px) + 18px + env(safe-area-inset-bottom)); }
+      .corner-card ol { margin: 0 0 10px; padding-left: 1.3em; color: #c8ccd8; }
+      .corner-card li { margin-bottom: 4px; }
+      .corner-card h2 { margin: 0 24px 6px 0; font-size: 16px; }
+      .corner-card p { margin: 0 0 10px; color: #c8ccd8; }
+      .corner-card .welcome-close {
         position: absolute; top: 8px; right: 10px; border: 0; background: none;
         color: #aab; font-size: 20px; line-height: 1; cursor: pointer;
       }
-      #welcome-card .welcome-actions { display: grid; gap: 6px; margin-bottom: 10px; }
-      #welcome-card .welcome-actions button {
+      .corner-card .welcome-actions { display: grid; gap: 6px; margin-bottom: 10px; }
+      .corner-card .welcome-actions button {
         display: grid; text-align: left; gap: 1px; padding: 8px 10px; border: 0; border-radius: 8px;
         background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; cursor: pointer;
       }
-      #welcome-card .welcome-actions button:hover,
-      #welcome-card .welcome-actions button:focus-visible { background: rgba(120, 170, 255, 0.25); outline: none; }
-      #welcome-card .welcome-actions span { color: #aeb4c4; font-size: 12.5px; }
-      #welcome-card .welcome-keys { margin: 0; font-size: 12px; color: #9aa0b2; }
-      #welcome-card kbd {
+      .corner-card .welcome-actions button:hover,
+      .corner-card .welcome-actions button:focus-visible { background: rgba(120, 170, 255, 0.25); outline: none; }
+      .corner-card .welcome-actions span { color: #aeb4c4; font-size: 12.5px; }
+      .corner-card .welcome-keys { margin: 0; font-size: 12px; color: #9aa0b2; }
+      .corner-card kbd {
         padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); font: 11px ui-monospace, monospace;
       }
-      body.kiosk #welcome-card { display: none; }
-      body.phone-ui #welcome-card { left: 12px; bottom: calc(var(--phone-bar-h, 0px) + 12px); }
+      body.kiosk .corner-card { display: none; }
+      body.phone-ui .corner-card { left: 12px; bottom: calc(var(--phone-bar-h, 0px) + 12px); }
 
       #hint {
         position: fixed;
@@ -1443,6 +1454,13 @@
         letter-spacing: 0.02em;
       }
 
+      .tutorial-credit {
+        margin: 0 2rem 0.9rem 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+        line-height: 1.45;
+      }
+
       .tutorial-lead {
         margin: 0 0 1.1rem;
         color: rgba(255, 255, 255, 0.55);
@@ -1560,7 +1578,7 @@
         display: none;
       }
 
-      /* Row 1: ◀ shader ▶ and the preset counter. Row 2: every other button, same size. */
+      /* Row 1: ◀ shader ▶, the preset counter and Mix. Row 2: every other button, same size. */
       .lil-gui.phone-bar .transport-cluster {
         flex-wrap: wrap;
         gap: 0.35rem;
@@ -1606,14 +1624,25 @@
         font-size: 1.25rem;
       }
 
+      body.phone-ui.ui-hidden #perf-readout,
       body.phone-ui.phone-sheet #perf-readout {
         display: none;
       }
 
-      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn,
-      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn {
         flex: 2.2 1 0;
         font-size: 0.78rem;
+      }
+
+      .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
+        flex: 0 0 auto;
+        min-width: 3.4rem;
+        font-size: 0.78rem;
+      }
+
+      .phone-bar .phone-action .play-pause-icon {
+        width: 1.3rem;
+        height: 1.3rem;
       }
 
       .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-hide-btn {
@@ -1622,7 +1651,7 @@
       }
 
       body.phone-ui.ui-hidden .phone-bar {
-        display: none;
+        display: none !important; /* the rule that shows the bar has !important too */
       }
 
       .phone-bar > .title.gui-title-row.phone-bar-title {

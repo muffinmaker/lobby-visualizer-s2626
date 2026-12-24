@@ -1396,6 +1396,11 @@ export class Visualizer {
     this.applyTrailSettingsFromUi(uiValues);
   }
 
+  /** A finger is moving these values: keep up with it instead of gliding after it. */
+  followClosely(keys) {
+    this.uniformSmoother.follow(keys);
+  }
+
   setEaseSeconds(seconds) {
     this.uniformSmoother.setEaseSeconds(seconds);
   }
