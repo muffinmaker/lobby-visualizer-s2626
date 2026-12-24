@@ -1022,6 +1022,12 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
   return liteMode ? 1 : 1.5;
 }
 
+// Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
+// WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
+// A lap is a whole number of the tunnel's bends (20000 pi), so they carry on without a jump.
+const WORMHOLE_SPEED = 8;
+const WORMHOLE_LAP = 20000 * Math.PI;
+
 // Shaders that multiply accumulated uTime by a speed-dependent factor in the fragment shader.
 const TIME_SPEED_FACTORS = {
   kaleido: (speed) => 1 + 2 * speed,
@@ -1219,6 +1225,7 @@ export class Visualizer {
     }
     if (shader.simulation) {
       material.uniforms.uState = { value: null };
+      material.uniforms.uTunnelRun = { value: 0 }; // Tunnel only
       material.uniforms.uStatePrev = { value: null };
       material.uniforms.uStatePhase = { value: 1 };
       material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
@@ -1844,6 +1851,7 @@ export class Visualizer {
     if (!shader?.simulation) return;
     const material = this.materials[shaderId];
     if (!material) return;
+    if (shaderId === 'tunnel') material.uniforms.uTunnelRun.value = (this.animPhase * WORMHOLE_SPEED) % WORMHOLE_LAP;
     // Tunnel only needs its pattern while Living walls is on.
     if (shaderId === 'tunnel' && !(material.uniforms.uTunnelLiving?.value > 0.001)) return;
     let sim = this.sims[shaderId];
