@@ -1,5 +1,5 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { choice, count, pct } from '../../uniformSpecs.js';
+import { center, choice, count, pct } from '../../uniformSpecs.js';
 
 export default {
   id: 'orb',
@@ -28,6 +28,24 @@ export default {
     uOrbPulse: {
       ...pct(0, 0, 1), label: 'Pulse',
       help: 'Makes the orb swell and glow like a heartbeat. 0 = steady size.',
+    },
+    // Dragging with the mouse moves the two Turn sliders; a one-finger swipe moves the two
+    // Keep turning sliders (see src/turning.js).
+    uOrbTurnX: {
+      ...center(50, -3.1416, 3.1416), label: 'Turn left / right',
+      help: 'Turns the orb around, like a globe. Drag the picture with the mouse to do the same. 50 is the front.',
+    },
+    uOrbTurnY: {
+      ...center(50, -3.1416, 3.1416), label: 'Turn up / down',
+      help: 'Rolls the orb toward you or away. Drag the picture with the mouse to do the same. 50 is the front.',
+    },
+    uOrbSpinX: {
+      ...center(50, -2, 2), label: 'Keep turning sideways',
+      help: 'Keeps the orb turning left or right. 50 is still, further from 50 is faster. On a phone, swipe sideways with one finger.',
+    },
+    uOrbSpinY: {
+      ...center(50, -2, 2), label: 'Keep turning up / down',
+      help: 'Keeps the orb rolling up or down. 50 is still, further from 50 is faster. On a phone, swipe up or down with one finger.',
     },
   },
   vertex: /* glsl */ `
@@ -60,6 +78,10 @@ export default {
     uniform float uOrbHalo;
     uniform float uOrbSparkles;
     uniform float uOrbPulse;
+    // "highp" keeps these two out of the compiled-out defaults (canFix in src/Visualizer.js):
+    // they also hold how far the orb has turned by itself, so they move while the slider is at 50.
+    uniform highp float uOrbTurnX;
+    uniform highp float uOrbTurnY;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -71,6 +93,16 @@ export default {
     }
 
     const float TAU = 6.2831853;
+
+    // The room as the turned orb sees it. Turning the eye once is much cheaper than turning
+    // the orb at every step of the ray.
+    vec3 turnedView(vec3 v) {
+      float c = cos(uOrbTurnY), s = sin(uOrbTurnY);
+      v = vec3(v.x, c * v.y + s * v.z, c * v.z - s * v.y);
+      c = cos(uOrbTurnX);
+      s = sin(uOrbTurnX);
+      return vec3(c * v.x + s * v.z, v.y, c * v.z - s * v.x);
+    }
 
     // World point -> point on the turning orb.
     vec3 orbSpace(vec3 p) {
@@ -111,6 +143,10 @@ export default {
       float zoom = max(uZoom, 0.18);
       vec3 ro = vec3(0.0, 0.05, -2.4 / zoom);
       vec3 rd = normalize(vec3(uv, 1.15));
+      vec3 lamp = normalize(vec3(0.4, 0.7, 0.5));
+      ro = turnedView(ro);
+      rd = turnedView(rd);
+      lamp = turnedView(lamp);
       float t = 0.0;
       float hit = 0.0;
       for (int i = 0; i < 48; i++) {
@@ -124,7 +160,7 @@ export default {
       if (hit > 0.5) {
         vec3 p = ro + rd * t;
         vec3 n = normalAt(p);
-        float light = clamp(dot(n, normalize(vec3(0.4, 0.7, 0.5))), 0.0, 1.0);
+        float light = clamp(dot(n, lamp), 0.0, 1.0);
         float rim = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 2.2);
         float hue = colorLook(n.y, p.xy, uTime * 0.1, 0.15 + n.y * 0.35 + uTime * 0.05);
         vec3 ink = namedPalette(hue, uPalette);
@@ -199,7 +235,7 @@ export default {
             if (tm > 0.0 && tm < tBest) {
               tBest = tm;
               vec3 mn = normalize(ro + rd * tm - c);
-              float ml = clamp(dot(mn, normalize(vec3(0.4, 0.7, 0.5))), 0.0, 1.0);
+              float ml = clamp(dot(mn, lamp), 0.0, 1.0);
               vec3 moonInk = namedPalette(fi * 0.23 + 0.55, uPalette);
               col = moonInk * (0.15 + ml * 0.95) + moonInk * pow(1.0 - clamp(dot(mn, -rd), 0.0, 1.0), 2.0) * 0.5;
             }

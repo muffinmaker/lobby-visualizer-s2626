@@ -1,5 +1,6 @@
 import { GLOBAL_UNIFORMS } from './shaders/index.js';
-import { panStepsPerPixel, zoomAfterPinch } from './mouseSensitivity.js';
+import { panStepsPerPixel, sensitivityFactor, zoomAfterPinch } from './mouseSensitivity.js';
+import { TURN_KEYS, spinKeys, splitDrag, turnPerScreen } from './turning.js';
 import { getSpecMap, toShaderValues } from './uniformMap.js';
 
 /** Per-shader D-pad: ▲▼ zoom, ◀▶ element counts. */
@@ -187,9 +188,10 @@ export function createGamepadPsyche({ settings, onToast }) {
   /**
    * Look around: dx and dy are pixels of dragging or scrolling. Unlike the other gestures this
    * keeps the fractions instead of moving in whole slider steps, so the picture glides.
-   * finger: the picture goes where the finger goes on every visual, and keeps up with it.
+   * hand: a finger or a mouse drag. The picture goes where the hand goes on every visual, and
+   * keeps up with it.
    */
-  function adjustPan(dx, dy, { finger = false } = {}) {
+  function adjustPan(dx, dy, { hand = false } = {}) {
     const { state } = settings;
     const [stepX, stepY] = panStepsPerPixel(
       state.shader,
@@ -197,11 +199,15 @@ export function createGamepadPsyche({ settings, onToast }) {
       state.mouseSensitivity,
       window.innerWidth,
       window.innerHeight,
-      { signed: finger },
+      { signed: hand },
     );
-    if (finger) settings.visualizer.followClosely(['uPanX', 'uPanY']);
+    if (hand) settings.visualizer.followClosely(['uPanX', 'uPanY']);
+    // The camera may have turned the finished picture: turn the drag the same way.
+    const angle = settings.visualizer.camera?.angle ?? 0;
+    const right = dx * Math.cos(angle) + dy * Math.sin(angle);
+    const up = dx * Math.sin(angle) - dy * Math.cos(angle);
     let moved = false;
-    for (const [key, delta] of [['uPanX', dx * stepX], ['uPanY', -dy * stepY]]) {
+    for (const [key, delta] of [['uPanX', right * stepX], ['uPanY', up * stepY]]) {
       const spec = GLOBAL_UNIFORMS[key];
       const current = state[key] ?? spec.value;
       const next = Math.max(spec.min, Math.min(spec.max, current + delta));
@@ -210,6 +216,63 @@ export function createGamepadPsyche({ settings, onToast }) {
       moved = true;
     }
     if (moved) lastGestureLabel = `Look ${Math.round(state.uPanX)},${Math.round(state.uPanY)}`;
+  }
+
+  /** Mouse drag on a visual that turns instead of moving. False when this visual has no turn. */
+  function adjustTurn(dx, dy) {
+    const { state } = settings;
+    const keys = TURN_KEYS[state.shader]?.turn;
+    if (!keys) return false;
+    const specs = getSpecMap(state.shader);
+    const perPixel = (turnPerScreen(state.shader, toShaderValues(state, state.shader).uZoom)
+      * sensitivityFactor(state.mouseSensitivity)) / Math.max(window.innerHeight, 1);
+    settings.visualizer.followClosely(Object.values(keys));
+    for (const [key, pixels] of splitDrag(keys, dx, dy)) {
+      if (!pixels) continue;
+      const spec = specs[key];
+      const range = spec.max - spec.min;
+      const next = (state[key] ?? spec.value) + (pixels * perPixel * range) / (Math.PI * 2);
+      // The two ends of the slider are the same angle, so go round from one to the other.
+      const rounds = Math.floor((next - spec.min) / range);
+      if (rounds) settings.visualizer.shiftAngle(key, -rounds * Math.PI * 2);
+      settings.uniformControllers.get(key)?.setValue(next - rounds * range);
+    }
+    lastGestureLabel = `Turn ${Object.values(keys).map((key) => Math.round(state[key])).join(',')}`;
+    return true;
+  }
+
+  function spinLabel(keys) {
+    const amounts = Object.values(keys).map((key) => Math.round((settings.state[key] - 50) * 2));
+    if (amounts.every((amount) => amount === 0)) return 'Turning: still';
+    if (keys.y) return `Turning ${Math.min(100, Math.round(Math.hypot(...amounts)))}%`;
+    return `Turning ${amounts[0] > 0 ? '↻' : '↺'} ${Math.abs(amounts[0])}%`;
+  }
+
+  /** One-finger swipe: how fast and which way the picture keeps turning. A swipe across the screen is full speed. */
+  function adjustSpin(dx, dy) {
+    const { state } = settings;
+    const keys = spinKeys(state.shader);
+    const specs = getSpecMap(state.shader);
+    const perPixel = (50 * sensitivityFactor(state.mouseSensitivity))
+      / Math.max(Math.min(window.innerWidth, window.innerHeight), 1);
+    settings.visualizer.followClosely(Object.values(keys));
+    for (const [key, pixels] of splitDrag(keys, dx, dy)) {
+      const spec = specs[key];
+      const current = state[key] ?? spec.value;
+      const next = Math.max(spec.min, Math.min(spec.max, current + pixels * perPixel));
+      if (next !== current) settings.uniformControllers.get(key)?.setValue(next);
+    }
+    lastGestureLabel = spinLabel(keys);
+  }
+
+  /** The finger let go: almost still becomes really still, or it would creep forever. */
+  function settleSpin() {
+    const keys = spinKeys(settings.state.shader);
+    for (const key of Object.values(keys)) {
+      const value = settings.state[key];
+      if (value !== 50 && Math.abs(value - 50) < 3) settings.uniformControllers.get(key)?.setValue(50);
+    }
+    lastGestureLabel = spinLabel(keys);
   }
 
   /** Two fingers moving apart (ratio above 1) zoom in, moving together zoom out. */
@@ -254,6 +317,9 @@ export function createGamepadPsyche({ settings, onToast }) {
     adjustHorizontal,
     adjustSlideDrag,
     adjustPan,
+    adjustTurn,
+    adjustSpin,
+    settleSpin,
     adjustPinch,
     adjustRotate,
     resetGestureCarry,

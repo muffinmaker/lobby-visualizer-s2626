@@ -31,6 +31,10 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Kiosk** shows only the picture: no menu, help screens or Instrument mode. K leaves it and puts everything back.
 
+**Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
+- Mouse: click and drag moves the picture, and turns it on the Orb and Optical Illusions. The picture follows the hand on every visual.
+- Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
+
 **Keys**
 - Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.

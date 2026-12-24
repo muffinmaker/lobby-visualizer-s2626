@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
+import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { TrailOverlap } from './trailOverlap.js';
@@ -1401,6 +1402,16 @@ export class Visualizer {
     this.uniformSmoother.follow(keys);
   }
 
+  /** An angle went past the end of its slider and on from the other end: don't glide all the way back. */
+  shiftAngle(key, delta) {
+    this.uniformSmoother.shift(key, delta);
+  }
+
+  /** A new look: whatever turned by itself and no longer does goes back to upright. */
+  straighten() {
+    this.turnClock?.goBack();
+  }
+
   setEaseSeconds(seconds) {
     this.uniformSmoother.setEaseSeconds(seconds);
   }
@@ -1612,7 +1623,7 @@ export class Visualizer {
     // It wraps every hour: a lobby screen runs for days, and a clock in the hundreds of thousands
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
     cam.weatherClock = (cam.weatherClock + dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585)) % 3600;
-    cam.spinAngle = (cam.spinAngle + dt * v('uViewSpin')) % (Math.PI * 2);
+    cam.spinAngle = this.turnClock.step('camera', dt, v('uViewSpin'), this.uniformSmoother.targets.uViewSpin ?? 0, this.calm);
     const t = cam.clock;
     const follow = v('uViewFollow');
     const ease = 1 - Math.exp(-dt * 2.5);
@@ -1666,6 +1677,22 @@ export class Visualizer {
       (key) => smoothed[key] ?? shaderDefault(MOUSE_UNIFORMS[key]),
       (x, y) => this.addRipple(0.5 + x / aspect, 0.5 + y),
     );
+  }
+
+  /** Move on everything that keeps turning by itself (src/turning.js). */
+  updateTurns(dt, smoothed) {
+    const clock = (this.turnClock ??= new TurnClock());
+    for (const [turn, spin] of Object.entries(SPIN_OF_TURN)) {
+      clock.step(turn, dt, smoothed[spin] ?? 0, this.uniformSmoother.targets[spin] ?? 0, this.calm);
+    }
+  }
+
+  /** The Turn sliders plus how far the visual has turned by itself. */
+  applyTurns(material, values) {
+    for (const turn of Object.keys(SPIN_OF_TURN)) {
+      const uniform = material.uniforms[turn];
+      if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0);
+    }
   }
 
   /** Drag one visual's picture to where the hand is, on top of its own pan sliders. */
@@ -1926,6 +1953,7 @@ export class Visualizer {
         this.fixDefaults(layerMaterial, this.lastSmoothed);
         this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
         this.applyAutoDrag(layerMaterial, layer.shaderId, this.lastSmoothed);
+        this.applyTurns(layerMaterial, this.lastSmoothed);
       }
       this.renderShaderTo(layer.shaderId, this.overlayTarget);
       const dest = holds[index % 2];
@@ -1978,6 +2006,8 @@ export class Visualizer {
     this.applySmoothedUniforms(material, smoothed);
     this.updateAutoMouse(dt, smoothed);
     this.applyAutoDrag(material, shaderId, smoothed);
+    this.updateTurns(dt, smoothed);
+    this.applyTurns(material, smoothed);
 
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
       setFlowParticleDrawRange(
