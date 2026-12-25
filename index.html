@@ -146,6 +146,9 @@
         padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); font: 11px ui-monospace, monospace;
       }
       body.kiosk .corner-card { display: none; }
+      /* ?background: only the picture, for behind another website (src/backgroundMode.js).
+         :not(#x#y) matches everything; it only makes this rule win over the phone bar's own. */
+      body.background-only > :not(canvas):not(#x#y) { display: none !important; }
       body.phone-ui .corner-card { left: 12px; bottom: calc(var(--phone-bar-h, 0px) + 12px); }
 
       #hint {

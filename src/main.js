@@ -71,6 +71,7 @@ import {
 } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
+import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from './backgroundMode.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
 
@@ -131,6 +132,7 @@ function createLogoFileInput(onFile) {
 }
 
 async function start() {
+  if (isBackgroundMode()) prepareBackgroundPage();
   const logoOverlay = createLogoOverlayController();
   const logoPack = createLogoPackController();
   const textOverlay = createTextOverlayController();
@@ -1187,7 +1189,8 @@ async function start() {
   let rafId = 0;
   let paused = false;
   let userPaused = false; // the pause button in the menu bar
-  const wakeLock = createWakeLock(); // keep the lobby screen from sleeping while it runs
+  // Keep the lobby screen from sleeping while it runs. A website's visitors keep their own sleep setting.
+  const wakeLock = isBackgroundMode() ? { held: false, setActive() {} } : createWakeLock();
   const pausedBadge = document.createElement('div');
   pausedBadge.id = 'paused-badge';
   pausedBadge.addEventListener('click', () => setUserPaused(false));
@@ -1840,11 +1843,20 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
 
   // A shared link (…/#look=…) opens straight on that look.
-  applySharedLook(readShareHash());
+  const openedShared = applySharedLook(readShareHash());
+
+  // …/?background is the picture alone, for behind another website. It plays the hands-free show,
+  // or stays on one look when the address also has a shared look.
+  if (isBackgroundMode()) {
+    setPauseWhenInactiveLive(false); // the website on top has the focus, not this page
+    settings.state.resolutionScale = BACKGROUND_RESOLUTION;
+    visualizer.setResolutionScale(BACKGROUND_RESOLUTION);
+    if (!openedShared) setPerformanceMode(true);
+  }
 
   // First visit only: a small card with the three things most people came to do.
   const params = new URLSearchParams(window.location.search);
-  if (!params.has('kiosk') && !params.has('qa')) {
+  if (!params.has('kiosk') && !params.has('qa') && !isBackgroundMode()) {
     showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),

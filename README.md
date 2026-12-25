@@ -142,6 +142,7 @@ flowchart TD
 | `src/textOverlay.js` | On-screen text and the notepad. |
 | `src/autoMouse.js` | The invisible hand that moves the picture in patterns. |
 | `src/keyboardHelp.js` and `src/instrumentMode.js` | The list of every key and button (/), and playing presets from the keyboard (I). |
+| `src/backgroundMode.js` | `?background`: only the picture, for behind another website. |
 | `src/calmMode.js` | The limits Calm puts on speed, flashes and motion. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
@@ -206,6 +207,8 @@ More ripple options, all at today's normal look until you move them:
 **Pause / Play** (the button after the preset number in the menu bar) freezes the picture and starts it again. Changing a setting or preset also starts it again, so you can see the change. The browser may let the screen sleep while paused.
 
 **Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+
+**Background of a website**: https://s2626.netlify.app/?background shows only the picture, with no menu, messages, keys or gestures, and plays the hands-free show. Add `&calm` for a slow one, or a look from **Copy link to this look** (`?background#look=…`) to stay on one picture. The website is its own project and shows this address in an `<iframe>` behind its content, so either can change without touching the other's code. It draws at 65% resolution to go easy on visitors' computers.
 
 **Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static, ripple glow, light-only ripples and ripples on the beat, keeps ripples slow and few, and slows camera spin, sway and Auto mouse. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
 

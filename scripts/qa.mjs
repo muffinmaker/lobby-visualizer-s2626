@@ -1307,6 +1307,47 @@ try {
   const barErrors = takeErrors();
   check('Toolbar: the visual name steps and picks, Reset goes to defaults and undoes', barProblems.length === 0 && barErrors.length === 0, `${barProblems.join(', ')} ${barErrors.slice(0, 2).join(' | ')}`);
 
+  // ?background inside another website: only the picture, still moving, and deaf to keys, while the
+  // website on top has the focus. With a shared look it stays on that look.
+  const site = await context.newPage();
+  const siteErrors = [];
+  site.on('pageerror', (err) => siteErrors.push(err.message));
+  await site.route('**/qa-website', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><body><h1>Website</h1><input autofocus><iframe src="/?qa&background" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;pointer-events:none"></iframe></body>`,
+  }));
+  await site.goto(`${base}/qa-website`, { waitUntil: 'load' });
+  const inner = site.frames().find((frame) => frame.url().includes('background'));
+  await inner.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(1500);
+  const backgroundState = () => inner.evaluate(() => ({
+    shown: [...document.body.children].filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.tagName).join(),
+    frames: window.__lobbyQA.framesDrawn,
+    show: window.__lobbyQA.performanceOn,
+    menu: window.__lobbyQA.menuVisible,
+  }));
+  const bg1 = await backgroundState();
+  await inner.evaluate(() => { for (const code of ['KeyP', 'KeyK', 'Space']) document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); });
+  await sleep(500);
+  const bg2 = await backgroundState();
+  await site.screenshot({ path: join(SHOTS, '_background-mode.png') });
+  await site.setViewportSize({ width: 390, height: 760 }); // the phone bar must stay hidden too
+  await sleep(500);
+  const bgPhone = await backgroundState();
+  const lookUrl = new URL(sharedUrl);
+  lookUrl.searchParams.set('qa', '');
+  lookUrl.searchParams.set('background', '');
+  await site.goto(lookUrl.toString(), { waitUntil: 'load' });
+  await site.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(500);
+  const bgShared = await site.evaluate(() => !window.__lobbyQA.performanceOn && window.__lobbyQA.state.uSpeed === 37);
+  await site.close();
+  check(
+    'Background mode shows only the moving picture behind a website',
+    bg1.shown === 'CANVAS' && bg2.shown === 'CANVAS' && bgPhone.shown === 'CANVAS' && bg2.frames > bg1.frames && bg1.show && bg2.show && bgShared && siteErrors.length === 0,
+    `${JSON.stringify(bg1)} -> ${JSON.stringify(bg2)}, phone ${bgPhone.shown}, shared look kept ${bgShared} ${siteErrors.slice(0, 2).join(' | ')}`,
+  );
+
   // Phone: the bar's layout, Hide, one-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();

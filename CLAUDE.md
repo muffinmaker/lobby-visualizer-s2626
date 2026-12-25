@@ -31,6 +31,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Kiosk** shows only the picture: no menu, help screens or Instrument mode. K leaves it and puts everything back.
 
+**Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
+
 **Keys**
 - Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
