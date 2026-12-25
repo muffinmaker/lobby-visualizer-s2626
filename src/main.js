@@ -1765,6 +1765,8 @@ async function start() {
         return visualizer.calm;
       },
       setCalm: (on) => settings.setCalm(on),
+      // What reaches the picture for one setting, after Calm.
+      sent: (key) => visualizer.uniformSmoother?.targets?.[key],
       calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,
       get paused() {
         return paused;

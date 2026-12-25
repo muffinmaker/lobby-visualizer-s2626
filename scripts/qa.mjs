@@ -629,6 +629,31 @@ try {
     `${shareShader} speed 37 -> ${opened.shader} speed ${opened.speed}, link ${sharedUrl.length} chars ${shareErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Cyclic: every way new squares can appear draws, with and without Smoother steps, and Calm allows no hops.
+  await qa(() => window.__lobbyQA.setShader('cyclic'));
+  const newSquares = [];
+  for (const smoother of [0, 100]) {
+    for (const way of [0, 1, 2, 3, 4]) {
+      await page.evaluate(([w, m]) => {
+        window.__lobbyQA.setValue('uCyclicNew', w);
+        window.__lobbyQA.setValue('uCyclicSmoother', m);
+      }, [way, smoother]);
+      await sleep(250);
+      const errors = takeErrors();
+      if (errors.length) newSquares.push(`way ${way}, smoother ${smoother}: ${errors[0]}`);
+    }
+  }
+  await qa(() => window.__lobbyQA.setValue('uCyclicNew', 2));
+  await qa(() => window.__lobbyQA.setCalm(true));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 0) newSquares.push('Calm still bounces');
+  await qa(() => window.__lobbyQA.setCalm(false));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 2) newSquares.push('Bounce did not come back after Calm');
+  await qa(() => ['uCyclicNew', 'uCyclicSmoother'].forEach((key) => window.__lobbyQA.setValue(key, 0)));
+  const newSquareErrors = takeErrors();
+  check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
+
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
   await sleep(200);

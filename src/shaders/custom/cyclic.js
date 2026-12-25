@@ -121,23 +121,23 @@ export default {
       return mix(t, t * t * (3.0 - 2.0 * t), min(uCyclicSmoother * 3.0, 1.0));
     }
 
-    // The oldest change that can still be going on.
-    int oldestChange() {
-      return uCyclicSmoother > 0.001 ? 3 : 0;
-    }
-
     float stateOf(vec4 t) {
       return t.b > 0.5 ? -1.0 : t.r;
     }
 
     // Colour of a whole cell, fading from the steps before to the newest one.
     vec3 blendedColor(vec2 at, vec2 p) {
+      if (uCyclicSmoother < 0.001) { // only the newest change is still going on: two grids do
+        vec3 now = cellColor(texture2D(uState, at), p, 1.0);
+        if (uStatePhase > 0.999) return now;
+        return mix(cellColor(texture2D(uStatePrev, at), p, 1.0), now, uStatePhase);
+      }
       vec3 col = vec3(0.0);
       float solid = 0.0;
       // From the newest down, stopping once nothing older can show through.
       for (int k = 0; k <= 4; k++) {
         if (solid > 0.999) break;
-        float t = k > oldestChange() ? 1.0 : progress(k);
+        float t = k > 3 ? 1.0 : progress(k);
         if (t > 0.999) t = 1.0;
         col += cellColor(gridAgo(k, at), p, 1.0) * t * (1.0 - solid);
         solid += t * (1.0 - solid);
@@ -149,11 +149,16 @@ export default {
     float differs(vec2 cell, vec2 o) {
       vec2 here = (cell + 0.5) * uStateTexel;
       vec2 there = (cell + o + 0.5) * uStateTexel;
+      if (uCyclicSmoother < 0.001) {
+        float now = step(0.01, abs(stateOf(texture2D(uState, there)) - stateOf(texture2D(uState, here))));
+        if (uStatePhase > 0.999) return now;
+        return mix(step(0.01, abs(stateOf(texture2D(uStatePrev, there)) - stateOf(texture2D(uStatePrev, here)))), now, uStatePhase);
+      }
       float d = 0.0;
       float solid = 0.0;
       for (int k = 0; k <= 4; k++) {
         if (solid > 0.999) break;
-        float t = k > oldestChange() ? 1.0 : progress(k);
+        float t = k > 3 ? 1.0 : progress(k);
         if (t > 0.999) t = 1.0;
         d += step(0.01, abs(stateOf(gridAgo(k, there)) - stateOf(gridAgo(k, here)))) * t * (1.0 - solid);
         solid += t * (1.0 - solid);
@@ -210,15 +215,27 @@ export default {
       float edge = mix(1.0, 1.0 - smoothstep(0.35, 0.5, max(abs(f.x), abs(f.y))), 0.35);
 
       // The colours of the last steps on top of each other, from the newest down, until one
-      // covers this spot. Settled cells stay dim; the moving wave fronts light up.
+      // covers this spot. Cells that kept their colour fade their glow. Settled cells stay dim; the moving wave fronts light up.
       vec3 col = vec3(0.0);
       float solid = 0.0;
       vec4 s = texture2D(uState, at);
       vec4 top = s;
-      for (int k = 0; k <= 4; k++) {
+      if (uCyclicSmoother < 0.001) {
+        // Only the newest change is still going on, so two grids are enough.
+        float grown = 1.0;
+        vec4 was = s;
+        if (uStatePhase < 0.999) {
+          was = texture2D(uStatePrev, at);
+          grown = uStatePhase;
+          if (abs(stateOf(s) - stateOf(was)) > 0.01) grown = arrive(uStatePhase, f, cell, cellsPerPixel);
+        }
+        if (grown > 0.0) col += cellColor(s, p, edge) * grown;
+        if (grown < 1.0) col += cellColor(was, p, edge) * (1.0 - grown);
+        if (grown <= 0.5) top = was;
+      } else for (int k = 0; k <= 4; k++) {
         float grown = 1.0;
         vec4 below = s;
-        float t = k > oldestChange() ? 1.0 : progress(k);
+        float t = k > 3 ? 1.0 : progress(k);
         if (t < 0.999) {
           below = gridAgo(k + 1, at);
           // Cells that kept their colour fade their glow; changed ones get the new colour.
