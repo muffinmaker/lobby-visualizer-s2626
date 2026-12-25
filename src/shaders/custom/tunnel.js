@@ -7,6 +7,10 @@ export default {
   // Living walls: the same growing pattern as Reaction, wrapped around the tunnel. Runs only while that slider is up.
   simulation: 'reactionDiffusion',
   uniforms: {
+    uTunnelWormhole: {
+      ...pct(0, 0, 1), label: 'Wormhole',
+      help: 'Turns the walls into a sci-fi wormhole: glossy streams of energy race past you towards a blazing exit. 0 = off.',
+    },
     uTunnelLiving: {
       ...pct(0, 0, 1), label: 'Living walls',
       help: 'A living pattern, like the one in Reaction, grows over the walls in raised shapes. 0 = plain walls.',
@@ -77,6 +81,8 @@ export default {
     uniform float uTunnelStreaks;
     uniform float uTunnelEnd;
     uniform float uTunnelStripes;
+    uniform float uTunnelWormhole;
+    uniform float uTunnelRun;
     uniform float uTunnelLiving;
     uniform float uTunnelShine;
     uniform float uTunnelOrganic;
@@ -93,6 +99,11 @@ export default {
     }
 
     const float TAU = 6.2831853;
+
+    // How far the camera has flown. A wormhole is much faster than a tunnel.
+    float travelled() {
+      return uTime * (0.35 + uSpeed * 0.55) + (uTunnelWormhole > 0.001 ? uTunnelRun : 0.0);
+    }
 
     // Where the middle of a winding tunnel is, at this distance along it.
     vec2 windAt(float z) {
@@ -111,7 +122,7 @@ export default {
     // World point -> point in the winding tunnel's own space, before the twist. The camera rides
     // along the middle, so the bends only show further ahead.
     vec3 bentSpace(vec3 p) {
-      float travel = uTime * (0.35 + uSpeed * 0.55);
+      float travel = travelled();
       p.z += travel;
       p.xy -= (windAt(p.z) - gCamWind) * uTunnelOrganic;
       p.x += sin(p.z * (1.5 + uWarp * 4.0) + travel) * uWarp * 0.18;
@@ -125,7 +136,7 @@ export default {
         p.xy = twistAt(p.z) * p.xy;
         return p;
       }
-      float travel = uTime * (0.35 + uSpeed * 0.55);
+      float travel = travelled();
       p.z += travel;
       p.xy = rot(p.z * uTwist * 0.35 + travel * 0.2) * p.xy;
       p.x += sin(p.z * (1.5 + uWarp * 4.0) + travel) * uWarp * 0.18;
@@ -217,6 +228,90 @@ export default {
            + (texture2D(uState, vec2(a.x, b.y)).g * g0.x + texture2D(uState, b).g * g1.x) * g1.y;
     }
 
+    float hash2(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * 0.1031);
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.x + q.y) * q.z);
+    }
+
+    // Soft noise that repeats every 'around' cells sideways, so it closes the ring without a seam.
+    float ringNoise(vec2 p, float around) {
+      vec2 i = floor(p);
+      vec2 f = p - i;
+      f = f * f * (3.0 - 2.0 * f);
+      float x0 = mod(i.x, around);
+      float x1 = mod(i.x + 1.0, around);
+      return mix(mix(hash2(vec2(x0, i.y)), hash2(vec2(x1, i.y)), f.x),
+        mix(hash2(vec2(x0, i.y + 1.0)), hash2(vec2(x1, i.y + 1.0)), f.x), f.y);
+    }
+
+    // Streams of energy, drawn out along the tunnel. x = around it (0 to 1), y = along it.
+    // Returns the broad streams and the finer ones on top of them.
+    vec2 streams(vec2 at) {
+      return vec2(ringNoise(vec2(at.x * 13.0, at.y * 0.13), 13.0), ringNoise(vec2(at.x * 31.0, at.y * 0.22 + 7.0), 31.0));
+    }
+
+    // Wall color and light for Wormhole.
+    vec3 wormholeWall(vec3 q, float ang, vec3 rd, vec3 n, float t, float hue, vec3 ink) {
+      // The streams run a little faster than the walls themselves.
+      vec2 at = vec2(ang / TAU + 0.5, q.z + uTunnelRun * 0.75);
+      float fine = exp(-t * 0.35);
+      at.x += (ringNoise(vec2(at.x * 5.0, at.y * 0.22), 5.0) - 0.5) * 0.17;
+      vec2 e = vec2(0.0035, 0.08);
+      vec2 s = streams(at);
+      vec2 rise = vec2(0.62, 0.28);
+      vec2 slope = vec2(dot(streams(at + vec2(e.x, 0.0)) - s, rise), dot(streams(at + vec2(0.0, e.y)) - s, rise));
+      slope /= e * vec2(TAU, 1.0);
+      float thin = (ringNoise(vec2(at.x * 83.0, at.y * 0.34 + 19.0), 83.0) - 0.5) * fine;
+      float height = dot(s, rise) + thin * 0.16;
+      // Thin bright threads between the streams.
+      float thread = 1.0 - abs(s.y * 2.0 - 1.0);
+      thread *= thread;
+      thread *= thread * thread * smoothstep(0.35, 0.75, s.x + thin * 0.5);
+      vec3 around = normalize(vec3(n.y, -n.x, 0.0) + vec3(1e-4, 0.0, 0.0));
+      vec3 along = cross(n, around);
+      if (along.z < 0.0) along = -along;
+      n = normalize(n - (around * slope.x + along * slope.y) * 0.55 * exp(-t * 0.10));
+
+      vec3 hot = namedPalette(hue + 0.33, uPalette);
+      vec3 deep = namedPalette(hue + 0.6, uPalette);
+      float body = smoothstep(0.30, 0.68, height);
+      vec3 col = mix(deep * 0.05, ink * 0.42, body * body);
+
+      // The exit lights the wet streams from the front.
+      vec3 exitDir = normalize(vec3(0.0, 0.10, 1.0));
+      vec3 m = reflect(rd, n);
+      float graze = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
+      float room = 0.5 + 0.5 * sin(m.y * 4.6 + m.x * 3.1 + 0.6);
+      col += ink * max(dot(n, exitDir), 0.0) * 0.6 * body;
+      float wet = 0.25 + 0.75 * uTunnelShine;
+      col += (hot * 0.6 + 0.08) * room * room * room * (0.16 + 0.5 * graze) * wet;
+      float glint = max(dot(m, normalize(vec3(-0.45, 0.65, 0.62))), 0.0);
+      col += vec3(0.92, 0.97, 1.0) * (pow(glint, 70.0) * 1.0 + pow(glint, 14.0) * 0.12) * wet;
+
+      col += mix(hot, vec3(1.0), 0.3) * thread * (0.15 + uGlow * 0.4);
+
+      // Stars streak past in the dark gaps between the streams.
+      vec2 cell = vec2(at.x * 120.0, at.y * 0.55);
+      float lane = floor(cell.x);
+      cell.y += hash1(lane + 3.0) * 7.0;
+      float star = hash2(vec2(lane, floor(cell.y)));
+      vec2 in01 = fract(cell);
+      float streak = smoothstep(0.5, 0.1, abs(in01.x - 0.5)) * smoothstep(0.0, 0.75, in01.y) * smoothstep(1.0, 0.85, in01.y);
+      col += mix(vec3(1.0), hot, 0.25) * streak * smoothstep(0.86, 1.0, star) * (1.0 - body) * 1.1 * fine;
+
+      // Ease bright spots down so they keep their color instead of burning out.
+      float peak = max(max(col.r, col.g), col.b);
+      col *= (min(peak, 0.45) + 0.5 * (1.0 - exp(-max(peak - 0.45, 0.0) * 1.3))) / max(peak, 1e-3);
+
+      // Light pours in from the exit and swallows the far walls.
+      // Its own color first, white only at the heart of it.
+      float far = 1.0 - exp(-max(t - 2.0, 0.0) * (0.10 + uFog * 0.16));
+      float heart = smoothstep(0.45, 0.85, far);
+      vec3 blaze = mix(ink * 0.62 + 0.08, vec3(1.0), heart * heart * 0.9) * (0.66 + 0.12 * uBloom);
+      return mix(col, blaze, smoothstep(0.05, 0.75, far) * 0.96);
+    }
+
     // Wall color and light for Living walls, Wet shine and Organic shape.
     vec3 aliveWall(vec3 q, float ang, vec3 rd, vec3 n, float t, float fog, float hue, vec3 ink) {
       float grown = 0.0;
@@ -275,9 +370,9 @@ export default {
       vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
       float t = 0.0;
       float hit = 0.0;
-      float alive = max(uTunnelLiving, max(uTunnelShine, uTunnelOrganic));
+      float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
       if (uTunnelOrganic > 0.001) {
-        gCamWind = windAt(uTime * (0.35 + uSpeed * 0.55) - 0.2);
+        gCamWind = windAt(travelled() - 0.2);
         gRibs = 0.0;
       }
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
@@ -288,15 +383,15 @@ export default {
         // Close enough: in the winding tunnel that means less exact further away (it settles below).
         if (d < 0.004 + (uTunnelOrganic > 0.001 ? 0.004 + 0.006 * t : 0.0)) { hit = 1.0; break; }
         t += max(d * stride, 0.02);
-        // Nothing past 10 can be made out in a winding tunnel.
-        if (t > 14.0 - 4.0 * uTunnelOrganic) break;
+        // Nothing past 10 can be made out in a winding tunnel, and a wormhole's exit light hides even more.
+        if (t > 14.0 - 4.0 * uTunnelOrganic - 3.0 * uTunnelWormhole) break;
       }
       // Rays that run out of steps are next to a wall or very far off: draw that instead of a black crack.
       if (alive > 0.001) {
         hit = 1.0;
         // Settle exactly on the wall, or the shine shows the steps the ray took.
         for (int i = 0; i < 4; i++) t += mapScene(ro + rd * t) * stride;
-        gRibs = 1.0;
+        gRibs = uTunnelWormhole > 0.5 ? 0.0 : 1.0; // too fine to see under the streams
       }
       vec3 col = vec3(0.012, 0.01, 0.02);
       if (hit > 0.5) {
@@ -317,7 +412,8 @@ export default {
         vec3 ink = namedPalette(hue, uPalette);
         col = ink * (0.12 + light) * fog;
         col += ink * (uBloom + uGlow) * fog * 0.28;
-        if (alive > 0.001) col = mix(col, aliveWall(wall, atan(wall.y, wall.x), rd, n, t, fog, hue, ink), smoothstep(0.0, 0.25, alive));
+        if (alive > 0.001 && uTunnelWormhole < 0.999) col = mix(col, aliveWall(wall, atan(wall.y, wall.x), rd, n, t, fog, hue, ink), smoothstep(0.0, 0.25, alive));
+        if (uTunnelWormhole > 0.001) col = mix(col, wormholeWall(wall, atan(wall.y, wall.x), rd, n, t, hue, ink), uTunnelWormhole);
 
         if (uTunnelLights + uTunnelGrid + uTunnelStreaks + uTunnelStripes > 0.001) {
           vec3 q = tunnelSpace(p);

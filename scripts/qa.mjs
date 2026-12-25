@@ -512,7 +512,7 @@ try {
   const dullLiquid = [];
   for (const [id, keys] of [
     ['spiro', ['uSpiroMelt', 'uSpiroShine', 'uSpiroFlow']],
-    ['tunnel', ['uTunnelLiving', 'uTunnelShine', 'uTunnelOrganic']],
+    ['tunnel', ['uTunnelWormhole', 'uTunnelLiving', 'uTunnelShine', 'uTunnelOrganic']],
   ]) {
     await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
     for (const on of [...keys.map((key) => [key]), keys]) {
@@ -546,7 +546,7 @@ try {
       list.dispatchEvent(new Event('change', { bubbles: true }));
       return new Promise((r) => { setTimeout(r, 300); });
     };
-    for (const [id, key] of [['spiro', 'uSpiroMelt'], ['tunnel', 'uTunnelLiving']]) {
+    for (const [id, key] of [['spiro', 'uSpiroMelt'], ['tunnel', 'uTunnelWormhole']]) {
       await pick('mandala');
       await pick(id);
       if (q.shader !== id || !(q.values()[key] > 0)) problems.push(`${id} opened plain`);
