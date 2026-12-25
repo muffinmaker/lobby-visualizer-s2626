@@ -53,6 +53,8 @@ export function calmValues(values) {
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
   if (out.uViewRippleAuto === 1 || out.uViewRippleAuto === 3) out.uViewRippleAuto = 0;
   if (out.uViewRippleLight === 1) out.uViewRippleLight = 0;
+  // Cyclic's new squares may grow or fade in, but not pop or bounce.
+  if (out.uCyclicNew === 1 || out.uCyclicNew === 2) out.uCyclicNew = 0;
   // Overlapping trails may change color, but not flip to the opposite.
   if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;

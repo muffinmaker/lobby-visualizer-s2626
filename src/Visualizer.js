@@ -1221,6 +1221,9 @@ export class Visualizer {
       material.uniforms.uState = { value: null };
       material.uniforms.uStatePrev = { value: null };
       material.uniforms.uStatePhase = { value: 1 };
+      if (shader.simulation === 'cyclic') {
+        for (const steps of [2, 3, 4]) material.uniforms[`uState${steps}Ago`] = { value: null };
+      }
       material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
     }
     if (id === 'flow') {
@@ -1867,6 +1870,7 @@ export class Visualizer {
       rule: u.uRule?.value,
       style: u.uStyle?.value,
       dropShape: u.uCyclicDrop?.value,
+      smoother: u.uCyclicSmoother?.value,
       cells: u.uCellSize?.value,
       trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
@@ -1880,6 +1884,9 @@ export class Visualizer {
     // Cell sims only: the step before, and how far to animate from it to the newest one.
     u.uStatePrev.value = sim.previousTexture ?? sim.texture;
     u.uStatePhase.value = sim.phase ?? 1;
+    if (u.uState2Ago) {
+      for (const steps of [2, 3, 4]) u[`uState${steps}Ago`].value = sim.textureAgo(steps);
+    }
     u.uStateTexel.value.copy(sim.texel);
   }
 
