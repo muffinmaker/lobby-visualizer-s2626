@@ -91,6 +91,11 @@ export class UniformSmoother {
     this.easeSeconds = Number.isFinite(next) ? Math.max(0, Math.min(10, next)) : 0.8;
   }
 
+  /** Move where this value is now, without a glide: for angles that went all the way round. */
+  shift(key, delta) {
+    if (key in this.current) this.current[key] += delta;
+  }
+
   smoothTimeFor() {
     if (this.easeSeconds != null) return this.easeSeconds;
     return this.smoothTime;

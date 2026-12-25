@@ -547,6 +547,7 @@ export class SettingsPanel {
   /** Jump several look settings at once and bring the menu, drift and music in step. */
   applyLookValues(values) {
     this.presetManager.cancelTransition();
+    this.visualizer.straighten();
     Object.assign(this.state, values);
     for (const [key, value] of Object.entries(values)) this.driftManager.resetFrom(key, value);
     this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
