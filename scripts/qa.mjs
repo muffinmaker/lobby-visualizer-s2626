@@ -629,6 +629,31 @@ try {
     `${shareShader} speed 37 -> ${opened.shader} speed ${opened.speed}, link ${sharedUrl.length} chars ${shareErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Cyclic: every way new squares can appear draws, with and without Smoother steps, and Calm allows no hops.
+  await qa(() => window.__lobbyQA.setShader('cyclic'));
+  const newSquares = [];
+  for (const smoother of [0, 100]) {
+    for (const way of [0, 1, 2, 3, 4]) {
+      await page.evaluate(([w, m]) => {
+        window.__lobbyQA.setValue('uCyclicNew', w);
+        window.__lobbyQA.setValue('uCyclicSmoother', m);
+      }, [way, smoother]);
+      await sleep(250);
+      const errors = takeErrors();
+      if (errors.length) newSquares.push(`way ${way}, smoother ${smoother}: ${errors[0]}`);
+    }
+  }
+  await qa(() => window.__lobbyQA.setValue('uCyclicNew', 2));
+  await qa(() => window.__lobbyQA.setCalm(true));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 0) newSquares.push('Calm still bounces');
+  await qa(() => window.__lobbyQA.setCalm(false));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 2) newSquares.push('Bounce did not come back after Calm');
+  await qa(() => ['uCyclicNew', 'uCyclicSmoother'].forEach((key) => window.__lobbyQA.setValue(key, 0)));
+  const newSquareErrors = takeErrors();
+  check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
+
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
   await sleep(200);
@@ -1210,6 +1235,8 @@ try {
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
   // The click-effects check above pressed with made-up pointers that never let go; release them.
   await qa(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 0 })));
+  // A visual that a drag moves (the Orb and the illusions turn instead, checked below).
+  await qa(() => window.__lobbyQA.setShader('kaleido'));
   const dragSlow = await dragPan(25, 24);
   const dragNormal = await dragPan(50, 24);
   const dragFast = await dragPan(75, 24);
@@ -1225,6 +1252,38 @@ try {
       && dragFast.total > dragNormal.total * 2 && dragSlow.total < dragNormal.total / 2 && dragErrors.length === 0,
     `24 px moves Pan by ${[dragSlow, dragNormal, dragFast].map((d) => d.total.toFixed(2)).join(' / ')} at 25 / 50 / 75 ${dragErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // The mouse turns the Orb and the illusions (going round past the end of the slider) and moves the others,
+  // the way the hand goes on every visual.
+  const turnProblems = [];
+  await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  const dragBy = async (dx, dy) => {
+    await page.mouse.move(640, 360);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i += 1) await page.mouse.move(640 + (dx * i) / 10, 360 + (dy * i) / 10);
+    await page.mouse.up();
+  };
+  for (const [id, turns, panSign] of [['orb', ['uOrbTurnX', 'uOrbTurnY']], ['illusions', ['uIllusionsTurn']], ['kaleido', [], 1], ['spiro', [], -1]]) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate((keys) => keys.forEach((key) => window.__lobbyQA.setValue(key, 50)), ['uPanX', 'uPanY', 'uViewRotate', ...turns]);
+    await sleep(200);
+    await dragBy(100, 0);
+    const now = await page.evaluate((keys) => keys.map((key) => window.__lobbyQA.state[key]), ['uPanX', 'uPanY', ...turns]);
+    if (!turns.length) {
+      if ((now[0] - 50) * panSign <= 0) turnProblems.push(`${id}: drag right gave pan ${now[0]}`);
+      continue;
+    }
+    if (now[0] !== 50 || now[1] !== 50) turnProblems.push(`${id}: a drag moved it`);
+    if (!(now[2] > 52)) turnProblems.push(`${id}: a drag did not turn it (${now[2]})`);
+    await page.evaluate((key) => window.__lobbyQA.setValue(key, 99), turns[0]);
+    await dragBy(100, 0);
+    const round = await page.evaluate((key) => window.__lobbyQA.state[key], turns[0]);
+    if (!(round >= 0 && round < 50)) turnProblems.push(`${id}: turning past the end gave ${round}`);
+    await page.evaluate((keys) => keys.forEach((key) => window.__lobbyQA.setValue(key, 50)), turns);
+  }
+  await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
+  const turnErrors = takeErrors();
+  check('Mouse drag turns the Orb and illusions, moves the others', turnProblems.length === 0 && turnErrors.length === 0, `${turnProblems.join(', ')} ${turnErrors.slice(0, 2).join(' | ')}`);
 
   // Colors: every palette and every Color along choice gives a different picture, and Custom is last.
   await qa(() => window.__lobbyQA.setShader('mandala'));
@@ -1341,14 +1400,24 @@ try {
   await site.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
   await sleep(500);
   const bgShared = await site.evaluate(() => !window.__lobbyQA.performanceOn && window.__lobbyQA.state.uSpeed === 37);
+  // Drags, swipes and scrolls must not move the picture, even right on it.
+  const stateNow = () => site.evaluate(() => JSON.stringify({ ...window.__lobbyQA.state, perfNote: '' })); // the FPS readout changes by itself
+  const beforeDrag = await stateNow();
+  await site.mouse.move(100, 300);
+  await site.mouse.down();
+  await site.mouse.move(300, 500, { steps: 8 });
+  await site.mouse.up();
+  await site.mouse.wheel(0, 200);
+  await sleep(400);
+  const bgStill = (await stateNow()) === beforeDrag;
   await site.close();
   check(
     'Background mode shows only the moving picture behind a website',
-    bg1.shown === 'CANVAS' && bg2.shown === 'CANVAS' && bgPhone.shown === 'CANVAS' && bg2.frames > bg1.frames && bg1.show && bg2.show && bgShared && siteErrors.length === 0,
-    `${JSON.stringify(bg1)} -> ${JSON.stringify(bg2)}, phone ${bgPhone.shown}, shared look kept ${bgShared} ${siteErrors.slice(0, 2).join(' | ')}`,
+    bg1.shown === 'CANVAS' && bg2.shown === 'CANVAS' && bgPhone.shown === 'CANVAS' && bg2.frames > bg1.frames && bg1.show && bg2.show && bgShared && bgStill && siteErrors.length === 0,
+    `${JSON.stringify(bg1)} -> ${JSON.stringify(bg2)}, phone ${bgPhone.shown}, shared look kept ${bgShared}, drags ignored ${bgStill} ${siteErrors.slice(0, 2).join(' | ')}`,
   );
 
-  // Phone: the bar's layout, Hide, one-finger drag and pinch, on a visual of each zoom and pan direction.
+  // Phone: the bar's layout, Hide, one-finger turn, two-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();
   const phoneErrors = [];
@@ -1371,18 +1440,35 @@ try {
   if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom }));
-  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1]]) {
+  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
+  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1]]) {
     await phone.evaluate((s) => {
       window.__lobbyQA.setShader(s);
       window.__lobbyQA.setValue('uZoom', window.__lobbyQA.defaultValues().uZoom);
     }, id);
     await sleep(300);
     const start = await look();
-    await fingers('touchStart', [[150, 300]]);
-    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[150 + i * 12, 300]]);
+    const swipe = async (dir) => {
+      await fingers('touchStart', [[195, 300]]);
+      for (let i = 1; i <= 8; i += 1) await fingers('touchMove', [[195 + dir * i * 12, 300]]);
+      await fingers('touchEnd', []);
+      return look();
+    };
+    const swiped = await swipe(1);
+    if (!(swiped.spin > 53) || swiped.pan !== start.pan) phoneProblems.push(`${id}: swipe right gave turning ${swiped.spin}, pan ${start.pan} to ${swiped.pan}`);
+    const stopped = await swipe(-1);
+    if (stopped.spin !== 50) phoneProblems.push(`${id}: swiping back left turning at ${stopped.spin}`);
+    const other = await swipe(-1);
+    if (!(other.spin < 47)) phoneProblems.push(`${id}: swipe left gave turning ${other.spin}`);
+    await swipe(1);
+    // The camera is now a little turned; straighten it, so right is right again.
+    await phone.evaluate(() => window.__lobbyQA.straighten());
+    await sleep(2500);
+    await fingers('touchStart', [[150, 300], [230, 300]]);
+    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[150 + i * 12, 300], [230 + i * 12, 300]]);
     await fingers('touchEnd', []);
     const dragged = await look();
+    if (dragged.zoom !== start.zoom || dragged.spin !== 50) phoneProblems.push(`${id}: two fingers also changed zoom to ${dragged.zoom} or turning to ${dragged.spin}`);
     if ((dragged.pan - start.pan) * panSign <= 0) phoneProblems.push(`${id}: drag went ${start.pan} to ${dragged.pan}`);
     await fingers('touchStart', [[195, 250], [195, 400]]);
     for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[195, 250 - i * 6], [195, 400 + i * 6]]);
@@ -1391,7 +1477,7 @@ try {
     if (zoomed.zoom - dragged.zoom < 3) phoneProblems.push(`${id}: pinching apart went ${dragged.zoom} to ${zoomed.zoom}`);
   }
   await phoneContext.close();
-  check('Phone: bar layout, Hide, drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
+  check('Phone: bar layout, Hide, swipe to turn, two-finger drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {

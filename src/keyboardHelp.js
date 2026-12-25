@@ -39,10 +39,10 @@ const POINTER = [
   ['Click / tap', 'Send a ripple out from that spot (style, speed and color in Camera & Motion → Ripples)'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
-  ['Drag', 'Look around (how far: Mouse sensitivity in Camera & Motion)'],
+  ['Drag with the mouse', 'Move the picture. On the Orb and Optical Illusions: turn it (how far: Mouse sensitivity in Camera & Motion)'],
   ['Scroll / pinch', 'Zoom'],
-  ['Phone: slide', 'Rotate (sideways) and speed (up and down)'],
-  ['Phone: two fingers', 'Look around'],
+  ['Phone: swipe with one finger', 'Keep turning: a longer swipe is faster, right is clockwise, left the other way. The Orb rolls the way you swipe'],
+  ['Phone: drag with two fingers', 'Move the picture'],
 ];
 
 const MENU_BUTTONS = [

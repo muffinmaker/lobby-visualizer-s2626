@@ -1112,6 +1112,7 @@ async function start() {
       values.uPanX = settings.state.uPanX;
       values.uPanY = settings.state.uPanY;
     }
+    visualizer.straighten();
     const trailSettings = {
       motionTrails: settings.state.motionTrails,
       trailsNeverDecay: settings.state.trailsNeverDecay,
@@ -1330,7 +1331,7 @@ async function start() {
   // What a first-time visitor needs most: how to open the menu and get help. (M moves the
   // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
   const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
-  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Mix (or double-tap) for every option';
+  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Mix (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -1429,17 +1430,21 @@ async function start() {
 
   // Phones report finger moves more often than the screen draws, so add them up and move the
   // picture once per frame.
-  const finger = { dx: 0, dy: 0, ratio: 1, frame: 0 };
+  // One finger sets how the picture keeps turning (swipeX, swipeY), two fingers move it (dx, dy).
+  const finger = { dx: 0, dy: 0, swipeX: 0, swipeY: 0, ratio: 1, frame: 0 };
   function moveByFinger() {
     cancelAnimationFrame(finger.frame);
-    const { dx, dy, ratio } = finger;
-    Object.assign(finger, { dx: 0, dy: 0, ratio: 1, frame: 0 });
+    const { dx, dy, swipeX, swipeY, ratio } = finger;
+    Object.assign(finger, { dx: 0, dy: 0, swipeX: 0, swipeY: 0, ratio: 1, frame: 0 });
     if (ratio !== 1) pinchZoomLabel = `Zoom ${psyche.adjustPinch(ratio)}`;
-    if (dx || dy) psyche.adjustPan(dx, dy, { finger: true });
+    if (dx || dy) psyche.adjustPan(dx, dy, { hand: true });
+    if (swipeX || swipeY) psyche.adjustSpin(swipeX, swipeY);
   }
-  function onFinger({ dx = 0, dy = 0, ratio = 1 }) {
+  function onFinger({ dx = 0, dy = 0, swipeX = 0, swipeY = 0, ratio = 1 }) {
     finger.dx += dx;
     finger.dy += dy;
+    finger.swipeX += swipeX;
+    finger.swipeY += swipeY;
     finger.ratio *= ratio;
     finger.frame ||= requestAnimationFrame(moveByFinger);
   }
@@ -1449,8 +1454,9 @@ async function start() {
       showMenu();
     },
     onDrag(dx, dy, pointerType) {
-      if (pointerType === 'mouse') psyche.adjustPan(dx, dy);
-      else onFinger({ dx, dy });
+      if (pointerType && pointerType !== 'mouse') onFinger({ swipeX: dx, swipeY: dy });
+      // The mouse turns the Orb and the illusions, and moves every other picture.
+      else if (!psyche.adjustTurn(dx, dy)) psyche.adjustPan(dx, dy, { hand: true });
     },
     onPan(dx, dy) {
       onFinger({ dx, dy });
@@ -1461,8 +1467,12 @@ async function start() {
     onPinch(ratio) {
       onFinger({ ratio });
     },
-    onGestureEnd(kind) {
+    onFrame() {
       if (finger.frame) moveByFinger();
+    },
+    onGestureEnd(kind, pointerType) {
+      if (finger.frame) moveByFinger();
+      if (kind === 'drag' && pointerType && pointerType !== 'mouse') psyche.settleSpin();
       psyche.resetGestureCarry();
       if (kind === 'duo') {
         if (pinchZoomLabel) showGamepadToast(pinchZoomLabel);
@@ -1768,6 +1778,9 @@ async function start() {
         return visualizer.calm;
       },
       setCalm: (on) => settings.setCalm(on),
+      // What reaches the picture for one setting, after Calm.
+      sent: (key) => visualizer.uniformSmoother?.targets?.[key],
+      straighten: () => visualizer.straighten(),
       calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,
       get paused() {
         return paused;
@@ -1870,7 +1883,7 @@ async function start() {
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
     '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
-    '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: slide for rotate/speed, pinch to zoom, two-finger drag to look around',
+    '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }
 

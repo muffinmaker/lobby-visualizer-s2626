@@ -251,8 +251,12 @@ function cyclicPace(speed) {
 /* ------------------------------ Shared base ---------------------------- */
 
 class CellSim {
-  constructor(renderer, simFrag, initFrag, simUniforms, initUniforms) {
+  /** grids: how many steps are kept, newest first. Two is enough to animate from one to the next. */
+  constructor(renderer, simFrag, initFrag, simUniforms, initUniforms, grids = 2) {
     this.renderer = renderer;
+    this.grids = grids;
+    /** 0: a cell changes within one step. 1: its change runs on over later steps (see runSteps). */
+    this.overlap = 0;
     this.targets = [];
     this.width = 0;
     this.height = 0;
@@ -304,6 +308,11 @@ class CellSim {
     return this.targets[1]?.texture ?? null;
   }
 
+  /** The grid this many steps ago (0 = the newest). */
+  textureAgo(steps) {
+    return this.targets[steps]?.texture ?? null;
+  }
+
   get texel() {
     return this.simMaterial.uniforms.uTexel.value;
   }
@@ -312,11 +321,11 @@ class CellSim {
     const a = Math.max(0.3, Math.min(4, aspect || 1));
     const h = Math.max(16, Math.round(rows));
     const w = Math.max(16, Math.round(h * a));
-    if (w === this.width && h === this.height && this.targets.length === 2) return;
+    if (w === this.width && h === this.height && this.targets.length === this.grids) return;
     this.width = w;
     this.height = h;
     this.targets.forEach((rt) => rt.dispose());
-    this.targets = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, {
+    this.targets = Array.from({ length: this.grids }, () => new THREE.WebGLRenderTarget(w, h, {
       type: THREE.UnsignedByteType,
       format: THREE.RGBAFormat,
       minFilter: THREE.NearestFilter,
@@ -336,7 +345,7 @@ class CellSim {
     this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
-    // Both grids get the same cells, so nothing animates in from an old or empty grid.
+    // All grids get the same cells, so nothing animates in from an old or empty grid.
     for (const target of this.targets) {
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.scene, this.camera);
@@ -374,7 +383,8 @@ class CellSim {
       // stepCarry is how much of the wait for the next step has passed. When steps come almost
       // every frame there is no time to animate between them, so show the newest one directly.
       this.frameTime += (dt - this.frameTime) * 0.05;
-      const fast = smoothstep(0.35, 0.8, perSecond * this.frameTime);
+      // Changes that run on over several steps have time enough, so they keep the exact moment.
+      const fast = smoothstep(0.35, 0.8, perSecond * this.frameTime) * (1 - this.overlap);
       this.phase = this.stepCarry + (1 - this.stepCarry) * fast;
     }
     if (!steps) return;
@@ -383,12 +393,13 @@ class CellSim {
     const prevAutoClear = this.renderer.autoClear;
     this.renderer.autoClear = false;
     for (let i = 0; i < steps; i++) {
-      const [src, dst] = this.targets;
+      const src = this.targets[0];
+      const dst = this.targets[this.targets.length - 1]; // the oldest grid makes room for the new one
       u.uPrev.value = src.texture;
       u.uRand.value = Math.random() * 100;
       this.renderer.setRenderTarget(dst);
       this.renderer.render(this.scene, this.camera);
-      this.targets.reverse();
+      this.targets.unshift(this.targets.pop());
       u.uSeedOn.value = 0;
     }
     this.renderer.autoClear = prevAutoClear;
@@ -472,11 +483,11 @@ export class CyclicSim extends CellSim {
       uCull: { value: 0 },
       uRevive: { value: 0.3 },
       uSeedShape: { value: 0 },
-    }, { uStates: { value: 3 } });
+    }, { uStates: { value: 3 } }, 5); // the newest grid and the four before it, for Smoother steps
     this.lastStyle = -1;
   }
 
-  /** params: { style, population, seeds, dropShape, cells, trail, speed, beat, lite, aspect } */
+  /** params: { style, population, seeds, dropShape, smoother, cells, trail, speed, beat, lite, aspect } */
   step(dt, params, frameId) {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
@@ -500,6 +511,7 @@ export class CyclicSim extends CellSim {
     u.uRevive.value = 0.35 * (1 - low) * (1 - low);
     u.uFade.value = 0.55 + clamp01(params.trail ?? 0.5) * 0.44;
 
+    this.overlap = clamp01((params.smoother ?? 0) * 3);
     const speed = Math.max(0, params.speed ?? 0);
     const pace = cyclicPace(speed);
     // Drops slow down with the rest, and wait for the next step so none gets lost.

@@ -4,7 +4,7 @@ const SECTIONS = [
     body: `
       <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
       <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
-      <p>Click or tap the picture to send a ripple through it. Drag to look around, scroll or pinch to zoom.</p>
+      <p>Click or tap the picture to send a ripple through it. Drag with the mouse to move it (the Orb and Optical Illusions turn instead). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
     `,
   },
   {
@@ -45,7 +45,7 @@ const SECTIONS = [
     title: 'Phone',
     body: `
       <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Mix</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
-      <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
+      <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The Orb rolls the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
       <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
   },

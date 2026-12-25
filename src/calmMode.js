@@ -38,7 +38,7 @@ export const CALM_CAPS = {
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
-const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6 };
+const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uIllusionsSpin: 15 };
 
 export function calmValues(values) {
   const out = { ...values };
@@ -53,6 +53,8 @@ export function calmValues(values) {
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
   if (out.uViewRippleAuto === 1 || out.uViewRippleAuto === 3) out.uViewRippleAuto = 0;
   if (out.uViewRippleLight === 1) out.uViewRippleLight = 0;
+  // Cyclic's new squares may grow or fade in, but not pop or bounce.
+  if (out.uCyclicNew === 1 || out.uCyclicNew === 2) out.uCyclicNew = 0;
   // Overlapping trails may change color, but not flip to the opposite.
   if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;

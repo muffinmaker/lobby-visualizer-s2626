@@ -7,7 +7,7 @@
 export const BACKGROUND_RESOLUTION = 65;
 
 const IGNORED_EVENTS = [
-  'keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'click', 'dblclick',
+  'keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'click', 'dblclick',
   'touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gamepadconnected',
 ];
 

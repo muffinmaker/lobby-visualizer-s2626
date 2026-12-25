@@ -1,12 +1,13 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { choice, pct } from '../../uniformSpecs.js';
+import { center, choice, pct } from '../../uniformSpecs.js';
 
 // Classic optical illusions. Each one works out a brightness from 0 (dark) to 1 (light) for
 // every pixel, and shades() turns that into colors: the tricks depend on light and dark, so
 // the palette may only change the hue. uTrick = 0 takes the trick away and shows what is
 // really there. Only the picked illusion is calculated.
 // Speed 100 moves uTime by 1.2 a second. Moving stripes use at most 2.4 stripes per uTime,
-// so no spot on the screen ever flashes 3 times a second or more.
+// so no spot on the screen ever flashes 3 times a second or more. Keep turning stays slow
+// (0.3 radians a second at most) for the same reason: the thin stripes far out move fastest.
 export default {
   id: 'illusions',
   label: 'Optical Illusions',
@@ -26,6 +27,15 @@ export default {
     uIllusionsSwap: {
       ...choice(0, 'Swap light and dark', ['Off', 'On']),
       help: 'Makes the dark parts light and the light parts dark.',
+    },
+    // Dragging with the mouse moves Turn; a one-finger swipe moves Keep turning (src/turning.js).
+    uIllusionsTurn: {
+      ...center(50, -3.1416, 3.1416), label: 'Turn',
+      help: 'Turns the pattern around its middle. Drag the picture with the mouse to do the same. 50 is upright.',
+    },
+    uIllusionsSpin: {
+      ...center(50, -0.3, 0.3), label: 'Keep turning',
+      help: 'Keeps the pattern slowly turning. 50 is still, right is clockwise, left is the other way. On a phone, swipe with one finger.',
     },
   },
   vertex: /* glsl */ `
@@ -54,6 +64,7 @@ export default {
     uniform float uIllusionsWave;
     uniform float uIllusionsReveal;
     uniform float uIllusionsSwap;
+    uniform highp float uIllusionsTurn; // "highp" keeps it live while the slider is at 50, see orb.js
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -244,6 +255,8 @@ export default {
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / zoom - vec2(uPanX, uPanY) * 0.05;
       float px = max(abs(dFdy(p.y)), 1e-5) * 0.75;
       float t = uTime;
+      float turnC = cos(uIllusionsTurn), turnS = sin(uIllusionsTurn);
+      p = vec2(turnC * p.x - turnS * p.y, turnS * p.x + turnC * p.y);
       vec2 flat_p = p;
       p += uIllusionsWave * 0.07 * vec2(sin(p.y * 5.0 + t * 1.6), sin(p.x * 4.0 - t * 1.3));
 
