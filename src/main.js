@@ -1113,6 +1113,7 @@ async function start() {
       values.uPanX = settings.state.uPanX;
       values.uPanY = settings.state.uPanY;
     }
+    visualizer.endSmoothChanges({ pictureToo: clearTrails });
     visualizer.straighten();
     const trailSettings = {
       motionTrails: settings.state.motionTrails,

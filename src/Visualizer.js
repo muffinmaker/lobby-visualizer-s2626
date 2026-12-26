@@ -1445,6 +1445,14 @@ export class Visualizer {
     this.uniformSmoother.jump(key);
   }
 
+  /** A preset is here: no setting is still on its way. pictureToo: also drop colors and shapes that are blending. */
+  endSmoothChanges({ pictureToo = true } = {}) {
+    this.glides.clear();
+    if (!pictureToo) return;
+    this.paletteFade = null;
+    this.pictureDissolve.stop();
+  }
+
   fadePalette(from, to, seconds) {
     if (from === to) return;
     // Three palettes at once can't be mixed: let the half-done mix fade out as a picture.

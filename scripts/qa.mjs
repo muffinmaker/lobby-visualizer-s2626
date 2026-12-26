@@ -889,7 +889,8 @@ try {
     expect(q.smoothNow.blending, 'a choice did not blend');
     q.setValue('uPalette', before.uPalette === 28 ? 30 : 28);
     expect(q.smoothNow.palette, 'the palette did not mix');
-    await wait(2600);
+    // 2 seconds of mixing, then on visuals whose trails never fade another 2 to start those over.
+    for (let i = 0; i < 30 && !idle(); i += 1) await wait(200);
     expect(idle(), `still busy: ${JSON.stringify(q.smoothNow)}`);
     q.setValue('uMirSlices', 6);
     q.nextPreset();
