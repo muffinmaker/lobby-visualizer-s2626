@@ -212,7 +212,9 @@ export function createGamepadPsyche({ settings, onToast }) {
       const current = state[key] ?? spec.value;
       const next = Math.max(spec.min, Math.min(spec.max, current + delta));
       if (next === current) continue;
+      settings.byHand = true; // Smooth changes would lag behind a scroll or drag
       settings.uniformControllers.get(key)?.setValue(next); // also redraws and updates the menu
+      settings.byHand = false;
       moved = true;
     }
     if (moved) lastGestureLabel = `Look ${Math.round(state.uPanX)},${Math.round(state.uPanY)}`;

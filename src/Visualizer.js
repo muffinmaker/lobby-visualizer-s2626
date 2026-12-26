@@ -8,6 +8,7 @@ import { calmValues } from './calmMode.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smoothChanges.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
@@ -1044,6 +1045,10 @@ function compensateAnimPhase(animPhase, shaderId, prevSpeed, nextSpeed) {
   return animPhase * (oldFactor / newFactor);
 }
 
+const CUSTOM_PALETTE = 25;
+const STOP_KEYS = Object.keys(blendPaletteStops(CUSTOM_PALETTE + 1));
+const pickStops = (values) => Object.fromEntries(STOP_KEYS.map((key) => [key, values[key] ?? 0]));
+
 export function defaultResolutionScale() {
   if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 75;
   if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return 85;
@@ -1065,6 +1070,8 @@ export class Visualizer {
     this.backgroundColor = new THREE.Color(0x020208);
     this.uniformSmoother = new UniformSmoother(0.8);
     this.uniformSmoother.setEaseSeconds(0.8);
+    this.glides = new SettingGlides();
+    this.paletteFade = null;
     this.animPhase = 0;
     this.lastAnimSpeed = null;
     this.frameId = 0;
@@ -1174,6 +1181,7 @@ export class Visualizer {
       depthWrite: false,
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
+    this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
     this.materials = {};
@@ -1220,6 +1228,8 @@ export class Visualizer {
       depthWrite: false,
       blending: THREE.NormalBlending,
     });
+    material.uniforms.uPalFrom = { value: 0 };
+    material.uniforms.uPalMix = { value: 0 };
     if (shader.audio) {
       material.uniforms.uBands = { value: this.spectrum.bands };
       material.uniforms.uPeaks = { value: this.spectrum.peaks };
@@ -1368,6 +1378,8 @@ export class Visualizer {
     }
 
     if (prev !== shaderId) {
+      this.glides.clear();
+      this.paletteFade = null;
       const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
@@ -1417,6 +1429,38 @@ export class Visualizer {
     this.uniformSmoother.shift(key, delta);
   }
 
+  /**
+   * Smooth changes: reach a new menu value in `seconds` per full slider instead of at once. Call it
+   * before applyValues. Sliders glide, palettes mix, and choices blend over from the old picture.
+   */
+  glideSetting(key, spec, from, to, seconds) {
+    if (this.uniformSmoother.isFollowing(key)) return; // a hand is moving it
+    if (spec.kind === 'palette') this.fadePalette(from, to, seconds);
+    else if (isChoice(spec) || spec.rebuild) this.dissolve(dissolveSeconds(seconds));
+    else this.glides.start(key, spec, from, to, seconds);
+  }
+
+  /** Be at this value now, without the usual short glide. */
+  jumpTo(key) {
+    this.uniformSmoother.jump(key);
+  }
+
+  fadePalette(from, to, seconds) {
+    if (from === to) return;
+    // Three palettes at once can't be mixed: let the half-done mix fade out as a picture.
+    if (this.paletteFade) this.dissolve(dissolveSeconds(seconds));
+    this.paletteFade = { from, to, seconds, left: seconds };
+  }
+
+  /** Blend from the picture on screen now to whatever is drawn next. */
+  dissolve(seconds) {
+    if (!this.hasPicture || this.blackout || seconds <= 0) return;
+    this.pictureDissolve.start(seconds, (target) => {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.compositeScene, this.quadCamera);
+    });
+  }
+
   /** A new look: whatever turned by itself and no longer does goes back to upright. */
   straighten() {
     this.turnClock?.goBack();
@@ -1442,10 +1486,12 @@ export class Visualizer {
     }
     // Ready-made three-color palettes: their colors stand in for the Custom stops, so the
     // sliders keep the person's own Custom colors.
-    const stops = blendPaletteStops(values.uPalette ?? 0);
+    const { stops, from, mix } = this.paletteNow(values);
     if (stops) {
       for (const key in stops) if (material.uniforms[key]) material.uniforms[key].value = stops[key];
     }
+    material.uniforms.uPalFrom.value = from;
+    material.uniforms.uPalMix.value = mix;
 
     this.applyTrailDecay(values);
 
@@ -1458,6 +1504,25 @@ export class Visualizer {
       this.renderer.setClearColor(this.backgroundColor, 1);
       this.trailMaterial.uniforms.uFadeColor.value.copy(this.backgroundColor);
     }
+  }
+
+  /** Color stops for this frame, and which palette is still fading out (mix 0 = none). */
+  paletteNow(values) {
+    const id = values.uPalette ?? 0;
+    const stops = blendPaletteStops(id);
+    const fade = this.paletteFade;
+    if (!fade) return { stops, from: 0, mix: 0 };
+    const t = Math.max(0, fade.left / fade.seconds);
+    const mix = t * t * (3 - 2 * t);
+    const stopsOf = (palette) => blendPaletteStops(palette) ?? (palette === CUSTOM_PALETTE ? values : null);
+    const oldStops = stopsOf(fade.from);
+    const newStops = stopsOf(id);
+    if (!oldStops) return { stops, from: fade.from, mix };
+    // The shader has room for one set of stops. Two such palettes: move the colors themselves.
+    if (!newStops) return { stops: pickStops(oldStops), from: fade.from, mix };
+    const between = pickStops(newStops);
+    for (const key in between) between[key] += (oldStops[key] - between[key]) * mix;
+    return { stops: between, from: 0, mix: 0 };
   }
 
   ensureMaterialUniforms(shaderId, shaderValues) {
@@ -1528,9 +1593,8 @@ export class Visualizer {
   applyValues(uiValues, { syncSmooth = false, deferRebuild = false } = {}) {
     this.applyTrailSettingsFromUi(uiValues);
     this.values = { ...uiValues };
-    const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, this.currentShaderId);
-    this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
-    this.uniformSmoother.setTargets(shaderValues);
+    if (this.paletteFade && uiValues.uPalette !== undefined && uiValues.uPalette !== this.paletteFade.to) this.paletteFade = null;
+    const shaderValues = this.sendValues();
     if (syncSmooth) {
       this.uniformSmoother.syncCurrent(shaderValues);
     }
@@ -1553,7 +1617,36 @@ export class Visualizer {
     }
   }
 
+  /** Hand the menu's values to the picture, except that settings still gliding are only part of the way. */
+  sendValues() {
+    const shown = this.glides.overlay(this.values);
+    const shaderValues = toShaderValues(this.calm ? calmValues(shown) : shown, this.currentShaderId);
+    this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
+    this.uniformSmoother.setTargets(shaderValues);
+    return shaderValues;
+  }
+
+  /** Move the running smooth changes on by one frame. */
+  updateSmoothChanges(dt) {
+    if (this.glides.active) {
+      const blend = this.glides.update(dt);
+      if (blend) this.dissolve(blend);
+      this.sendValues();
+    }
+    if (!this.paletteFade) return;
+    this.paletteFade.left -= dt;
+    if (this.paletteFade.left > 0) return;
+    this.paletteFade = null;
+    // Trails that never fade still show the old colors: start them over, blended.
+    if (this.usesTrails(this.currentShaderId) && this.trailDecay === 1) {
+      this.dissolve(dissolveSeconds(Infinity));
+      this.clearTrailBuffers();
+    }
+  }
+
   onResize() {
+    this.pictureDissolve?.stop();
+    this.hasPicture = false;
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
@@ -1824,6 +1917,9 @@ export class Visualizer {
     this.applyPostUniforms(this.compositeMaterial);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.compositeScene, this.quadCamera);
+    this.hasPicture = true;
+    if (this.blackout) this.pictureDissolve.stop();
+    this.pictureDissolve.draw(this.lastDt);
   }
 
   setOverlay({ enabled, shaderId, mix, mode } = {}) {
@@ -2015,6 +2111,7 @@ export class Visualizer {
     const material = this.materials[shaderId];
     if (!material) return dt;
 
+    this.updateSmoothChanges(dt);
     const smoothed = this.uniformSmoother.update(dt);
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
@@ -2041,6 +2138,7 @@ export class Visualizer {
     const invertNow = (smoothed.uInvert ?? 0) > 0.5;
     if (
       this.usesTrails(shaderId) &&
+      !this.paletteFade && // the old marks fade out while the colors change
       (this.lastPresentedPalette !== paletteNow || this.lastPresentedInvert !== invertNow)
     ) {
       this.clearTrailBuffers();
@@ -2122,6 +2220,7 @@ export class Visualizer {
     this.presentTarget?.dispose();
     this.overlayTarget?.dispose();
     this.mixMaterial?.dispose();
+    this.pictureDissolve.dispose();
     this.compositeMaterial.dispose();
     this.renderer.dispose();
   }

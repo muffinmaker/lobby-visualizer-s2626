@@ -86,6 +86,15 @@ export class UniformSmoother {
     for (const key of keys) this.following.set(key, FOLLOW_HOLD);
   }
 
+  isFollowing(key) {
+    return this.following.has(key);
+  }
+
+  /** Be at the target now. */
+  jump(key) {
+    if (key in this.targets) this.current[key] = this.targets[key];
+  }
+
   setEaseSeconds(seconds) {
     const next = Number(seconds);
     this.easeSeconds = Number.isFinite(next) ? Math.max(0, Math.min(10, next)) : 0.8;

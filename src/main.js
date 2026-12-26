@@ -1,3 +1,4 @@
+import { dissolveSeconds } from './smoothChanges.js';
 import { loadCustomShaders } from './shaders/loader.js';
 import { Visualizer } from './Visualizer.js';
 import { PresetManager, SHADER_IDS } from './PresetManager.js';
@@ -1153,7 +1154,16 @@ async function start() {
   });
 
   presetManager.subscribe((event, detail) => {
+    if (event === 'transitionStart') {
+      // The colors mix during the whole change (unless the Colors section is locked).
+      const { uPalette } = settings.withoutLockedPresetValues(detail.toState.values);
+      if (uPalette !== undefined) visualizer.fadePalette(settings.state.uPalette, uPalette, presetManager.transitionDuration);
+    }
     if (event === 'transitionEnd') {
+      // Shapes and other choices change only now: blend them over instead of a jump.
+      if (settings.hasChoiceChange(settings.withoutLockedPresetValues(detail.values))) {
+        visualizer.dissolve(dissolveSeconds(presetManager.transitionDuration / 2));
+      }
       applyPresetState(
         { values: detail.values, display: detail.preset?.display },
         detail.preset.name,
@@ -1816,6 +1826,11 @@ async function start() {
       },
       get smoothTransitions() {
         return presetManager.smoothTransitions;
+      },
+      // What is on its way to the picture, for the Smooth changes check.
+      get smoothNow() {
+        const { glides, paletteFade, pictureDissolve } = visualizer;
+        return { gliding: [...glides.glides.keys()], palette: Boolean(paletteFade), blending: pictureDissolve.active };
       },
       get driftAll() {
         return settings.isDriftAllEnabled();

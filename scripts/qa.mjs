@@ -857,6 +857,57 @@ try {
     `${clickFx.count} effects ${clickFx.problems.slice(0, 6).join(', ')} ${clickErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Smooth changes: sliders glide, palettes mix and choices blend; off and Change speed 100 are at once.
+  const smoothProblems = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rows = q.controllers();
+    const row = (name, near) => {
+      let folder = rows.find((c) => c.property === near).parent;
+      while (!folder.smoothId) folder = folder.parent;
+      return folder.controllers.find((c) => c._name === name);
+    };
+    const keys = ['uFxMirror', 'uMirSlices', 'uMirAngle', 'uPalette'];
+    const before = Object.fromEntries(keys.map((key) => [key, q.state[key]]));
+    const idle = () => !q.smoothNow.gliding.length && !q.smoothNow.palette && !q.smoothNow.blending;
+    q.setValue('uMirSlices', 6);
+    expect(idle() && q.sent('uMirSlices') === 6, 'a change glides while the switch is off');
+    for (const near of ['uFxMirror', 'uPalette']) {
+      expect(row('Smooth changes', near).getValue() === false, `${near}: starts on`);
+      row('Smooth changes', near).setValue(true);
+      row('Change speed', near).setValue(80); // 2 seconds for a whole slider
+    }
+    q.setValue('uMirSlices', 17);
+    await wait(500);
+    const half = q.sent('uMirSlices');
+    expect(half > 6 && half < 17 && half === Math.round(half), `slices half-way: ${half}`);
+    await wait(1200);
+    expect(q.sent('uMirSlices') === 17, `slices ended at ${q.sent('uMirSlices')}`);
+    q.setValue('uFxMirror', before.uFxMirror === 2 ? 3 : 2);
+    expect(q.smoothNow.blending, 'a choice did not blend');
+    q.setValue('uPalette', before.uPalette === 28 ? 30 : 28);
+    expect(q.smoothNow.palette, 'the palette did not mix');
+    await wait(2600);
+    expect(idle(), `still busy: ${JSON.stringify(q.smoothNow)}`);
+    q.setValue('uMirSlices', 6);
+    q.nextPreset();
+    await wait(100);
+    expect(!q.smoothNow.gliding.length && q.sent('uMirSlices') === q.state.uMirSlices, 'a preset was slowed');
+    row('Change speed', 'uFxMirror').setValue(100);
+    q.setValue('uMirSlices', 21);
+    expect(idle() && q.sent('uMirSlices') === 21, 'Change speed 100 is not at once');
+    for (const near of ['uFxMirror', 'uPalette']) {
+      row('Change speed', near).setValue(60);
+      row('Smooth changes', near).setValue(false);
+    }
+    for (const key of keys) q.setValue(key, before[key]);
+    return problems;
+  });
+  const smoothErrors = takeErrors();
+  check('Smooth changes: sliders glide, colors mix, choices blend', smoothProblems.length === 0 && smoothErrors.length === 0, `${smoothProblems.join(', ')} ${smoothErrors.slice(0, 2).join(' | ')}`);
+
   // Mixer: third section in the menu, and the active visual is first in it whatever is picked.
   const mixer = await page.evaluate(async () => {
     const q = window.__lobbyQA;

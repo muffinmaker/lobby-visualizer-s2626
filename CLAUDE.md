@@ -20,9 +20,10 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - The toolbar's Reset puts every look setting of the current visual to its normal value. It leaves alone what a preset leaves alone (locked sections, logo, text, display), and one Ctrl/⌘+Z brings everything back.
 - A new effect is off at its normal value, so older presets look the same. Declare its spec in `src/uniformSpecs.js` (or the visual's `uniforms`), so presets, reset, undo, share links, drift and MIDI pick it up by themselves.
 - Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
-- A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices jump, they never fade or drift.
+- A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices have nothing in between, so they jump and never drift; with Smooth changes on, the palette mixes in the shader and other choices blend over from a still of the old picture.
 - Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
+- **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
 - Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.

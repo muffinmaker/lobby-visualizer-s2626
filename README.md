@@ -134,6 +134,7 @@ flowchart TD
 | `src/SettingsPanel.js` | The menu. Display is first. Colors has its own folder. Folders start closed. |
 | `src/PresetManager.js` | Built-in presets and smooth changes between them. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
+| `src/smoothChanges.js` | Smooth changes: sliders that glide, and blending from the old picture to the new one. |
 | `src/MusicMode.js` | Microphone or tab audio, bands, and channels that can drive settings. |
 | `src/TransportBar.js` | Desktop toolbar: mode, preset, pause, reset, save, tutorial, and help. |
 | `src/visualPicker.js` | The visual's name in the toolbar and phone bar: click for the next one, ↕ for the list. |
@@ -174,6 +175,8 @@ The menu starts with every section closed except the first, so you see a short l
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so mirrors, filters or camera moves from the look before don't carry over.
 
 **Choices** (boxes with ↕ at the end, and on/off switches) click through: one click moves to the next choice, a double-click puts the normal setting back, and the ↕ end opens the whole list. The small square left of a slider is its **drift** switch.
+
+**Smooth changes** (at the top of each section) makes every change there gradual, as if you dragged the slider slowly: sliders glide, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend over. **Change speed** under it goes from one step every 0.1 seconds (0) to at once (100). For whole presets, **Smooth transitions** in Visual & Presets does the same, and **Fade length (s)** under it sets how long it takes. This browser remembers all of them.
 
 Every visual has its own extra sliders at the end of its settings (for example Glow, Sparkle, Wobble, Rainbow, Spin, Planet rings, Rising sparks, Grid lines). They all start off, so saved presets look the same until you move them.
 

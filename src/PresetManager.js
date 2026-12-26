@@ -4,6 +4,7 @@ import { getSpecMap, upgradeTrailValues } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
 import { SHADERS, SHADER_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
+import { isChoice } from './smoothChanges.js';
 import {
   loadSavedPresets,
   writeSavedPresets,
@@ -33,6 +34,18 @@ const MOTION_BLEND_KEYS = new Set([
 // The -2: Performance mode used to write "on" under the old name, so what is stored there may not
 // be anyone's choice. Everyone starts once from the normal setting, off.
 const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-2';
+const FADE_LENGTH_KEY = 'lobby-smooth-transition-seconds';
+export const FADE_LENGTH = { min: 0.5, max: 30, normal: 6 };
+
+function loadFadeLength() {
+  try {
+    const stored = Number(localStorage.getItem(FADE_LENGTH_KEY));
+    if (stored >= FADE_LENGTH.min && stored <= FADE_LENGTH.max) return stored;
+  } catch {
+    /* ignore */
+  }
+  return FADE_LENGTH.normal;
+}
 
 function loadSmoothTransitionsPreference() {
   try {
@@ -50,21 +63,6 @@ function saveSmoothTransitionsPreference(enabled) {
   } catch {
     /* ignore */
   }
-}
-
-function isDiscreteUniform(spec) {
-  return (
-    spec?.kind === 'palette' ||
-    spec?.kind === 'shape' ||
-    spec?.kind === 'stampShape' ||
-    spec?.kind === 'pointShape' ||
-    spec?.kind === 'symmetry' ||
-    spec?.kind === 'spacingMode' ||
-    spec?.kind === 'patternType' ||
-    spec?.kind === 'trailShape' ||
-    spec?.kind === 'options' ||
-    spec?.kind === 'toggle'
-  );
 }
 
 function pickRandom(arr, exclude) {
@@ -1941,7 +1939,7 @@ export class PresetManager {
     this.getLiveValues = null;
     this.autoCycle = false;
     this.cycleInterval = 45;
-    this.transitionDuration = 6;
+    this.transitionDuration = loadFadeLength();
     this.smoothTransitions = loadSmoothTransitionsPreference();
     this.randomizeOnCycle = true;
     this.elapsed = 0;
@@ -2266,6 +2264,16 @@ export class PresetManager {
     this.notify('smoothTransitionsChanged', { enabled: next });
   }
 
+  /** Seconds one look takes to become the next. */
+  setTransitionDuration(seconds) {
+    this.transitionDuration = seconds;
+    try {
+      localStorage.setItem(FADE_LENGTH_KEY, String(seconds));
+    } catch {
+      /* ignore */
+    }
+  }
+
   resolveImmediate(immediate = false) {
     // Calm never jumps from one look to the next, whatever this switch says.
     return immediate || !(this.smoothTransitions || this.isCalm?.());
@@ -2580,7 +2588,10 @@ export class PresetManager {
       const a = fromValues[key] ?? toValues[key];
       const b = toValues[key] ?? fromValues[key];
       const spec = specs[key];
-      if (isDiscreteUniform(spec)) {
+      if (spec?.kind === 'palette') {
+        // The new palette from the start: the picture mixes the old colors into it (Visualizer.fadePalette).
+        blended[key] = b;
+      } else if (isChoice(spec)) {
         // Hold counts/shapes until the cross-fade finishes — mid-blend snaps read as violent spins.
         blended[key] = a;
       } else if (MOTION_BLEND_KEYS.has(key)) {

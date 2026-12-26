@@ -29,6 +29,10 @@ import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EF
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
+import { FADE_LENGTH } from './PresetManager.js';
+import {
+  isChoice, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
+} from './smoothChanges.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
 import {
@@ -332,6 +336,7 @@ export class SettingsPanel {
     this.uniformControllers = new Map();
     this.driftToggles = new Map();
     this.folderDriftActions = [];
+    this.smoothSections = loadSmoothSections();
     this.liteRestore = null;
 
     this.state = {
@@ -552,7 +557,7 @@ export class SettingsPanel {
     for (const [key, value] of Object.entries(values)) this.driftManager.resetFrom(key, value);
     this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
     this.ensureInvertRow();
-    this.visualizer.clearTrailBuffers();
+    if (!this.startSmoothChanges(this.getValues())) this.visualizer.clearTrailBuffers();
     this.handleValueChange(false, true);
     if (this.musicMode?.enabled) this.musicMode.captureBaseline(this.getValues());
   }
@@ -710,9 +715,7 @@ export class SettingsPanel {
       .onChange((v) => {
         pm.setSmoothTransitions(v);
       });
-    cycle.add(this.state, 'transitionDuration', 2, 20, 0.5).name('Fade length (s)').onChange((v) => {
-      pm.transitionDuration = v;
-    });
+    this.addFadeLength(cycle, 'Fade length (s)');
     cycle.add(this.state, 'randomizeOnCycle').name('Randomize each preset').onChange((v) => {
       pm.randomizeOnCycle = v;
     });
@@ -1035,6 +1038,19 @@ export class SettingsPanel {
     });
   }
 
+  /** How long a smooth preset change takes. In the menu twice, so the two sliders follow each other. */
+  addFadeLength(folder, name) {
+    const ctrl = folder
+      .add(this.state, 'transitionDuration', FADE_LENGTH.min, FADE_LENGTH.max, 0.5)
+      .name(name)
+      .onChange((seconds) => {
+        this.presetManager.setTransitionDuration(seconds);
+        for (const other of this.fadeLengthCtrls) other.updateDisplay();
+      });
+    ctrl.domElement.dataset.help = 'How many seconds one preset takes to become the next while Smooth transitions is on. Small is quick, 30 is very slow.';
+    (this.fadeLengthCtrls ??= []).push(ctrl);
+  }
+
   buildMenuSection(pm) {
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
@@ -1074,6 +1090,7 @@ export class SettingsPanel {
     const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
     driftAllBtn.domElement.classList.add('drift-all-wide');
     menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
+    this.addFadeLength(menu, 'Fade length (s)');
     menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
@@ -1505,7 +1522,7 @@ export class SettingsPanel {
       ),
     );
     this.globalFolder = this.gui.addFolder('Overall Look');
-    this.addUniformControls(this.globalFolder, this.globalSpecs);
+    this.addUniformControls(this.globalFolder, this.globalSpecs, 'global');
     this.buildCameraSection();
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
@@ -1521,6 +1538,7 @@ export class SettingsPanel {
   buildCameraSection() {
     const camera = this.gui.addFolder('Camera & Motion');
     this.cameraFolder = camera;
+    this.addSmoothControls(camera, 'camera');
     // All ripple settings sit together in their own fold-out; the Camera lock and reset cover them too.
     const isRipple = (key) => key.startsWith('uViewRipple');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
@@ -1544,6 +1562,7 @@ export class SettingsPanel {
   /** A section of settings that work on the finished picture, whichever visual is showing. */
   buildFinalPassSection(title, specs) {
     const folder = this.gui.addFolder(title);
+    this.addSmoothControls(folder, title);
     for (const [key, spec] of Object.entries(specs)) {
       this.addUniformRow(folder, key, spec);
     }
@@ -1557,7 +1576,7 @@ export class SettingsPanel {
       Object.entries({ ...BACKGROUND_UNIFORMS, ...GLOBAL_UNIFORMS }).filter(([key]) => isColorKey(key)),
     );
     this.colorSpecs = shared;
-    this.addUniformControls(this.colorFolder, shared);
+    this.addUniformControls(this.colorFolder, shared, 'colors');
     const sharedOrder = ['uWhiteness', 'uBlackness', 'uSaturation', 'uBgRed', 'uBgGreen', 'uBgBlue'];
     for (const key of sharedOrder) {
       if (shared[key]) this.addUniformRow(this.colorFolder, key, shared[key]);
@@ -2161,7 +2180,7 @@ export class SettingsPanel {
     else this.resetPresetCtrl.disable();
   }
 
-  addUniformControls(folder, specs) {
+  addUniformControls(folder, specs, smoothId) {
     const rows = Object.entries(specs);
     for (const [key, spec] of rows.filter(([key, spec]) => spec.kind === 'palette' && !isColorKey(key))) {
       if (specs === SHADERS.flow?.uniforms && FLOW_LOGO_COLLIDER_KEYS.has(key)) continue;
@@ -2172,6 +2191,8 @@ export class SettingsPanel {
     const driftAllState = { [driftAllKey]: false };
     const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all in this section');
     driftAllCtrl.domElement.classList.add('drift-check');
+    // Side by side, with Change speed under them.
+    for (const ctrl of [driftAllCtrl, this.addSmoothControls(folder, smoothId)]) ctrl.domElement.classList.add('half-row');
     this.folderDriftActions.push({ ctrl: driftAllCtrl, specs, stateKey: driftAllKey, state: driftAllState });
 
     driftAllCtrl.onChange((enabled) => {
@@ -2190,6 +2211,60 @@ export class SettingsPanel {
       if (specs === SHADERS.flow?.uniforms && FLOW_LOGO_COLLIDER_KEYS.has(key)) continue;
       this.addUniformRow(folder, key, spec);
     }
+  }
+
+  /** The Smooth changes switch and its Change speed slider, for one section of the menu. */
+  addSmoothControls(folder, id) {
+    folder.smoothId = id;
+    const settings = (this.smoothSections[id] ??= { on: false, speed: SMOOTH_SPEED_DEFAULT });
+    const toggle = folder.add(settings, 'on').name('Smooth changes');
+    toggle.domElement.classList.add('drift-check');
+    toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
+    const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
+    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 60 takes 4 seconds, 100 is at once.';
+    speed.disable(!settings.on);
+    toggle.onChange((on) => {
+      speed.disable(!on);
+      saveSmoothSections(this.smoothSections);
+    });
+    speed.onChange(() => saveSmoothSections(this.smoothSections));
+    return toggle;
+  }
+
+  /** Seconds for a whole slider when Smooth changes is on where this setting sits, else null. */
+  smoothSecondsFor(key) {
+    let folder = this.uniformControllers.get(key)?.parent ?? (key === 'uInvert' ? this.colorFolder : null);
+    while (folder && !folder.smoothId) folder = folder.parent;
+    const settings = folder && this.smoothSections[folder.smoothId];
+    return settings?.on ? sweepSeconds(settings.speed) : null;
+  }
+
+  /**
+   * Before new menu values go to the picture: those in a section with Smooth changes on get there
+   * little by little. Returns the keys that must be there at once (Change speed 100), or null when
+   * no changed setting is in such a section.
+   */
+  startSmoothChanges(values) {
+    if (this.byHand) return null;
+    const shown = this.visualizer.values;
+    let atOnce = null;
+    for (const [key, value] of Object.entries(values)) {
+      const from = shown[key];
+      if (from === undefined || from === value) continue;
+      const seconds = this.smoothSecondsFor(key);
+      const spec = seconds === null ? null : this.getSpecForKey(key) ?? GLOBAL_UNIFORMS[key];
+      if (!spec) continue;
+      atOnce ??= [];
+      if (seconds > 0) this.visualizer.glideSetting(key, spec, from, value, seconds);
+      else atOnce.push(key);
+    }
+    return atOnce;
+  }
+
+  /** Whether these values pick another shape, style or switch than the ones on screen (colors aside). */
+  hasChoiceChange(values) {
+    return Object.entries(getSpecMap(this.state.shader)).some(([key, spec]) => isChoice(spec)
+      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]);
   }
 
   addUniformRow(folder, key, spec) {
@@ -2592,7 +2667,7 @@ export class SettingsPanel {
     // The active visual comes first in the mixer: before the layers' folders, right under the faders.
     this.mixerFaders?.el.after(this.shaderFolder.domElement);
     this.mixerFaders?.update();
-    this.addUniformControls(this.shaderFolder, shader.uniforms);
+    this.addUniformControls(this.shaderFolder, shader.uniforms, 'visual');
     this.addModeColorControls(shader.uniforms);
 
     for (const [key] of savedDrift) {
@@ -2732,7 +2807,9 @@ export class SettingsPanel {
 
   handleValueChange(rebuild = false, syncSmooth = false) {
     const values = this.getValues();
+    const atOnce = this.startSmoothChanges(values);
     this.visualizer.applyValues(values, { syncSmooth });
+    for (const key of atOnce ?? []) this.visualizer.jumpTo(key);
     this.pushOverlay();
     this.onChange?.({ shader: this.state.shader, values, rebuild });
   }

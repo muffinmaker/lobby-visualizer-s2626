@@ -13,6 +13,8 @@ uniform float uWhiteness;
 uniform float uBlackness;
 uniform float uColorMode;
 uniform float uColorPhase;
+uniform float uPalFrom; // the palette before this one, while Smooth changes fades between them
+uniform float uPalMix;  // how much of it is left; 0 = no fade going on
 `;
 
 export const PALETTE_FN = /* glsl */ `
@@ -66,7 +68,7 @@ float colorLook(float along, vec2 p, float motion, float fallback) {
   return 0.35 * sin(q.x + sin(q.y * 1.6)) + 0.15 * along + uColorPhase;
 }
 
-vec3 namedPalette(float hue, float paletteId) {
+vec3 onePalette(float hue, float paletteId) {
   float p = floor(paletteId + 0.5);
   // Custom, and the ready-made three-color palettes (Visualizer.js fills in their stops).
   if (p > 24.5) return tonePalette(customPalette(hue));
@@ -167,5 +169,11 @@ vec3 namedPalette(float hue, float paletteId) {
   }
 
   return tonePalette(spiroNeon(h, chroma, offset, gain));
+}
+
+vec3 namedPalette(float hue, float paletteId) {
+  vec3 ink = onePalette(hue, paletteId);
+  if (uPalMix > 0.0) ink = mix(ink, onePalette(hue, uPalFrom), uPalMix);
+  return ink;
 }
 `;

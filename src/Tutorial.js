@@ -64,6 +64,13 @@ const SECTIONS = [
     `,
   },
   {
+    title: 'Smooth changes',
+    body: `
+      <p>Tick <strong>Smooth changes</strong> at the top of a section and nothing in it jumps any more. Sliders move to a new value as if you dragged them there slowly, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend into each other.</p>
+      <p><strong>Change speed</strong> under it sets how fast: 0 is one step every 0.1 seconds, 100 is at once. Each section has its own, and this browser remembers them.</p>
+    `,
+  },
+  {
     title: 'Choices and switches',
     body: `
       <p>Click a choice (a box with ↕ at its end) to move to the <strong>next choice</strong>. <strong>Double-click</strong> it to put it back to its normal setting. To pick from the whole list, click the <strong>↕</strong>. On/off switches work the same way: click for On or Off.</p>
@@ -76,7 +83,7 @@ const SECTIONS = [
       <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. It is off to begin with, so presets switch at once. Calm and Performance always fade.</p>
+      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. It is off to begin with, so presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
     `,
   },
   {

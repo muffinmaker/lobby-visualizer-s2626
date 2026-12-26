@@ -878,6 +878,19 @@
         margin: 0;
       }
 
+      /* Solid, whatever Menu opacity says: it stays on top while the menu scrolls under it. */
+      .lil-gui .controller.collapse-all {
+        background: #111;
+      }
+
+      .lil-gui .controller.collapse-all button {
+        background: #2f2f2f;
+      }
+
+      .lil-gui .controller.collapse-all button:hover {
+        background: #454545;
+      }
+
       .lil-gui .controller.collapse-all > .name {
         width: 100%;
         margin: 0;
@@ -1984,6 +1997,22 @@
         flex: 1 1 auto;
         width: auto;
         color: rgba(255, 255, 255, 0.6);
+      }
+
+      /* Drift all and Smooth changes share one row. */
+      .lil-gui .controller.half-row {
+        display: inline-flex;
+        width: 57%;
+        vertical-align: top;
+        font-size: 0.92em; /* so both names fit */
+      }
+
+      .lil-gui .controller.half-row + .half-row {
+        width: 43%;
+      }
+
+      .lil-gui .controller.half-row > .widget {
+        margin-right: 0.25rem;
       }
 
       /* Per-slider drift boxes: quiet until used. */
