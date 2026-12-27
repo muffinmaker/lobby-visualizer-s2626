@@ -1708,6 +1708,126 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Golden Knot',
+    shader: 'knot',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 70, uBloom: 30,
+      uLoops: 3, uWinds: 7, uCord: 45, uPetalDepth: 0, uGloss: 70, uGlow: 40, uSpin: 40, uWarp: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Candy Rope',
+    shader: 'knot',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 74, uBloom: 25,
+      uLoops: 2, uWinds: 5, uCord: 78, uPetalDepth: 0, uGloss: 60, uGlow: 30, uSpin: 45, uWarp: 20, uZoom: 50, uKnotRope: 90,
+    },
+  },
+  {
+    name: 'Oil Flower',
+    shader: 'knot',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 76, uBloom: 35,
+      uLoops: 5, uWinds: 8, uCord: 38, uPetalDepth: 75, uGloss: 85, uGlow: 45, uSpin: 30, uWarp: 40, uZoom: 45, uKnotOil: 85,
+    },
+  },
+  {
+    name: 'Light Runner',
+    shader: 'knot',
+    values: {
+      uSpeed: 24, uBrightness: 48, uSaturation: 78, uBloom: 45,
+      uLoops: 7, uWinds: 4, uCord: 18, uPetalDepth: 20, uGloss: 50, uGlow: 75, uSpin: 40, uWarp: 45, uZoom: 50, uKnotPulse: 85, uKnotDust: 60,
+    },
+  },
+  {
+    name: 'Pearl String',
+    shader: 'knot',
+    values: {
+      uSpeed: 16, uBrightness: 46, uSaturation: 62, uBloom: 25,
+      uLoops: 2, uWinds: 3, uCord: 60, uPetalDepth: 30, uGloss: 90, uGlow: 25, uSpin: 35, uWarp: 15, uZoom: 50, uKnotBeads: 85, uKnotCage: 25,
+    },
+  },
+  {
+    name: 'Aurora Lace',
+    shader: 'lace',
+    values: {
+      uSpeed: 18, uBrightness: 44, uSaturation: 72, uBloom: 35,
+      uWeavePetals: 7, uWeaveRings: 3, uThreads: 7, uThreadWidth: 35, uSwirlTwist: 50, uGlow: 40, uSpin: 35, uWarp: 35, uZoom: 50, uLaceShimmer: 30,
+    },
+  },
+  {
+    name: 'Banknote',
+    shader: 'lace',
+    values: {
+      uSpeed: 14, uBrightness: 44, uSaturation: 66, uBloom: 25,
+      uWeavePetals: 11, uWeaveRings: 4, uThreads: 9, uThreadWidth: 8, uSwirlTwist: 50, uGlow: 30, uSpin: 25, uWarp: 20, uZoom: 50, uLaceGold: 70,
+    },
+  },
+  {
+    name: 'Whirling Silk',
+    shader: 'lace',
+    values: {
+      uSpeed: 20, uBrightness: 44, uSaturation: 74, uBloom: 35,
+      uWeavePetals: 4, uWeaveRings: 2, uThreads: 14, uThreadWidth: 45, uSwirlTwist: 78, uGlow: 35, uSpin: 45, uWarp: 50, uZoom: 55, uLaceShimmer: 60, uLaceWaves: 35,
+    },
+  },
+  {
+    name: 'Rose Window',
+    shader: 'lace',
+    values: {
+      uSpeed: 15, uBrightness: 44, uSaturation: 78, uBloom: 40,
+      uWeavePetals: 6, uWeaveRings: 3, uThreads: 4, uThreadWidth: 45, uSwirlTwist: 50, uGlow: 45, uSpin: 25, uWarp: 25, uZoom: 50, uLaceFill: 90, uLaceFlower: 40,
+    },
+  },
+  {
+    name: 'Pearl Net',
+    shader: 'lace',
+    values: {
+      uSpeed: 17, uBrightness: 44, uSaturation: 72, uBloom: 30,
+      uWeavePetals: 5, uWeaveRings: 2, uThreads: 8, uThreadWidth: 15, uSwirlTwist: 36, uGlow: 50, uSpin: 30, uWarp: 40, uZoom: 50, uLaceBeads: 65,
+    },
+  },
+  {
+    name: 'Reef Marble',
+    shader: 'marble',
+    values: {
+      uSpeed: 20, uBrightness: 46, uSaturation: 70, uBloom: 25,
+      uPaint: 0, uStirrers: 6, uStir: 50, uStirSize: 45, uStripes: 35, uGloss: 65, uSpin: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Gold Veins',
+    shader: 'marble',
+    values: {
+      uSpeed: 16, uBrightness: 46, uSaturation: 68, uBloom: 25,
+      uPaint: 1, uStirrers: 5, uStir: 62, uStirSize: 60, uStripes: 18, uGloss: 60, uSpin: 30, uZoom: 50, uMarbleGold: 90, uMarbleRough: 25,
+    },
+  },
+  {
+    name: 'Book Cover',
+    shader: 'marble',
+    values: {
+      uSpeed: 14, uBrightness: 46, uSaturation: 66, uBloom: 20,
+      uPaint: 1, uStirrers: 4, uStir: 26, uStirSize: 40, uStripes: 65, uGloss: 40, uSpin: 25, uZoom: 50, uMarbleComb: 80, uMarbleRough: 20,
+    },
+  },
+  {
+    name: 'Neon Stir',
+    shader: 'marble',
+    values: {
+      uSpeed: 24, uBrightness: 52, uSaturation: 78, uBloom: 45,
+      uPaint: 2, uStirrers: 9, uStir: 45, uStirSize: 30, uStripes: 30, uGloss: 30, uSpin: 50, uZoom: 50, uMarbleNeon: 90,
+    },
+  },
+  {
+    name: 'Soap Pearl',
+    shader: 'marble',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 64, uBloom: 30,
+      uPaint: 3, uStirrers: 7, uStir: 48, uStirSize: 55, uStripes: 42, uGloss: 85, uSpin: 35, uZoom: 50, uMarblePearl: 85, uMarbleBubbles: 55,
+    },
+  },
+  {
     name: 'Julia Drift',
     shader: 'fractals',
     values: {
@@ -2030,6 +2150,21 @@ const PRESET_COLOR_PROFILES = {
   'Lotus Mandala': { uPalette: 10 },
   'Temple Mandala': { uPalette: 14 },
   'Bloom Mandala': { uPalette: 16 },
+  'Golden Knot': { uPalette: 38 },
+  'Candy Rope': { uPalette: 46 },
+  'Oil Flower': { uPalette: 35 },
+  'Light Runner': { uPalette: 44 },
+  'Pearl String': { uPalette: 43 },
+  'Aurora Lace': { uPalette: 34 },
+  'Banknote': { uPalette: 39 },
+  'Whirling Silk': { uPalette: 33 },
+  'Rose Window': { uPalette: 32 },
+  'Pearl Net': { uPalette: 27 },
+  'Reef Marble': { uPalette: 31 },
+  'Gold Veins': { uPalette: 47 },
+  'Book Cover': { uPalette: 45 },
+  'Neon Stir': { uPalette: 44 },
+  'Soap Pearl': { uPalette: 28 },
   'Julia Drift': { uPalette: 9 },
   'Seahorse Dive': { uPalette: 10 },
   'Burning Ship': { uPalette: 5 },
