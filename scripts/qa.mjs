@@ -337,6 +337,54 @@ try {
   await page.evaluate(() => window.__qaMidiSend([0x90, 39, 100]));
   await sleep(300);
   check('MIDI pad (note 39) toggles Performance mode', midiPerf && !(await qa(() => window.__lobbyQA.performanceOn)));
+  // Mapping: add a row, learn a new knob, point it at a choice list, then remove the row.
+  const midiMapping = await page.evaluate(async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 100));
+    const qa = window.__lobbyQA;
+    const folder = [...document.querySelectorAll('.lil-gui .midi-map .lil-gui')][0];
+    const rows = () => [...folder.querySelectorAll('.midi-row')];
+    const before = rows().length;
+    folder.querySelector('.controller.function button').click();
+    const added = rows().length === before + 1;
+    window.__qaMidiSend([0xb0, 77, 64]);
+    const learned = rows().at(-1).querySelector('.name').textContent === 'CC 77';
+    const row = () => qa.controllers().find((c) => c.domElement === rows().at(-1));
+    const start = qa.state.uColorMode;
+    row().setValue('uColorMode');
+    window.__qaMidiSend([0xb0, 77, 127]);
+    await wait();
+    const last = qa.state.uColorMode;
+    window.__qaMidiSend([0xb0, 77, 0]);
+    await wait();
+    const choice = last !== qa.state.uColorMode;
+    qa.setValue('uColorMode', start);
+    rows().at(-1).querySelector('.midi-remove').click();
+    return { added, learned, choice, removed: rows().length === before };
+  });
+  check('MIDI rows can be added, learned, mapped and removed', Object.values(midiMapping).every(Boolean), JSON.stringify(midiMapping));
+  // A turned knob shows in the fps line, and an open menu opens the right section and lights the row up.
+  await qa(() => window.__lobbyQA.openMenu());
+  const midiShown = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const folders = [...document.querySelectorAll('.lil-gui .lil-gui')];
+    const open = folders.filter((el) => !el.classList.contains('closed'));
+    open.forEach((el) => el.querySelector(':scope > .title').click());
+    await wait(500);
+    window.__qaMidiSend([0xb0, 26, 100]);
+    await wait(900);
+    const line = document.getElementById('perf-readout').textContent;
+    const row = document.querySelector('.midi-moved');
+    const box = row?.getBoundingClientRect();
+    const seen = Boolean(box?.height && row.contains(document.elementFromPoint(box.left + 10, box.top + box.height / 2)));
+    window.__qaMidiSend([0xb0, 26, 64]);
+    await wait(3400);
+    return {
+      line: line.startsWith('Contrast: 79'),
+      seen,
+      gone: !document.querySelector('.midi-moved') && !document.querySelector('.midi-note'),
+    };
+  });
+  check('A MIDI knob shows in the fps line and lights up in the menu', Object.values(midiShown).every(Boolean), JSON.stringify(midiShown));
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
 

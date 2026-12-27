@@ -15,12 +15,15 @@ import {
 } from './shaders/index.js';
 import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue } from './uniformMap.js';
 import {
-  MIDI_CC_TARGETS,
+  MIDI_LAYER_LABEL,
+  MIDI_LAYER_TARGET,
   MIDI_MAP_NOTE,
   MIDI_NOTE_ACTIONS,
+  MIDI_OTHER_ACTIONS,
   defaultMidiMap,
   loadMidiMap,
   midiChoiceLabel,
+  midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
 import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
@@ -1976,9 +1979,23 @@ export class SettingsPanel {
     const text = `${Number(fps).toFixed(1)} fps · ${Number(frameMs).toFixed(1)} ms · ${load}${lock}`;
     this.state.perfNote = text;
     this.perfNoteCtrl?.updateDisplay();
-    const badge = document.getElementById('perf-readout');
-    if (badge) badge.textContent = text;
+    this.showFpsLine();
     this.enforceFpsLock(fps);
+  }
+
+  /** The fps line at the top left. While a MIDI knob is turned, its setting and value come first. */
+  showFpsLine() {
+    const line = document.getElementById('perf-readout');
+    if (!line) return;
+    const text = this.state.perfNote ?? '';
+    if (!this.midiNote) {
+      line.textContent = text;
+      return;
+    }
+    const note = document.createElement('strong');
+    note.className = 'midi-note';
+    note.textContent = this.midiNote;
+    line.replaceChildren(note, ` · ${text}`);
   }
 
   enforceFpsLock(fps) {
@@ -2691,6 +2708,7 @@ export class SettingsPanel {
     this.paintFolderHeaders();
     const focusKey = this.navigableItems[this.gamepadFocusIndex]?.key;
     this.refreshGamepadMenuAfterRebuild(focusKey);
+    this.refreshMidiTargets();
     this.notifyDriftStateChange();
   }
 
@@ -3069,10 +3087,100 @@ export class SettingsPanel {
   describeMidi(kind, number) {
     if (kind === 'cc') {
       const row = this.midiMap?.cc.find((entry) => entry.cc != null && Number(entry.cc) === number);
-      return `CC ${number} → ${row?.target ? midiChoiceLabel(MIDI_CC_TARGETS, row.target) : 'not mapped'}`;
+      return `CC ${number} → ${row?.target ? this.midiTargetLabel(row.target) : 'not mapped'}`;
     }
-    const row = this.midiMap?.notes.find((entry) => entry.note != null && Number(entry.note) === number);
-    return `Note ${number} → ${midiChoiceLabel(MIDI_NOTE_ACTIONS, row?.action || 'next')}`;
+    return `Note ${number} → ${midiChoiceLabel(MIDI_NOTE_ACTIONS, midiNoteAction(this.midiMap, number))}`;
+  }
+
+  /** Every setting on screen a knob can move: { 'Zoom': 'uZoom', ... }, in alphabetical order. */
+  midiTargets() {
+    const found = new Map([[MIDI_LAYER_LABEL, MIDI_LAYER_TARGET]]);
+    for (const [key, controller] of this.uniformControllers) {
+      // The number of dots rebuilds the whole picture, which is too slow to do while turning a knob.
+      if (this.getSpecForKey(key)?.rebuild) continue;
+      const name = controller._name;
+      found.set(found.has(name) ? `${name} (${key.replace(/^u/, '')})` : name, key);
+    }
+    return Object.fromEntries([...found].sort(([a], [b]) => a.localeCompare(b)));
+  }
+
+  midiTargetLabel(key) {
+    const targets = this.midiTargets();
+    if (Object.values(targets).includes(key)) return midiChoiceLabel(targets, key);
+    const spec = Object.values(SHADERS).map((shader) => shader.uniforms?.[key]).find(Boolean);
+    return `${this.labelFor(key, spec)} (other visual)`;
+  }
+
+  /** The choices of one knob row. A setting that only another visual has stays on its row. */
+  midiRowTargets(target, targets = this.midiTargets()) {
+    const choices = { Nothing: '', ...targets };
+    if (target && !Object.values(targets).includes(target)) choices[this.midiTargetLabel(target)] = target;
+    return choices;
+  }
+
+  /** Another visual has other sliders, so the knob rows get a new list. */
+  refreshMidiTargets() {
+    if (!this.midiRows?.length) return;
+    const targets = this.midiTargets();
+    for (const row of this.midiRows) {
+      if (row.kind === 'cc') row.controller.options(this.midiRowTargets(this.midiMap.cc[row.index].target, targets));
+    }
+  }
+
+  /** Move a setting to where the knob stands: 0 is its lowest value or first choice, 1 the last. */
+  setFromMidi(key, amount) {
+    const controller = this.uniformControllers.get(key);
+    const spec = this.getSpecForKey(key);
+    if (!controller || !spec || spec.rebuild) {
+      this.showMidiChange(this.midiTargetLabel(key));
+      return;
+    }
+    const choices = controller._values;
+    const min = spec.min ?? 0;
+    const next = Array.isArray(choices)
+      ? choices[Math.min(choices.length - 1, Math.floor(amount * choices.length))]
+      : Math.round(min + amount * ((spec.max ?? 100) - min));
+    if (next !== this.state[key]) controller.setValue(next);
+    const shown = Array.isArray(choices) ? controller._names[choices.indexOf(next)] : next;
+    this.showMidiChange(`${controller._name}: ${shown}`, controller.domElement, controller.parent);
+  }
+
+  /** Show what a knob just did: in the fps line, and lit up on its row in the menu. Both go after a moment. */
+  showMidiChange(note, row = null, folder = null) {
+    this.midiNote = note;
+    this.showFpsLine();
+    if (row !== this.midiRow) {
+      this.midiRow?.classList.remove('midi-moved');
+      this.midiRow = row;
+      if (row) this.goToMidiRow(row, folder);
+    }
+    row?.classList.add('midi-moved');
+    clearTimeout(this.midiNoteTimer);
+    this.midiNoteTimer = setTimeout(() => {
+      this.midiNote = '';
+      this.midiRow?.classList.remove('midi-moved');
+      this.midiRow = null;
+      this.showFpsLine();
+    }, 3000);
+  }
+
+  /**
+   * Open the sections around a row and scroll to it. A closed or hidden menu stays that way, and so
+   * does the place in the menu while someone is mapping knobs in MIDI controller setup.
+   */
+  goToMidiRow(row, folder) {
+    if (this.visible === false || this.gui._closed) return;
+    if (this.midiMapFolder.$title.getClientRects().length && !this.midiMapFolder._closed) return;
+    const around = [];
+    for (let each = folder; each && each !== this.gui; each = each.parent) around.push(each);
+    // Sections the last knob opened close again, so the menu does not fill up.
+    for (const opened of this.midiOpened ?? []) if (!around.includes(opened)) opened.close();
+    this.midiOpened = [
+      ...(this.midiOpened ?? []).filter((each) => around.includes(each)),
+      ...around.filter((each) => each._closed),
+    ];
+    around.forEach((each) => each.open());
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   buildMidiMapFolder(menu) {
@@ -3095,8 +3203,16 @@ export class SettingsPanel {
     this.midiKnobFolder = folder.addFolder('Knobs & faders');
     this.midiKnobFolder.domElement.dataset.help = 'Knobs and faders send CC numbers. Pick which setting each one moves.';
     this.midiPadFolder = folder.addFolder('Pads & keys');
-    this.midiPadFolder.domElement.dataset.help = 'Pads and keys send note numbers. Pick what each one does. Pads that are not listed go to the next preset.';
+    this.midiPadFolder.domElement.dataset.help = 'Pads and keys send note numbers. Pick what each one does. The last line is for every pad and key that is not listed.';
     this.buildMidiRows();
+    for (const [folder, kind, name, help] of [
+      [this.midiKnobFolder, 'cc', '+ Add a knob', 'Adds a row and waits for you to turn the knob you want on it. Then pick what it moves.'],
+      [this.midiPadFolder, 'note', '+ Add a pad or key', 'Adds a row and waits for you to hit the pad or key you want on it. Then pick what it does.'],
+    ]) {
+      const add = folder.add({ add: () => this.addMidiMapping(kind) }, 'add').name(name);
+      add.domElement.classList.add('drift-all-wide');
+      add.domElement.dataset.help = help;
+    }
 
     const reset = folder.add({ reset: () => this.resetMidiMap() }, 'reset').name('Reset to defaults');
     reset.domElement.classList.add('drift-all-wide');
@@ -3110,17 +3226,40 @@ export class SettingsPanel {
     showGamepadToast('MIDI mapping reset');
   }
 
+  addMidiMapping(kind) {
+    if (kind === 'cc') this.midiMap.cc.push({ cc: null, target: '' });
+    else this.midiMap.notes.push({ note: null, action: 'next' });
+    saveMidiMap(this.midiMap);
+    this.buildMidiRows();
+    this.toggleMidiLearn(this.midiRows.findLast((row) => row.kind === kind));
+  }
+
+  removeMidiMapping({ kind, index }) {
+    (kind === 'cc' ? this.midiMap.cc : this.midiMap.notes).splice(index, 1);
+    saveMidiMap(this.midiMap);
+    this.buildMidiRows();
+  }
+
   buildMidiRows() {
     this.midiLearn = null;
     for (const row of this.midiRows ?? []) row.controller.destroy();
     this.midiOtherPadsCtrl?.destroy();
     this.midiRows = [];
-    const ccChoices = { Nothing: '', ...MIDI_CC_TARGETS };
-    this.midiMap.cc.forEach((_entry, index) => this.addMidiRow(this.midiKnobFolder, 'cc', index, ccChoices));
+    const targets = this.midiTargets();
+    this.midiMap.cc.forEach((entry, index) => this.addMidiRow(this.midiKnobFolder, 'cc', index, this.midiRowTargets(entry.target, targets)));
     this.midiMap.notes.forEach((_entry, index) => this.addMidiRow(this.midiPadFolder, 'note', index, MIDI_NOTE_ACTIONS));
-    this.midiOtherPadsCtrl = this.midiPadFolder.add({ other: 'Next preset' }, 'other').name('Any other pad');
-    this.midiOtherPadsCtrl.disable();
-    this.midiOtherPadsCtrl.domElement.classList.add('midi-readout');
+    this.midiMap.other ??= 'next';
+    this.midiOtherPadsCtrl = this.midiPadFolder
+      .add(this.midiMap, 'other', MIDI_OTHER_ACTIONS)
+      .name('Any other pad')
+      .onChange(() => saveMidiMap(this.midiMap));
+    this.midiOtherPadsCtrl.domElement.dataset.help = 'What every pad and key without a row of its own does.';
+    this.stepIfDropdown(this.midiPadFolder, this.midiOtherPadsCtrl, 'action for other pads');
+    // The Add button was made once and stays; new rows go above it.
+    for (const folder of [this.midiKnobFolder, this.midiPadFolder]) {
+      const add = folder.$children.querySelector(':scope > .controller.function');
+      if (add) folder.$children.append(add);
+    }
   }
 
   /** One mapping row: [CC 21] [What it does ▾] [Learn]. */
@@ -3143,7 +3282,17 @@ export class SettingsPanel {
     const dropdown = document.createElement('div');
     dropdown.className = 'midi-field';
     dropdown.append(controller.$select, controller.$display);
-    controller.$widget.replaceChildren(dropdown, learn);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'midi-remove';
+    remove.textContent = '×';
+    remove.title = 'Remove this row';
+    remove.setAttribute('aria-label', 'Remove this row');
+    remove.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.removeMidiMapping(row);
+    });
+    controller.$widget.replaceChildren(dropdown, learn, remove);
     controller.domElement.classList.add('midi-row');
     // The row has its own Learn button, so it skips the ◀ ▶ steppers other dropdowns get.
     controller.domElement.dataset.stepped = '1';

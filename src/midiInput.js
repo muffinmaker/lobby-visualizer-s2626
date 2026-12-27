@@ -24,8 +24,9 @@ export function createMidiInput({ onNote, onCc, onStatus }) {
     }
     try {
       access = await navigator.requestMIDIAccess();
-    } catch {
-      onStatus?.('MIDI permission denied');
+    } catch (error) {
+      console.warn('MIDI could not start:', error);
+      onStatus?.(await whyMidiFailed());
       return false;
     }
     enabled = true;
@@ -53,38 +54,39 @@ export function createMidiInput({ onNote, onCc, onStatus }) {
   };
 }
 
+/** A blocked site, a closed question and a failing MIDI system look the same to the page, so ask which it was. */
+async function whyMidiFailed() {
+  const state = await navigator.permissions?.query({ name: 'midi' }).then((found) => found.state, () => null);
+  if (state === 'denied') return 'MIDI is blocked for this site · allow it in the browser’s site settings, then reload';
+  if (state === 'prompt') return 'MIDI was not allowed · press MIDI again and choose Allow';
+  return 'MIDI could not start · unplug the controller, plug it in again and restart the browser';
+}
+
 export const MIDI_MAP_NOTE =
-  'Turn on to play the visuals from a MIDI controller (built in: Launchkey Mini knobs and pads, DDJ-FLX4 fader). Open MIDI mapping below to see or change what each knob and pad does.';
+  'Turn on to play the visuals from a MIDI controller (built in: Launchkey Mini knobs and pads, DDJ-FLX4 fader). Open MIDI controller setup below to see or change what each knob and pad does.';
 
 const MIDI_MAP_KEY = 'lobby-midi-map';
 
-export const MIDI_CC_TARGETS = {
-  Speed: 'uSpeed',
-  Zoom: 'uZoom',
-  Scale: 'uScale',
-  Bloom: 'uBloom',
-  Brightness: 'uBrightness',
-  'Overlay mix': 'overlayMix',
-  Vignette: 'uVignette',
-  Grain: 'uGrain',
-  Chromatic: 'uChroma',
-  Contrast: 'uContrast',
-  'Global hue': 'uGlobalHue',
-  Scanlines: 'uScanlines',
-  Posterize: 'uPosterize',
-  'Beat punch': 'uBeatPunch',
-  'Color along': 'uColorMode',
-  'Color phase': 'uColorPhase',
-};
+/** A knob can also move the first mixer layer's fader, which is not a slider of the visual. */
+export const MIDI_LAYER_TARGET = 'overlayMix';
+export const MIDI_LAYER_LABEL = 'Overlay mix';
 
 export const MIDI_NOTE_ACTIONS = {
   'Next preset': 'next',
+  'Previous preset': 'prev',
+  'Next visual': 'nextVisual',
+  'Previous visual': 'prevVisual',
+  'Pause / play': 'pause',
   Invert: 'invert',
   'Hold black': 'blackout',
   'Hold strobe': 'strobe',
   Performance: 'performance',
   'Swap A/B': 'swap',
+  Nothing: 'none',
 };
+
+/** What pads and keys without a row of their own can do. */
+export const MIDI_OTHER_ACTIONS = { 'Next preset': 'next', Nothing: 'none' };
 
 export function defaultMidiMap() {
   return {
@@ -95,6 +97,9 @@ export function defaultMidiMap() {
       { cc: 23, target: 'uBloom' },
       { cc: 24, target: 'uBrightness' },
       { cc: 25, target: 'overlayMix' },
+      { cc: 26, target: 'uContrast' },
+      { cc: 27, target: 'uGlobalHue' },
+      { cc: 28, target: 'uVignette' },
     ],
     notes: [
       { note: 36, action: 'invert' },
@@ -108,6 +113,7 @@ export function defaultMidiMap() {
       { note: 99, action: 'performance' },
       { note: 100, action: 'swap' },
     ],
+    other: 'next',
   };
 }
 
@@ -136,7 +142,7 @@ export function midiCcTarget(map, cc) {
 
 export function midiNoteAction(map, note) {
   const row = map.notes.find((entry) => entry.note != null && Number(entry.note) === Number(note));
-  return row?.action || 'next';
+  return row?.action || map.other || 'next';
 }
 
 /** The menu name for a value in a MIDI choices list, e.g. 'uZoom' -> 'Zoom'. */

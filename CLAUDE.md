@@ -46,4 +46,6 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Only one help screen is open at a time (the `/` list or the `?` tutorial).
 - A new or changed key goes in all four places: `src/keyboardHelp.js`, `src/Tutorial.js`, README.md and the list above.
 
+**MIDI**: a turned knob shows its setting and value in the fps line (top left, `#perf-readout`), and an open menu goes to that row and lights it up. It never opens a closed or hidden menu, and does not move the menu while MIDI controller setup is open.
+
 **Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer.
