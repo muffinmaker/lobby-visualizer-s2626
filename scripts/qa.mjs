@@ -120,8 +120,18 @@ try {
         return listeners[0] || null;
       },
     };
-    const inputs = new Map([['qa-midi', input]]);
-    navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map(), onstatechange: null });
+    // And a fake Launchkey Mini MK3: __qaLaunchkey.keys / .daw send from its two ports, .lights is what it was sent.
+    const keys = { id: 'lk-keys', name: 'Launchkey Mini MK3 MIDI Port' };
+    const daw = { id: 'lk-daw', name: 'Launchkey Mini MK3 DAW Port' };
+    const lights = [];
+    const dawOut = { id: 'lk-out', name: daw.name, state: 'connected', send: (bytes) => lights.push([...bytes]) };
+    window.__qaLaunchkey = {
+      lights,
+      keys: (...bytes) => keys.onmidimessage?.({ data: new Uint8Array(bytes) }),
+      daw: (...bytes) => daw.onmidimessage?.({ data: new Uint8Array(bytes) }),
+    };
+    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw]]);
+    navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map([['lk-out', dawOut]]), onstatechange: null });
     window.__qaMidiSend = (bytes) => listeners[0]?.({ data: new Uint8Array(bytes) });
   });
 
@@ -337,6 +347,129 @@ try {
   await page.evaluate(() => window.__qaMidiSend([0x90, 39, 100]));
   await sleep(300);
   check('MIDI pad (note 39) toggles Performance mode', midiPerf && !(await qa(() => window.__lobbyQA.performanceOn)));
+  // Mapping: add a row, learn a new knob, point it at a choice list, then remove the row.
+  const midiMapping = await page.evaluate(async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 100));
+    const qa = window.__lobbyQA;
+    const folder = [...document.querySelectorAll('.lil-gui .midi-map .lil-gui')][0];
+    const rows = () => [...folder.querySelectorAll('.midi-row')];
+    const before = rows().length;
+    folder.querySelector('.controller.function button').click();
+    const added = rows().length === before + 1;
+    window.__qaMidiSend([0xb0, 77, 64]);
+    const learned = rows().at(-1).querySelector('.name').textContent === 'CC 77';
+    const row = () => qa.controllers().find((c) => c.domElement === rows().at(-1));
+    const start = qa.state.uColorMode;
+    row().setValue('uColorMode');
+    window.__qaMidiSend([0xb0, 77, 127]);
+    await wait();
+    const last = qa.state.uColorMode;
+    window.__qaMidiSend([0xb0, 77, 0]);
+    await wait();
+    const choice = last !== qa.state.uColorMode;
+    qa.setValue('uColorMode', start);
+    rows().at(-1).querySelector('.midi-remove').click();
+    return { added, learned, choice, removed: rows().length === before };
+  });
+  check('MIDI rows can be added, learned, mapped and removed', Object.values(midiMapping).every(Boolean), JSON.stringify(midiMapping));
+  // A turned knob shows in the fps line, and an open menu opens the right section and lights the row up.
+  await qa(() => window.__lobbyQA.openMenu());
+  const midiShown = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const folders = [...document.querySelectorAll('.lil-gui .lil-gui')];
+    const open = folders.filter((el) => !el.classList.contains('closed'));
+    open.forEach((el) => el.querySelector(':scope > .title').click());
+    await wait(500);
+    window.__qaMidiSend([0xb0, 26, 100]);
+    await wait(900);
+    const line = document.getElementById('perf-readout').textContent;
+    const row = document.querySelector('.midi-moved');
+    const box = row?.getBoundingClientRect();
+    const seen = Boolean(box?.height && row.contains(document.elementFromPoint(box.left + 10, box.top + box.height / 2)));
+    window.__qaMidiSend([0xb0, 26, 64]);
+    await wait(3400);
+    return {
+      line: line.startsWith('Contrast: 79'),
+      seen,
+      gone: !document.querySelector('.midi-moved') && !document.querySelector('.midi-note'),
+    };
+  });
+  check('A MIDI knob shows in the fps line and lights up in the menu', Object.values(midiShown).every(Boolean), JSON.stringify(midiShown));
+  // The ready-made Launchkey layout.
+  const layout = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const qa = window.__lobbyQA;
+    const { keys, daw, lights } = window.__qaLaunchkey;
+    const line = () => document.getElementById('perf-readout').textContent;
+    const press = (...bytes) => { daw(...bytes, 127); daw(...bytes, 0); };
+    const out = { dawMode: lights[0]?.join() === '159,12,127' };
+    press(0x90, 96 + 6); // seventh pad: Post Effects
+    await wait(300);
+    out.section = line().startsWith('Post Effects: Vignette');
+    out.pulses = lights.some(([status, note]) => status === 0x92 && note === 102);
+    const grain = qa.state.uGrain;
+    daw(0xbf, 22, 60);
+    out.noJump = qa.state.uGrain === grain;
+    daw(0xbf, 22, 90);
+    const turned = qa.state.uGrain;
+    out.knob = turned > grain && turned < 100;
+    daw(0xbf, 22, 127);
+    out.reachesEnd = qa.state.uGrain === 100;
+    qa.setValue('uGrain', grain);
+    press(0xb0, 105);
+    out.nextSliders = line().includes('(2 of 2)');
+    press(0xb0, 104);
+    out.nextSections = line().startsWith('Pads: Retro');
+    press(0xbf, 104);
+    out.back = line().startsWith('Pads: Display');
+    press(0x90, 97);
+    press(0x90, 112);
+    out.sub = line().includes('settings: ');
+    // A held white key raises the picture's value, not the menu's, and it comes back.
+    const speed = qa.state.uSpeed;
+    const sent = qa.sent('uSpeed');
+    keys(0x90, 53, 120);
+    await wait(1500);
+    out.swell = qa.sent('uSpeed') > sent + 0.05 && qa.state.uSpeed === speed;
+    keys(0x80, 53, 0);
+    await wait(1300);
+    out.swellEnds = Math.abs(qa.sent('uSpeed') - sent) < 1e-6;
+    keys(0x90, 54, 120);
+    await wait(150);
+    out.pop = qa.sent('uFxPixelate') > 0.1;
+    await wait(1000);
+    out.popEnds = qa.sent('uFxPixelate') < 1e-6;
+    keys(0xb0, 1, 127);
+    out.modulation = qa.state.uSpeed === 100;
+    qa.setValue('uSpeed', speed);
+    const preset = qa.presetName;
+    keys(0x90, 72, 100);
+    await wait(500);
+    out.nextPreset = qa.presetName !== preset;
+    keys(0x90, 71, 100);
+    await wait(500);
+    out.previousPreset = qa.presetName === preset;
+    const visual = qa.shader;
+    keys(0x90, 70, 100);
+    await wait(500);
+    out.nextVisual = qa.shader !== visual;
+    keys(0x90, 68, 100);
+    await wait(500);
+    out.previousVisual = qa.shader === visual;
+    press(0xbf, 115);
+    out.pause = qa.paused;
+    press(0xbf, 115);
+    out.play = !qa.paused;
+    // Calm leaves the sudden pops out.
+    qa.setCalm(true);
+    keys(0x90, 66, 127);
+    await wait(100);
+    out.calm = !(qa.sent('uInvert') > 0.5);
+    qa.setCalm(false);
+    return out;
+  });
+  const layoutBroken = Object.keys(layout).filter((key) => !layout[key]);
+  check('Launchkey layout: pads, knobs, buttons, strips and keys', layoutBroken.length === 0, layoutBroken.join(', ') || `${Object.keys(layout).length} parts`);
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
 

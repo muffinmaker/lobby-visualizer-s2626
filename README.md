@@ -128,7 +128,8 @@ flowchart TD
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, and Crystal 3D. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
-| `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
+| `src/launchkey.js` | The ready-made Launchkey Mini MK3 layout: pads, knobs, strips, keys and pad lights. |
+| `src/midiInput.js` | Web MIDI. The map in MIDI controller setup points knobs at settings and pads at actions. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
 | `src/paletteGlsl.js` | Shared color palettes, including whiteness and blackness. Three-color palettes such as Sunrise are listed in `BLEND_PALETTES` in `src/uniformSpecs.js`. |
@@ -237,7 +238,9 @@ More ripple options, all at today's normal look until you move them:
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.
 
-**MIDI** (the MIDI button in Visual & Presets; it reads MIDI · on / off) listens for a controller. Visual & Presets → MIDI controller setup has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Pads not in the list go to the next preset. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
+**MIDI** (the MIDI button in Visual & Presets; it reads MIDI · on / off) listens for a controller. Visual & Presets → MIDI controller setup has two lists: Knobs & faders (CC numbers) and Pads & keys (note numbers). Each row shows the knob or pad on the left and what it does in the dropdown. To move a row to a different knob or pad, press Learn and then touch it; Learn turns MIDI on if needed. Last heard shows what your controller just sent. Turning a knob shows its setting and value for a few seconds in the fps line (the small text at the top left), and an open menu goes to that slider and lights it up; while MIDI controller setup is open the menu stays there. A knob can move any slider or choice of the visual on screen, except the number of dots; a row whose setting only another visual has waits until that visual is back. + Add a knob and + Add a pad or key make a new row that is already learning, and × removes a row. Any other pad says what pads and keys without a row do: the next preset, or nothing. Reset to defaults restores the Launchkey Mini and DDJ-FLX4 layout.
+
+**Launchkey Mini MK3:** with MIDI on, a ready-made layout is used (MIDI controller setup → Launchkey layout turns it off; then the two lists decide). Pads open menu sections, the knobs move the first 8 sliders of the open section, and Stop/Solo/Mute goes to the next 8. White keys push a setting up or down while held, black keys pop an effect. The whole list is in Keys & buttons (`/`). Octave and Transpose are handled inside the keyboard and never reach the browser. Knobs in the keyboard's own Custom mode, and pads in Drum or Custom mode, still follow the two lists.
 
 **Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
 

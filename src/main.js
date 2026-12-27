@@ -14,8 +14,8 @@ import { mountTransportBar } from './TransportBar.js';
 import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
 import { consumePinch, mountTouchGestures } from './touchGestures.js';
+import { createLaunchkey } from './launchkey.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
-import { getSpecMap } from './uniformMap.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
 import { createGamepadChaos } from './gamepadChaos.js';
@@ -765,11 +765,23 @@ async function start() {
   }
 
   let midi = null;
+  const launchkey = createLaunchkey({
+    settings,
+    visualizer,
+    actions: {
+      prevPreset: () => onPresetPrev(),
+      nextPreset: () => onPresetNext(),
+      prevVisual: () => onShaderPrev(),
+      nextVisual: () => onShaderNext(),
+      playPause: () => setUserPaused(!paused),
+    },
+  });
   let lastMidiNoteAt = 0;
 
   function setMidiEnabled(on) {
     if (!midi) {
       midi = createMidiInput({
+        launchkey,
         onNote(note, _velocity, down) {
           // While a mapping row is learning, the pad is assigned instead of acting.
           if (down && settings.noteIncomingMidi({ note })) return;
@@ -798,11 +810,18 @@ async function start() {
             if (down) settings.swapOverlayLayers();
             return;
           }
-          if (!down) return;
+          if (!down || action === 'none') return;
+          if (action === 'pause') {
+            setUserPaused(!paused);
+            return;
+          }
           const now = window.performance.now();
           if (now - lastMidiNoteAt < 120) return;
           lastMidiNoteAt = now;
-          onPresetNext();
+          if (action === 'prev') onPresetPrev();
+          else if (action === 'nextVisual') onShaderNext();
+          else if (action === 'prevVisual') onShaderPrev();
+          else onPresetNext();
         },
         onCc(cc, value) {
           if (settings.noteIncomingMidi({ cc })) return;
@@ -811,16 +830,11 @@ async function start() {
             // MIDI fader drives layer 1's opacity fader.
             const mix = Math.round((value / 127) * 100);
             settings.setFirstLayer({ mix, ...(mix > 0 ? { on: true } : {}) });
+            settings.showMidiChange(`Overlay mix: ${mix}`, settings.mixerFaders?.items()[0]?.el, settings.overlayFolder);
             return;
           }
-          if (!key) return;
-          const spec = getSpecMap(settings.state.shader)[key];
-          if (!spec) return;
-          const span = (spec.max ?? 100) - (spec.min ?? 0);
-          const next = Math.round((spec.min ?? 0) + (value / 127) * span);
-          settings.state[key] = next;
-          settings.uniformControllers.get(key)?.setValue(next);
-          settings.handleValueChange();
+          if (key) settings.setFromMidi(key, value / 127);
+          else settings.showMidiChange(`Knob CC ${cc}: not mapped`);
         },
         onStatus(message) {
           showGamepadToast(message);
@@ -838,6 +852,7 @@ async function start() {
   document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
+  document.addEventListener('lobby-midi-layout', () => midi?.refresh());
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
   document.addEventListener('lobby-tutorial', () => toggleTutorial());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
@@ -1281,6 +1296,7 @@ async function start() {
     if (paused) return;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
+    launchkey.update(dt);
     perfFrames += 1;
     perfAccum += dt;
     if (perfAccum >= 0.5) {
