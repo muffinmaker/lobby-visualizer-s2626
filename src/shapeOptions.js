@@ -115,15 +115,6 @@ export const RIBBON_SPIN_OPTIONS = {
   Fold: 4,
 };
 
-export const CHAMBER_FORM_OPTIONS = {
-  Hall: 0,
-  Cylinder: 1,
-  Dome: 2,
-  Torus: 3,
-  Crystal: 4,
-  Stack: 5,
-};
-
 export const FLOW_MOTION_OPTIONS = {
   Flow: 0,
   Sine: 1,

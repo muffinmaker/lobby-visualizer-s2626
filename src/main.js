@@ -1070,7 +1070,7 @@ async function start() {
         performance.steps += 1;
         if (performance.steps % 3 === 0) {
           performance.skipShaderStep = true;
-          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'chamber', 'mirrors', 'blocks', 'cave', 'starspin', 'knot']);
+          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot']);
           const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
           const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
           const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));

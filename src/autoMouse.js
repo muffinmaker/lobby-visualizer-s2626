@@ -180,7 +180,7 @@ const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 /**
  * How much uPanX / uPanY must change to move a visual's picture by one screen height to the
  * right / up. Each visual reads its pan in its own units (see "uPan" in the shaders).
- * Orb, Tunnel, Chamber and its relatives are 3D, so there it is close rather than exact.
+ * Orb, Tunnel, Mirror Room, Block Hall and Crystal Cave are 3D, so there it is close rather than exact.
  */
 export function panPerScreen(shaderId, values, aspect) {
   const zoom = values.uZoom ?? 1;
@@ -201,13 +201,10 @@ export function panPerScreen(shaderId, values, aspect) {
     case 'starspin':
       // Drawn by a 60° camera 4 units away: one screen is 2 · 4 · tan(30°) units tall.
       return same(-4.6188);
-    case 'chamber':
-      // Pan turns the view here, so this is an angle.
-      return same(-0.9 / Math.max(zoom, 0.45));
     case 'mirrors':
     case 'blocks':
     case 'cave':
-      // The same, with a wider lens.
+      // Pan turns the view here, so this is an angle.
       return same(-1.2 / Math.max(zoom, 0.3));
     case 'orb':
       return same(1 / 0.35);

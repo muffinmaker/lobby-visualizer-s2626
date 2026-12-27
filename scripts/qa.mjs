@@ -1315,7 +1315,7 @@ try {
     for (let i = 1; i <= 10; i += 1) await page.mouse.move(640 + (dx * i) / 10, 360 + (dy * i) / 10);
     await page.mouse.up();
   };
-  for (const [id, turns, panSign] of [['orb', ['uOrbTurnX', 'uOrbTurnY']], ['illusions', ['uIllusionsTurn']], ['kaleido', [], 1], ['spiro', [], -1], ['knot', [], 1], ['lace', [], 1], ['marble', [], 1]]) {
+  for (const [id, turns, panSign] of [['orb', ['uOrbTurnX', 'uOrbTurnY']], ['illusions', ['uIllusionsTurn']], ['kaleido', [], 1], ['spiro', [], -1], ['knot', [], 1], ['lace', [], 1], ['marble', [], 1], ['mirrors', [], -1], ['blocks', [], -1], ['cave', [], -1]]) {
     await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
     await page.evaluate((keys) => keys.forEach((key) => window.__lobbyQA.setValue(key, 50)), ['uPanX', 'uPanY', 'uViewRotate', ...turns]);
     await sleep(200);

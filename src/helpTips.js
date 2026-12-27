@@ -50,7 +50,6 @@ const TIPS = {
   uPanY: 'Look up and down. 50 is the center.',
   uGravity: 'How hard Spiro Flow pens are pulled. 0 is the normal orbit.',
   uMotion: 'Path the travelers follow. Spiro Flow: hypotrochoid, Lissajous, rose, figure-8, spiral, ellipse, sine ribbon. Flow Field has its own motion list.',
-  uForm: 'Chamber shell: hall, cylinder, dome, torus, crystal, or stacked slabs. Pillars still sit inside.',
   uRibbonShape: 'Ribbon drawing: strip, ring, chevron, helix, beads, zigzag, lens, spiral, silk band, or braid.',
   uShapeWaves: 'How many waves fit along each ribbon. 50 is the normal count.',
   uShapeSharp: 'Turns round waves into sharper, squarer bends. 0 keeps them smooth.',

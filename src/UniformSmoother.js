@@ -28,7 +28,6 @@ const IMMEDIATE_KEYS = new Set([
   'uInvert',
   'uPalette',
   'uColorMode',
-  'uForm',
   'uMotion',
   'uFieldShape',
   'uFxMirror',

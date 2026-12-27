@@ -92,7 +92,6 @@ const SHADER_MODS = {
   layers: ['uMix', 'uSpeedOffset', 'uLayerScale', 'uNoise'],
   orb: ['uSpin', 'uWarp', 'uGlow', 'uNoise', 'uZoom'],
   tunnel: ['uTwist', 'uWarp', 'uGlow', 'uZoom'],
-  chamber: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
   mirrors: ['uSwing', 'uGlow', 'uFrames', 'uZoom'],
   blocks: ['uBlockPush', 'uGlow', 'uZoom'],
   cave: ['uGlow', 'uShimmer', 'uRipple', 'uZoom'],

@@ -1348,78 +1348,6 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Warm Chamber',
-    shader: 'chamber',
-    values: {
-      uSpeed: 14, uScale: 20, uComplexity: 30, uBrightness: 62, uSaturation: 70, uBloom: 36,
-      uDetail: 28, uSpin: 20, uZoom: 55, uPanX: 50, uPanY: 50,
-    },
-  },
-  {
-    name: 'Night Chamber',
-    shader: 'chamber',
-    values: {
-      uSpeed: 17, uScale: 16, uComplexity: 55, uBrightness: 54, uSaturation: 82, uBloom: 58,
-      uDetail: 72, uSpin: 48, uZoom: 42, uPanX: 62, uPanY: 46,
-    },
-  },
-  {
-    name: 'Pillar Hall',
-    shader: 'chamber',
-    values: {
-      uSpeed: 12, uScale: 24, uComplexity: 22, uBrightness: 58, uSaturation: 52, uBloom: 22,
-      uDetail: 88, uSpin: 8, uZoom: 48, uPanX: 38, uPanY: 58,
-    },
-  },
-  {
-    name: 'Drift Room',
-    shader: 'chamber',
-    values: {
-      uSpeed: 18, uScale: 14, uComplexity: 48, uBrightness: 66, uSaturation: 76, uBloom: 44,
-      uDetail: 18, uSpin: 82, uZoom: 60, uPanX: 70, uPanY: 40, uForm: 0,
-    },
-  },
-  {
-    name: 'Pipe',
-    shader: 'chamber',
-    values: {
-      uSpeed: 15, uScale: 18, uComplexity: 28, uBrightness: 60, uSaturation: 68, uBloom: 32,
-      uDetail: 22, uSpin: 30, uZoom: 50, uPanX: 50, uPanY: 48, uForm: 1, uFog: 28,
-    },
-  },
-  {
-    name: 'Dome',
-    shader: 'chamber',
-    values: {
-      uSpeed: 13, uScale: 16, uComplexity: 24, uBrightness: 64, uSaturation: 58, uBloom: 40,
-      uDetail: 36, uSpin: 16, uZoom: 46, uPanX: 50, uPanY: 62, uForm: 2, uGlow: 62,
-    },
-  },
-  {
-    name: 'Ring Well',
-    shader: 'chamber',
-    values: {
-      uSpeed: 16, uScale: 14, uComplexity: 40, uBrightness: 58, uSaturation: 80, uBloom: 48,
-      uDetail: 55, uSpin: 40, uZoom: 44, uPanX: 58, uPanY: 42, uForm: 3, uWarp: 22,
-    },
-  },
-  {
-    name: 'Crystal',
-    shader: 'chamber',
-    values: {
-      uSpeed: 14, uScale: 12, uComplexity: 34, uBrightness: 70, uSaturation: 74, uBloom: 52,
-      uDetail: 48, uSpin: 24, uZoom: 40, uPanX: 46, uPanY: 54, uForm: 4, uGlow: 70,
-    },
-  },
-  {
-    name: 'Slab Stack',
-    shader: 'chamber',
-    values: {
-      uSpeed: 17, uScale: 18, uComplexity: 44, uBrightness: 56, uSaturation: 66, uBloom: 30,
-      uDetail: 64, uSpin: 18, uZoom: 52, uPanX: 42, uPanY: 50, uForm: 5, uFog: 40,
-    },
-  },
-  {
     name: 'Endless Lanterns',
     shader: 'mirrors',
     values: {
@@ -2116,10 +2044,6 @@ const PRESET_COLOR_PROFILES = {
   'Ember Orb': { uPalette: 5, uHueShift: 18 },
   'Neon Tunnel': { uPalette: 33, uHueShift: 22 },
   'Quiet Tunnel': { uPalette: 34, uHueShift: 22 },
-  'Warm Chamber': { uPalette: 1, uHueShift: 16 },
-  'Night Chamber': { uPalette: 19, uHueShift: 70 },
-  'Pillar Hall': { uPalette: 15, uHueShift: 22 },
-  'Drift Room': { uPalette: 16, uHueShift: 48 },
   'Endless Lanterns': { uPalette: 10 },
   'Mirror Globes': { uPalette: 9 },
   'Cube Reflections': { uPalette: 44 },
@@ -2222,8 +2146,14 @@ export class PresetManager {
 
   loadSavedPresets() {
     const saved = loadSavedPresets();
+    // Saved looks of a visual that no longer exists (Chamber) can't be shown, but stay in the file.
+    this.retiredPresets = [];
     for (const entry of saved) {
       if (!entry?.name || !entry.shader) continue;
+      if (!SHADERS[entry.shader]) {
+        this.retiredPresets.push(entry);
+        continue;
+      }
       if (this.presets.some((p) => p.name === entry.name)) continue;
       this.presets.push({
         id: entry.id ?? `saved-${entry.name}`,
@@ -2464,7 +2394,9 @@ export class PresetManager {
   }
 
   savedPresetList() {
-    return this.presets.filter((p) => p.custom && p.saved).map((p) => toStoredPreset(p));
+    const list = this.presets.filter((p) => p.custom && p.saved).map((p) => toStoredPreset(p));
+    const names = new Set(list.map((p) => p.name));
+    return [...list, ...this.retiredPresets.filter((p) => !names.has(p.name))];
   }
 
   /** Resolves to true when presets/saved-presets.json was written (only under `npm run dev`). */

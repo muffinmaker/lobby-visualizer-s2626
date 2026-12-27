@@ -541,17 +541,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTintGreen: rgb(175),
     uTintBlue: rgb(255),
   },
-  chamber: {
-    uPalette: fullPalette(9),
-    uForm: { value: 0, min: 0, max: 5, step: 1, kind: 'chamberForm', label: 'Form' },
-    uDetail: { ...pct(42, 0, 1), label: 'Pillars' },
-    uSpin: { ...pct(25, 0, 1.5), label: 'Drift' },
-    uGlow: { ...pct(48, 0, 1.4), label: 'Glow' },
-    uFog: { ...pct(36, 0, 1), label: 'Fog' },
-    uWarp: { ...pct(30, 0, 1), label: 'Wall warp' },
-    uZoom: { ...pct(52, 0.28, 1.8), shaderFar: 5.2 },
-  },
-  // The three relatives of Chamber: rooms you stand inside.
+  // Rooms you stand inside.
   mirrors: {
     uPalette: fullPalette(9),
     uLampShape: {
