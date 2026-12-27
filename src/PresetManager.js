@@ -1348,75 +1348,123 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Warm Chamber',
-    shader: 'chamber',
+    name: 'Endless Lanterns',
+    shader: 'mirrors',
     values: {
-      uSpeed: 14, uScale: 20, uComplexity: 30, uBrightness: 62, uSaturation: 70, uBloom: 36,
-      uDetail: 28, uSpin: 20, uZoom: 55, uPanX: 50, uPanY: 50,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 1, uLampCount: 6, uLampSize: 46, uSwing: 40, uFrames: 12, uSpin: 30, uGlow: 48, uFog: 25, uMirrorsWater: 45, uMirrorsStrings: 40,
     },
   },
   {
-    name: 'Night Chamber',
-    shader: 'chamber',
+    name: 'Mirror Globes',
+    shader: 'mirrors',
     values: {
-      uSpeed: 17, uScale: 16, uComplexity: 55, uBrightness: 54, uSaturation: 82, uBloom: 58,
-      uDetail: 72, uSpin: 48, uZoom: 42, uPanX: 62, uPanY: 46,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 0, uLampCount: 7, uLampSize: 34, uSwing: 45, uFrames: 30, uSpin: 35, uGlow: 55, uFog: 22,
     },
   },
   {
-    name: 'Pillar Hall',
-    shader: 'chamber',
+    name: 'Cube Reflections',
+    shader: 'mirrors',
     values: {
-      uSpeed: 12, uScale: 24, uComplexity: 22, uBrightness: 58, uSaturation: 52, uBloom: 22,
-      uDetail: 88, uSpin: 8, uZoom: 48, uPanX: 38, uPanY: 58,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 2, uLampCount: 5, uLampSize: 50, uSwing: 30, uFrames: 60, uSpin: 30, uGlow: 40, uFog: 30, uMirrorsRainbow: 60,
     },
   },
   {
-    name: 'Drift Room',
-    shader: 'chamber',
+    name: 'Halo Room',
+    shader: 'mirrors',
     values: {
-      uSpeed: 18, uScale: 14, uComplexity: 48, uBrightness: 66, uSaturation: 76, uBloom: 44,
-      uDetail: 18, uSpin: 82, uZoom: 60, uPanX: 70, uPanY: 40, uForm: 0,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 3, uLampCount: 6, uLampSize: 62, uSwing: 35, uFrames: 20, uSpin: 40, uGlow: 50, uFog: 20,
     },
   },
   {
-    name: 'Pipe',
-    shader: 'chamber',
+    name: 'Funhouse',
+    shader: 'mirrors',
     values: {
-      uSpeed: 15, uScale: 18, uComplexity: 28, uBrightness: 60, uSaturation: 68, uBloom: 32,
-      uDetail: 22, uSpin: 30, uZoom: 50, uPanX: 50, uPanY: 48, uForm: 1, uFog: 28,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 0, uLampCount: 5, uLampSize: 30, uSwing: 60, uFrames: 55, uSpin: 45, uGlow: 50, uFog: 28, uMirrorsWavy: 60, uMirrorsTwinkle: 40,
     },
   },
   {
-    name: 'Dome',
-    shader: 'chamber',
+    name: 'Breathing Walls',
+    shader: 'blocks',
     values: {
-      uSpeed: 13, uScale: 16, uComplexity: 24, uBrightness: 64, uSaturation: 58, uBloom: 40,
-      uDetail: 36, uSpin: 16, uZoom: 46, uPanX: 50, uPanY: 62, uForm: 2, uGlow: 62,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 0, uBlockPush: 58, uBlockSize: 32, uHallWidth: 45, uSpin: 30, uGlow: 52, uFog: 28, uBlocksGloss: 45,
     },
   },
   {
-    name: 'Ring Well',
-    shader: 'chamber',
+    name: 'Piston Hall',
+    shader: 'blocks',
     values: {
-      uSpeed: 16, uScale: 14, uComplexity: 40, uBrightness: 58, uSaturation: 80, uBloom: 48,
-      uDetail: 55, uSpin: 40, uZoom: 44, uPanX: 58, uPanY: 42, uForm: 3, uWarp: 22,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 1, uBlockPush: 62, uBlockSize: 42, uHallWidth: 48, uSpin: 25, uGlow: 65, uFog: 34,
     },
   },
   {
-    name: 'Crystal',
-    shader: 'chamber',
+    name: 'Neon Grid Hall',
+    shader: 'blocks',
     values: {
-      uSpeed: 14, uScale: 12, uComplexity: 34, uBrightness: 70, uSaturation: 74, uBloom: 52,
-      uDetail: 48, uSpin: 24, uZoom: 40, uPanX: 46, uPanY: 54, uForm: 4, uGlow: 70,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 2, uBlockPush: 50, uBlockSize: 36, uHallWidth: 55, uSpin: 35, uGlow: 30, uFog: 30, uBlocksEdges: 75, uBlocksGloss: 40,
     },
   },
   {
-    name: 'Slab Stack',
-    shader: 'chamber',
+    name: 'Moving Stairs',
+    shader: 'blocks',
     values: {
-      uSpeed: 17, uScale: 18, uComplexity: 44, uBrightness: 56, uSaturation: 66, uBloom: 30,
-      uDetail: 64, uSpin: 18, uZoom: 52, uPanX: 42, uPanY: 50, uForm: 5, uFog: 40,
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 3, uBlockPush: 60, uBlockSize: 30, uHallWidth: 50, uSpin: 30, uGlow: 45, uFog: 26, uBlocksGloss: 30,
+    },
+  },
+  {
+    name: 'Night City',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 4, uBlockPush: 80, uBlockSize: 20, uHallWidth: 62, uSpin: 40, uGlow: 40, uFog: 30, uBlocksLit: 45, uBlocksChase: 30,
+    },
+  },
+  {
+    name: 'Crystal Lake',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 70, uCrystalSize: 48, uStone: 60, uRipple: 30, uShimmer: 35, uSpin: 30, uGlow: 52, uFog: 26,
+    },
+  },
+  {
+    name: 'Amethyst Cave',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 90, uCrystalSize: 62, uStone: 35, uRipple: 20, uShimmer: 20, uSpin: 35, uGlow: 62, uFog: 30, uCaveMist: 35,
+    },
+  },
+  {
+    name: 'Firefly Grotto',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 40, uCrystalSize: 34, uStone: 75, uRipple: 35, uShimmer: 45, uSpin: 25, uGlow: 48, uFog: 34, uCaveFireflies: 80, uCaveShafts: 35,
+    },
+  },
+  {
+    name: 'Lava Veins',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 25, uCrystalSize: 40, uStone: 70, uRipple: 45, uShimmer: 15, uSpin: 30, uGlow: 50, uFog: 30, uCaveVeins: 85, uCaveMist: 10,
+    },
+  },
+  {
+    name: 'Skylight Cave',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 50, uCrystalSize: 42, uStone: 50, uRipple: 25, uShimmer: 55, uSpin: 25, uGlow: 42, uFog: 30, uCaveShafts: 80, uCaveDrips: 60,
     },
   },
   {
@@ -1585,6 +1633,126 @@ const PRESET_LIST = [
     values: {
       uSpeed: 17, uBrightness: 70, uSaturation: 92, uBloom: 56,
       uPetals: 6, uRings: 4, uSpin: 45, uDetail: 40, uGlow: 70, uWarp: 60, uLineWidth: 45, uZoom: 46,
+    },
+  },
+  {
+    name: 'Golden Knot',
+    shader: 'knot',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 70, uBloom: 30,
+      uLoops: 3, uWinds: 7, uCord: 45, uPetalDepth: 0, uGloss: 70, uGlow: 40, uSpin: 40, uWarp: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Candy Rope',
+    shader: 'knot',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 74, uBloom: 25,
+      uLoops: 2, uWinds: 5, uCord: 78, uPetalDepth: 0, uGloss: 60, uGlow: 30, uSpin: 45, uWarp: 20, uZoom: 50, uKnotRope: 90,
+    },
+  },
+  {
+    name: 'Oil Flower',
+    shader: 'knot',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 76, uBloom: 35,
+      uLoops: 5, uWinds: 8, uCord: 38, uPetalDepth: 75, uGloss: 85, uGlow: 45, uSpin: 30, uWarp: 40, uZoom: 45, uKnotOil: 85,
+    },
+  },
+  {
+    name: 'Light Runner',
+    shader: 'knot',
+    values: {
+      uSpeed: 24, uBrightness: 48, uSaturation: 78, uBloom: 45,
+      uLoops: 7, uWinds: 4, uCord: 18, uPetalDepth: 20, uGloss: 50, uGlow: 75, uSpin: 40, uWarp: 45, uZoom: 50, uKnotPulse: 85, uKnotDust: 60,
+    },
+  },
+  {
+    name: 'Pearl String',
+    shader: 'knot',
+    values: {
+      uSpeed: 16, uBrightness: 46, uSaturation: 62, uBloom: 25,
+      uLoops: 2, uWinds: 3, uCord: 60, uPetalDepth: 30, uGloss: 90, uGlow: 25, uSpin: 35, uWarp: 15, uZoom: 50, uKnotBeads: 85, uKnotCage: 25,
+    },
+  },
+  {
+    name: 'Aurora Lace',
+    shader: 'lace',
+    values: {
+      uSpeed: 18, uBrightness: 44, uSaturation: 72, uBloom: 35,
+      uWeavePetals: 7, uWeaveRings: 3, uThreads: 7, uThreadWidth: 35, uSwirlTwist: 50, uGlow: 40, uSpin: 35, uWarp: 35, uZoom: 50, uLaceShimmer: 30,
+    },
+  },
+  {
+    name: 'Banknote',
+    shader: 'lace',
+    values: {
+      uSpeed: 14, uBrightness: 44, uSaturation: 66, uBloom: 25,
+      uWeavePetals: 11, uWeaveRings: 4, uThreads: 9, uThreadWidth: 8, uSwirlTwist: 50, uGlow: 30, uSpin: 25, uWarp: 20, uZoom: 50, uLaceGold: 70,
+    },
+  },
+  {
+    name: 'Whirling Silk',
+    shader: 'lace',
+    values: {
+      uSpeed: 20, uBrightness: 44, uSaturation: 74, uBloom: 35,
+      uWeavePetals: 4, uWeaveRings: 2, uThreads: 14, uThreadWidth: 45, uSwirlTwist: 78, uGlow: 35, uSpin: 45, uWarp: 50, uZoom: 55, uLaceShimmer: 60, uLaceWaves: 35,
+    },
+  },
+  {
+    name: 'Rose Window',
+    shader: 'lace',
+    values: {
+      uSpeed: 15, uBrightness: 44, uSaturation: 78, uBloom: 40,
+      uWeavePetals: 6, uWeaveRings: 3, uThreads: 4, uThreadWidth: 45, uSwirlTwist: 50, uGlow: 45, uSpin: 25, uWarp: 25, uZoom: 50, uLaceFill: 90, uLaceFlower: 40,
+    },
+  },
+  {
+    name: 'Pearl Net',
+    shader: 'lace',
+    values: {
+      uSpeed: 17, uBrightness: 44, uSaturation: 72, uBloom: 30,
+      uWeavePetals: 5, uWeaveRings: 2, uThreads: 8, uThreadWidth: 15, uSwirlTwist: 36, uGlow: 50, uSpin: 30, uWarp: 40, uZoom: 50, uLaceBeads: 65,
+    },
+  },
+  {
+    name: 'Reef Marble',
+    shader: 'marble',
+    values: {
+      uSpeed: 20, uBrightness: 46, uSaturation: 70, uBloom: 25,
+      uPaint: 0, uStirrers: 6, uStir: 50, uStirSize: 45, uStripes: 35, uGloss: 65, uSpin: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Gold Veins',
+    shader: 'marble',
+    values: {
+      uSpeed: 16, uBrightness: 46, uSaturation: 68, uBloom: 25,
+      uPaint: 1, uStirrers: 5, uStir: 62, uStirSize: 60, uStripes: 18, uGloss: 60, uSpin: 30, uZoom: 50, uMarbleGold: 90, uMarbleRough: 25,
+    },
+  },
+  {
+    name: 'Book Cover',
+    shader: 'marble',
+    values: {
+      uSpeed: 14, uBrightness: 46, uSaturation: 66, uBloom: 20,
+      uPaint: 1, uStirrers: 4, uStir: 26, uStirSize: 40, uStripes: 65, uGloss: 40, uSpin: 25, uZoom: 50, uMarbleComb: 80, uMarbleRough: 20,
+    },
+  },
+  {
+    name: 'Neon Stir',
+    shader: 'marble',
+    values: {
+      uSpeed: 24, uBrightness: 52, uSaturation: 78, uBloom: 45,
+      uPaint: 2, uStirrers: 9, uStir: 45, uStirSize: 30, uStripes: 30, uGloss: 30, uSpin: 50, uZoom: 50, uMarbleNeon: 90,
+    },
+  },
+  {
+    name: 'Soap Pearl',
+    shader: 'marble',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 64, uBloom: 30,
+      uPaint: 3, uStirrers: 7, uStir: 48, uStirSize: 55, uStripes: 42, uGloss: 85, uSpin: 35, uZoom: 50, uMarblePearl: 85, uMarbleBubbles: 55,
     },
   },
   {
@@ -1988,10 +2156,21 @@ const PRESET_COLOR_PROFILES = {
   'Ember Orb': { uPalette: 5, uHueShift: 18 },
   'Neon Tunnel': { uPalette: 33, uHueShift: 22 },
   'Quiet Tunnel': { uPalette: 34, uHueShift: 22 },
-  'Warm Chamber': { uPalette: 1, uHueShift: 16 },
-  'Night Chamber': { uPalette: 19, uHueShift: 70 },
-  'Pillar Hall': { uPalette: 15, uHueShift: 22 },
-  'Drift Room': { uPalette: 16, uHueShift: 48 },
+  'Endless Lanterns': { uPalette: 10 },
+  'Mirror Globes': { uPalette: 9 },
+  'Cube Reflections': { uPalette: 44 },
+  'Halo Room': { uPalette: 34 },
+  'Funhouse': { uPalette: 8 },
+  'Breathing Walls': { uPalette: 40 },
+  'Piston Hall': { uPalette: 48 },
+  'Neon Grid Hall': { uPalette: 44 },
+  'Moving Stairs': { uPalette: 42 },
+  'Night City': { uPalette: 47 },
+  'Crystal Lake': { uPalette: 9 },
+  'Amethyst Cave': { uPalette: 19 },
+  'Firefly Grotto': { uPalette: 17 },
+  'Lava Veins': { uPalette: 36 },
+  'Skylight Cave': { uPalette: 15 },
   'Helix Tunnel': { uPalette: 35, uHueShift: 22 },
   'Ribbed Tunnel': { uPalette: 40, uHueShift: 22 },
   'Star Garden': { uPalette: 5, uHueShift: 18 },
@@ -2007,6 +2186,21 @@ const PRESET_COLOR_PROFILES = {
   'Lotus Mandala': { uPalette: 10 },
   'Temple Mandala': { uPalette: 14 },
   'Bloom Mandala': { uPalette: 16 },
+  'Golden Knot': { uPalette: 38 },
+  'Candy Rope': { uPalette: 46 },
+  'Oil Flower': { uPalette: 35 },
+  'Light Runner': { uPalette: 44 },
+  'Pearl String': { uPalette: 43 },
+  'Aurora Lace': { uPalette: 34 },
+  'Banknote': { uPalette: 39 },
+  'Whirling Silk': { uPalette: 33 },
+  'Rose Window': { uPalette: 32 },
+  'Pearl Net': { uPalette: 27 },
+  'Reef Marble': { uPalette: 31 },
+  'Gold Veins': { uPalette: 47 },
+  'Book Cover': { uPalette: 45 },
+  'Neon Stir': { uPalette: 44 },
+  'Soap Pearl': { uPalette: 28 },
   'Snow Star': { uPalette: 47 },
   'Window Frost': { uPalette: 33 },
   'Ice Pyramids': { uPalette: 34 },
@@ -2078,8 +2272,14 @@ export class PresetManager {
 
   loadSavedPresets() {
     const saved = loadSavedPresets();
+    // Saved looks of a visual that no longer exists (Chamber) can't be shown, but stay in the file.
+    this.retiredPresets = [];
     for (const entry of saved) {
       if (!entry?.name || !entry.shader) continue;
+      if (!SHADERS[entry.shader]) {
+        this.retiredPresets.push(entry);
+        continue;
+      }
       if (this.presets.some((p) => p.name === entry.name)) continue;
       this.presets.push({
         id: entry.id ?? `saved-${entry.name}`,
@@ -2320,7 +2520,9 @@ export class PresetManager {
   }
 
   savedPresetList() {
-    return this.presets.filter((p) => p.custom && p.saved).map((p) => toStoredPreset(p));
+    const list = this.presets.filter((p) => p.custom && p.saved).map((p) => toStoredPreset(p));
+    const names = new Set(list.map((p) => p.name));
+    return [...list, ...this.retiredPresets.filter((p) => !names.has(p.name))];
   }
 
   /** Resolves to true when presets/saved-presets.json was written (only under `npm run dev`). */

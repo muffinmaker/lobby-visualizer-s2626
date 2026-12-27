@@ -32,7 +32,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | # | Item | Notes |
 |---|------|--------|
 | 7 | `[ ]` **Metaballs & Ribbons tuning** | Ribbons got shapes and angle spread in Nov; Metaballs untouched. Look for “dead” slider ranges. |
-| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions) and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Merged into `claude/project-thread-lz3sot` on 2026-12-16. |
+| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Star Spin (and Chamber, removed Dec 2026 in favor of **Mirror Room**, **Block Hall** and **Crystal Cave**). Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions), three relatives of Spiro Flow (**Spiro Knot**, **Spiro Lace**, **Spiro Marble**), and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Merged into `claude/project-thread-lz3sot` on 2026-12-16. |
 | 9 | `[x]` **Palette system** | Shared palettes in `paletteGlsl.js`, five neon palettes on every mode, per-preset colors. |
 
 ---
@@ -115,7 +115,7 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | 48 | `[ ]` **Words on the toolbar icons** | ∿ ⟳ ↑ i ? have tooltips only, which never show on touch screens. |
 | 49 | `[ ]` **New visuals people expect** | Fireworks, aurora, Matrix-style code rain, fluid/smoke (see the prediction table in qa/FIRST-RUN-REVIEW.md). |
 | 50 | `[ ]` **Star Spin point shapes** | The Point shape list offers 10 shapes but Star Spin draws only circle, square and star; the rest show as circles. |
-| 51 | `[ ]` **Show off the new controls** | Orb rings/moons and Chamber floor/lamp sit outside the default zoom; Ribbons is so bright that Shimmer and Sparkles barely show. A few presets that use them would help. |
+| 51 | `[ ]` **Show off the new controls** | Orb rings/moons sit outside the default zoom; Ribbons is so bright that Shimmer and Sparkles barely show. A few presets that use them would help. |
 | 52 | `[ ]` **Presets that use the trail overlaps** | Glow, Color shift, Deepen, Invert, Lighten and Multiply are off in every built-in preset. A few showcase presets would help people find them. |
 
 ## Icebox (nice someday)

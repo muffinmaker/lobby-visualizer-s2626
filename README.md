@@ -126,7 +126,7 @@ flowchart TD
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Chamber, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Crystal 2D, and Crystal 3D. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, and Crystal 3D. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/midiInput.js` | Web MIDI. The map in Controls can point a knob or pad at a slider. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
@@ -184,7 +184,13 @@ Every visual has its own extra sliders at the end of its settings (for example G
 
 The first time someone opens the site, a small card in the corner offers **Start the lobby show**, **Play with it** and **Show me around**. It shows once per browser and never in Kiosk mode.
 
-**Visuals** are the pictures. Orb, Tunnel, Chamber, and Crystal 3D are the 3D ones. Drag with the mouse to move the picture; on the Orb and Optical Illusions a drag turns it instead (**Turn** in their own sliders, and **Keep turning** to let it go on by itself). A trackpad scroll and Pan left/right and up/down move every visual. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other, each new square growing to full size (**New squares** picks how: grow, pop in, bounce, fade in, or grow and fade; **Smoother steps** gives each one more time; **Drop shape** makes its fresh bursts land as stars, hearts, rings and more); **Population** sets how full Life, Cyclic and Reaction are. Optical Illusions has eight tricks for the eye, picked with **Illusion**; slide **Illusion strength** to 0 to see what is really there, or turn up **Show the secret** to let it reveal itself now and then.
+**Visuals** are the pictures. Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Spiro Knot, and Crystal 3D are the 3D ones. Drag with the mouse to move the picture; on the Orb and Optical Illusions a drag turns it instead (**Turn** in their own sliders, and **Keep turning** to let it go on by itself). A trackpad scroll and Pan left/right and up/down move every visual. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other, each new square growing to full size (**New squares** picks how: grow, pop in, bounce, fade in, or grow and fade; **Smoother steps** gives each one more time; **Drop shape** makes its fresh bursts land as stars, hearts, rings and more); **Population** sets how full Life, Cyclic and Reaction are. Optical Illusions has eight tricks for the eye, picked with **Illusion**; slide **Illusion strength** to 0 to see what is really there, or turn up **Show the secret** to let it reveal itself now and then.
+
+**Mirror Room**, **Block Hall** and **Crystal Cave** are places you stand inside.
+
+- **Mirror Room**: a few lights in a room of mirrors become hundreds. **Lights** picks globes, paper lanterns, cubes or rings; **Mirror fade** sets how endless it looks.
+- **Block Hall**: a hall whose floor, walls and ceiling are blocks that slide in and out. **Movement** picks how: swell, pistons, rings, stairs or city; **Push** sets how far.
+- **Crystal Cave**: glowing crystals around a still lake in a dark cave. **Crystals**, **Hanging stone** and **Lake waves** shape it; veins, beams of light, fireflies, mist and drips start off.
 
 **The two crystal generators** grow crystals with the rules nature uses. A crystal grows, stays for a while, melts, and a new, different one starts. Each has 15 settings of its own (besides colors and zoom) and opens on its own preset.
 
@@ -192,6 +198,12 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Crystal 3D** grows Quartz, Emerald, Topaz, Calcite, Fluorite, Diamond or Garnet with the face angles of the real stone. Every face moves outward at its own speed, and the slow ones end up biggest (Wulff's rule, from 1901). Settings: Mineral, Crystals, Length, Corner faces, Uneven faces, Big and small, Spread, Growth speed, Stay time, Clearness, Spin, Inner light, and the extras Ghost layers, Growth lines and Rainbow fire.
 
 **Fractals** draws patterns that repeat themselves smaller and smaller. Pick one with **Fractal**: Julia, Mandelbrot, Burning Ship, Newton, Triangles, Snowflake, Bubbles or Crystal. **Dive** sets how deep it slowly zooms in before it comes back out (0 stays at the surface), **Morph** how much the shape changes over time, **Arms** how many arms or corners it has, and **Complexity** how fine the detail is. Light threads, Raised look, Map lines and Light waves are extra looks that start off.
+
+**Three relatives of Spiro Flow** use the same spirograph loops in other ways. Like Spiro Flow, each one opens on its own preset, and each has five:
+
+- **Spiro Knot**: the loop as one glossy cord in 3D that slowly turns. **Loops** and **Windings** together choose the knot, **Petals** bends it into a flower. Extras: Running light, Rope, Oil colors, Beads, Second cord and Stardust.
+- **Spiro Lace**: rings of fine threads woven over and under each other, like the patterns on banknotes. **Petals**, **Rings** and **Threads** set the weave, **Swirl** winds it into a spiral. Extras: Shimmer, Beads, Flower shape, Cloth waves, Colored glass and Gold thread.
+- **Spiro Marble**: sticks run on spirograph loops through a screen full of wet paint and drag it into swirls. **Paint** picks how it was poured, **Stirring sticks**, **Stirring** and **Swirl size** how it is mixed. Extras: Gold lines, Comb, Bubbles, Pearl, Neon edges and Ragged edges.
 
 Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
 
