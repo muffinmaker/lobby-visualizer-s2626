@@ -197,6 +197,12 @@ export const SHADERS = {
         vec2 offset = vec2(uUp, uDown) * uScale;
         vec2 halfSize = vec2(w, h) * 0.5 * max(uObjectScale, 0.05);
 
+        // Each layer is the one before, scaled and turned once more: worked out step by step, because
+        // powers, sines and cosines for up to 220 layers in every pixel are slow.
+        mat2 turnStep = rot(-ang);
+        mat2 turn = mat2(1.0);
+        vec2 scalePow = vec2(1.0);
+
         float edge = 0.0;
         vec3 accCol = vec3(0.0);
         float accW = 0.0;
@@ -206,9 +212,11 @@ export const SHADERS = {
         for (float i = 0.0; i < 220.0; i++) {
           if (i >= uIterations) break;
 
-          vec2 scalePow = vec2(pow(sx.x, i), pow(sx.y, i));
-          vec2 local = uv / scalePow;
-          local = rot(-i * ang) * local;
+          if (i > 0.5) {
+            scalePow *= sx;
+            turn = turnStep * turn;
+          }
+          vec2 local = turn * (uv / scalePow);
           local -= offset;
           if (uSpocksWobble > 0.001) {
             local += vec2(sin(t * 1.3 + i * 0.47), cos(t * 1.07 + i * 0.39)) * uSpocksWobble * 0.12 * max(uScale, 0.2);
@@ -315,6 +323,7 @@ export const SHADERS = {
       uniform float uSpiroColorCycle;
       uniform float uSpiroSparkle;
       uniform float uSpiroHalo;
+      uniform float uPixelScale; // below 1 while Auto quality draws fewer pixels
       uniform float uSpiroMelt;
       uniform vec2 uResolution;
       ${PALETTE_UNIFORMS}
@@ -441,7 +450,7 @@ export const SHADERS = {
         if (uSpiroHalo > 0.001) sizeMul *= 1.0 + uSpiroHalo * 1.2;
         // Melted trails keep the same thickness on every screen; plain pens are a fixed number of pixels.
         float screenSize = mix(1.0, min(uResolution.x, uResolution.y) / 720.0, uSpiroMelt);
-        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize, 2.0, 96.0 * max(screenSize, 1.0));
+        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize, 2.0, 96.0 * max(screenSize, 1.0)) * uPixelScale;
       }
     `,
     fragment: /* glsl */ `
@@ -861,6 +870,7 @@ export const SHADERS = {
       uFlowDotShape: { ...choice(0, 'Dot shape', ['Soft dot', 'Ring', 'Sparkle', 'Square']), help: 'The shape drawn for each particle. Soft dot is the normal look.' },
     },
     vertex: /* glsl */ `
+      uniform float uPixelScale;
       uniform float uTime;
       uniform float uSpeed;
       uniform float uScale;
@@ -1146,7 +1156,7 @@ export const SHADERS = {
 
         float sizeMix = mix(1.0, 0.22 + life * 1.9, clamp(uSizeSpread, 0.0, 1.0));
         float size = uPointSize * sizeMix * (140.0 / -mvPosition.z) * (0.55 + vCover * 0.25);
-        gl_PointSize = clamp(size * max(uObjectScale, 0.05), 1.5, 480.0);
+        gl_PointSize = clamp(size * max(uObjectScale, 0.05), 1.5, 480.0) * uPixelScale;
       }
     `,
     fragment: /* glsl */ `

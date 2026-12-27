@@ -47,6 +47,8 @@ import {
 } from './liteMode.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { loadCalm, saveCalm } from './calmMode.js';
+import { loadAutoQuality, saveAutoQuality } from './autoQuality.js';
+import { PHONE_MOTION_DEFAULTS, SHAKE_CHOICES, canUsePhoneMotion, loadPhoneMotion, savePhoneMotion } from './phoneMotion.js';
 import { MOUSE_SENSITIVITY_DEFAULT, loadMouseSensitivity, saveMouseSensitivity } from './mouseSensitivity.js';
 import { CLICK_COLORS, CLICK_DEFAULTS, CLICK_EFFECTS, createClickEffects, usesParticles } from './clickEffects.js';
 import { showGamepadToast } from './GamepadController.js';
@@ -398,6 +400,8 @@ export class SettingsPanel {
       pauseWhenInactive: loadPauseWhenInactive(),
       calm: loadCalm(),
       mouseSensitivity: loadMouseSensitivity(),
+      autoQuality: loadAutoQuality(),
+      ...loadPhoneMotion(),
       qualityStep: loadLiteMode() ? 2 : 0,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
@@ -1365,6 +1369,7 @@ export class SettingsPanel {
     this.qualityCtrl.domElement.insertAdjacentElement('afterend', this.qualityReadout);
     this.perfNoteCtrl = display.add(this.state, 'perfNote').name('GPU load');
     this.perfNoteCtrl.disable(true);
+    display.add(this.state, 'autoQuality').name('Auto quality').onChange(saveAutoQuality);
     this.menuPositionCtrl = display
       .add(this.state, 'menuPosition', Object.fromEntries(
         MENU_POSITIONS.map((id) => [MENU_POSITION_LABELS[id], id]),
@@ -1541,6 +1546,38 @@ export class SettingsPanel {
     this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
   }
 
+  /**
+   * Tilting, moving and shaking the phone (src/phoneMotion.js). Only on phones and tablets. Like
+   * Mouse sensitivity this is about your hand, not the look: remembered here, not in presets.
+   */
+  buildPhoneMotionFolder(parent) {
+    const folder = parent.addFolder('Phone motion (tilt and shake)');
+    const save = () => savePhoneMotion(this.state);
+    this.phoneMotionCtrl = folder.add(this.state, 'phoneMotion').name('Phone motion').onChange((on) => {
+      save();
+      this.onPhoneMotionChange?.(on);
+    });
+    const add = (key, label, ...range) => {
+      const ctrl = folder.add(this.state, key, ...range).name(label).onChange(save);
+      ctrl._defaultValue = PHONE_MOTION_DEFAULTS[key]; // a double-click on a choice puts this back
+      ctrl.domElement.dataset.help = tipFor(key);
+      return ctrl;
+    };
+    const rows = [
+      add('phoneTilt', 'Tilt moves', 0, 100, 1),
+      add('phoneLean', 'Tilt in 3D', 0, 100, 1),
+      add('phoneKick', 'Swing', 0, 100, 1),
+      add('phoneLevel', 'Stay level'),
+      add('phoneShake', 'Shake', SHAKE_CHOICES),
+    ];
+    this.attachResetButton(folder, () => {
+      const { phoneMotion, ...rest } = PHONE_MOTION_DEFAULTS;
+      Object.assign(this.state, rest);
+      for (const row of rows) row.updateDisplay();
+      save();
+    });
+  }
+
   buildCameraSection() {
     const camera = this.gui.addFolder('Camera & Motion');
     this.cameraFolder = camera;
@@ -1555,6 +1592,7 @@ export class SettingsPanel {
       .name('Mouse sensitivity')
       .onChange(saveMouseSensitivity)
       .domElement.dataset.help = tipFor('mouseSensitivity');
+    if (canUsePhoneMotion()) this.buildPhoneMotionFolder(camera);
     const ripples = camera.addFolder('Ripples (click the picture)');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       if (isRipple(key)) this.addUniformRow(ripples, key, spec);
@@ -1672,6 +1710,7 @@ export class SettingsPanel {
         motionTrails: { value: 100 },
         trailsNeverDecay: { value: false },
         menuOpacity: { value: 80 },
+        autoQuality: { value: true },
       }],
       [this.driftFolder, {
         driftInterval: { value: 90 },
@@ -1717,6 +1756,7 @@ export class SettingsPanel {
       }
     });
     if (specs.mouseSensitivity) saveMouseSensitivity(this.state.mouseSensitivity);
+    if (specs.autoQuality) saveAutoQuality(this.state.autoQuality);
     this.handleValueChange(false, true);
   }
 
@@ -1979,11 +2019,17 @@ export class SettingsPanel {
   notePerf(fps, frameMs) {
     const load = describeModeLoad(this.state.shader, this.state);
     const lock = this.state.fpsLock ? ` · lock ${this.state.fpsTarget || 30}` : '';
-    const text = `${Number(fps).toFixed(1)} fps · ${Number(frameMs).toFixed(1)} ms · ${load}${lock}`;
+    const auto = this.visualizer.autoScale < 1 ? ` · auto quality ${Math.round(this.visualizer.autoScale * 100)}%` : '';
+    const text = `${Number(fps).toFixed(1)} fps · ${Number(frameMs).toFixed(1)} ms · ${load}${auto}${lock}`;
     this.state.perfNote = text;
     this.perfNoteCtrl?.updateDisplay();
     this.showFpsLine();
     this.enforceFpsLock(fps);
+  }
+
+  /** Auto quality steps aside for FPS lock, which does the same with a speed you choose. */
+  get autoQualityOn() {
+    return Boolean(this.state.autoQuality) && !this.state.fpsLock;
   }
 
   /** The fps line at the top left. While a MIDI knob is turned, its setting and value come first. */

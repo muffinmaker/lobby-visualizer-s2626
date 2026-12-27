@@ -1029,7 +1029,9 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 
 // Visuals that work hard for every pixel: on a big or sharp screen they draw at most this many and
 // are scaled up, so they stay smooth on a 4K wall. A normal 1920 × 1080 picture is under the limit.
-const PIXEL_BUDGET = { mirrors: 2.1e6, cave: 2.1e6 };
+// Spirograph draws up to 3 × 3 finer than the screen for thin, clean lines; 5 million is where a
+// finer picture stops looking any different (it was 75 million on a 4K wall).
+const PIXEL_BUDGET = { mirrors: 2.1e6, cave: 2.1e6, spocks: 5e6 };
 
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
@@ -1057,7 +1059,9 @@ const STOP_KEYS = Object.keys(blendPaletteStops(CUSTOM_PALETTE + 1));
 const pickStops = (values) => Object.fromEntries(STOP_KEYS.map((key) => [key, values[key] ?? 0]));
 
 export function defaultResolutionScale() {
-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 75;
+  // An iPad calls itself a Mac, but no Mac has a touch screen.
+  const iPad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  if (iPad || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 75;
   if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return 85;
   return 100;
 }
@@ -1073,6 +1077,10 @@ export class Visualizer {
     this.motionTrails = 100;
     this.trailsNeverDecay = false;
     this.resolutionScale = defaultResolutionScale();
+    /** Auto quality (src/autoQuality.js): the part of that resolution this device can keep up with. */
+    this.autoScale = 1;
+    /** Tilt, movement and shaking of a phone (src/phoneMotion.js). null: not in use. */
+    this.phoneMotion = null;
     this.liteMode = false;
     this.backgroundColor = new THREE.Color(0x020208);
     this.uniformSmoother = new UniformSmoother(0.8);
@@ -1204,6 +1212,9 @@ export class Visualizer {
     this.initPasses();
     this.onResize = this.onResize.bind(this);
     window.addEventListener('resize', this.onResize);
+    // Phones take the graphics memory away from a page in the background. three.js builds its own
+    // things again; the simulations and trails were only in that memory, so start those over.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.startOver());
     this.onResize();
   }
 
@@ -1238,6 +1249,7 @@ export class Visualizer {
       depthWrite: false,
       blending: THREE.NormalBlending,
     });
+    if (points) material.uniforms.uPixelScale = { value: 1 };
     material.uniforms.uPalFrom = { value: 0 };
     material.uniforms.uPalMix = { value: 0 };
     if (shader.audio) {
@@ -1315,22 +1327,45 @@ export class Visualizer {
     material.needsUpdate = true;
   }
 
-  effectivePixelRatio() {
+  /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
+  fullPixelRatio() {
     const cap = shaderPixelRatioCap(this.currentShaderId, this.liteMode);
-    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
-    const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1));
-    let ratio = Math.min(window.devicePixelRatio, cap, most) * (this.resolutionScale / 100);
-    if (this.currentShaderId === 'spocks' && !this.liteMode) {
-      ratio *= SPOCKS_RESOLUTION_MULT;
-    }
-    return ratio;
+    const finer = this.currentShaderId === 'spocks' && !this.liteMode ? SPOCKS_RESOLUTION_MULT : 1;
+    return Math.min(window.devicePixelRatio, cap) * (this.resolutionScale / 100) * finer;
   }
 
-  recreateTrailBuffers() {
+  effectivePixelRatio() {
+    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
+    const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1)) * (this.resolutionScale / 100);
+    return Math.min(this.fullPixelRatio(), most) * this.autoScale;
+  }
+
+  /**
+   * Auto quality: draw fewer (or again more) pixels. The picture itself must not jump, so trails are
+   * carried over and the sharpness changes in a short blend.
+   */
+  setAutoScale(scale) {
+    if (scale === this.autoScale) return;
+    this.autoScale = scale;
+    this.dissolve(0.5);
+    this.onResize({ keepPicture: true });
+  }
+
+  /** The graphics card forgot everything (see the constructor). */
+  startOver() {
+    for (const [id, sim] of Object.entries(this.sims)) {
+      sim.dispose();
+      delete this.sims[id];
+    }
+    this.onResize();
+    this.clearTrailBuffers();
+  }
+
+  recreateTrailBuffers({ keepPicture = false } = {}) {
     const scale = feedbackScale(this.currentShaderId, this.resolutionScale, this.liteMode);
     const w = Math.max(1, Math.floor(this.renderer.domElement.width * scale));
     const h = Math.max(1, Math.floor(this.renderer.domElement.height * scale));
-    this.trailTargets.forEach((rt) => rt.dispose());
+    const before = this.trailTargets;
     this.trailTargets = [];
     this.trailOverlap?.dispose();
     this.liquidTrails?.dispose();
@@ -1344,7 +1379,20 @@ export class Visualizer {
           depthBuffer: false,
         }),
       );
+      if (keepPicture && before[i] && this.usesTrails(this.currentShaderId)) this.copyPicture(before[i], this.trailTargets[i]);
     }
+    before.forEach((rt) => rt.dispose());
+  }
+
+  copyPicture(from, to) {
+    const { uA, uB, uMix, uMode } = this.mixMaterial.uniforms;
+    uA.value = from.texture;
+    uB.value = from.texture;
+    uMix.value = 0;
+    uMode.value = 0;
+    this.renderer.setRenderTarget(to);
+    this.renderer.render(this.mixScene, this.quadCamera);
+    this.renderer.setRenderTarget(null);
   }
 
   usesTrails(shaderId) {
@@ -1686,9 +1734,11 @@ export class Visualizer {
     }
   }
 
-  onResize() {
-    this.pictureDissolve?.stop();
-    this.hasPicture = false;
+  onResize({ keepPicture = false } = {}) {
+    if (!keepPicture) {
+      this.pictureDissolve?.stop();
+      this.hasPicture = false;
+    }
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
@@ -1699,14 +1749,18 @@ export class Visualizer {
     this.pointCamera.aspect = w / h;
     this.pointCamera.updateProjectionMatrix();
 
+    // The visuals measure lines and dots in pixels of the full resolution, so drawing fewer pixels
+    // makes the same picture, only less sharp.
+    const less = this.effectivePixelRatio() / this.fullPixelRatio();
     for (const material of Object.values(this.materials)) {
-      material.uniforms.uResolution.value.set(rw, rh);
+      material.uniforms.uResolution.value.set(rw / less, rh / less);
       material.uniforms.uAspect.value = w / h;
+      if (material.uniforms.uPixelScale) material.uniforms.uPixelScale.value = less;
     }
 
     this.compositeMaterial.uniforms.uResolution.value.set(rw, rh);
     this.compositeMaterial.uniforms.uAspect.value = w / h;
-    this.recreateTrailBuffers();
+    this.recreateTrailBuffers({ keepPicture });
     this.presentTarget?.dispose();
     const targetOptions = {
       minFilter: THREE.LinearFilter,
@@ -1714,13 +1768,27 @@ export class Visualizer {
       depthBuffer: false,
     };
     this.presentTarget = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.overlayTarget?.dispose();
-    this.overlayTarget = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.mixScratch?.dispose();
-    this.mixHold?.dispose();
-    this.mixScratch = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.mixHold = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
+    this.dropMixTargets();
     this.onViewportResize?.();
+  }
+
+  /** The mixer's three extra pictures. Only there while a layer is on: they take a lot of memory. */
+  makeMixTargets() {
+    if (this.overlayTarget) return;
+    const { width, height } = this.renderer.domElement;
+    const make = () => new THREE.WebGLRenderTarget(width, height, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false,
+    });
+    this.overlayTarget = make();
+    this.mixScratch = make();
+    this.mixHold = make();
+  }
+
+  dropMixTargets() {
+    for (const key of ['overlayTarget', 'mixScratch', 'mixHold']) {
+      this[key]?.dispose();
+      this[key] = null;
+    }
   }
 
   applyPostUniforms(material) {
@@ -1781,6 +1849,19 @@ export class Visualizer {
     cam.angle = v('uViewRotate') + cam.spinAngle + v('uViewSway') * Math.sin(t * 0.37);
     cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
     cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
+    const phone = this.phoneMotion;
+    if (phone) {
+      cam.angle += phone.roll;
+      cam.zoom *= phone.zoom;
+      // The Orb turns with the phone instead of sliding (applyTurns).
+      const slide = this.currentShaderId === 'orb' ? 0 : 1;
+      const c = Math.cos(cam.angle);
+      const s = Math.sin(cam.angle);
+      const x = -(phone.x * slide + phone.kickX) / Math.max(cam.zoom, 0.05);
+      const y = -(phone.y * slide + phone.kickY) / Math.max(cam.zoom, 0.05);
+      cam.offsetX += (x * c - y * s) / (this.compositeMaterial.uniforms.uAspect.value || 1);
+      cam.offsetY += x * s + y * c;
+    }
     // Auto mouse, "Glide the camera" part, plus its zoom (see updateAutoMouse).
     const mouse = this.autoMouse;
     if (mouse?.active) {
@@ -1808,6 +1889,10 @@ export class Visualizer {
     const sway = smoothed.uFx3dSway ?? 0;
     cam.tiltX = (smoothed.uFx3dTiltX ?? 0) + sway * 0.7 * Math.sin(t * 0.31 + 0.8);
     cam.tiltY = (smoothed.uFx3dTiltY ?? 0) + sway * Math.sin(t * 0.43);
+    if (phone) {
+      cam.tiltX += phone.leanX;
+      cam.tiltY += phone.leanY;
+    }
     // Motion over a 3D shape. The folded picture repeats every 2 heights (tunnel, floor)
     // or 2 widths (globe, column), so wrapping there never shows a jump.
     const shape = smoothed.uFx3dShape ?? 0;
@@ -1838,7 +1923,7 @@ export class Visualizer {
   applyTurns(material, values) {
     for (const turn of Object.keys(SPIN_OF_TURN)) {
       const uniform = material.uniforms[turn];
-      if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0);
+      if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0) + (this.phoneMotion?.turns[turn] ?? 0);
     }
   }
 
@@ -2036,7 +2121,6 @@ export class Visualizer {
       this.sims[shaderId] = sim;
     }
     const u = material.uniforms;
-    const size = this.renderer.getDrawingBufferSize(this._simSize || (this._simSize = new THREE.Vector2()));
     sim.step(this.lastDt, {
       uniforms: u,
       pattern: u.uPattern?.value ?? u.uTunnelPattern?.value,
@@ -2053,7 +2137,7 @@ export class Visualizer {
       beat: this.audioBeat ?? 0,
       lite: this.liteMode,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
-      aspect: shaderId === 'tunnel' ? 1 : size.x / Math.max(size.y, 1),
+      aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
       freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
     if (sim.apply) {
@@ -2098,10 +2182,12 @@ export class Visualizer {
     const layers = (this.overlayLayers || []).filter(
       (layer) => layer.enabled && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
     );
-    if (!layers.length || !this.overlayTarget || !this.mixScratch || !this.mixHold) {
+    if (!layers.length) {
+      this.dropMixTargets();
       this.present(baseTexture);
       return;
     }
+    this.makeMixTargets();
     // Each layer is drawn into overlayTarget and blended onto the picture so far,
     // ping-ponging between two holds. The finished mix then goes through present()
     // once, so post effects and camera moves apply to the whole picture exactly once.
@@ -2152,7 +2238,8 @@ export class Visualizer {
   }
 
   render() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.frameSeconds = this.clock.getDelta(); // the real time, for the fps line and Auto quality
+    const dt = Math.min(this.frameSeconds, 0.05);
     this.lastDt = dt;
     this.frameId += 1;
     if ((this.frameId & 63) === 0) this.releaseIdleSims();
@@ -2165,6 +2252,7 @@ export class Visualizer {
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
+    this.phoneMotion?.update(dt, this.calm);
     this.updateAutoMouse(dt, smoothed);
     this.applyAutoDrag(material, shaderId, smoothed);
     this.updateTurns(dt, smoothed);
@@ -2267,7 +2355,7 @@ export class Visualizer {
     this.trailOverlap?.destroy();
     this.liquidTrails?.destroy();
     this.presentTarget?.dispose();
-    this.overlayTarget?.dispose();
+    this.dropMixTargets();
     this.mixMaterial?.dispose();
     this.pictureDissolve.dispose();
     this.compositeMaterial.dispose();

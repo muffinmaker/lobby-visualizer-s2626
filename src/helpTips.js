@@ -97,6 +97,13 @@ const TIPS = {
   pauseWhenInactive: 'Stops drawing while this window is in the background, to save battery and fans. Turn off for a second screen or lobby display.',
   performancePreset: 'Stepped slider: Full, Balanced, or Lite. Lite caps the heavy settings.',
   resolutionScale: 'Render resolution. Lower is lighter.',
+  autoQuality: 'Keeps the picture smooth on a slower computer, phone or tablet: it draws a little less sharp when the device can\'t keep up, and sharp again when it can. Resolution is the most it uses, and never moves. FPS lock takes over while that is on.',
+  phoneMotion: 'The picture answers when you tilt, move or shake the phone or tablet. An iPhone asks if this site may use the motion sensors: choose Allow. Remembered on this phone.',
+  phoneTilt: 'How far the picture slides when you tilt the phone, like looking through a window. The Orb turns instead. However you hold the phone becomes the middle after a few seconds. 0 is still.',
+  phoneLean: 'How much the picture leans in depth when you tilt the phone, like a real flat thing in your hand. 0 is flat.',
+  phoneKick: 'How much the picture swings when you move the phone quickly, as if it hung on a spring. 0 is off, and Calm turns it off too.',
+  phoneLevel: 'Keeps the picture upright in the room when you turn the phone like a steering wheel.',
+  phoneShake: 'What a good shake does: next preset, new colors, a burst of ripples, or nothing. Calm turns it off.',
 };
 
 export function tipFor(key, label, spec) {

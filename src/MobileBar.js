@@ -4,6 +4,12 @@ import { createVisualPicker } from './visualPicker.js';
 
 const FLASH_MS = 1000;
 
+// A phone leaning over, with a small arc on each side.
+const TILT_ICON_SVG = `<svg class="tilt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <rect x="8" y="4" width="8" height="16" rx="1.8" transform="rotate(18 12 12)"/>
+  <path d="M3.2 9.5a10 10 0 0 0 0 5M20.8 9.5a10 10 0 0 1 0 5"/>
+</svg>`;
+
 function flashButton(btn) {
   if (!btn) return;
   clearTimeout(flashButton._timers?.get(btn));
@@ -136,6 +142,10 @@ export function mountMobileBar(handlers) {
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
   );
+  // Only on devices with motion sensors.
+  const motion = handlers.onMotionToggle
+    ? createBtn(TILT_ICON_SVG, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
+    : null;
   const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
@@ -159,7 +169,9 @@ export function mountMobileBar(handlers) {
   help.addEventListener('click', () => handlers.onHelpToggle?.());
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
-  for (const btn of [settingsBtn, driftAll, smooth, autocycle, save, upload, info, help, playPause, hideBtn]) {
+  if (motion) bindBtn(motion, handlers.onMotionToggle);
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, save, upload, info, help, playPause, hideBtn]) {
+    if (!btn) continue;
     btn.classList.add('phone-action');
   }
 
@@ -170,7 +182,7 @@ export function mountMobileBar(handlers) {
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, ...(motion ? [motion] : []), actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -194,6 +206,7 @@ export function mountMobileBar(handlers) {
   setPressed(driftAll, Boolean(handlers.getDriftAll?.()));
   setPressed(smooth, handlers.getSmoothTransitions?.() !== false);
   setPressed(autocycle, Boolean(handlers.getAutoCycle?.()));
+  if (motion) setPressed(motion, false);
 
   const controls = {
     shaderPrev: shaderNav.prev,
@@ -249,6 +262,9 @@ export function mountMobileBar(handlers) {
     },
     setAutocycleActive(active) {
       setPressed(autocycle, active);
+    },
+    setMotionActive(active) {
+      if (motion) setPressed(motion, active);
     },
     setPaused: (paused) => showPlayPause(playPause, paused),
     setSettingsOpen,

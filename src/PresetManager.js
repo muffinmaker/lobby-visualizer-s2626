@@ -2886,7 +2886,8 @@ export class PresetManager {
     this.switchToShader(SHADER_IDS[nextIdx], options);
   }
 
-  update(dt, getLiveValues) {
+  /** values are only there while a fade is running. */
+  update(dt) {
     if (this.autoCycle) {
       this.elapsed += dt;
       if (!this.isTransitioning && this.elapsed >= this.cycleInterval) {
@@ -2897,7 +2898,6 @@ export class PresetManager {
     if (!this.isTransitioning) {
       return {
         shader: this.activeShader,
-        values: getLiveValues ? getLiveValues() : { ...this.currentPreset.values },
         blend: 1,
       };
     }

@@ -72,6 +72,8 @@ import {
 } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
+import { AutoQuality } from './autoQuality.js';
+import { PhoneMotion, canUsePhoneMotion, savePhoneMotion } from './phoneMotion.js';
 import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from './backgroundMode.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
@@ -643,6 +645,15 @@ async function start() {
       presetName: settings.state.preset,
       values: settings.getValues(),
     });
+    // Phones have their own share sheet: straight to a message, AirDrop and so on.
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: 'Lobby Visualizer', url });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return; // closed without sharing
+      }
+    }
     if (await copyText(url)) showGamepadToast('Link copied: open it anywhere to get this look');
   }
 
@@ -933,7 +944,66 @@ async function start() {
     onHelpToggle: () => helpMode?.toggle(),
   });
 
+  // ---- Phone motion: tilt, move and shake (src/phoneMotion.js) ----
+  // Not behind another website: there it would ask that site's visitors for their sensors.
+  const phoneMotion = canUsePhoneMotion() && !isBackgroundMode()
+    ? new PhoneMotion(settings.state, { onShake })
+    : null;
+  visualizer.phoneMotion = phoneMotion;
+
+  function onShake(choice) {
+    if (visualizer.calm || choice === 'nothing' || document.hidden) return;
+    navigator.vibrate?.(30);
+    if (choice === 'preset') onPresetNext();
+    else if (choice === 'colors') chaos.color();
+    else for (let i = 0; i < 5; i += 1) visualizer.addRipple(0.1 + Math.random() * 0.8, 0.1 + Math.random() * 0.8);
+  }
+
+  function showPhoneMotion(on) {
+    settings.state.phoneMotion = on;
+    settings.phoneMotionCtrl?.updateDisplay();
+    phoneBar?.setMotionActive?.(on);
+  }
+
+  /** remembered: turned on at an earlier visit, so say nothing and, on an iPhone, wait for the first tap. */
+  async function setPhoneMotion(on, { remembered = false } = {}) {
+    if (!phoneMotion) return;
+    showPhoneMotion(on);
+    if (!remembered) savePhoneMotion(settings.state);
+    if (!on) {
+      phoneMotion.stop();
+      if (!remembered) showGamepadToast('Phone motion off');
+      return;
+    }
+    const answer = await phoneMotion.start();
+    if (!settings.state.phoneMotion) {
+      phoneMotion.stop(); // turned off again while the phone was asking
+      return;
+    }
+    if (answer === 'later' && remembered) {
+      document.addEventListener('click', () => {
+        if (settings.state.phoneMotion) setPhoneMotion(true, { remembered: true });
+      }, { once: true, capture: true });
+      return;
+    }
+    if (answer !== 'on') {
+      showPhoneMotion(false);
+      savePhoneMotion(settings.state);
+      showGamepadToast('No access to the motion sensors. Close this page, open it again and choose Allow');
+      return;
+    }
+    if (!remembered) showGamepadToast('Tilt the phone to look around, shake it for something new');
+    setTimeout(() => {
+      if (!phoneMotion.listening || phoneMotion.heard || document.hidden) return;
+      phoneMotion.stop();
+      showPhoneMotion(false);
+      if (!remembered) showGamepadToast('This device sends no motion to web pages');
+    }, 2500);
+  }
+  settings.onPhoneMotionChange = (on) => setPhoneMotion(on);
+
   phoneBar = mountMobileBar({
+    onMotionToggle: phoneMotion ? () => setPhoneMotion(!settings.state.phoneMotion) : null,
     getShaderLabel: () => getShaderLabel(settings.state.shader),
     getShaderChoices,
     getShaderId: () => settings.state.shader,
@@ -1290,15 +1360,41 @@ async function start() {
 
   let perfFrames = 0;
   let perfAccum = 0;
+  const autoQuality = new AutoQuality();
+  // The quality check measures the plain speed, so there it is only on when a test asks for it.
+  let autoQualityAllowed = !new URLSearchParams(window.location.search).has('qa');
 
-  function tick() {
+  /** Draw as many pixels as this device can keep up with (src/autoQuality.js). */
+  function updateAutoQuality() {
+    autoQuality.enabled = autoQualityAllowed && settings.autoQualityOn;
+    const layers = visualizer.overlayLayers.filter((layer) => layer.enabled).map((layer) => layer.shaderId);
+    const scale = autoQuality.frame([visualizer.currentShaderId, ...layers].join('+'), visualizer.frameSeconds);
+    if (scale === visualizer.autoScale) return;
+    visualizer.setAutoScale(scale);
+    document.body.classList.toggle('save-power', scale < 1); // see index.html
+  }
+
+  // Phones with a 120 Hz screen would draw 120 pictures a second: twice the heat and battery for
+  // a difference nobody sees here. Every other one is enough. (90 Hz screens draw them all.)
+  const touchDevice = window.matchMedia('(pointer: coarse)').matches;
+  const SHORTEST_FRAME = 10.5; // ms
+  let lastTick = 0;
+
+  function tick(now = window.performance.now()) {
     rafId = 0;
     if (paused) return;
+    if (touchDevice && now - lastTick < SHORTEST_FRAME) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    lastTick = now;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
+    updateAutoQuality();
     launchkey.update(dt);
     perfFrames += 1;
-    perfAccum += dt;
+    // The real time: dt stops at 0.05, which would show a very slow picture as 20 fps.
+    perfAccum += visualizer.frameSeconds;
     if (perfAccum >= 0.5) {
       const fps = perfFrames / perfAccum;
       settings.notePerf(fps, 1000 / Math.max(fps, 0.01));
@@ -1321,7 +1417,7 @@ async function start() {
     }
     visualizer.updateSpectrum(dt, musicMode.enabled ? musicMode : null);
 
-    const driftValues = !presetManager.isTransitioning
+    const driftValues = !presetManager.isTransitioning && driftManager.active
       ? driftManager.update(dt, settings.getValues())
       : null;
     if (driftValues) {
@@ -1330,17 +1426,15 @@ async function start() {
 
     logoPack.update(dt);
 
-    const transition = presetManager.update(dt, () => settings.getValues());
+    const transition = presetManager.update(dt);
 
-    let values = presetManager.isTransitioning
-      ? transition.values
-      : settings.getValues();
-
+    // Collecting every setting takes a while on a slow phone, so only when something needs them.
     if (shaderChanged) {
+      const values = presetManager.isTransitioning ? transition.values : settings.getValues();
       visualizer.setShader(shader, values);
       visualizer.applyValues(values);
     } else if (presetManager.isTransitioning) {
-      visualizer.applyValues(settings.withoutLockedPresetValues(values), { deferRebuild: true });
+      visualizer.applyValues(settings.withoutLockedPresetValues(transition.values), { deferRebuild: true });
     }
 
     if (presetManager.isTransitioning) {
@@ -1812,6 +1906,18 @@ async function start() {
       get paused() {
         return paused;
       },
+      autoQuality,
+      phoneMotion,
+      set autoQualityAllowed(on) {
+        autoQualityAllowed = on;
+      },
+      get camera() {
+        return visualizer.camera;
+      },
+      get autoScale() {
+        return visualizer.autoScale;
+      },
+      canvas: visualizer.renderer.domElement,
       get framesDrawn() {
         return visualizer.frameId;
       },
@@ -1898,6 +2004,8 @@ async function start() {
     visualizer.setResolutionScale(BACKGROUND_RESOLUTION);
     if (!openedShared) setPerformanceMode(true);
   }
+
+  if (settings.state.phoneMotion) setPhoneMotion(true, { remembered: true });
 
   // First visit only: a small card with the three things most people came to do.
   const params = new URLSearchParams(window.location.search);
