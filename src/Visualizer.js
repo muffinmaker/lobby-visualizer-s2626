@@ -1024,6 +1024,10 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
   return liteMode ? 1 : 1.5;
 }
 
+// Visuals that work hard for every pixel: on a big or sharp screen they draw at most this many and
+// are scaled up, so they stay smooth on a 4K wall. A normal 1920 × 1080 picture is under the limit.
+const PIXEL_BUDGET = { mirrors: 2.1e6, cave: 2.1e6 };
+
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
 // A lap is a whole number of the tunnel's bends (20000 pi), so they carry on without a jump.
@@ -1305,7 +1309,9 @@ export class Visualizer {
 
   effectivePixelRatio() {
     const cap = shaderPixelRatioCap(this.currentShaderId, this.liteMode);
-    let ratio = Math.min(window.devicePixelRatio, cap) * (this.resolutionScale / 100);
+    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
+    const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1));
+    let ratio = Math.min(window.devicePixelRatio, cap, most) * (this.resolutionScale / 100);
     if (this.currentShaderId === 'spocks' && !this.liteMode) {
       ratio *= SPOCKS_RESOLUTION_MULT;
     }

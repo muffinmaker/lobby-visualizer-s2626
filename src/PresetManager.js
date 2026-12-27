@@ -1420,6 +1420,126 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Endless Lanterns',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 1, uLampCount: 6, uLampSize: 46, uSwing: 40, uFrames: 12, uSpin: 30, uGlow: 48, uFog: 25, uMirrorsWater: 45, uMirrorsStrings: 40,
+    },
+  },
+  {
+    name: 'Mirror Globes',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 0, uLampCount: 7, uLampSize: 34, uSwing: 45, uFrames: 30, uSpin: 35, uGlow: 55, uFog: 22,
+    },
+  },
+  {
+    name: 'Cube Reflections',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 2, uLampCount: 5, uLampSize: 50, uSwing: 30, uFrames: 60, uSpin: 30, uGlow: 40, uFog: 30, uMirrorsRainbow: 60,
+    },
+  },
+  {
+    name: 'Halo Room',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 3, uLampCount: 6, uLampSize: 62, uSwing: 35, uFrames: 20, uSpin: 40, uGlow: 50, uFog: 20,
+    },
+  },
+  {
+    name: 'Funhouse',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uLampShape: 0, uLampCount: 5, uLampSize: 30, uSwing: 60, uFrames: 55, uSpin: 45, uGlow: 50, uFog: 28, uMirrorsWavy: 60, uMirrorsTwinkle: 40,
+    },
+  },
+  {
+    name: 'Breathing Walls',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 0, uBlockPush: 58, uBlockSize: 32, uHallWidth: 45, uSpin: 30, uGlow: 52, uFog: 28, uBlocksGloss: 45,
+    },
+  },
+  {
+    name: 'Piston Hall',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 1, uBlockPush: 62, uBlockSize: 42, uHallWidth: 48, uSpin: 25, uGlow: 65, uFog: 34,
+    },
+  },
+  {
+    name: 'Neon Grid Hall',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 2, uBlockPush: 50, uBlockSize: 36, uHallWidth: 55, uSpin: 35, uGlow: 30, uFog: 30, uBlocksEdges: 75, uBlocksGloss: 40,
+    },
+  },
+  {
+    name: 'Moving Stairs',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 3, uBlockPush: 60, uBlockSize: 30, uHallWidth: 50, uSpin: 30, uGlow: 45, uFog: 26, uBlocksGloss: 30,
+    },
+  },
+  {
+    name: 'Night City',
+    shader: 'blocks',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uBlockMove: 4, uBlockPush: 80, uBlockSize: 20, uHallWidth: 62, uSpin: 40, uGlow: 40, uFog: 30, uBlocksLit: 45, uBlocksChase: 30,
+    },
+  },
+  {
+    name: 'Crystal Lake',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 70, uCrystalSize: 48, uStone: 60, uRipple: 30, uShimmer: 35, uSpin: 30, uGlow: 52, uFog: 26,
+    },
+  },
+  {
+    name: 'Amethyst Cave',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 90, uCrystalSize: 62, uStone: 35, uRipple: 20, uShimmer: 20, uSpin: 35, uGlow: 62, uFog: 30, uCaveMist: 35,
+    },
+  },
+  {
+    name: 'Firefly Grotto',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 40, uCrystalSize: 34, uStone: 75, uRipple: 35, uShimmer: 45, uSpin: 25, uGlow: 48, uFog: 34, uCaveFireflies: 80, uCaveShafts: 35,
+    },
+  },
+  {
+    name: 'Lava Veins',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 25, uCrystalSize: 40, uStone: 70, uRipple: 45, uShimmer: 15, uSpin: 30, uGlow: 50, uFog: 30, uCaveVeins: 85, uCaveMist: 10,
+    },
+  },
+  {
+    name: 'Skylight Cave',
+    shader: 'cave',
+    values: {
+      uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
+      uCrystals: 50, uCrystalSize: 42, uStone: 50, uRipple: 25, uShimmer: 55, uSpin: 25, uGlow: 42, uFog: 30, uCaveShafts: 80, uCaveDrips: 60,
+    },
+  },
+  {
     name: 'Neon Tunnel',
     shader: 'tunnel',
     values: {
@@ -1880,6 +2000,21 @@ const PRESET_COLOR_PROFILES = {
   'Night Chamber': { uPalette: 19, uHueShift: 70 },
   'Pillar Hall': { uPalette: 15, uHueShift: 22 },
   'Drift Room': { uPalette: 16, uHueShift: 48 },
+  'Endless Lanterns': { uPalette: 10 },
+  'Mirror Globes': { uPalette: 9 },
+  'Cube Reflections': { uPalette: 44 },
+  'Halo Room': { uPalette: 34 },
+  'Funhouse': { uPalette: 8 },
+  'Breathing Walls': { uPalette: 40 },
+  'Piston Hall': { uPalette: 48 },
+  'Neon Grid Hall': { uPalette: 44 },
+  'Moving Stairs': { uPalette: 42 },
+  'Night City': { uPalette: 47 },
+  'Crystal Lake': { uPalette: 9 },
+  'Amethyst Cave': { uPalette: 19 },
+  'Firefly Grotto': { uPalette: 17 },
+  'Lava Veins': { uPalette: 36 },
+  'Skylight Cave': { uPalette: 15 },
   'Helix Tunnel': { uPalette: 35, uHueShift: 22 },
   'Ribbed Tunnel': { uPalette: 40, uHueShift: 22 },
   'Star Garden': { uPalette: 5, uHueShift: 18 },
