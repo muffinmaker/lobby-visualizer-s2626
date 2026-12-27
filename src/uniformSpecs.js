@@ -573,6 +573,46 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uLineWidth: { ...pct(30, 0, 1), label: 'Line width' },
     uZoom: { ...pct(50, 0.5, 2.2), shaderFar: 6 },
   },
+  // The three relatives of Spiro Flow: a 3D cord, woven threads, and stirred paint.
+  knot: {
+    uPalette: fullPalette(38),
+    uLoops: { ...count(3, 1, 12), label: 'Loops', help: 'How many strands lie side by side in the coil.' },
+    uWinds: { ...count(7, 1, 12), label: 'Windings', help: 'How often each strand winds around the ring before it comes back. Different numbers here and in Loops make different knots.' },
+    uCord: { ...pct(45, 0.025, 0.25), label: 'Cord thickness', help: 'How thick the cord is. High fills the knot up until the strands touch.' },
+    uPetalDepth: { ...pct(0, 0, 1), label: 'Petals', help: 'Bends the round ring into a flower with as many petals as there are Loops. 0 is round.' },
+    uGloss: { ...pct(65, 0, 1.4), label: 'Gloss', help: 'How strongly the surface mirrors the lamps. 0 is matte.' },
+    uGlow: { ...pct(40, 0, 1.4), label: 'Glow' },
+    uSpin: { ...pct(40, 0, 1.5), label: 'Spin' },
+    uWarp: { ...pct(30, 0, 1), label: 'Breathe', help: 'The coil slowly swells and shrinks. 0 keeps its size.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  lace: {
+    uPalette: fullPalette(34),
+    // Own names: with Mandala's uPetals and uRings, one visual would start with the other's numbers.
+    uWeavePetals: { ...count(7, 2, 24), label: 'Petals', help: 'How many loops go around the inner ring. The outer rings get a few more each.' },
+    uWeaveRings: { ...count(3, 1, 6), label: 'Rings' },
+    uThreads: { ...count(7, 1, 30), label: 'Threads', help: 'How many threads are woven in each ring.' },
+    uThreadWidth: { ...pct(40, 0, 1), label: 'Thread width' },
+    uSwirlTwist: { ...center(50, -1, 1), label: 'Swirl', help: 'Winds the rings into a spiral, one way or the other. 50 is straight.' },
+    uGlow: { ...pct(40, 0, 1.6), label: 'Glow' },
+    uSpin: { ...pct(35, 0, 1.5), label: 'Spin' },
+    uWarp: { ...pct(35, 0, 1), label: 'Breathe', help: 'The loops slowly reach farther and pull back. 0 keeps their size.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  marble: {
+    uPalette: fullPalette(31),
+    uPaint: {
+      ...choice(0, 'Paint', ['Rings', 'Stripes', 'Flower', 'Drops']),
+      help: 'How the paint was poured before the stirring starts.',
+    },
+    uStirrers: { ...count(6, 1, 12), label: 'Stirring sticks', help: 'How many sticks run through the paint on spirograph loops.' },
+    uStir: { ...pct(50, 0, 1), label: 'Stirring', help: 'How far each stick drags the paint around. 0 leaves the paint as it was poured.' },
+    uStirSize: { ...pct(45, 0, 1), label: 'Swirl size' },
+    uStripes: { ...pct(35, 3, 24), label: 'Color stripes', help: 'How many stripes of color there are. Higher is more and thinner.' },
+    uGloss: { ...pct(65, 0, 1.4), label: 'Gloss', help: 'How wet and thick the paint looks. 0 is flat color.' },
+    uSpin: { ...pct(40, 0, 1.5), label: 'Stick speed', help: 'How fast the sticks go around. 0 holds them still while the colors keep flowing.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   fractals: {
     uPalette: fullPalette(6),
     uFractal: {

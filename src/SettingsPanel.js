@@ -66,7 +66,7 @@ import { TEXT_POSITIONS } from './textOverlay.js';
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
-const OPENS_ON_PRESET = new Set(['spiro', 'tunnel']);
+const OPENS_ON_PRESET = new Set(['spiro', 'tunnel', 'knot', 'lace', 'marble']);
 
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
