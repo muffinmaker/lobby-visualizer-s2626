@@ -1,4 +1,4 @@
-import { SHADERS, SHADER_IDS } from './index.js';
+import { SHADERS, SHADER_IDS, sortShaderIds } from './index.js';
 import { SHADER_UNIFORM_TEMPLATES, tagModeExtras } from '../uniformSpecs.js';
 
 /**
@@ -44,5 +44,6 @@ export async function loadCustomShaders() {
     }
   }
 
+  sortShaderIds();
   return loaded;
 }

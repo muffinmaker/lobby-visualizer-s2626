@@ -11,6 +11,7 @@ import {
   CAMERA_UNIFORMS,
   SHADER_IDS,
   getShaderChoices,
+  groupVisualList,
   getShaderLabel,
 } from './shaders/index.js';
 import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue } from './uniformMap.js';
@@ -69,7 +70,7 @@ import { TEXT_POSITIONS } from './textOverlay.js';
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
-const OPENS_ON_PRESET = new Set(['spiro', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem']);
+const OPENS_ON_PRESET = new Set(['spiro', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
 
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
@@ -581,6 +582,7 @@ export class SettingsPanel {
     const dm = this.driftManager;
 
     this.buildMenuSection(pm);
+    this.buildGroups();
     this.buildDisplaySection();
     this.buildDriftSection(dm);
     this.buildGlobalSection();
@@ -707,7 +709,7 @@ export class SettingsPanel {
       this.rebuildAudioLinks();
     }
 
-    const cycle = this.gui.addFolder('Auto-play Presets');
+    const cycle = this.menuFolder.addFolder('Auto-play Presets');
     this.cycleFolder = cycle;
     this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Auto-play').onChange((v) => {
       pm.setAutoCycle(v);
@@ -842,7 +844,7 @@ export class SettingsPanel {
   }
 
   buildLogoSection() {
-    const logo = this.gui.addFolder('Logo Overlay');
+    const logo = this.wordsFolder.addFolder('Logo Overlay');
     this.logoFolder = logo;
     const flowSpecs = SHADERS.flow?.uniforms ?? {};
     for (const key of FLOW_LOGO_COLLIDER_KEYS) {
@@ -971,7 +973,7 @@ export class SettingsPanel {
   }
 
   buildTextOverlaySection() {
-    const text = this.gui.addFolder('Text Overlay');
+    const text = this.wordsFolder.addFolder('Text Overlay');
     this.textFolder = text;
     this.textOverlayFolder = text;
 
@@ -1057,6 +1059,22 @@ export class SettingsPanel {
     (this.fadeLengthCtrls ??= []).push(ctrl);
   }
 
+  /**
+   * Sections that belong together share one fold-out, so the closed menu is eight rows (and fits
+   * the eight pads of a Launchkey). Each inner section keeps its own ↻ and 🔒.
+   */
+  buildGroups() {
+    const group = (title, holds) => {
+      const folder = this.gui.addFolder(title);
+      folder.$title.title = `Inside: ${holds}`;
+      return folder;
+    };
+    this.lookFolder = group('Look & Colors', 'Overall Look, Colors');
+    this.motionFolder = group('Movement', 'Camera & Motion, Drift Timing');
+    this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV');
+    this.wordsFolder = group('Text & Logo', 'Text Overlay, Logo Overlay');
+  }
+
   buildMenuSection(pm) {
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
@@ -1072,6 +1090,7 @@ export class SettingsPanel {
       // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
       fire('lobby-shader-changed');
     });
+    groupVisualList(shaderCtrl.$select);
     this.stepIfDropdown(menu, shaderCtrl, 'shader');
     this.presetController = menu
       .add(this.state, 'preset', pm.getPresetNames(this.state.shader))
@@ -1243,6 +1262,7 @@ export class SettingsPanel {
         faderSync();
         this.paintFolderHeaders();
       });
+      groupVisualList(modeCtrl.$select);
       this.stepIfDropdown(folder, modeCtrl, 'mode');
       const blendCtrl = folder
         .add(slot, 'blend', { Mix: 'Mix', Add: 'Add', Multiply: 'Multiply' })
@@ -1486,7 +1506,7 @@ export class SettingsPanel {
   }
 
   buildDriftSection(dm) {
-    const drift = this.gui.addFolder('Drift Timing (slow change)');
+    const drift = this.motionFolder.addFolder('Drift Timing (slow change)');
     this.driftFolder = drift;
     drift.add(this.state, 'driftInterval', 15, 240, 1).name('Wait between drifts (s)').onChange((v) => {
       dm.interval = v;
@@ -1527,7 +1547,7 @@ export class SettingsPanel {
         ([key]) => !isColorKey(key),
       ),
     );
-    this.globalFolder = this.gui.addFolder('Overall Look');
+    this.globalFolder = this.lookFolder.addFolder('Overall Look');
     this.addUniformControls(this.globalFolder, this.globalSpecs, 'global');
     this.buildCameraSection();
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
@@ -1542,7 +1562,7 @@ export class SettingsPanel {
   }
 
   buildCameraSection() {
-    const camera = this.gui.addFolder('Camera & Motion');
+    const camera = this.motionFolder.addFolder('Camera & Motion');
     this.cameraFolder = camera;
     this.addSmoothControls(camera, 'camera');
     // All ripple settings sit together in their own fold-out; the Camera lock and reset cover them too.
@@ -1567,7 +1587,7 @@ export class SettingsPanel {
 
   /** A section of settings that work on the finished picture, whichever visual is showing. */
   buildFinalPassSection(title, specs) {
-    const folder = this.gui.addFolder(title);
+    const folder = this.effectsFolder.addFolder(title);
     this.addSmoothControls(folder, title);
     for (const [key, spec] of Object.entries(specs)) {
       this.addUniformRow(folder, key, spec);
@@ -1576,7 +1596,7 @@ export class SettingsPanel {
   }
 
   buildColorSection() {
-    this.colorFolder = this.gui.addFolder('Colors');
+    this.colorFolder = this.lookFolder.addFolder('Colors');
     this.modeColorControllers = [];
     const shared = Object.fromEntries(
       Object.entries({ ...BACKGROUND_UNIFORMS, ...GLOBAL_UNIFORMS }).filter(([key]) => isColorKey(key)),
@@ -1612,18 +1632,15 @@ export class SettingsPanel {
       this.menuFolder,
       this.displayFolder,
       this.overlayFolder,
-      this.globalFolder,
-      this.cameraFolder,
-      this.mirrorFolder,
-      this.depthFolder,
-      this.postFolder,
-      this.weatherFolder,
-      this.retroFolder,
-      this.colorFolder,
+      this.lookFolder,
+      this.motionFolder,
+      this.effectsFolder,
       this.musicFolder,
-      this.driftFolder,
-      this.cycleFolder,
+      this.wordsFolder,
     ];
+    // Inside the groups: what is used most comes first.
+    this.motionFolder.$children.prepend(this.cameraFolder.domElement);
+    if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
     let cursor = collapseEl ?? null;
     for (const folder of order) {
       const el = folder?.domElement;
@@ -1665,6 +1682,7 @@ export class SettingsPanel {
       [this.retroFolder, RETRO_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
+      [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
         qualityStep: { value: 0 },
@@ -1763,7 +1781,8 @@ export class SettingsPanel {
   }
 
   closeAllFolders() {
-    this.gui.folders.forEach((folder) => folder.close());
+    // Also what is inside them, so a group opens as a short list again. The visual's own settings stay unfolded.
+    for (const folder of this.gui.foldersRecursive()) if (folder !== this.shaderFolder) folder.close();
   }
 
   patchNumberControllers() {

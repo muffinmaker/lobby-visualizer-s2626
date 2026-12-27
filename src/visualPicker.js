@@ -1,3 +1,5 @@
+import { groupVisualList } from './shaders/index.js';
+
 /**
  * The visual's name in the toolbar and phone bar. It works like the choice rows in the menu:
  * click the name for the next visual, or press ↕ at its right end to pick one from the list.
@@ -26,6 +28,7 @@ export function createVisualPicker({ choices = {}, getId, onNext, onPick }) {
   select.setAttribute('aria-label', 'Pick a visual from the list');
   select.title = 'Pick a visual from the list';
   for (const [label, id] of Object.entries(choices)) select.add(new Option(label, id));
+  groupVisualList(select);
   select.addEventListener('change', () => {
     onPick?.(select.value);
     // Give the keys back to the picture; a focused list would swallow letters and arrows.

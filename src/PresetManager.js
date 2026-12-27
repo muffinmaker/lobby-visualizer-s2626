@@ -1756,6 +1756,206 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Lapland Night',
+    shader: 'aurora',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 72, uBloom: 35,
+      uCurtains: 3, uCurtainHeight: 45, uCurtainRays: 60, uSkyDance: 50, uStarCount: 45, uHills: 55, uLakeWaves: 35, uGlow: 50, uZoom: 50, uAuroraTrees: 45,
+    },
+  },
+  {
+    name: 'Green Fire',
+    shader: 'aurora',
+    values: {
+      uSpeed: 28, uBrightness: 46, uSaturation: 74, uBloom: 45,
+      uCurtains: 5, uCurtainHeight: 75, uCurtainRays: 85, uSkyDance: 80, uStarCount: 30, uHills: 30, uLakeWaves: 20, uGlow: 65, uZoom: 46,
+    },
+  },
+  {
+    name: 'Moonlit Cabins',
+    shader: 'aurora',
+    values: {
+      uSpeed: 14, uBrightness: 50, uSaturation: 66, uBloom: 30,
+      uCurtains: 2, uCurtainHeight: 30, uCurtainRays: 25, uSkyDance: 35, uStarCount: 65, uHills: 70, uLakeWaves: 45, uGlow: 40, uZoom: 56, uAuroraMoon: 65, uAuroraCabins: 75, uAuroraTrees: 60,
+    },
+  },
+  {
+    name: 'Pink Curtains',
+    shader: 'aurora',
+    values: {
+      uSpeed: 22, uBrightness: 46, uSaturation: 70, uBloom: 40,
+      uCurtains: 4, uCurtainHeight: 60, uCurtainRays: 70, uSkyDance: 95, uStarCount: 50, uHills: 85, uLakeWaves: 8, uGlow: 55, uZoom: 50,
+    },
+  },
+  {
+    name: 'Falling Stars',
+    shader: 'aurora',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 72, uBloom: 35,
+      uCurtains: 2, uCurtainHeight: 90, uCurtainRays: 40, uSkyDance: 25, uStarCount: 95, uHills: 40, uLakeWaves: 15, uGlow: 45, uZoom: 45, uAuroraMeteors: 85, uAuroraTrees: 80,
+    },
+  },
+  {
+    name: 'New Year',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 40,
+      uFireworkKind: 0, uShells: 6, uBurstSize: 50, uSparkCount: 45, uSparkTail: 45, uSparkFall: 40, uSkyline: 50, uGlow: 50, uZoom: 50, uFireworksWater: 60,
+    },
+  },
+  {
+    name: 'Golden Willow',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 17, uBrightness: 52, uSaturation: 68, uBloom: 45,
+      uFireworkKind: 3, uShells: 4, uBurstSize: 75, uSparkCount: 60, uSparkTail: 90, uSparkFall: 85, uSkyline: 30, uGlow: 55, uZoom: 50, uFireworksWater: 80,
+    },
+  },
+  {
+    name: 'Ring Parade',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 40,
+      uFireworkKind: 2, uShells: 7, uBurstSize: 45, uSparkCount: 70, uSparkTail: 15, uSparkFall: 20, uSkyline: 65, uGlow: 50, uZoom: 50, uFireworksHeart: 85,
+    },
+  },
+  {
+    name: 'Hearts Over Town',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 19, uBrightness: 48, uSaturation: 78, uBloom: 40,
+      uFireworkKind: 5, uShells: 4, uBurstSize: 60, uSparkCount: 80, uSparkTail: 12, uSparkFall: 15, uSkyline: 45, uGlow: 60, uZoom: 50,
+    },
+  },
+  {
+    name: 'Crackling Palms',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 26, uBrightness: 48, uSaturation: 74, uBloom: 45,
+      uFireworkKind: 4, uShells: 6, uBurstSize: 65, uSparkCount: 55, uSparkTail: 80, uSparkFall: 50, uSkyline: 80, uGlow: 50, uZoom: 50, uFireworksCrackle: 75, uFireworksSmoke: 65,
+    },
+  },
+  {
+    name: 'Night Bus',
+    shader: 'rain',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 70, uBloom: 35,
+      uDropCount: 55, uDropSize: 45, uSlide: 45, uMist: 25, uLightSize: 50, uLightCount: 55, uTraffic: 45, uGlow: 50, uZoom: 50, uRainCars: 60,
+    },
+  },
+  {
+    name: 'Cafe Window',
+    shader: 'rain',
+    values: {
+      uSpeed: 12, uBrightness: 48, uSaturation: 66, uBloom: 40,
+      uDropCount: 35, uDropSize: 70, uSlide: 25, uMist: 65, uLightSize: 75, uLightCount: 50, uTraffic: 10, uGlow: 60, uZoom: 50, uRainBeads: 45,
+    },
+  },
+  {
+    name: 'Neon Alley',
+    shader: 'rain',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 76, uBloom: 45,
+      uDropCount: 70, uDropSize: 35, uSlide: 50, uMist: 15, uLightSize: 40, uLightCount: 35, uTraffic: 20, uGlow: 60, uZoom: 50, uRainNeon: 85, uRainStreaks: 50,
+    },
+  },
+  {
+    name: 'Cloudburst',
+    shader: 'rain',
+    values: {
+      uSpeed: 28, uBrightness: 52, uSaturation: 66, uBloom: 30,
+      uDropCount: 100, uDropSize: 30, uSlide: 90, uMist: 30, uLightSize: 35, uLightCount: 65, uTraffic: 30, uGlow: 45, uZoom: 50, uRainStreaks: 90, uRainBeads: 60,
+    },
+  },
+  {
+    name: 'Holiday Lights',
+    shader: 'rain',
+    values: {
+      uSpeed: 14, uBrightness: 48, uSaturation: 74, uBloom: 40,
+      uDropCount: 45, uDropSize: 55, uSlide: 30, uMist: 20, uLightSize: 28, uLightCount: 95, uTraffic: 8, uGlow: 65, uZoom: 50,
+    },
+  },
+  {
+    name: 'Moon Jellies',
+    shader: 'jelly',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 70, uBloom: 40,
+      uSwarm: 6, uBellSize: 45, uTentacleLength: 50, uFrills: 55, uSwimPulse: 55, uCurrent: 40, uDeepWater: 45, uGlow: 50, uZoom: 50, uJellyPlankton: 40,
+    },
+  },
+  {
+    name: 'Lagoon Drift',
+    shader: 'jelly',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 66, uBloom: 35,
+      uSwarm: 4, uBellSize: 65, uTentacleLength: 40, uFrills: 75, uSwimPulse: 40, uCurrent: 65, uDeepWater: 5, uGlow: 40, uZoom: 50, uJellyRays: 80, uJellyBubbles: 45,
+    },
+  },
+  {
+    name: 'Neon Deep',
+    shader: 'jelly',
+    values: {
+      uSpeed: 24, uBrightness: 50, uSaturation: 78, uBloom: 50,
+      uSwarm: 7, uBellSize: 40, uTentacleLength: 65, uFrills: 25, uSwimPulse: 75, uCurrent: 45, uDeepWater: 95, uGlow: 75, uZoom: 50, uJellyDots: 90, uJellyPlankton: 55,
+    },
+  },
+  {
+    name: 'The Big One',
+    shader: 'jelly',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 72, uBloom: 40,
+      uSwarm: 1, uBellSize: 95, uTentacleLength: 45, uFrills: 100, uSwimPulse: 65, uCurrent: 35, uDeepWater: 70, uGlow: 60, uZoom: 50, uJellyPlankton: 80, uJellyDots: 40,
+    },
+  },
+  {
+    name: 'Nursery',
+    shader: 'jelly',
+    values: {
+      uSpeed: 22, uBrightness: 50, uSaturation: 68, uBloom: 35,
+      uSwarm: 9, uBellSize: 18, uTentacleLength: 20, uFrills: 40, uSwimPulse: 85, uCurrent: 55, uDeepWater: 30, uGlow: 50, uZoom: 50, uJellyBubbles: 80, uJellyRays: 40,
+    },
+  },
+  {
+    name: 'Brass Works',
+    shader: 'gears',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 67, uBloom: 25,
+      uTeeth: 20, uGearSize: 50, uGearLayers: 3, uGearCount: 65, uGearMetal: 90, uGearShine: 55, uSpin: 35, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Fine Watch',
+    shader: 'gears',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 70, uBloom: 30,
+      uTeeth: 32, uGearSize: 75, uGearLayers: 3, uGearCount: 60, uGearMetal: 80, uGearShine: 70, uSpin: 30, uGlow: 50, uZoom: 50, uGearsJewels: 100, uGearsEngrave: 60, uGearsTick: 100,
+    },
+  },
+  {
+    name: 'Toy Factory',
+    shader: 'gears',
+    values: {
+      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 20,
+      uTeeth: 12, uGearSize: 42, uGearLayers: 2, uGearCount: 85, uGearMetal: 0, uGearShine: 40, uSpin: 45, uGlow: 30, uZoom: 50,
+    },
+  },
+  {
+    name: 'Steam Engine',
+    shader: 'gears',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 35,
+      uTeeth: 16, uGearSize: 80, uGearLayers: 4, uGearCount: 50, uGearMetal: 75, uGearShine: 45, uSpin: 30, uGlow: 85, uZoom: 50, uGearsSteam: 80,
+    },
+  },
+  {
+    name: 'Neon Machine',
+    shader: 'gears',
+    values: {
+      uSpeed: 22, uBrightness: 48, uSaturation: 78, uBloom: 45,
+      uTeeth: 24, uGearSize: 35, uGearLayers: 4, uGearCount: 60, uGearMetal: 5, uGearShine: 90, uSpin: 50, uGlow: 80, uZoom: 50, uGearsJewels: 80,
+    },
+  },
+  {
     name: 'Julia Drift',
     shader: 'fractals',
     values: {
@@ -2221,6 +2421,31 @@ const PRESET_COLOR_PROFILES = {
   'Newton Petals': { uPalette: 16 },
   'Endless Triangles': { uPalette: 14 },
   'Snowflake Dive': { uPalette: 15 },
+  'Lapland Night': { uPalette: 34 },
+  'Green Fire': { uPalette: 22 },
+  'Moonlit Cabins': { uPalette: 47 },
+  'Pink Curtains': { uPalette: 44 },
+  'Falling Stars': { uPalette: 35 },
+  'New Year': { uPalette: 8 },
+  'Golden Willow': { uPalette: 42 },
+  'Ring Parade': { uPalette: 44 },
+  'Hearts Over Town': { uPalette: 27 },
+  'Crackling Palms': { uPalette: 26 },
+  'Night Bus': { uPalette: 40 },
+  'Cafe Window': { uPalette: 26 },
+  'Neon Alley': { uPalette: 44 },
+  'Cloudburst': { uPalette: 33 },
+  'Holiday Lights': { uPalette: 50 },
+  'Moon Jellies': { uPalette: 35 },
+  'Lagoon Drift': { uPalette: 33 },
+  'Neon Deep': { uPalette: 44 },
+  'The Big One': { uPalette: 37 },
+  'Nursery': { uPalette: 46 },
+  'Brass Works': { uPalette: 42 },
+  'Fine Watch': { uPalette: 39 },
+  'Toy Factory': { uPalette: 46 },
+  'Steam Engine': { uPalette: 48 },
+  'Neon Machine': { uPalette: 44 },
   'Bubble Foam': { uPalette: 19 },
   'Crystal Garden': { uPalette: 21 },
   'Julia Star': { uPalette: 12 },

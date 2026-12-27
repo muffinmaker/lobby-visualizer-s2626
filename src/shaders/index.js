@@ -1863,12 +1863,48 @@ export function getShaderLabel(shaderId) {
   return shader?.label ?? shaderId.charAt(0).toUpperCase() + shaderId.slice(1);
 }
 
+/** Families in the visual lists. The ◀ ▶ order follows this too; a visual that is not here comes last, under More. */
+export const VISUAL_GROUPS = [
+  ['Lines & threads', ['spocks', 'spiro', 'knot', 'lace', 'ribbons', 'starspin', 'flow']],
+  ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions']],
+  ['Places to travel through', ['wormhole', 'tunnel', 'mirrors', 'blocks', 'cave']],
+  ['Nature & scenes', ['aurora', 'fireworks', 'rain', 'jelly']],
+  ['Liquid & living', ['metaballs', 'marble', 'reaction', 'life', 'cyclic']],
+  ['Objects & crystals', ['orb', 'gears', 'frost', 'gem']],
+  ['Music', ['spectrum']],
+];
+
+/** Put the visuals in family order. The first one stays first: the site starts on it. */
+export function sortShaderIds() {
+  const order = VISUAL_GROUPS.flatMap(([, ids]) => ids);
+  const at = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
+  SHADER_IDS.sort((a, b) => at(a) - at(b));
+}
+
 export function getShaderChoices() {
   const choices = {};
   for (const id of SHADER_IDS) {
     choices[getShaderLabel(id)] = id;
   }
   return choices;
+}
+
+/** Give a list of visuals (a <select> in getShaderChoices order) its family headings. */
+export function groupVisualList(select) {
+  const options = [...select.options];
+  const byId = new Map(options.map((option, index) => [SHADER_IDS[index], option]));
+  const picked = select.selectedIndex;
+  const known = new Set(VISUAL_GROUPS.flatMap(([, ids]) => ids));
+  const families = [...VISUAL_GROUPS, ['More', SHADER_IDS.filter((id) => !known.has(id))]];
+  for (const [name, ids] of families) {
+    const own = ids.map((id) => byId.get(id)).filter(Boolean);
+    if (!own.length) continue;
+    const family = document.createElement('optgroup');
+    family.label = name;
+    family.append(...own);
+    select.append(family);
+  }
+  select.selectedIndex = picked;
 }
 
 export { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS };
