@@ -40,6 +40,9 @@ export const CALM_CAPS = {
 /** Centred sliders (50 = still): keep them within this distance of 50. */
 const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uIllusionsSpin: 15 };
 
+/** Launchkey keys and pitch strip (src/launchkey.js): weaker, slower, and none of the sudden ones. */
+export const CALM_PLAY = { amount: 0.35, seconds: 1.5, spin: 0.1 };
+
 export function calmValues(values) {
   const out = { ...values };
   for (const [key, cap] of Object.entries(CALM_CAPS)) {

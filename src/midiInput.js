@@ -1,5 +1,5 @@
 /** Web MIDI for a DDJ-FLX4 and a Launchkey Mini, plus any similar controller. */
-export function createMidiInput({ onNote, onCc, onStatus }) {
+export function createMidiInput({ onNote, onCc, onStatus, launchkey }) {
   let access = null;
   let enabled = false;
 
@@ -13,8 +13,11 @@ export function createMidiInput({ onNote, onCc, onStatus }) {
 
   function attachAll() {
     access?.inputs.forEach((input) => {
-      input.onmidimessage = handleMessage;
+      input.onmidimessage = (event) => {
+        if (!launchkey?.handle(input.name, event.data)) handleMessage(event);
+      };
     });
+    launchkey?.connect(access);
   }
 
   async function start() {
@@ -39,15 +42,27 @@ export function createMidiInput({ onNote, onCc, onStatus }) {
 
   function stop() {
     enabled = false;
+    launchkey?.disconnect();
+    if (access) access.onstatechange = null;
     access?.inputs.forEach((input) => {
       input.onmidimessage = null;
     });
     onStatus?.('MIDI off');
   }
 
+  // The Launchkey stays in the mode we put it in, so give it back when the page closes.
+  window.addEventListener('pagehide', () => launchkey?.disconnect());
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && enabled) launchkey?.connect(access);
+  });
+
   return {
     start,
     stop,
+    /** The Launchkey layout was switched on or off. */
+    refresh() {
+      if (enabled) launchkey?.connect(access);
+    },
     get enabled() {
       return enabled;
     },
@@ -114,6 +129,7 @@ export function defaultMidiMap() {
       { note: 100, action: 'swap' },
     ],
     other: 'next',
+    launchkey: true,
   };
 }
 

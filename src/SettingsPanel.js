@@ -2239,6 +2239,7 @@ export class SettingsPanel {
     toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
     const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
     speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 60 takes 4 seconds, 100 is at once.';
+    speed.domElement.dataset.knob = 'off'; // Launchkey knobs start at the first setting of the look
     speed.disable(!settings.on);
     toggle.onChange((on) => {
       speed.disable(!on);
@@ -3128,7 +3129,7 @@ export class SettingsPanel {
   }
 
   /** Move a setting to where the knob stands: 0 is its lowest value or first choice, 1 the last. */
-  setFromMidi(key, amount) {
+  setFromMidi(key, amount, { stay = false } = {}) {
     const controller = this.uniformControllers.get(key);
     const spec = this.getSpecForKey(key);
     if (!controller || !spec || spec.rebuild) {
@@ -3142,7 +3143,7 @@ export class SettingsPanel {
       : Math.round(min + amount * ((spec.max ?? 100) - min));
     if (next !== this.state[key]) controller.setValue(next);
     const shown = Array.isArray(choices) ? controller._names[choices.indexOf(next)] : next;
-    this.showMidiChange(`${controller._name}: ${shown}`, controller.domElement, controller.parent);
+    this.showMidiChange(`${controller._name}: ${shown}`, controller.domElement, stay ? null : controller.parent);
   }
 
   /** Show what a knob just did: in the fps line, and lit up on its row in the menu. Both go after a moment. */
@@ -3152,7 +3153,7 @@ export class SettingsPanel {
     if (row !== this.midiRow) {
       this.midiRow?.classList.remove('midi-moved');
       this.midiRow = row;
-      if (row) this.goToMidiRow(row, folder);
+      if (row && folder) this.goToMidiRow(row, folder);
     }
     row?.classList.add('midi-moved');
     clearTimeout(this.midiNoteTimer);
@@ -3171,6 +3172,13 @@ export class SettingsPanel {
   goToMidiRow(row, folder) {
     if (this.visible === false || this.gui._closed) return;
     if (this.midiMapFolder.$title.getClientRects().length && !this.midiMapFolder._closed) return;
+    this.openMidiSection(folder, row);
+  }
+
+  /** Go to a section, also when the menu is folded up (a Launchkey pad asked for it), but not when it is hidden. */
+  openMidiSection(folder, row = null) {
+    if (this.visible === false) return;
+    if (this.gui._closed) this.gui.open();
     const around = [];
     for (let each = folder; each && each !== this.gui; each = each.parent) around.push(each);
     // Sections the last knob opened close again, so the menu does not fill up.
@@ -3180,11 +3188,13 @@ export class SettingsPanel {
       ...around.filter((each) => each._closed),
     ];
     around.forEach((each) => each.open());
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else folder.$title.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   buildMidiMapFolder(menu) {
     this.midiMap = loadMidiMap();
+    this.midiMap.launchkey ??= true;
     this.midiRows = [];
     this.midiLearn = null;
     const folder = menu.addFolder('MIDI controller setup');
@@ -3199,6 +3209,12 @@ export class SettingsPanel {
     this.midiHeardCtrl.disable();
     this.midiHeardCtrl.domElement.classList.add('midi-readout');
     this.midiHeardCtrl.domElement.dataset.help = 'The last knob (CC) or pad (note) your controller sent, and what it does now.';
+
+    this.midiLayoutCtrl = folder.add(this.midiMap, 'launchkey').name('Launchkey layout').onChange(() => {
+      saveMidiMap(this.midiMap);
+      document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
+    });
+    this.midiLayoutCtrl.domElement.dataset.help = 'Ready-made layout for a Launchkey Mini MK3: pads open menu sections, knobs move the sliders of the open section, keys play effects. The whole list is in Keys & buttons (/). Off: the two lists below decide what everything does.';
 
     this.midiKnobFolder = folder.addFolder('Knobs & faders');
     this.midiKnobFolder.domElement.dataset.help = 'Knobs and faders send CC numbers. Pick which setting each one moves.';
@@ -3222,6 +3238,9 @@ export class SettingsPanel {
   resetMidiMap() {
     this.midiMap = defaultMidiMap();
     saveMidiMap(this.midiMap);
+    this.midiLayoutCtrl.object = this.midiMap;
+    this.midiLayoutCtrl.updateDisplay();
+    document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
     this.buildMidiRows();
     showGamepadToast('MIDI mapping reset');
   }

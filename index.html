@@ -354,6 +354,17 @@
         overflow: hidden;
       }
 
+      /* Going to a section stops below the Close all sections button, which stays on top. */
+      .lil-gui .lil-gui > .title {
+        scroll-margin-top: 2.2rem;
+      }
+
+      /* The sliders the Launchkey's eight knobs are on. */
+      .lil-gui .controller.midi-bank,
+      .mixer-channel.midi-bank {
+        box-shadow: inset 2px 0 rgba(120, 200, 255, 0.9);
+      }
+
       .lil-gui .controller.midi-moved,
       .mixer-channel.midi-moved,
       .lil-gui .controller.gamepad-menu-focus {

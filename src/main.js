@@ -14,6 +14,7 @@ import { mountTransportBar } from './TransportBar.js';
 import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
 import { consumePinch, mountTouchGestures } from './touchGestures.js';
+import { createLaunchkey } from './launchkey.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
@@ -764,11 +765,23 @@ async function start() {
   }
 
   let midi = null;
+  const launchkey = createLaunchkey({
+    settings,
+    visualizer,
+    actions: {
+      prevPreset: () => onPresetPrev(),
+      nextPreset: () => onPresetNext(),
+      prevVisual: () => onShaderPrev(),
+      nextVisual: () => onShaderNext(),
+      playPause: () => setUserPaused(!paused),
+    },
+  });
   let lastMidiNoteAt = 0;
 
   function setMidiEnabled(on) {
     if (!midi) {
       midi = createMidiInput({
+        launchkey,
         onNote(note, _velocity, down) {
           // While a mapping row is learning, the pad is assigned instead of acting.
           if (down && settings.noteIncomingMidi({ note })) return;
@@ -839,6 +852,7 @@ async function start() {
   document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
+  document.addEventListener('lobby-midi-layout', () => midi?.refresh());
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
   document.addEventListener('lobby-tutorial', () => toggleTutorial());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
@@ -1282,6 +1296,7 @@ async function start() {
     if (paused) return;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
+    launchkey.update(dt);
     perfFrames += 1;
     perfAccum += dt;
     if (perfAccum >= 0.5) {

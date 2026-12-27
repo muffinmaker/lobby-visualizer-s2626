@@ -74,6 +74,23 @@ const GAMEPAD = [
   ['A / B / X / Y', 'Random motion / party burst / random colors / random preset'],
 ];
 
+// The layout itself is in src/launchkey.js.
+const LAUNCHKEY = [
+  ['Top pads', 'Open a section of the menu, starting with Display & Quality. The open one pulses'],
+  ['Lower pads', 'Open a section inside that section, such as a mixer layer. Press it again to go back up'],
+  ['>', 'The next 8 sections on the top pads'],
+  ['Knobs', 'The first 8 sliders of the open section, left to right (blue line beside them in the menu)'],
+  ['Stop, Solo, Mute', 'The next 8 sliders. With Shift: back'],
+  ['Shift + Arp / Fixed Chord', 'Previous / next preset'],
+  ['Play', 'Pause or play the picture'],
+  ['Pitch strip', 'Turn the picture while you hold it: further is faster'],
+  ['Modulation strip', 'Speed'],
+  ['Right-most 2 white keys', 'Previous / next preset'],
+  ['Right-most 2 black keys', 'Previous / next visual'],
+  ['Other white keys, in pairs', 'Hold: the left one lowers, the right one raises. From the left: camera zoom, speed, color strength, bloom, contrast, tilt. The last one alone: wave warp'],
+  ['Other black keys', 'A short pop, from the left: fisheye, kaleidoscope, pixels, color split, glowing edges, dots, glitch, inverted colors'],
+];
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
@@ -208,6 +225,10 @@ export function createKeyboardHelp({ getInstrument } = {}) {
       <section class="tutorial-section">
         <h3>USB gamepad</h3>
         <ul class="keys-help-list">${rows(GAMEPAD)}</ul>
+      </section>
+      <section class="tutorial-section">
+        <h3>Launchkey Mini MK3 (with MIDI on)</h3>
+        <ul class="keys-help-list">${rows(LAUNCHKEY)}</ul>
       </section>
     `;
   }

@@ -1165,6 +1165,9 @@ export class Visualizer {
     this.invertColors = false;
     this.blackout = false;
     this.strobe = false;
+    this.played = null;
+    /** Extra turning from the Launchkey's pitch strip, radians a second. */
+    this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
     this.overlayLayers = [];
     this.mixScene = new THREE.Scene();
@@ -1627,11 +1630,31 @@ export class Visualizer {
 
   /** Hand the menu's values to the picture, except that settings still gliding are only part of the way. */
   sendValues() {
-    const shown = this.glides.overlay(this.values);
+    const shown = this.withPlayed(this.glides.overlay(this.values));
     const shaderValues = toShaderValues(this.calm ? calmValues(shown) : shown, this.currentShaderId);
     this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
     this.uniformSmoother.setTargets(shaderValues);
     return shaderValues;
+  }
+
+  /** What held Launchkey keys add on top of the menu's values (src/launchkey.js). null: nothing. */
+  playOnTop(played) {
+    if (!played && !this.played) return;
+    const keys = new Set([played, this.played].flatMap((each) => (each ? Object.keys(each.add) : [])));
+    this.played = played;
+    this.uniformSmoother.follow(keys);
+    this.sendValues();
+  }
+
+  withPlayed(values) {
+    if (!this.played) return values;
+    const { add, set, specs } = this.played;
+    const out = { ...values, ...set };
+    for (const [key, amount] of Object.entries(add)) {
+      const { min = 0, max = 100, value } = specs[key];
+      out[key] = Math.max(min, Math.min(max, (values[key] ?? value) + amount));
+    }
+    return out;
   }
 
   /** Move the running smooth changes on by one frame. */
@@ -1734,7 +1757,9 @@ export class Visualizer {
     // It wraps every hour: a lobby screen runs for days, and a clock in the hundreds of thousands
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
     cam.weatherClock = (cam.weatherClock + dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585)) % 3600;
-    cam.spinAngle = this.turnClock.step('camera', dt, v('uViewSpin'), this.uniformSmoother.targets.uViewSpin ?? 0, this.calm);
+    cam.spinAngle = this.turnClock.step(
+      'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,
+    );
     const t = cam.clock;
     const follow = v('uViewFollow');
     const ease = 1 - Math.exp(-dt * 2.5);
