@@ -209,6 +209,8 @@ export function panPerScreen(shaderId, values, aspect) {
     case 'tunnel':
       return same(1 / 0.28);
     case 'mandala':
+    case 'frost':
+    case 'gem':
     case 'illusions':
       return same(1 / (0.05 * Math.max(zoom, 0.25)));
     case 'fractals':

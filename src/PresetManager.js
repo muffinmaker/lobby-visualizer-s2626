@@ -1660,6 +1660,118 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Snow Star',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 66, uBloom: 35,
+      uIceArms: 6, uIceSeeds: 1, uIceBranch: 58, uIceSharp: 62, uIceTwigs: 8, uIceTurn: 0, uIceGrow: 35, uIceStay: 20, uIceRelief: 65, uGlow: 50, uZoom: 50, uFrostTips: 45, uFrostSparkle: 35,
+    },
+  },
+  {
+    name: 'Window Frost',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 70, uBloom: 30,
+      uIceArms: 6, uIceSeeds: 22, uIceBranch: 78, uIceSharp: 70, uIceTwigs: 14, uIceTurn: 100, uIceGrow: 30, uIceStay: 25, uIceRelief: 60, uGlow: 40, uZoom: 50, uFrostTips: 40,
+    },
+  },
+  {
+    name: 'Ice Pyramids',
+    shader: 'frost',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 72, uBloom: 35,
+      uIceArms: 6, uIceSeeds: 9, uIceBranch: 28, uIceSharp: 60, uIceTwigs: 8, uIceTurn: 80, uIceGrow: 30, uIceStay: 25, uIceRelief: 85, uGlow: 60, uZoom: 50, uFrostClear: 85, uFrostRings: 25,
+    },
+  },
+  {
+    name: 'Metal Ferns',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 70, uBloom: 30,
+      uIceArms: 4, uIceSeeds: 7, uIceBranch: 62, uIceSharp: 85, uIceTwigs: 14, uIceTurn: 100, uIceGrow: 35, uIceStay: 25, uIceRelief: 95, uGlow: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Agate Rings',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 74, uBloom: 25,
+      uIceArms: 5, uIceSeeds: 16, uIceBranch: 8, uIceSharp: 35, uIceTwigs: 12, uIceTurn: 100, uIceGrow: 45, uIceStay: 35, uIceRelief: 45, uGlow: 30, uZoom: 50, uFrostRings: 85,
+    },
+  },
+  {
+    name: 'Heat Bloom',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 74, uBloom: 35,
+      uIceArms: 8, uIceSeeds: 1, uIceBranch: 82, uIceSharp: 60, uIceTwigs: 8, uIceTurn: 0, uIceGrow: 40, uIceStay: 15, uIceRelief: 50, uGlow: 50, uZoom: 50, uFrostHeat: 80, uFrostTips: 70,
+    },
+  },
+  {
+    name: 'Amethyst Burst',
+    shader: 'gem',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
+      uMineral: 0, uStoneCount: 11, uLength: 42, uCorners: 35, uUneven: 30, uVariety: 55, uFan: 80, uGrowTime: 60, uGrownStay: 25, uClear: 70, uSpin: 30, uGlow: 55, uZoom: 50,
+    },
+  },
+  {
+    name: 'Rock Crystal',
+    shader: 'gem',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 70, uBloom: 35,
+      uMineral: 0, uStoneCount: 7, uLength: 70, uCorners: 55, uUneven: 45, uVariety: 60, uFan: 40, uGrowTime: 55, uGrownStay: 25, uClear: 95, uSpin: 28, uGlow: 25, uZoom: 50, uGemFire: 25, uGemLayers: 40,
+    },
+  },
+  {
+    name: 'Emerald Columns',
+    shader: 'gem',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 74, uBloom: 35,
+      uMineral: 1, uStoneCount: 9, uLength: 60, uCorners: 30, uUneven: 20, uVariety: 65, uFan: 15, uGrowTime: 60, uGrownStay: 30, uClear: 75, uSpin: 25, uGlow: 50, uZoom: 50, uGemLines: 35,
+    },
+  },
+  {
+    name: 'Sun Topaz',
+    shader: 'gem',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
+      uMineral: 2, uStoneCount: 5, uLength: 35, uCorners: 55, uUneven: 25, uVariety: 45, uFan: 60, uGrowTime: 60, uGrownStay: 30, uClear: 80, uSpin: 30, uGlow: 60, uZoom: 50, uGemLines: 50,
+    },
+  },
+  {
+    name: 'Dogtooth',
+    shader: 'gem',
+    values: {
+      uSpeed: 18, uBrightness: 48, uSaturation: 72, uBloom: 35,
+      uMineral: 3, uStoneCount: 12, uLength: 40, uCorners: 10, uUneven: 25, uVariety: 45, uFan: 100, uGrowTime: 60, uGrownStay: 25, uClear: 35, uSpin: 30, uGlow: 60, uZoom: 50,
+    },
+  },
+  {
+    name: 'Fluorite Cubes',
+    shader: 'gem',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 74, uBloom: 35,
+      uMineral: 4, uStoneCount: 10, uLength: 38, uCorners: 20, uUneven: 20, uVariety: 65, uFan: 75, uGrowTime: 60, uGrownStay: 30, uClear: 75, uSpin: 28, uGlow: 45, uZoom: 50, uGemLayers: 60,
+    },
+  },
+  {
+    name: 'Diamond Fire',
+    shader: 'gem',
+    values: {
+      uSpeed: 18, uBrightness: 52, uSaturation: 78, uBloom: 45,
+      uMineral: 5, uStoneCount: 6, uLength: 30, uCorners: 45, uUneven: 15, uVariety: 60, uFan: 90, uGrowTime: 65, uGrownStay: 30, uClear: 100, uSpin: 35, uGlow: 20, uZoom: 50, uGemFire: 90,
+    },
+  },
+  {
+    name: 'Garnet Cluster',
+    shader: 'gem',
+    values: {
+      uSpeed: 18, uBrightness: 52, uSaturation: 74, uBloom: 35,
+      uMineral: 6, uStoneCount: 9, uLength: 30, uCorners: 30, uUneven: 25, uVariety: 60, uFan: 85, uGrowTime: 60, uGrownStay: 25, uClear: 55, uSpin: 28, uGlow: 65, uZoom: 50,
+    },
+  },
+  {
     name: 'Coral Growth',
     shader: 'reaction',
     values: {
@@ -1895,6 +2007,20 @@ const PRESET_COLOR_PROFILES = {
   'Lotus Mandala': { uPalette: 10 },
   'Temple Mandala': { uPalette: 14 },
   'Bloom Mandala': { uPalette: 16 },
+  'Snow Star': { uPalette: 47 },
+  'Window Frost': { uPalette: 33 },
+  'Ice Pyramids': { uPalette: 34 },
+  'Metal Ferns': { uPalette: 42 },
+  'Agate Rings': { uPalette: 31 },
+  'Heat Bloom': { uPalette: 48 },
+  'Amethyst Burst': { uPalette: 35 },
+  'Rock Crystal': { uPalette: 43 },
+  'Emerald Columns': { uPalette: 39 },
+  'Sun Topaz': { uPalette: 36 },
+  'Dogtooth': { uPalette: 30 },
+  'Fluorite Cubes': { uPalette: 33 },
+  'Diamond Fire': { uPalette: 43 },
+  'Garnet Cluster': { uPalette: 37 },
   'Julia Drift': { uPalette: 9 },
   'Seahorse Dive': { uPalette: 10 },
   'Burning Ship': { uPalette: 5 },

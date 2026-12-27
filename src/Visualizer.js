@@ -12,11 +12,14 @@ import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smo
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
+import { FrostSim, GemSim } from './crystalSims.js';
 
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
   cyclic: CyclicSim,
+  frost: FrostSim,
+  gem: GemSim,
 };
 
 const FULLSCREEN_VERT = `
@@ -1244,6 +1247,8 @@ export class Visualizer {
       }
       material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
     }
+    // What a simulation hands over besides its texture (see apply() in crystalSims.js).
+    for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
     if (id === 'flow') {
       material.uniforms.uLogoColliderVisible = { value: 0 };
       material.uniforms.uLogoColliderHalfExtents = { value: new THREE.Vector2(1.2, 2.2) };
@@ -2002,6 +2007,7 @@ export class Visualizer {
     const u = material.uniforms;
     const size = this.renderer.getDrawingBufferSize(this._simSize || (this._simSize = new THREE.Vector2()));
     sim.step(this.lastDt, {
+      uniforms: u,
       pattern: u.uPattern?.value ?? u.uTunnelPattern?.value,
       morph: u.uMorph?.value ?? 0.3,
       seeds: u.uSeeds?.value ?? 0.5,
@@ -2019,6 +2025,10 @@ export class Visualizer {
       aspect: shaderId === 'tunnel' ? 1 : size.x / Math.max(size.y, 1),
       freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
+    if (sim.apply) {
+      sim.apply(u);
+      return;
+    }
     u.uState.value = sim.texture;
     // Cell sims only: the step before, and how far to animate from it to the newest one.
     u.uStatePrev.value = sim.previousTexture ?? sim.texture;

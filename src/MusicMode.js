@@ -98,6 +98,8 @@ const SHADER_MODS = {
   fractals: ['uGlow', 'uBands', 'uZoom'],
   illusions: ['uTrick', 'uSway', 'uZoom'],
   reaction: ['uMorph', 'uGlow', 'uZoom'],
+  frost: ['uGlow', 'uIceRelief', 'uZoom'],
+  gem: ['uGlow', 'uZoom'],
   life: ['uGlow', 'uTrail', 'uZoom'],
   cyclic: ['uGlow', 'uTrail', 'uZoom'],
 };
