@@ -2015,7 +2015,7 @@ const PRESET_COLOR_PROFILES = {
   'Heat Bloom': { uPalette: 48 },
   'Amethyst Burst': { uPalette: 35 },
   'Rock Crystal': { uPalette: 43 },
-  'Emerald Columns': { uPalette: 39 },
+  'Emerald Columns': { uPalette: 29 },
   'Sun Topaz': { uPalette: 36 },
   'Dogtooth': { uPalette: 30 },
   'Fluorite Cubes': { uPalette: 33 },
