@@ -26,6 +26,9 @@ export async function loadCustomShaders() {
         audio: Boolean(shader.audio),
         simulation: shader.simulation ?? null,
         fed: shader.fed ?? null,
+        ownAlpha: Boolean(shader.ownAlpha),
+        particles: shader.particles ?? null,
+        frame: shader.frame ?? null,
         uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),

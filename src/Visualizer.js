@@ -1034,6 +1034,7 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 // finer picture stops looking any different (it was 75 million on a 4K wall).
 const PIXEL_BUDGET = {
   mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
+  landscape: 3.7e6, city: 3.7e6, water: 3.7e6,
   spocks: 5e6,
 };
 
@@ -1314,6 +1315,35 @@ export class Visualizer {
 
   registerShader(id) {
     this.addShaderPass(id);
+    this.addParticles(id);
+  }
+
+  /** A visual that brings its own particles (Fireworks) draws those instead of one screen-filling square. */
+  addParticles(id) {
+    const { particles } = SHADERS[id];
+    const mesh = this.meshes[id];
+    if (!particles || !mesh) return;
+    mesh.geometry.dispose();
+    mesh.geometry = particles(THREE);
+    mesh.frustumCulled = false;
+    const { material } = mesh;
+    // Color that is already multiplied by its alpha: with alpha 0 it only adds light.
+    material.transparent = true;
+    material.blending = THREE.CustomBlending;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  }
+
+  /** Let a visual count along with the animation clock (its frame() function), once a frame. */
+  runFrame(shaderId) {
+    const { frame } = SHADERS[shaderId] ?? {};
+    const mesh = this.meshes[shaderId];
+    if (!frame || !mesh) return;
+    const last = mesh.userData.phase ?? this.animPhase;
+    mesh.userData.phase = this.animPhase;
+    // Another visual can set the clock differently: a big step is a jump, not time that went by.
+    const step = Math.max(0, Math.min(0.1, this.animPhase - last));
+    frame(mesh.material.uniforms, step, mesh.geometry);
   }
 
   /** Remember a material's own shader text and which keys may be compiled out (see fixUniforms). */
@@ -2141,6 +2171,7 @@ export class Visualizer {
   /** Run per-frame work a shader needs before it draws (simulation steps). */
   prepareShader(shaderId) {
     const shader = SHADERS[shaderId];
+    this.runFrame(shaderId);
     if (!shader?.simulation) return;
     const material = this.materials[shaderId];
     if (!material) return;

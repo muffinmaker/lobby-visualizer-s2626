@@ -24,6 +24,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
 - The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
 - Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
+- Scenery (`SCENERY` in `src/shaders/index.js`: Landscape, City, Water) lies on top of other visuals as a layer. Shows and random picks use `SHOW_IDS()`, which leaves it out. It writes how solid each pixel is as alpha, with the color already multiplied by it (`ownAlpha: true`), and its slider names are its own, because visuals share values by name.
+- A visual's `frame()` counts along with the clock. Use it for a slider that sets a speed: multiplying `uTime` by a slider makes the picture jump when it moves.
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).

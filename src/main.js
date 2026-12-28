@@ -21,7 +21,7 @@ import { createGamepadController, showGamepadToast } from './GamepadController.j
 import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
-import { getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -1173,7 +1173,7 @@ async function start() {
           const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
           const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
           const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
-          const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));
+          const pool = SHOW_IDS().filter((id) => !(skipHeavy && heavy.has(id)));
           const list = pool.length ? pool : SHADER_IDS;
           const idx = Math.max(0, list.indexOf(presetManager.activeShader));
           const nextId = list[(idx + 1) % list.length];
