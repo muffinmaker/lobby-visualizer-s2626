@@ -4,6 +4,7 @@ import { pct } from '../../uniformSpecs.js';
 // Layers of interlocking metal gears. Neighbors turn opposite ways and their teeth really mesh.
 export default {
   id: 'gears',
+  ownAlpha: true,
   label: 'Clockwork',
   uniforms: {
     uGearsJewels: {
@@ -178,6 +179,7 @@ export default {
       }
       vec3 glow = namedPalette(0.1 + T * 0.006, uPalette);
       vec3 col = vec3(0.012, 0.011, 0.014) + glow * 0.09 * uGlow * exp(-dot(p, p) * 2.0);
+      float solid = 0.0; // where there is metal, for use as a layer
       for (int i = 0; i < 4; i++) {
         float fi = float(i);
         if (fi >= uGearLayers) break;
@@ -190,6 +192,7 @@ export default {
         col *= 1.0 - 0.68 * gearShadow(g + vec2(-0.05, 0.08), fi);
         vec4 one = gearLayer(g, fi, max(fwidth(p.y) * scale, 0.0005));
         col = mix(col, one.rgb * pow(0.55, depth), one.a);
+        solid = mix(solid, 1.0, one.a);
         if (uGearsSteam > 0.001) {
           vec2 s = p * 3.0 + vec2(fi * 4.0 + T * 0.05, -T * 0.16);
           float puff = noise1(s.x + sin(s.y * 1.3) * 1.2) * noise1(s.y * 1.1 + sin(s.x * 1.7 + fi) + 7.0);
@@ -199,7 +202,7 @@ export default {
       col += col * uBloom * 0.18;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, solid);
     }
   `,
 };

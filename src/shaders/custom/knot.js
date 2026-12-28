@@ -4,6 +4,7 @@ import { pct } from '../../uniformSpecs.js';
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
   id: 'knot',
+  ownAlpha: true,
   label: 'Spiro Knot',
   uniforms: {
     uKnotPulse: {
@@ -156,6 +157,7 @@ export default {
       float b = dot(ro, rd);
       float disc = b * b - dot(ro, ro) + ball * ball;
       float nearest = 1e3;
+      float solid = 0.0; // where there is a cord, for use as a layer
       if (disc > 0.0) {
         float root = sqrt(disc);
         float dist = max(-b - root, 0.0);
@@ -209,6 +211,7 @@ export default {
           }
           col = mix(col, body * depth, cover);
         }
+        solid = cover;
         // A soft shine of light around the cord.
         vec3 haze = namedPalette(0.3 * sin(t * 0.1) + t * 0.02, uPalette);
         col += haze * exp(-max(nearest, 0.0) * 7.0) * (1.0 - cover) * smoothstep(0.0, 1.2, disc) * (uGlow * 0.34 + uBloom * 0.05);
@@ -216,7 +219,7 @@ export default {
 
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, solid);
     }
   `,
 };

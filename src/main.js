@@ -864,7 +864,7 @@ async function start() {
             // MIDI fader drives layer 1's opacity fader.
             const mix = Math.round((value / 127) * 100);
             settings.setFirstLayer({ mix, ...(mix > 0 ? { on: true } : {}) });
-            settings.showMidiChange(`Overlay mix: ${mix}`, settings.mixerFaders?.items()[0]?.el, settings.overlayFolder);
+            settings.showMidiChange(`Overlay mix: ${mix}`, settings.mixerFaders?.layerItems()[0]?.el, settings.overlayFolder);
             return;
           }
           if (key) settings.setFromMidi(key, value / 127);
@@ -1917,6 +1917,12 @@ async function start() {
       openVisual: (id) => settings.openVisual(id),
       label: (id) => getShaderLabel(id),
       mixerSnapshot: () => settings.getMixerSnapshot(),
+      addLayer: (id) => settings.addMixerSlot(id),
+      setMainLayer: (change) => {
+        Object.assign(settings.state.mainLayer, change);
+        settings.mixerFaders.update();
+        settings.pushOverlay();
+      },
       restoreMixer: (layers) => settings.restoreMixerSnapshot(layers),
       values: () => settings.getValues(),
       setValue: (key, value) => {

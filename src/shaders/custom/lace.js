@@ -6,6 +6,7 @@ import { pct } from '../../uniformSpecs.js';
 // out directly from that formula, so a thousand threads cost the same as ten.
 export default {
   id: 'lace',
+  ownAlpha: true,
   label: 'Spiro Lace',
   uniforms: {
     uLaceShimmer: {
@@ -92,6 +93,7 @@ export default {
 
       vec3 col = vec3(0.007, 0.008, 0.014);
 
+      float solid = 0.0; // where there is a thread, for use as a layer
       for (int i = 0; i < 6; i++) {
         float fi = float(i);
         if (fi >= rings) break;
@@ -146,6 +148,7 @@ export default {
           float shade = 1.0 - 0.7 * (1.0 - smoothstep(halfW, halfW * 2.6 + px, d));
           col *= mix(1.0, shade, 0.35 + 0.65 * over);
           col = mix(col, thread, body * mix(0.55, 1.0, over));
+          solid = max(solid, body);
           col += ink * exp(-d / (halfW * 2.5)) * (1.0 - body) * uGlow * 0.10;
 
           if (uLaceBeads > 0.001) {
@@ -169,7 +172,7 @@ export default {
       col += col * uBloom * 0.25;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, solid);
     }
   `,
 };

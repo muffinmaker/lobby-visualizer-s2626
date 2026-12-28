@@ -581,7 +581,10 @@ try {
   await page.keyboard.press('Escape');
   await sleep(200);
   await buttonCheck('Help: explain what I point at', () => document.querySelector('.lil-gui.root').classList.contains('help-mode'), changed, { again: true });
-  await buttonCheck('+ Add a layer (mix in another visual)', () => window.__lobbyQA.mixerCount, (a, b) => b === a + 1);
+  const layersBefore = await qa(() => window.__lobbyQA.mixerCount);
+  await page.evaluate(() => window.__lobbyQA.addLayer('orb'));
+  const layersAfter = await qa(() => window.__lobbyQA.mixerCount);
+  buttonChecks.push(`${layersAfter === layersBefore + 1 ? 'ok' : 'BROKEN'}: + (add a visual)`);
   await page.evaluate(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   await sleep(200);
   await buttonCheck('Save as my own preset', () => window.__lobbyQA.presetName, (a, b) => b === 'QA preset', { wait: 600 });
@@ -1112,10 +1115,9 @@ try {
   const mixer = await page.evaluate(async () => {
     const q = window.__lobbyQA;
     const before = { shader: q.shader, layers: q.mixerSnapshot() };
-    const add = q.controllers().find((c) => /Add a layer/.test(c._name));
-    add.$button.click();
+    q.addLayer('orb');
     const problems = [];
-    const section = add.parent.domElement;
+    const section = document.querySelector('.mixer-faders').closest('.lil-gui');
     const third = [...section.parentElement.children].filter((el) => el.classList.contains('lil-gui')).indexOf(section) + 1;
     if (third !== 3) problems.push(`section is number ${third}`);
     for (const id of ['orb', 'mandala', 'spiro']) {
@@ -1131,12 +1133,58 @@ try {
     return problems;
   });
   const mixerErrors = takeErrors();
+  // The main visual fades with its own fader, and an empty background lets the visual below through.
+  const stack = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const before = { shader: q.shader, layers: q.mixerSnapshot() };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const light = () => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 36;
+      const ctx = c.getContext('2d');
+      return new Promise((done) => requestAnimationFrame(() => {
+        ctx.drawImage(q.canvas, 0, 0, 64, 36);
+        const d = ctx.getImageData(0, 0, 64, 36).data;
+        const edge = [];
+        for (let x = 0; x < 6; x += 1) for (let y = 0; y < 36; y += 1) edge.push(d[(y * 64 + x) * 4] + d[(y * 64 + x) * 4 + 1] + d[(y * 64 + x) * 4 + 2]);
+        done(edge.reduce((a, b) => a + b, 0) / edge.length);
+      }));
+    };
+    const problems = [];
+    q.restoreMixer([]);
+    q.openVisual('marble');
+    await wait(900);
+    const alone = await light();
+    // Orb leaves the sides of the screen empty, so there Marble must stay as bright as it was.
+    const orb = { on: true, shader: 'orb', mix: 100, audio: false };
+    q.restoreMixer([{ ...orb, blend: 'See-through' }]);
+    await wait(1500);
+    const through = await light();
+    if (through < alone * 0.7) problems.push(`see-through: ${alone.toFixed(0)} -> ${through.toFixed(0)}`);
+    q.restoreMixer([{ ...orb, blend: 'Cover' }]);
+    await wait(1500);
+    const covered = await light();
+    if (covered > alone * 0.4) problems.push(`cover: ${alone.toFixed(0)} -> ${covered.toFixed(0)}`);
+    q.restoreMixer([]);
+    q.setMainLayer({ mix: 0 });
+    await wait(1800);
+    const dark = await light();
+    if (dark > 6) problems.push(`main at 0 is still ${dark.toFixed(0)}`);
+    q.setMainLayer({ mix: 100, on: true });
+    await wait(1500);
+    if ((await light()) < alone * 0.7) problems.push('main did not come back');
+    q.restoreMixer(before.layers);
+    q.openVisual(before.shader);
+    return problems;
+  });
+  const stackErrors = takeErrors();
+  check('Layers: the main visual fades, and empty backgrounds are see-through', stack.length === 0 && stackErrors.length === 0, `${stack.join(', ')} ${stackErrors.slice(0, 2).join(' | ')}`);
   check('The mixer is third in the menu and starts with the active visual', mixer.length === 0 && mixerErrors.length === 0, `${mixer.join(', ')} ${mixerErrors.slice(0, 2).join(' | ')}`);
 
   // Mixer by keyboard: two layers of the same visual (the tricky case), walked with the arrows only.
   const mixerBefore = await qa(() => window.__lobbyQA.mixerSnapshot());
   await qa(() => {
-    const layer = { on: true, shader: 'orb', mix: 40, blend: 'Mix', audio: false };
+    const layer = { on: true, shader: 'orb', mix: 40, blend: 'See-through', audio: false };
     window.__lobbyQA.restoreMixer([{ ...layer }, { ...layer }]);
     window.__lobbyQA.openMenu();
   });

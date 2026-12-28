@@ -3,7 +3,7 @@ import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
-import { toShaderValues, uiToShader } from './uniformMap.js';
+import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
@@ -804,17 +804,32 @@ uniform sampler2D uA;
 uniform sampler2D uB;
 uniform float uMix;
 uniform float uMode;
+uniform float uBase; // how strong the picture so far is (the main visual's own fader)
+uniform float uOwnAlpha; // 1: the layer says itself where it is solid
 varying vec2 vUv;
 
 void main() {
-  vec3 a = texture2D(uA, vUv).rgb;
-  vec3 b = texture2D(uB, vUv).rgb;
+  vec3 a = texture2D(uA, vUv).rgb * uBase;
+  vec4 layer = texture2D(uB, vUv);
+  vec3 b = layer.rgb;
   float m = clamp(uMix, 0.0, 1.0);
   vec3 color = mix(a, b, m);
   if (uMode > 0.5 && uMode < 1.5) color = min(a + b * m, vec3(1.0));
-  else if (uMode >= 1.5) color = mix(a, a * b, m);
+  else if (uMode >= 1.5 && uMode < 2.5) color = mix(a, a * b, m);
+  else if (uMode >= 2.5) {
+    // See-through: black is empty, brighter parts cover what is below more and more. Dark things
+    // that are really there (metal, a dark side) count as solid through the layer's own alpha.
+    float solid = clamp(max(max(b.r, max(b.g, b.b)) * 1.5, layer.a * uOwnAlpha), 0.0, 1.0);
+    color = min(a * (1.0 - solid * m) + b * m, vec3(1.0));
+  }
   gl_FragColor = vec4(color, 1.0);
 }`;
+
+/** Seconds a layer takes to get most of the way to a new fader position. */
+const LAYER_EASE = 0.18;
+/** Blend mode number of See-through (3 in MIX_FRAG), and the empty background such a layer is drawn on. */
+export const SEE_THROUGH = 3;
+const NOTHING = new THREE.Color(0, 0, 0);
 
 // Post-effect and camera settings the final pass reads from the smoothed values.
 const POST_KEYS = Object.keys(POST_UNIFORMS);
@@ -1189,6 +1204,11 @@ export class Visualizer {
     this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
     this.overlayLayers = [];
+    /** The main visual's own fader: where it should be, and where it is on its way there. */
+    this.mainMix = 1;
+    this.mainShown = 1;
+    this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    this.black.needsUpdate = true;
     this.mixScene = new THREE.Scene();
     this.mixMaterial = new THREE.ShaderMaterial({
       uniforms: {
@@ -1196,6 +1216,8 @@ export class Visualizer {
         uB: { value: null },
         uMix: { value: 0.5 },
         uMode: { value: 0 },
+        uBase: { value: 1 },
+        uOwnAlpha: { value: 0 },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: wrapFragment(MIX_FRAG),
@@ -1289,6 +1311,8 @@ export class Visualizer {
     }
     // What a simulation hands over besides its texture (see apply() in crystalSims.js).
     for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
+    // A layer that mirrors what is under it. As the main visual there is nothing under it.
+    if (/uniform\s+sampler2D\s+uBelow\s*;/.test(shader.fragment)) material.uniforms.uBelow = { value: this.black };
     if (id === 'flow') {
       material.uniforms.uLogoColliderVisible = { value: 0 };
       material.uniforms.uLogoColliderHalfExtents = { value: new THREE.Vector2(1.2, 2.2) };
@@ -1406,7 +1430,8 @@ export class Visualizer {
   }
 
   copyPicture(from, to) {
-    const { uA, uB, uMix, uMode } = this.mixMaterial.uniforms;
+    const { uA, uB, uMix, uMode, uBase } = this.mixMaterial.uniforms;
+    uBase.value = 1;
     uA.value = from.texture;
     uB.value = from.texture;
     uMix.value = 0;
@@ -2132,19 +2157,98 @@ export class Visualizer {
   }
 
   setOverlayLayers(layers = []) {
-    if (this.layersJump(layers)) this.dissolve(this.fadeSeconds());
-    this.overlayLayers = layers.slice(0, 4).map((layer) => ({
-      enabled: Boolean(layer.enabled),
-      shaderId: layer.shaderId,
-      mix: Math.max(0, Math.min(1, layer.mix ?? 0.5)),
-      mode: layer.mode ?? 0,
-    }));
+    const before = this.overlayLayers ?? [];
+    const next = layers.slice(0, 4).map((layer, index) => {
+      const same = before[index]?.shaderId === layer.shaderId ? before[index] : before.find((each) => each.shaderId === layer.shaderId);
+      const values = layer.values ?? {};
+      const enabled = Boolean(layer.enabled);
+      return {
+        enabled,
+        shaderId: layer.shaderId,
+        mix: Math.max(0, Math.min(1, layer.mix ?? 0.5)),
+        mode: layer.mode ?? 0,
+        // Follows the music: no easing, or the beat would be gone.
+        audio: Boolean(layer.audio),
+        // Where the fader and the layer's own settings are on their way to the values above.
+        shown: same?.shown ?? 0,
+        target: this.layerTarget(layer.shaderId, values),
+        own: same?.own ?? null,
+      };
+    });
+    // A layer that comes, goes or becomes another visual blends over instead of popping.
+    if (this.layersJump(layers)) {
+      this.dissolve(this.fadeSeconds());
+      for (const layer of next) layer.shown ||= layer.enabled ? layer.mix : 0;
+    }
+    this.overlayLayers = next;
     const first = this.overlayLayers.find((layer) => layer.enabled);
     this.overlay.enabled = Boolean(first);
     if (first) {
       this.overlay.shaderId = first.shaderId;
       this.overlay.mix = first.mix;
       this.overlay.mode = first.mode;
+    }
+  }
+
+  /** The main visual's own opacity, 0-1. */
+  setMainMix(mix) {
+    this.mainMix = Math.max(0, Math.min(1, mix));
+  }
+
+  /** A layer's own settings (menu values) as the numbers its shader wants. */
+  layerTarget(shaderId, values) {
+    const keys = Object.keys(values);
+    if (!keys.length) return {};
+    const all = toShaderValues(this.calm ? calmValues(values) : values, shaderId);
+    return Object.fromEntries(keys.filter((key) => key in all).map((key) => [key, all[key]]));
+  }
+
+  /** Move every fader and layer setting a bit closer to where it should be. */
+  easeLayers(dt) {
+    const step = 1 - Math.exp(-dt / LAYER_EASE);
+    const ease = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * step);
+    this.mainShown = ease(this.mainShown, this.mainMix);
+    for (const layer of this.overlayLayers) {
+      const goal = layer.enabled ? layer.mix : 0;
+      layer.shown = layer.audio && layer.enabled ? goal : ease(layer.shown, goal);
+      if (!layer.own) {
+        layer.own = { ...layer.target };
+        continue;
+      }
+      const specs = SHADERS[layer.shaderId]?.uniforms ?? {};
+      for (const [key, to] of Object.entries(layer.target)) {
+        const from = layer.own[key];
+        const spec = specs[key];
+        // Choices and counts have nothing in between.
+        const jumps = from === undefined || !spec || isChoice(spec) || spec.kind === 'count' || spec.kind === 'particles';
+        layer.own[key] = jumps || Math.abs(to - from) < 1e-4 ? to : from + (to - from) * step;
+      }
+    }
+  }
+
+  /**
+   * How much a layer grows because someone zoomed in or out since this look came on. Every
+   * visual has its own zoom range, so a layer takes the change and not the number.
+   */
+  zoomFor(shaderId) {
+    const mainSpec = getSpecMap(this.currentShaderId).uZoom;
+    const spec = getSpecMap(shaderId).uZoom;
+    const now = this.lastSmoothed?.uZoom;
+    // Spocks counts its zoom from below zero: there is no "twice as big" in that.
+    const plain = (each) => each && (each.kind === 'zoom' || each.shaderMin > 0);
+    if (!plain(mainSpec) || !plain(spec) || !(now > 0) || !Number.isFinite(this.zoomStart)) return 1;
+    const by = now / uiToShader(this.zoomStart, mainSpec);
+    // On some visuals a bigger number means farther away.
+    const grows = Boolean(mainSpec.invert) === Boolean(spec.invert) ? by : 1 / by;
+    return Math.max(0.05, Math.min(20, grows));
+  }
+
+  /** Point visuals keep their number of dots in the geometry, which the main visual may share. */
+  setDotCount(shaderId, values) {
+    if (shaderId === 'flow' && values.uParticleCount !== undefined) {
+      setFlowParticleDrawRange(this.geometries.flow, values.uParticleCount, flowMaxParticles(this.liteMode));
+    } else if ((shaderId === 'spiro' || shaderId === 'starspin') && values.uOrbitCount !== undefined) {
+      this.geometries.spiro.setDrawRange(0, Math.min(SPIRO_MAX_ORBITS, Math.max(1, Math.floor(values.uOrbitCount))));
     }
   }
 
@@ -2157,7 +2261,7 @@ export class Visualizer {
   /** Is this shader on screen this frame, as the main mode or a mixer layer? */
   shaderOnScreen(shaderId) {
     if (shaderId === this.currentShaderId) return true;
-    return (this.overlayLayers || []).some((layer) => layer.enabled && layer.shaderId === shaderId);
+    return (this.overlayLayers || []).some((layer) => (layer.enabled || layer.shown > 0) && layer.shaderId === shaderId);
   }
 
   /**
@@ -2234,7 +2338,7 @@ export class Visualizer {
     }
   }
 
-  renderShaderTo(shaderId, target) {
+  renderShaderTo(shaderId, target, background = this.backgroundColor) {
     const material = this.materials[shaderId];
     if (!material || !target) return;
     if (material.uniforms.uTime) material.uniforms.uTime.value = this.animPhase;
@@ -2242,18 +2346,21 @@ export class Visualizer {
     this.showOnly(shaderId);
     this.renderer.autoClear = true;
     this.renderer.setRenderTarget(target);
-    this.renderer.setClearColor(this.backgroundColor, 1);
+    this.renderer.setClearColor(background, 1);
     this.renderer.clear();
+    this.renderer.setClearColor(this.backgroundColor, 1);
+    this.renderer.autoClear = false; // cleared just now, in the color this picture needs
     if (isPointShader(shaderId)) this.renderer.render(this.pointScene, this.pointCamera);
     else this.renderer.render(this.quadScene, this.quadCamera);
+    this.renderer.autoClear = true;
     this.showOnly(this.currentShaderId);
   }
 
   presentMix(baseTexture) {
     const layers = (this.overlayLayers || []).filter(
-      (layer) => layer.enabled && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
+      (layer) => layer.shown > 0 && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
     );
-    if (!layers.length) {
+    if (!layers.length && this.mainShown >= 1) {
       this.dropMixTargets();
       this.present(baseTexture);
       return;
@@ -2263,25 +2370,42 @@ export class Visualizer {
     // ping-ponging between two holds. The finished mix then goes through present()
     // once, so post effects and camera moves apply to the whole picture exactly once.
     const holds = [this.mixScratch, this.mixHold];
+    const u = this.mixMaterial.uniforms;
     let source = baseTexture;
-    layers.forEach((layer, index) => {
-      const layerMaterial = this.materials[layer.shaderId];
-      if (layerMaterial && this.lastSmoothed) {
-        this.fixDefaults(layerMaterial, this.lastSmoothed);
-        this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
-        this.applyAutoDrag(layerMaterial, layer.shaderId, this.lastSmoothed);
-        this.applyTurns(layerMaterial, this.lastSmoothed);
-      }
-      this.renderShaderTo(layer.shaderId, this.overlayTarget);
-      const dest = holds[index % 2];
-      this.mixMaterial.uniforms.uA.value = source;
-      this.mixMaterial.uniforms.uB.value = this.overlayTarget.texture;
-      this.mixMaterial.uniforms.uMix.value = layer.mix;
-      this.mixMaterial.uniforms.uMode.value = layer.mode;
+    const blend = (layerTexture, { mix = 0, mode = 0, base = 1, ownAlpha = false } = {}) => {
+      const dest = holds[0];
+      holds.reverse();
+      u.uA.value = source;
+      u.uB.value = layerTexture;
+      u.uMix.value = mix;
+      u.uMode.value = mode;
+      u.uBase.value = base;
+      u.uOwnAlpha.value = ownAlpha ? 1 : 0;
       this.renderer.setRenderTarget(dest);
       this.renderer.render(this.mixScene, this.quadCamera);
       source = dest.texture;
-    });
+    };
+    if (this.mainShown < 1) blend(source, { base: this.mainShown });
+    for (const layer of layers) {
+      const layerMaterial = this.materials[layer.shaderId];
+      // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
+      const values = { ...this.lastSmoothed, ...layer.own };
+      if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
+      this.fixDefaults(layerMaterial, values);
+      this.applySmoothedUniforms(layerMaterial, values);
+      this.applyAutoDrag(layerMaterial, layer.shaderId, values);
+      this.applyTurns(layerMaterial, values);
+      this.setDotCount(layer.shaderId, values);
+      const { uBelow } = layerMaterial.uniforms;
+      if (uBelow) uBelow.value = source;
+      const seeThrough = layer.mode === SEE_THROUGH;
+      this.renderShaderTo(layer.shaderId, this.overlayTarget, seeThrough ? NOTHING : this.backgroundColor);
+      if (uBelow) uBelow.value = this.black;
+      blend(this.overlayTarget.texture, {
+        mix: layer.shown, mode: layer.mode, ownAlpha: Boolean(SHADERS[layer.shaderId]?.ownAlpha),
+      });
+    }
+    this.setDotCount(this.currentShaderId, this.lastSmoothed);
     this.present(source);
   }
 
@@ -2319,6 +2443,7 @@ export class Visualizer {
     if (!material) return dt;
 
     this.updateSmoothChanges(dt);
+    this.easeLayers(dt);
     const smoothed = this.uniformSmoother.update(dt);
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
@@ -2429,6 +2554,7 @@ export class Visualizer {
     this.presentTarget?.dispose();
     this.dropMixTargets();
     this.mixMaterial?.dispose();
+    this.black.dispose();
     this.pictureDissolve.dispose();
     this.compositeMaterial.dispose();
     this.renderer.dispose();

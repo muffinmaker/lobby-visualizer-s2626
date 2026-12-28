@@ -13,7 +13,7 @@ const SECTIONS = [
       <ul class="tutorial-keys">
         <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Auto-play Presets</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
-        <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
+        <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
         <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
         <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, tunnel, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>

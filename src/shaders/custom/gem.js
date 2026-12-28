@@ -7,6 +7,7 @@ import { MAX_GEMS, MAX_SLABS } from '../../crystalSims.js';
 // so where a ray enters and leaves is worked out exactly, without marching.
 export default {
   id: 'gem',
+  ownAlpha: true,
   label: 'Crystal 3D',
   simulation: 'gem',
   fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXSlabs', 'uXRoot'],
@@ -180,6 +181,7 @@ export default {
       }
 
       vec3 col = back;
+      float solidity = next >= 0 ? 1.0 : 0.0; // where there is a stone, for use as a layer
       if (next >= 0) {
         mat3 f = frameOf(next);
         vec3 q = (ro + rd * tB - uXCenter[next].xyz) * f;
@@ -269,13 +271,14 @@ export default {
         stone += (ink * 0.5 + 0.5) * line * (0.22 + 0.3 * uGlow) * min(1.0, 0.008 / px);
         stone *= mix(0.55, 1.0, smoothstep(5.1, 3.4, tA));
         col = mix(col, stone, cover);
+        solidity = max(solidity, cover);
       }
 
       col = col / (1.0 + 0.3 * col); // the brightest glints keep some color
       col += col * uBloom * 0.2;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
-      gl_FragColor = vec4(max(col, 0.0), 1.0);
+      gl_FragColor = vec4(max(col, 0.0), solidity);
     }
   `,
 };

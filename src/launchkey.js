@@ -66,7 +66,7 @@ function sectionControls(settings, folder) {
     if (settings.mixerFaders?.el === el) {
       for (const fader of settings.mixerFaders.items()) {
         found.push({
-          el: fader.el, name: () => `${fader.name()} layer`, value: fader.get, text: fader.get,
+          el: fader.el, name: fader.name, value: fader.get, text: fader.get,
           get: () => fader.get() / 100, set: (t) => fader.set(Math.round(t * 100)), finish: fader.finish,
         });
       }
