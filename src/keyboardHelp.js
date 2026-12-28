@@ -13,7 +13,7 @@ const KEYS = [
   ['F', 'Fullscreen'],
   ['H', 'Hide the menu and the fps counter (H again brings them back)'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
-  ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen'],
+  ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen. To leave: K, or move the mouse and hold the button at the top right'],
   ['M', 'Move the menu to another side'],
   ['↑ ↓', 'Zoom in and out (with the full menu open, they move between rows)'],
   ['← →', 'Fewer or more elements, or rotate on Spirograph (with the full menu open, they change the value)'],
@@ -23,7 +23,7 @@ const KEYS = [
   ['B', 'Party burst: random motion, colors and shapes together'],
   ['V Y R', 'Jump to a random preset of this visual'],
   ['[ ]', 'Previous or next logo in a logo pack'],
-  ['Ctrl + Z', 'Undo the last slider change or Reset (⌘Z on a Mac)'],
+  ['Ctrl + Z', 'Undo the last slider change, Reset, random look, preset or visual (⌘Z on a Mac)'],
   ['Esc', 'Close this list, the tutorial or the notepad, fold the menu, or leave Instrument mode'],
 ];
 
@@ -46,6 +46,7 @@ const POINTER = [
 ];
 
 const MENU_BUTTONS = [
+  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
@@ -78,7 +79,7 @@ const GAMEPAD = [
 const LAUNCHKEY = [
   ['Top pads', 'Open a section of the menu, starting with Display & Quality. The open one pulses'],
   ['Lower pads', 'Open a section inside that section, such as a mixer layer. Press it again to go back up'],
-  ['>', 'The next 8 sections on the top pads'],
+  ['>', 'The next 8 sections on the top pads, when there are more than 8'],
   ['Knobs', 'The first 8 sliders of the open section, left to right (blue line beside them in the menu)'],
   ['Stop, Solo, Mute', 'The next 8 sliders. With Shift: back'],
   ['Shift + Arp / Fixed Chord', 'Previous / next preset'],

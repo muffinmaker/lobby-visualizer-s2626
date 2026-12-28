@@ -126,8 +126,10 @@ flowchart TD
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, and Crystal 3D. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Northern Lights, Fireworks, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
+| `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
+| `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
 | `src/launchkey.js` | The ready-made Launchkey Mini MK3 layout: pads, knobs, strips, keys and pad lights. |
 | `src/midiInput.js` | Web MIDI. The map in MIDI controller setup points knobs at settings and pads at actions. |
 | `src/uniformSpecs.js` | Slider ranges and defaults. Most sliders are 0–100. Counts and color channels keep their own units. |
@@ -158,22 +160,18 @@ The menu starts with every section closed except the first, so you see a short l
 
 | Section | What's in it |
 | --- | --- |
-| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, and the list of keys. |
+| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer). |
 | **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
-| **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
-| **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples (style, size, speed, length, color, by themselves or while dragging), **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
-| **Mirroring & Pattern** | Mirror (left/right, top/bottom, four ways, kaleidoscope, diagonal, spin copies) with slices, turn and center; repeat the picture as a grid or bricks; choose what shows past the edges. Works on every visual. |
-| **3D Effects** | Wrap the picture onto a globe, column, tunnel, or floor and ceiling; tilt, turn and sway it; depth shading, fisheye, raised surface, red/blue 3D glasses. Works on every visual. |
-| **Post Effects** | Filters on the finished picture: vignette, grain, chromatic, contrast, hue, scanlines, posterize, beat punch, soft glow, edge glow, pixelate, halftone dots, wave warp and glitch. |
-| **Weather & Sparkle** | Snow, rain, confetti (with wind), twinkles, floating lights, light leaks and lightning flashes over the picture. **Settings for all of them** at the bottom has ten settings the effects share: Direction, Speed, Size, Population, Randomness, Softness, Visibility, Glow, Swirl and Color. Works on every visual. Calm keeps lightning off and the speed at normal or slower. |
-| **Retro & TV** | Retro colors (Game Boy, green or amber screen, sepia, heat camera, night vision, black & white), dither dots, a curved old TV screen, tape wobble, a rolling bar, static and old film. Works on every visual. |
-| **Colors** | 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
+| **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual. *Colors*: 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
+| **Movement** | *Camera & Motion*: camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples, **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). *Drift Timing (slow change)*: how often and how slowly drifting sliders wander. |
+| **Effects** | Five kinds, each works on every visual. *Mirroring & Pattern*: mirrors, kaleidoscope slices, repeat as a grid or bricks. *3D Effects*: wrap the picture onto a globe, column, tunnel or floor; tilt, depth, fisheye, red/blue glasses. *Post Effects*: vignette, grain, contrast, hue, soft glow, edge glow, pixelate, halftone dots, wave warp, glitch and more. *Weather & Sparkle*: snow, rain, confetti, twinkles, floating lights, light leaks and lightning, with ten shared settings under **Settings for all of them** (Calm keeps lightning off). *Retro & TV*: Game Boy, green or amber screen, sepia, heat camera, dither, a curved old TV, static and old film. The ↻ on Effects puts all five back to normal. |
 | **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
-| **Drift Timing (slow change)** | How often and how slowly drifting sliders wander. |
-| **Auto-play Presets** | Step through presets on a timer. |
-| **Logo Overlay** | A logo on top of the picture. |
-| **Text Overlay** | Your own words on top of the picture: font, color, gradient or rainbow, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. |
+| **Text & Logo** | *Text Overlay*: your own words on top of the picture, with font, color, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. *Logo Overlay*: a logo on top of the picture. |
+
+**Find a setting** (the box at the top of the menu) searches every section, setting, visual and preset. Type part of a word, such as snow or neon, and press Enter or click a result: the visual or preset opens, or the right section unfolds and the row lights up.
+
+**Undo** (the bent arrow in the toolbar, or Ctrl/⌘ + Z) takes back the last thing you did: a slider, Reset, a random look, another preset or another visual. It remembers the last 30 steps.
 
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so mirrors, filters or camera moves from the look before don't carry over.
 
@@ -206,6 +204,16 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Spiro Lace**: rings of fine threads woven over and under each other, like the patterns on banknotes. **Petals**, **Rings** and **Threads** set the weave, **Swirl** winds it into a spiral. Extras: Shimmer, Beads, Flower shape, Cloth waves, Colored glass and Gold thread.
 - **Spiro Marble**: sticks run on spirograph loops through a screen full of wet paint and drag it into swirls. **Paint** picks how it was poured, **Stirring sticks**, **Stirring** and **Swirl size** how it is mixed. Extras: Gold lines, Comb, Bubbles, Pearl, Neon edges and Ragged edges.
 
+**Five scenes** are unlike anything else in the list. Each opens on its own preset and has five:
+
+- **Northern Lights**: curtains of light over hills, a forest, mountains or a lake. **Curtains**, height, folds and drift shape them; shooting stars, a moon and more are extras.
+- **Fireworks**: rockets that climb and burst over a city or water, in different burst shapes, with willows that hang in the air.
+- **Rainy Window**: drops that gather and run down the glass in front of blurred city lights.
+- **Jellyfish**: glowing jellyfish that pulse and drift in deep water, with long tentacles.
+- **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
+
+The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Liquid & living, Objects & crystals, and Music.
+
 Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
 
 More ripple options, all at today's normal look until you move them:
@@ -220,7 +228,7 @@ More ripple options, all at today's normal look until you move them:
 
 **Mouse sensitivity** (in Camera & Motion) sets how far the picture moves or turns when you drag, swipe or scroll on it. At 50 it moves as far as your hand does, on every visual. Lower is slower and finer, higher is faster. It is remembered in this browser and is not part of presets or shared links.
 
-**Auto mouse** (at the bottom of Camera & Motion) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
+**Auto mouse** (in Movement → Camera & Motion, at the bottom) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
 
 **Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
 
@@ -228,7 +236,7 @@ More ripple options, all at today's normal look until you move them:
 
 **Pause / Play** (the button after the preset number in the menu bar) freezes the picture and starts it again. Changing a setting or preset also starts it again, so you can see the change. The browser may let the screen sleep while paused.
 
-**Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+**Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Without a keyboard: move the mouse or touch the screen, then hold **Hold to leave the show** at the top right for a second and a half (a short tap does nothing, so passers-by don't stop the show). The FPS line is hidden too. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
 
 **Background of a website**: https://s2626.netlify.app/?background shows only the picture, with no menu, messages, keys or gestures, and plays the hands-free show. Add `&calm` for a slow one, or a look from **Copy link to this look** (`?background#look=…`) to stay on one picture. The website is its own project and shows this address in an `<iframe>` behind its content, so either can change without touching the other's code. It draws at 65% resolution to go easy on visitors' computers.
 
@@ -282,7 +290,7 @@ These work on a computer when the notepad is closed.
 | **I** | Instrument mode on or off: letters and numbers play presets, so the other letter keys below wait until it is off. |
 | **/** | Open or close the list of every key and button (Shift + 7 on a Finnish keyboard). |
 | **?** | Open or close the tutorial. |
-| **Ctrl + Z** (**⌘ Z** on a Mac) | Undo the last slider change, or the toolbar's Reset. |
+| **Ctrl + Z** (**⌘ Z** on a Mac) | Undo the last slider change, Reset, random look, preset or visual. |
 | **Esc** | Close the tutorial, the key list or the notepad, stop Instrument mode, or fold the menu. |
 | **↑ / ↓** | Zoom in or out on the current visual (while the full menu is closed). |
 | **← / →** | Change the visual's main count (for example orbits, mirrors, particles, or blobs). |
@@ -310,7 +318,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 ## Lobby setup checklist
 
@@ -322,7 +330,7 @@ For a screen that runs on its own for hours:
 4. Add the logo in the menu and set its size and opacity.
 5. If you want music: open Music Reactive, turn on Listen to music, allow the microphone, and check that the picture reacts.
 6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
-7. Press **H** if you also want the FPS line gone.
+7. To leave the show without a keyboard, touch the screen or move the mouse and hold the button at the top right.
 8. Watch it for a few minutes to make sure it stays smooth, then leave it running.
 
 ## Roadmap

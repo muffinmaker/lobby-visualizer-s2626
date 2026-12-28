@@ -1,4 +1,4 @@
-import { SAVE_ICON_SVG } from './saveIcon.js';
+import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
 import { showPlayPause } from './playPauseIcon.js';
 import { createVisualPicker } from './visualPicker.js';
 
@@ -136,6 +136,7 @@ export function mountMobileBar(handlers) {
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
   );
+  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual', 'transport-btn undo-btn', { html: true });
   const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
@@ -153,19 +154,20 @@ export function mountMobileBar(handlers) {
   bindBtn(driftAll, handlers.onDriftAllToggle);
   bindBtn(smooth, handlers.onSmoothTransitionsToggle);
   bindBtn(autocycle, handlers.onAutoCycleToggle);
+  bindBtn(undo, handlers.onUndo);
   bindBtn(save, handlers.onSave);
   bindBtn(upload, handlers.onUpload);
   bindBtn(info, handlers.onInfo);
   help.addEventListener('click', () => handlers.onHelpToggle?.());
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
-  for (const btn of [settingsBtn, driftAll, smooth, autocycle, save, upload, info, help, playPause, hideBtn]) {
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, undo, save, upload, info, help, playPause, hideBtn]) {
     btn.classList.add('phone-action');
   }
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';
-  actions.append(save, upload, info, help, playPause, hideBtn);
+  actions.append(undo, save, upload, info, help, playPause, hideBtn);
 
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
@@ -203,6 +205,7 @@ export function mountMobileBar(handlers) {
     driftAll,
     smoothTransitions: smooth,
     autocycle,
+    undo,
     save,
     upload,
     info,

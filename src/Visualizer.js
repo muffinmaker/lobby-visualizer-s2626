@@ -1029,7 +1029,9 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 
 // Visuals that work hard for every pixel: on a big or sharp screen they draw at most this many and
 // are scaled up, so they stay smooth on a 4K wall. A normal 1920 × 1080 picture is under the limit.
-const PIXEL_BUDGET = { mirrors: 2.1e6, cave: 2.1e6 };
+const PIXEL_BUDGET = {
+  mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
+};
 
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.

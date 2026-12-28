@@ -29,6 +29,11 @@ const PSYCHE_PROFILES = {
   layers: {
     horizontal: { key: 'uLayerCount', label: 'Layers' },
   },
+  aurora: { horizontal: { key: 'uCurtains', label: 'Curtains' } },
+  fireworks: { horizontal: { key: 'uShells', label: 'Rockets' } },
+  rain: { horizontal: { key: 'uDropCount', label: 'Drops' } },
+  jelly: { horizontal: { key: 'uSwarm', label: 'Jellyfish' } },
+  gears: { horizontal: { key: 'uGearLayers', label: 'Layers' } },
 };
 
 function getZoomEntry(shaderId) {

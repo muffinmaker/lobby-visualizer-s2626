@@ -66,11 +66,13 @@ import {
   getPackSymbolChoices,
 } from './logoPacks.js';
 import { TEXT_POSITIONS } from './textOverlay.js';
+import { createMenuSearch, lightUp } from './menuSearch.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
-const OPENS_ON_PRESET = new Set(['spiro', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
+// Star Spin: the zoom left by another visual can put every star off the screen.
+const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
 
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
@@ -514,6 +516,10 @@ export class SettingsPanel {
   undoLastChange() {
     while (this.undoStack.length) {
       const step = this.undoStack.pop();
+      if (step.look) {
+        this.restoreLook(step);
+        return step.label;
+      }
       if (step.values) {
         if (step.shader !== this.state.shader) continue;
         this.applyLookValues(step.values);
@@ -1080,12 +1086,14 @@ export class SettingsPanel {
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
       .name('Close all sections');
     this.collapseCtrl.domElement.classList.add('collapse-all');
+    this.search = createMenuSearch({ getItems: () => this.searchItems() });
 
     const menu = this.gui.addFolder('Visual & Presets');
     this.menuFolder = menu;
     const fire = (name) => document.dispatchEvent(new CustomEvent(name));
 
     const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Visual').onChange((id) => {
+      this.rememberLook(`back from ${getShaderLabel(id)}`);
       this.openVisual(id);
       // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
       fire('lobby-shader-changed');
@@ -1096,6 +1104,7 @@ export class SettingsPanel {
       .add(this.state, 'preset', pm.getPresetNames(this.state.shader))
       .name('Preset')
       .onChange((name) => {
+        this.rememberLook(`back from ${name}`);
         pm.setActiveShader(this.state.shader);
         pm.syncCurrentIndexForShader(name);
         pm.goToByName(name, { randomize: false, shader: this.state.shader });
@@ -1641,7 +1650,9 @@ export class SettingsPanel {
     // Inside the groups: what is used most comes first.
     this.motionFolder.$children.prepend(this.cameraFolder.domElement);
     if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
-    let cursor = collapseEl ?? null;
+    const searchEl = this.search?.el;
+    if (searchEl) parent.insertBefore(searchEl, collapseEl?.nextSibling ?? parent.firstElementChild);
+    let cursor = searchEl ?? collapseEl ?? null;
     for (const folder of order) {
       const el = folder?.domElement;
       if (!el) continue;
@@ -1778,6 +1789,110 @@ export class SettingsPanel {
       const label = controller._name || key || 'Control';
       el.dataset.help = named[key] || (key ? `${label}.` : `${label}.`);
     });
+  }
+
+  /** Everything the search box can find: sections, settings, visuals and presets. */
+  searchItems() {
+    const items = [];
+    const pm = this.presetManager;
+    const show = (folder, el) => {
+      this.openMidiSection(folder, el);
+      lightUp(el ?? folder.$title);
+    };
+    const openVisual = (id) => {
+      this.openVisual(id);
+      document.dispatchEvent(new CustomEvent('lobby-shader-changed'));
+    };
+    for (const [name, id] of Object.entries(getShaderChoices())) {
+      items.push({
+        name,
+        place: 'Visual',
+        open: () => {
+          this.rememberLook(`back from ${name}`);
+          openVisual(id);
+        },
+      });
+    }
+    const walk = (folder, path) => {
+      if (folder === this.midiMapFolder) return;
+      for (const child of folder.children) {
+        const el = child.domElement;
+        if (child._hidden || el.style.display === 'none' || el.classList.contains('is-hidden')) continue;
+        if (folder.folders.includes(child)) {
+          items.push({ name: child._title, place: ['Section', ...path].join(' › '), help: child.$title.title, open: () => show(child) });
+          walk(child, [...path, child._title]);
+        } else if (path.length && !el.classList.contains('drift-check') && el.dataset.knob !== 'off') {
+          items.push({ name: child._name, place: path.join(' › '), help: el.dataset.help, open: () => show(folder, el) });
+        }
+      }
+    };
+    walk(this.gui, []);
+    for (const preset of pm.presets) {
+      items.push({
+        name: preset.name,
+        place: `Preset of ${getShaderLabel(preset.shader)}`,
+        open: () => {
+          this.rememberLook(`back from ${preset.name}`);
+          if (preset.shader !== this.state.shader) openVisual(preset.shader);
+          pm.goToByName(preset.name, { shader: preset.shader, randomize: false });
+        },
+      });
+    }
+    return items;
+  }
+
+  /**
+   * Call this just before something replaces the whole look (another preset or visual, a random
+   * look), so Ctrl+Z can bring this one back.
+   */
+  rememberLook(label) {
+    this.undoPan = null;
+    const pm = this.presetManager;
+    // In the middle of a fade: the look it was going to.
+    const goingTo = pm.isTransitioning ? pm.toState?.values : null;
+    const values = {};
+    for (const key of Object.keys(pm.defaultValues())) {
+      const value = goingTo?.[key] ?? this.state[key];
+      if (value !== undefined) values[key] = value;
+    }
+    // Settings of other visuals wait in the state until that visual is back; a preset can change those too.
+    const others = Object.fromEntries(Object.entries(this.state).filter(([key]) => /^u[A-Z]/.test(key) && !(key in values)));
+    const preset = pm.currentPreset;
+    this.undoStack.push({
+      look: values,
+      others,
+      shader: pm.activeShader,
+      preset,
+      // A preset keeps your slider changes until a reload; undo puts those back too.
+      presetValues: { ...preset.values },
+      motionTrails: this.state.motionTrails,
+      label,
+    });
+    if (this.undoStack.length > 30) this.undoStack.shift();
+  }
+
+  /** Where the picture of an undone look was, for the one time it is put back (see applyPresetState). */
+  takeUndoPan() {
+    const pan = this.undoPan;
+    this.undoPan = null;
+    return pan;
+  }
+
+  restoreLook(step) {
+    const pm = this.presetManager;
+    const newVisual = step.shader !== this.state.shader;
+    if (newVisual) this.setShader(step.shader);
+    const index = pm.presets.indexOf(step.preset);
+    if (index >= 0) pm.currentIndex = index;
+    this.undoPan = { uPanX: step.look.uPanX ?? 50, uPanY: step.look.uPanY ?? 50 };
+    pm.transitionToValues(step.look, {
+      preset: step.preset,
+      immediate: newVisual,
+      display: { ...step.preset.display, motionTrails: step.motionTrails },
+    });
+    step.preset.values = { ...step.presetValues };
+    Object.assign(this.state, step.others);
+    this.undoGestureKeys.clear();
   }
 
   closeAllFolders() {

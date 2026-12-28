@@ -73,6 +73,7 @@ import {
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
 import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from './backgroundMode.js';
+import { createKioskExit } from './kioskExit.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
 
@@ -473,7 +474,15 @@ async function start() {
 
   const tutorial = createTutorial();
 
+  function onUndo() {
+    const undone = settings.undoLastChange();
+    showGamepadToast(undone ? `Undo: ${undone}` : 'Nothing to undo');
+    refreshShaderTransportLabel();
+    refreshPresetTransportLabel();
+  }
+
   function onPresetPrev() {
+    settings.rememberLook('preset');
     presetManager.setActiveShader(settings.state.shader);
     presetManager.syncCurrentIndexForShader(settings.state.preset);
     presetManager.prev({ randomize: false });
@@ -481,6 +490,7 @@ async function start() {
   }
 
   function onPresetNext() {
+    settings.rememberLook('preset');
     presetManager.setActiveShader(settings.state.shader);
     presetManager.syncCurrentIndexForShader(settings.state.preset);
     presetManager.next({ randomize: false });
@@ -488,11 +498,13 @@ async function start() {
   }
 
   function onShaderPrev() {
+    settings.rememberLook('visual');
     settings.cycleShader(-1);
     refreshShaderTransportLabel();
   }
 
   function onShaderPick(id) {
+    settings.rememberLook('visual');
     settings.openVisual(id);
     refreshShaderTransportLabel();
   }
@@ -503,6 +515,7 @@ async function start() {
   }
 
   function onShaderNext() {
+    settings.rememberLook('visual');
     settings.cycleShader(1);
     refreshShaderTransportLabel();
   }
@@ -927,6 +940,7 @@ async function start() {
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
     onResetDefaults,
+    onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => toggleTutorial(),
@@ -958,6 +972,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => toggleTutorial(),
@@ -1085,7 +1100,7 @@ async function start() {
         performance.steps += 1;
         if (performance.steps % 3 === 0) {
           performance.skipShaderStep = true;
-          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem']);
+          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
           const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
           const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
           const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));
@@ -1123,7 +1138,8 @@ async function start() {
     presetName,
     { updateGui = true, changeShader = false, syncSmooth = false, clearTrails = true } = {},
   ) {
-    values = settings.withoutLockedPresetValues({ ...values, uPanX: 50, uPanY: 50 });
+    // A preset starts in the middle; an undone look goes back to where it was dragged.
+    values = settings.withoutLockedPresetValues({ ...values, uPanX: 50, uPanY: 50, ...settings.takeUndoPan() });
     if (settings.isPresetFolderLocked('Global')) {
       values.uPanX = settings.state.uPanX;
       values.uPanY = settings.state.uPanY;
@@ -1440,6 +1456,7 @@ async function start() {
   }
 
   function showMenu() {
+    if (kiosk.on) return; // a double-click on a lobby screen shows the way out, not the menu
     if (uiHidden) setUiHidden(false);
     settings.setVisible(true);
     settings.openPanel();
@@ -1579,6 +1596,7 @@ async function start() {
   // Off: puts each of those back the way it was before.
   const idleCursor = createIdleCursor({ isUiTarget: (target) => !isMenuGestureTarget(target) });
   const kiosk = { on: false, performanceWas: false, pauseWas: false };
+  createKioskExit(() => setKioskMode(false));
 
   // Browsers only allow fullscreen right after a click or key press. If the first
   // try is refused (e.g. the page was opened with ?kiosk), try again on the next one.
@@ -1618,7 +1636,7 @@ async function start() {
       hintHidden = true;
       hint.classList.add('hidden');
       enterFullscreenSoon();
-      if (canGoFullscreen() || isHomeScreenApp()) showGamepadToast('Kiosk on · K to leave');
+      if (canGoFullscreen() || isHomeScreenApp()) showGamepadToast('Kiosk on · to leave, press K or hold the button at the top right');
       else showFullscreenHelp();
     } else {
       setPauseWhenInactiveLive(kiosk.pauseWas);
@@ -1682,8 +1700,7 @@ async function start() {
     if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       e.preventDefault();
-      const undone = settings.undoLastChange();
-      showGamepadToast(undone ? `Undo: ${undone}` : 'Nothing to undo');
+      onUndo();
       return;
     }
     if (e.code === 'Escape' && keysHelp.isOpen()) {
