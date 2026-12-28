@@ -5,6 +5,7 @@ import { pct } from '../../uniformSpecs.js';
 // src/crystalSims.js). This pass only lights and colors what has grown.
 export default {
   id: 'frost',
+  ownAlpha: true,
   label: 'Crystal 2D',
   simulation: 'frost',
   fed: ['uIceNow', 'uIceShown'],
@@ -191,7 +192,7 @@ export default {
       col += col * uBloom * 0.2;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
-      gl_FragColor = vec4(max(col, 0.0), 1.0);
+      gl_FragColor = vec4(max(col, 0.0), ice);
     }
   `,
 };

@@ -3,6 +3,7 @@ import { center, choice, count, pct } from '../../uniformSpecs.js';
 
 export default {
   id: 'orb',
+  ownAlpha: true,
   label: 'Orb',
   uniforms: {
     uOrbRings: {
@@ -182,6 +183,7 @@ export default {
         if (uOrbPulse > 0.001) col *= 1.0 + uOrbPulse * orbBeat() * 0.6;
       }
 
+      float solid = hit; // where there is an orb, ring or moon, for use as a layer
       // Things around the orb: halo, sparkles, ring and moons.
       if (uOrbHalo > 0.001 && hit < 0.5) {
         float tc = max(-dot(ro, rd), 0.0);
@@ -215,6 +217,7 @@ export default {
             vec3 ringInk = namedPalette(rad * 0.6 + uTime * 0.03, uPalette);
             float a = band * (0.35 + 0.55 * grooves) * uOrbRings;
             col = mix(col, ringInk * (0.5 + grooves * 0.8), clamp(a, 0.0, 1.0));
+            solid = max(solid, clamp(a, 0.0, 1.0));
           }
         }
       }
@@ -234,6 +237,7 @@ export default {
             float tm = -bq - sqrt(disc);
             if (tm > 0.0 && tm < tBest) {
               tBest = tm;
+              solid = 1.0;
               vec3 mn = normalize(ro + rd * tm - c);
               float ml = clamp(dot(mn, lamp), 0.0, 1.0);
               vec3 moonInk = namedPalette(fi * 0.23 + 0.55, uPalette);
@@ -245,7 +249,7 @@ export default {
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation);
       col *= uBrightness;
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, solid);
     }
   `,
 };

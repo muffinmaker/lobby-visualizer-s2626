@@ -132,12 +132,34 @@ const OVERLAY_KEY = 'lobby-overlay';
 
 const MAX_MIXER_SLOTS = 4;
 
+/** Blend choice -> its number in MIX_FRAG. 'Mix' is what See-through replaced: layers saved with it become See-through. */
+const LAYER_BLENDS = { 'See-through': 3, Cover: 0, Add: 1, Multiply: 2 };
+const DEFAULT_BLEND = 'See-through';
+const knownBlend = (blend) => (blend in LAYER_BLENDS ? blend : DEFAULT_BLEND);
+
+// A layer moves with the main visual, takes its colors, and has no trails of its own.
+const NOT_A_LAYER_SETTING = new Set(['uTrailDecay', 'uTrailGhost', 'uTrailBlend', 'uTrailAlpha', 'uTrailPersist', ...FLOW_LOGO_COLLIDER_KEYS]);
+
+/** The settings a visual keeps for itself when it is a layer. */
+function layerSpecs(shaderId) {
+  return Object.entries(getSpecMap(shaderId)).filter(([key, spec]) => key in (SHADERS[shaderId]?.uniforms ?? {})
+    && !(key in GLOBAL_UNIFORMS) && !isColorKey(key) && spec.kind !== 'palette' && !NOT_A_LAYER_SETTING.has(key));
+}
+
+const LAYER_CHOICES = {
+  shape: SHAPE_OPTIONS, trailShape: TRAIL_SHAPE_OPTIONS, patternType: PATTERN_OPTIONS, spacingMode: SPACING_OPTIONS,
+  symmetry: SYMMETRY_OPTIONS, fieldShape: FIELD_SHAPE_OPTIONS, colorMode: COLOR_ALONG_OPTIONS, starMotion: STAR_MOTION_OPTIONS,
+  spiroMotion: SPIRO_MOTION_OPTIONS, ribbonShape: RIBBON_SHAPE_OPTIONS, ribbonSpin: RIBBON_SPIN_OPTIONS,
+  spectrumLayout: SPECTRUM_LAYOUT_OPTIONS, rdPattern: RD_PATTERN_OPTIONS, flowMotion: FLOW_MOTION_OPTIONS,
+  pointShape: POINT_SHAPE_OPTIONS, stampShape: STAMP_SHAPE_OPTIONS, toggle: { Off: 0, On: 1 },
+};
+
 function loadOverlayPrefs() {
   const fallback = {
     overlayOn: false,
     overlayShader: 'kaleido',
     overlayMix: 45,
-    overlayBlend: 'Mix',
+    overlayBlend: DEFAULT_BLEND,
     overlayAudio: false,
     mixers: [],
   };
@@ -153,8 +175,10 @@ function loadOverlayPrefs() {
       on: false,
       shader: known(slot?.shader),
       mix: Number.isFinite(slot?.mix) ? slot.mix : 45,
-      blend: slot?.blend || 'Mix',
+      blend: knownBlend(slot?.blend),
       audio: Boolean(slot?.audio),
+      // Settings of a visual that has been removed since are no use to the one that took its place.
+      values: SHADERS[slot?.shader] && slot.values && typeof slot.values === 'object' ? slot.values : undefined,
     }));
     return base;
   } catch {
@@ -1194,28 +1218,72 @@ export class SettingsPanel {
       },
     }, 'collapse').name('Close these sections');
     collapseShaders.domElement.classList.add('collapse-shaders');
-    const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add a layer (mix in another visual)');
+    // The main visual's own fader. Not remembered: the page starts with only the main visual, in full.
+    this.state.mainLayer = { on: true, mix: 100 };
     this.mixerFaders = createMixerFaders({
       getSlots: () => this.state.mixers,
-      getMain: () => this.state.shader,
+      getMain: () => ({ ...this.state.mainLayer, shader: this.state.shader }),
+      setMain: (change) => Object.assign(this.state.mainLayer, change),
       getLabel: (id) => getShaderLabel(id),
+      choices: getShaderChoices(),
+      groupList: groupVisualList,
+      canAdd: () => this.state.mixers.length < MAX_MIXER_SLOTS,
+      onAdd: (id) => this.addMixerSlot(id),
       onChange: (_index, final) => {
         this.pushOverlay();
         this.syncMixerFolders();
         if (final) saveOverlayPrefs(this.state);
       },
     });
-    addCtrl.domElement.after(this.mixerFaders.el);
+    collapseShaders.domElement.after(this.mixerFaders.el);
     this.rebuildMixerSlots();
     this.pushOverlay();
   }
 
-  addMixerSlot() {
+  /** What a visual's own settings start from as a layer: its first preset, so it looks its best at once. */
+  layerStartValues(shaderId) {
+    const preset = this.presetManager.getPresetsForShader(shaderId)[0]?.values ?? {};
+    return Object.fromEntries(layerSpecs(shaderId).map(([key, spec]) => [key, preset[key] ?? spec.value]));
+  }
+
+  /** Give a layer every setting of its visual, keeping the ones it has. */
+  fillLayerValues(slot) {
+    slot.values = { ...this.layerStartValues(slot.shader), ...slot.values };
+  }
+
+  /** The layer's own sliders, under its Visual and Blend rows. */
+  buildLayerRows(folder, slot, sync) {
+    for (const controller of folder.ownRows ?? []) controller.destroy();
+    this.fillLayerValues(slot);
+    const start = this.layerStartValues(slot.shader);
+    folder.ownRows = layerSpecs(slot.shader).map(([key, spec]) => {
+      const choices = spec.kind === 'options' ? spec.options : LAYER_CHOICES[spec.kind];
+      const label = this.labelFor(key, spec);
+      const controller = (choices
+        ? folder.add(slot.values, key, { ...choices })
+        : folder.add(slot.values, key, spec.min, spec.max, spec.step)
+      ).name(label).onChange(() => {
+        if (choices) this.visualizer.dissolve(0.5);
+        sync();
+      });
+      controller._defaultValue = spec.value;
+      // The main visual may have a setting of the same name: these belong to the layer.
+      controller._layerSpec = spec;
+      controller._layerStart = start[key];
+      if (!choices) configureNumberController(controller);
+      controller.domElement.dataset.help = tipFor(key, label, spec);
+      this.stepIfDropdown(folder, controller, label);
+      return controller;
+    });
+  }
+
+  /** shaderId: the visual to bring in. Without one: the first that is not in the picture yet. */
+  addMixerSlot(shaderId) {
     if (this.state.mixers.length >= MAX_MIXER_SLOTS) return;
     const choices = Object.values(getShaderChoices());
     const used = new Set([this.state.shader, ...this.state.mixers.map((slot) => slot.shader)]);
-    const shader = choices.find((id) => !used.has(id)) || choices[0] || 'kaleido';
-    this.state.mixers.push({ on: true, shader, mix: 40, blend: 'Mix', audio: false });
+    const shader = shaderId || choices.find((id) => !used.has(id)) || choices[0] || 'kaleido';
+    this.state.mixers.push({ on: true, shader, mix: 100, blend: DEFAULT_BLEND, audio: false });
     this.overlayFolder?.open();
     this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
@@ -1226,6 +1294,8 @@ export class SettingsPanel {
   removeMixerSlot(index) {
     if (!this.state.mixers?.[index]) return;
     this.state.mixers.splice(index, 1);
+    // The last layer is gone: a faded main visual would leave the screen dark for no reason.
+    if (!this.state.mixers.length) Object.assign(this.state.mainLayer, { on: true, mix: 100 });
     this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
@@ -1272,17 +1342,26 @@ export class SettingsPanel {
       const modeCtrl = folder.add(slot, 'shader', choices).name('Visual').onChange((id) => {
         folder.title(getShaderLabel(id));
         this.pinShaderRemove(folder, index);
+        slot.values = undefined;
+        this.buildLayerRows(folder, slot, sync);
+        this.patchNumberControllers();
         faderSync();
         this.paintFolderHeaders();
       });
       groupVisualList(modeCtrl.$select);
       this.stepIfDropdown(folder, modeCtrl, 'mode');
       const blendCtrl = folder
-        .add(slot, 'blend', { Mix: 'Mix', Add: 'Add', Multiply: 'Multiply' })
+        .add(slot, 'blend', Object.fromEntries(Object.keys(LAYER_BLENDS).map((name) => [name, name])))
         .name('Blend')
-        .onChange(sync);
+        .onChange(() => {
+          this.visualizer.dissolve(0.5);
+          sync();
+        });
+      blendCtrl._defaultValue = DEFAULT_BLEND;
+      blendCtrl.domElement.dataset.help = 'How this layer lies on the ones below. See-through: its empty, dark background lets them show. Cover: hides them, background too. Add: adds its light. Multiply: darkens them.';
       this.stepIfDropdown(folder, blendCtrl, 'blend');
       folder.add(slot, 'audio').name('Audio mix').onChange(sync);
+      this.buildLayerRows(folder, slot, sync);
       this.pinShaderRemove(folder, index);
       this.attachPresetOverride(folder, `Mixer ${index}`);
       slot.frozen = Boolean(this.presetOverrides?.[`Mixer ${index}`]);
@@ -1293,6 +1372,7 @@ export class SettingsPanel {
       });
       folder.domElement.dataset.help = `${getShaderLabel(slot.shader)}. Mixer ${index + 2} of ${totalShaders}. Its opacity is the fader above. The lock keeps Music and Drift from changing this slot.`;
     });
+    this.patchNumberControllers();
     this.mixerFaders?.refresh();
   }
 
@@ -1311,13 +1391,14 @@ export class SettingsPanel {
     let rebuild = false;
     if (!this.state.mixers.length) {
       const fallback = Object.values(getShaderChoices()).find((id) => id !== this.state.shader) || 'kaleido';
-      this.state.mixers.push({ on: false, shader: shader || fallback, mix: 40, blend: 'Mix', audio: false });
+      this.state.mixers.push({ on: false, shader: shader || fallback, mix: 40, blend: DEFAULT_BLEND, audio: false });
       rebuild = true;
     }
     const slot = this.state.mixers[0];
     if (on !== undefined) slot.on = Boolean(on);
     if (shader && slot.shader !== shader) {
       slot.shader = shader;
+      slot.values = undefined;
       rebuild = true;
     }
     if (mix !== undefined) slot.mix = Math.max(0, Math.min(100, Math.round(mix)));
@@ -1334,12 +1415,18 @@ export class SettingsPanel {
 
   /** Snapshot and restore of the layers, so Performance mode can put them back as they were. */
   getMixerSnapshot() {
-    return JSON.parse(JSON.stringify(this.state.mixers || []));
+    const snapshot = JSON.parse(JSON.stringify(this.state.mixers || []));
+    snapshot.main = { ...this.state.mainLayer };
+    return snapshot;
   }
 
   restoreMixerSnapshot(snapshot) {
     if (!Array.isArray(snapshot)) return;
     this.state.mixers = JSON.parse(JSON.stringify(snapshot.slice(0, MAX_MIXER_SLOTS)));
+    for (const slot of this.state.mixers) slot.blend = knownBlend(slot.blend);
+    // Without a note of it, and with no layers left, the main visual is back in full.
+    if (snapshot.main) Object.assign(this.state.mainLayer, snapshot.main);
+    else if (!snapshot.length) Object.assign(this.state.mainLayer, { on: true, mix: 100 });
     this.rebuildMixerSlots();
     this.paintFolderHeaders?.();
     saveOverlayPrefs(this.state);
@@ -1353,7 +1440,9 @@ export class SettingsPanel {
     if (!slot || !layerId || layerId === mainId) return;
     slot.on = true;
     slot.shader = mainId;
+    slot.values = undefined;
     this.setShader(layerId);
+    this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
     this.mixerFaders?.update();
@@ -1373,9 +1462,19 @@ export class SettingsPanel {
         enabled: Boolean(slot.on) && (slot.mix ?? 0) > 0 && mix > 0.001,
         shaderId: slot.shader,
         mix,
-        mode: { Mix: 0, Add: 1, Multiply: 2 }[slot.blend] ?? 0,
+        mode: LAYER_BLENDS[slot.blend] ?? LAYER_BLENDS[DEFAULT_BLEND],
+        audio: Boolean(slot.audio && music?.enabled && !slot.frozen),
+        values: slot.values,
       };
     });
+    const main = this.state.mainLayer;
+    // Layers grow with zooming in on this look, so note the zoom it came with.
+    const look = `${this.state.shader} ${this.state.preset}`;
+    if (look !== this.zoomLook || this.presetManager.isTransitioning) {
+      this.zoomLook = look;
+      this.visualizer.zoomStart = this.state.uZoom;
+    }
+    this.visualizer.setMainMix(!main || main.on ? (main?.mix ?? 100) / 100 : 0);
     this.visualizer.setOverlayLayers(layers);
   }
 
@@ -1969,7 +2068,7 @@ export class SettingsPanel {
     }
     const min = controller._min;
     const max = controller._max;
-    const value = this.presetDefaultFor(controller.property);
+    const value = controller._layerStart ?? this.presetDefaultFor(controller.property);
     if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(Number(value)) || max === min) {
       mark.hidden = true;
       return;
@@ -1985,10 +2084,10 @@ export class SettingsPanel {
 
   jumpToPresetDefault(controller) {
     const key = controller?.property;
-    const spec = this.getSpecForKey(key);
+    const spec = controller?._layerSpec ?? this.getSpecForKey(key);
     const min = spec?.min ?? controller?._min;
     const max = spec?.max ?? controller?._max;
-    let next = this.presetDefaultFor(key);
+    let next = controller?._layerStart ?? this.presetDefaultFor(key);
     if (!Number.isFinite(Number(next))) return;
     const step = spec?.step ?? controller?._step ?? 1;
     if (step) next = Math.round(next / step) * step;
@@ -2022,7 +2121,7 @@ export class SettingsPanel {
         clicks = 0;
         if (count < 2) return;
         const key = controller.property;
-        const spec = this.getSpecForKey(key);
+        const spec = controller._layerSpec ?? this.getSpecForKey(key);
         const min = spec?.min ?? controller._min;
         const max = spec?.max ?? controller._max;
         if (!Number.isFinite(min) || !Number.isFinite(max)) return;
@@ -2030,6 +2129,8 @@ export class SettingsPanel {
         let next;
         if (count >= 3) {
           next = (min + max) / 2;
+        } else if (controller._layerStart !== undefined) {
+          next = controller._layerStart;
         } else if (Object.prototype.hasOwnProperty.call(presetValues, key)) {
           next = presetValues[key];
         } else if (spec?.value != null) {
@@ -3786,7 +3887,7 @@ export class SettingsPanel {
     const ordered = [...(gui.$children?.children ?? [])].map((el) => byElement.get(el)).filter(Boolean);
     for (const child of ordered.length ? ordered : gui.children) {
       if (child === faders) {
-        faders.items().forEach((fader, index) => items.push({ kind: 'fader', fader, key: `fader:${index}` }));
+        faders.menuItems().forEach((fader, index) => items.push({ kind: 'fader', fader, key: `fader:${index}` }));
         continue;
       }
       if (gui.folders.includes(child)) {
