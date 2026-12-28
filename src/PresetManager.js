@@ -2283,6 +2283,64 @@ const PRESET_LIST = [
       uIllusion: 7, uTrick: 100, uDensity: 30, uTint: 70, uSway: 25, uZoom: 50,
     },
   },
+  // Show off the Post Effects, Mirroring, 3D and Camera sections, which every other built-in preset leaves off.
+  {
+    name: 'Comic Dots',
+    shader: 'metaballs',
+    values: {
+      uSpeed: 13, uScale: 13, uComplexity: 50, uBrightness: 42, uSaturation: 90, uBloom: 15,
+      uBallCount: 8, uSoftness: 28, uEdgeGlow: 40, uZoom: 50,
+      uFxHalftone: 75,
+    },
+  },
+  {
+    name: 'Pixel Arcade',
+    shader: 'kaleido',
+    values: {
+      uSpeed: 12, uScale: 12, uComplexity: 45, uBrightness: 60, uSaturation: 92, uBloom: 35,
+      uSegments: 8, uRingCount: 5, uWarp: 30, uLineWidth: 12, uCenterShape: 5, uCenterSize: 48, uCenterStrength: 70,
+      uShapeCount: 2, uShape2: 3, uShape3: 4, uShape4: 2, uShapeMorph: 20,
+      uFxPixelate: 45,
+    },
+  },
+  {
+    name: 'Mandala Globe',
+    shader: 'mandala',
+    values: {
+      uSpeed: 13, uBrightness: 66, uSaturation: 84, uBloom: 36,
+      uPetals: 10, uRings: 6, uSpin: 24, uDetail: 65, uGlow: 45, uWarp: 25, uLineWidth: 28, uZoom: 50,
+      uFx3dShape: 1, uFx3dShade: 80, uFxGlow: 25,
+    },
+  },
+  {
+    name: 'Silk Under Water',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 13, uScale: 16, uComplexity: 40, uBrightness: 36, uSaturation: 80, uBloom: 20,
+      uRibbonCount: 4, uThickness: 10, uTwistAmount: 28, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 45, uGlow: 38, uSpread: 20, uAngle: 30, uNoise: 10,
+      uShapeWaves: 45, uShapeSharp: 0, uShapeCurl: 62, uShapeTaper: 0, uShapeVariety: 30,
+      uFxWarp: 45, uFxGlow: 20, uViewSway: 25,
+    },
+  },
+  {
+    name: 'Fisheye Mosaic',
+    shader: 'layers',
+    values: {
+      uSpeed: 13, uScale: 14, uComplexity: 40, uBrightness: 36, uSaturation: 88, uBloom: 14,
+      uLayerCount: 3, uMix: 52, uLayerScale: 44, uSpeedOffset: 30, uZoom: 40, uPatternA: 0, uPatternB: 0, uPatternC: 3,
+      uFxFisheye: 70, uFxEdges: 35, uViewOrbit: 30,
+    },
+  },
+  {
+    name: 'Orb Choir',
+    shader: 'orb',
+    values: {
+      uSpeed: 16, uScale: 18, uComplexity: 45, uBrightness: 56, uSaturation: 84, uBloom: 34,
+      uSpin: 40, uDetail: 40, uZoom: 54,
+      uFxTile: 3, uFxTileStyle: 0, uFxGlow: 30,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -2467,6 +2525,12 @@ const PRESET_COLOR_PROFILES = {
   'Rolling Dots': { uPalette: 8 },
   'Moire Rings': { uPalette: 9 },
   'Hypno Spiral': { uPalette: 12 },
+  'Comic Dots': { uPalette: 48 },
+  'Pixel Arcade': { uPalette: 44 },
+  'Mandala Globe': { uPalette: 9 },
+  'Silk Under Water': { uPalette: 33 },
+  'Fisheye Mosaic': { uPalette: 11 },
+  'Orb Choir': { uPalette: 9 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {
