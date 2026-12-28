@@ -10,6 +10,7 @@ import {
   DEPTH_UNIFORMS,
   CAMERA_UNIFORMS,
   SHADER_IDS,
+  SHOW_IDS,
   getShaderChoices,
   groupVisualList,
   getShaderLabel,
@@ -4282,8 +4283,8 @@ export class SettingsPanel {
         return;
       }
       if (key === 'shader') {
-        const idx = Math.floor(Math.random() * SHADER_IDS.length);
-        this.openVisual(SHADER_IDS[idx]);
+        const pool = SHOW_IDS();
+        this.openVisual(pool[Math.floor(Math.random() * pool.length)]);
         this.refreshNavigableItems();
         this.setGamepadFocusIndex(this.gamepadFocusIndex);
         return;
