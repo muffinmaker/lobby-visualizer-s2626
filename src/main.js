@@ -1461,8 +1461,9 @@ async function start() {
     const mouseDesktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     // Mouse / trackpad browsers keep the lobby menu unless the window is phone-narrow.
     if (mouseDesktop && !veryNarrow) return false;
-    // Phones and touch tablets get the phone bar on typical mobile widths.
-    if (touchPrimary && window.matchMedia('(max-width: 1100px)').matches) return true;
+    // Phones and tablets get the phone bar, also a big tablet held sideways (1376 px wide):
+    // the computer toolbar's buttons are too small for fingers.
+    if (touchPrimary && window.matchMedia('(max-width: 1400px)').matches) return true;
     return narrow;
   }
 

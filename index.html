@@ -1707,6 +1707,24 @@
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
           display: none;
         }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
+          min-width: 2.4rem;
+        }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn {
+          font-size: 0.68rem;
+        }
+      }
+
+      /* A tablet held sideways: the bar stays within reach of the thumbs instead of stretching. */
+      @media (min-width: 900px) {
+        body.phone-ui .lil-gui.root.phone-bar {
+          left: 50%;
+          right: auto;
+          width: 760px;
+          transform: translateX(-50%);
+        }
       }
 
       .phone-bar .phone-action .play-pause-icon {

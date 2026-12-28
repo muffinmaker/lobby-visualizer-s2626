@@ -1713,6 +1713,11 @@ try {
   });
   const turned = await shapeOf();
   if (Math.abs(turned.drawn / turned.seen - 1) > 0.02) deviceProblems.push(`squashed after turning: ${JSON.stringify(turned)}`);
+  await phone.setViewportSize({ width: 1180, height: 820 }); // a tablet held sideways
+  await sleep(300);
+  if (!(await phone.locator('.motion-btn').isVisible())) deviceProblems.push('no phone bar on a tablet held sideways');
+  await phone.setViewportSize({ width: 760, height: 390 });
+  await sleep(300);
   await phone.evaluate(() => {
     const auto = window.__lobbyQA.autoQuality;
     window.__lobbyQA.autoQualityAllowed = true;
