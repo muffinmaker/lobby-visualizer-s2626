@@ -1349,9 +1349,9 @@ async function start() {
     }
   });
   // Resizing the window wipes the canvas: draw the frozen picture once at the new size.
-  window.addEventListener('resize', () => {
+  visualizer.onLateResize = () => {
     if (userPaused && !document.hidden) visualizer.render();
-  });
+  };
 
   document.addEventListener('visibilitychange', updateRunState);
   window.addEventListener('blur', updateRunState);

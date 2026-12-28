@@ -1210,13 +1210,26 @@ export class Visualizer {
     this.geometries.spiro.setDrawRange(0, 6);
 
     this.initPasses();
-    this.onResize = this.onResize.bind(this);
-    window.addEventListener('resize', this.onResize);
+    // The canvas itself says when its size changed. The window's resize event comes too early when a
+    // phone is turned: the page still had its old height then, and the picture came out squashed.
+    this.checkSize = () => {
+      const { width, height } = this.viewSize();
+      const same = width === this.shownWidth && height === this.shownHeight;
+      if (same && this.renderer.getPixelRatio() === this.effectivePixelRatio()) return;
+      this.onResize();
+      this.onLateResize?.();
+    };
+    this.sizeWatcher = new ResizeObserver(this.checkSize);
+    this.sizeWatcher.observe(this.renderer.domElement);
+    window.addEventListener('resize', this.checkSize); // the window moved to a sharper screen
     // Phones take the graphics memory away from a page in the background. three.js builds its own
     // things again; the simulations and trails were only in that memory, so start those over.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => this.startOver());
     this.onResize();
   }
+
+  /** Optional hook after the canvas got a new size: a paused picture needs drawing again. */
+  onLateResize = null;
 
   /** Optional hook after viewport / camera aspect updates. */
   onViewportResize = null;
@@ -1734,13 +1747,20 @@ export class Visualizer {
     }
   }
 
+  /** Size of the picture on the page. */
+  viewSize() {
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    return { width: clientWidth || window.innerWidth, height: clientHeight || window.innerHeight };
+  }
+
   onResize({ keepPicture = false } = {}) {
     if (!keepPicture) {
       this.pictureDissolve?.stop();
       this.hasPicture = false;
     }
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
+    const { width: w, height: h } = this.viewSize();
+    this.shownWidth = w;
+    this.shownHeight = h;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setSize(w, h, false);
 
@@ -2346,7 +2366,8 @@ export class Visualizer {
   }
 
   dispose() {
-    window.removeEventListener('resize', this.onResize);
+    this.sizeWatcher.disconnect();
+    window.removeEventListener('resize', this.checkSize);
     for (const rt of this.trailTargets) rt.dispose();
     for (const sim of Object.values(this.sims)) sim.dispose();
     for (const geo of Object.values(this.geometries)) geo.dispose();

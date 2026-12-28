@@ -11,7 +11,7 @@ const WINDOW_SECONDS = 1; // look at the speed once a second
 const SETTLE_SECONDS = 1.5; // a new visual, or a new size, needs a moment to get going
 const SLOW_FPS = 48;
 const TRY_AGAIN_SECONDS = 15; // smooth for this long: try one step sharper
-const LONGEST_WAIT = 600;
+const LONGEST_WAIT = 3600;
 const HICCUP_SECONDS = 0.4; // a single longer frame is the browser being busy, not a slow picture
 
 export function loadAutoQuality() {
@@ -33,8 +33,13 @@ export function saveAutoQuality(on) {
 export class AutoQuality {
   constructor() {
     this.enabled = true;
+    /**
+     * What this device manages whatever the picture, once drawing fewer pixels turned out not to
+     * help: a phone's battery saver and some TVs run at 30, for example.
+     */
+    this.limit = Infinity;
     this.fastest = 0; // frames a second at best here: screens run at 50, 60 or 120
-    /** Visual -> what was found out about it: { step, wait, helped }. Kept, so coming back is smooth at once. */
+    /** Visual -> what was found out about it: { step, wait, before, tried }. Kept, so coming back is smooth at once. */
     this.known = new Map();
     this.id = null;
     this.restart();
@@ -61,7 +66,7 @@ export class AutoQuality {
     if (!this.enabled) return 1;
     if (id !== this.id) {
       this.id = id;
-      if (!this.known.has(id)) this.known.set(id, { step: 0, wait: TRY_AGAIN_SECONDS, before: 0, tried: false, stuck: 0 });
+      if (!this.known.has(id)) this.known.set(id, { step: 0, wait: TRY_AGAIN_SECONDS, before: 0, tried: false });
       this.restart();
     }
     if (seconds > HICCUP_SECONDS) return this.scale;
@@ -83,13 +88,8 @@ export class AutoQuality {
 
   judge(now, fps, time) {
     this.fastest = Math.max(this.fastest, Math.min(fps, 60));
-    // Something other than the number of pixels holds it back (battery saver runs at 30, for
-    // example): a blurrier picture would be for nothing, so leave it sharp for a while.
-    if (now.stuck > 0) {
-      now.stuck -= time;
-      return;
-    }
-    if (fps < SLOW_FPS) {
+    if (fps > this.limit * 1.15) this.limit = Infinity; // that is over
+    if (fps < Math.min(SLOW_FPS, this.limit * 0.85)) {
       this.goodSeconds = 0;
       this.slowWindows += 1;
       if (this.slowWindows < 2) return;
@@ -98,9 +98,10 @@ export class AutoQuality {
         now.tried = false;
         now.wait = Math.min(now.wait * 3, LONGEST_WAIT);
       } else if (now.before && fps < now.before * 1.08 && now.step >= 3) {
+        // A blurrier picture was for nothing: sharp again, and be content with this speed.
         now.step = 0;
         now.before = 0;
-        now.stuck = LONGEST_WAIT;
+        this.limit = fps;
         this.restart();
         return;
       }
@@ -112,7 +113,7 @@ export class AutoQuality {
       return;
     }
     this.slowWindows = 0;
-    this.goodSeconds = fps > this.fastest * 0.94 ? this.goodSeconds + time : 0;
+    this.goodSeconds = fps > Math.min(this.fastest, this.limit) * 0.94 ? this.goodSeconds + time : 0;
     if (this.goodSeconds < now.wait) return;
     this.goodSeconds = 0;
     now.tried = false;

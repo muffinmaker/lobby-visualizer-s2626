@@ -1661,7 +1661,84 @@ try {
     const zoomed = await look();
     if (zoomed.zoom - dragged.zoom < 3) phoneProblems.push(`${id}: pinching apart went ${dragged.zoom} to ${zoomed.zoom}`);
   }
+  // Phone motion: tilting slides and leans the picture, a shake gives the next preset (not with Calm), and off puts it back.
+  const motionProblems = [];
+  const hold = (alpha, beta, gamma) => cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha, beta, gamma });
+  const motionNow = () => phone.evaluate(() => {
+    const { x, y, leanY, roll, zoom } = window.__lobbyQA.phoneMotion;
+    return { x, y, leanY, roll, zoom, preset: window.__lobbyQA.presetName, pan: window.__lobbyQA.state.uPanX };
+  });
+  const shake = () => phone.evaluate(async () => {
+    for (const x of [18, 0, -18, 0, 18, 0]) {
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x, y: 0, z: 0 } }));
+      await new Promise((r) => setTimeout(r, 90));
+    }
+  });
+  await phone.evaluate(() => window.__lobbyQA.setShader('kaleido'));
+  await hold(0, 60, 0);
+  await phone.tap('.motion-btn');
+  await sleep(400);
+  const heldStill = await motionNow();
+  if (Math.abs(heldStill.x) > 0.01 || heldStill.zoom < 1.05) motionProblems.push(`held still: ${JSON.stringify(heldStill)}`);
+  await hold(0, 60, 25);
+  await sleep(400);
+  const tilted = await motionNow();
+  if (!(tilted.x > 0.08 && tilted.leanY < -0.08) || tilted.pan !== heldStill.pan) motionProblems.push(`tilted: ${JSON.stringify(tilted)}`);
+  await phone.evaluate(() => window.__lobbyQA.controllers().find((c) => c.property === 'phoneLevel').setValue(true));
+  await hold(0, 0, 80);
+  await sleep(700);
+  const level = await motionNow();
+  if (Math.abs(level.roll + Math.PI / 2) > 0.2) motionProblems.push(`on its side it turned ${level.roll}`);
+  await shake();
+  const shaken = await motionNow();
+  if (shaken.preset === tilted.preset) motionProblems.push('a shake did not change the preset');
+  await phone.evaluate(() => window.__lobbyQA.setCalm(true));
+  await sleep(1300);
+  await shake();
+  if ((await motionNow()).preset !== shaken.preset) motionProblems.push('a shake changed the preset with Calm on');
+  await phone.evaluate(() => window.__lobbyQA.setCalm(false));
+  await phone.tap('.motion-btn');
+  await sleep(900);
+  const motionOff = await motionNow();
+  if (Math.abs(motionOff.x) + Math.abs(motionOff.roll) + Math.abs(motionOff.zoom - 1) > 0.01) motionProblems.push(`off: ${JSON.stringify(motionOff)}`);
+  check('Phone motion: tilt, stay level, shake, Calm and off', motionProblems.length === 0 && phoneErrors.length === 0, `${motionProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
+
+  // Turning the phone, losing the graphics memory (phones do that to pages in the background), and drawing fewer pixels.
+  const deviceProblems = [];
+  await phone.setViewportSize({ width: 760, height: 390 });
+  await sleep(500);
+  const shapeOf = () => phone.evaluate(() => {
+    const { canvas } = window.__lobbyQA;
+    return { drawn: canvas.width / canvas.height, seen: canvas.clientWidth / canvas.clientHeight, width: canvas.width, frames: window.__lobbyQA.framesDrawn };
+  });
+  const turned = await shapeOf();
+  if (Math.abs(turned.drawn / turned.seen - 1) > 0.02) deviceProblems.push(`squashed after turning: ${JSON.stringify(turned)}`);
+  await phone.evaluate(() => {
+    const auto = window.__lobbyQA.autoQuality;
+    window.__lobbyQA.autoQualityAllowed = true;
+    // 30 frames a second for four seconds, as told by a slow device.
+    const known = [];
+    const scales = new auto.constructor();
+    for (let i = 0; i < 120; i += 1) known.push(scales.frame('slow', 1 / 30));
+    window.__qaSlow = known.at(-1);
+    auto.frame(window.__lobbyQA.shader, 0.01);
+    auto.known.get(window.__lobbyQA.shader).step = 3;
+  });
+  await sleep(300);
+  const lighter = await shapeOf();
+  if (!(await phone.evaluate(() => window.__qaSlow < 1))) deviceProblems.push('Auto quality did not react to 30 fps');
+  if (Math.abs(lighter.width / turned.width - 0.6) > 0.02) deviceProblems.push(`Auto quality drew ${lighter.width} instead of 60% of ${turned.width}`);
+  await phone.evaluate(() => {
+    window.__lobbyQA.autoQualityAllowed = false;
+    window.__lobbyQA.setShader('life');
+    const lose = window.__lobbyQA.canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    lose.loseContext();
+    setTimeout(() => lose.restoreContext(), 300);
+  });
+  await sleep(1500);
+  if ((await imageContrast(await phone.screenshot({ clip: { x: 0, y: 40, width: 760, height: 200 } }))) < BLANK_CONTRAST) deviceProblems.push('no picture after the graphics memory was lost');
   await phoneContext.close();
+  check('Turning the phone, Auto quality and lost graphics memory', deviceProblems.length === 0 && phoneErrors.length === 0, `${deviceProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
   check('Phone: bar layout, Hide, swipe to turn, two-finger drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));

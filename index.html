@@ -1695,6 +1695,20 @@
         backdrop-filter: none;
       }
 
+      body.phone-ui .lil-gui,
+      body.save-power .lil-gui {
+        --solid-alpha: calc(0.5 + 0.5 * var(--menu-bg-alpha));
+        --background-color: rgb(31 31 31 / var(--solid-alpha));
+        --title-background-color: rgb(17 17 17 / var(--solid-alpha));
+      }
+
+      /* The narrowest phones: loading a preset file is in the menu too. */
+      @media (max-width: 359px) {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
+          display: none;
+        }
+      }
+
       .phone-bar .phone-action .play-pause-icon {
         width: 1.3rem;
         height: 1.3rem;
@@ -1819,7 +1833,7 @@
       }
 
       body.phone-ui.phone-landscape .lil-gui.root:not(.phone-bar) {
-        max-height: min(42dvh, calc(100dvh - var(--phone-bar-h, 3.2rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important;
+        max-height: calc(100dvh - var(--phone-bar-h, 3.2rem) - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
       }
 
       .controller.is-hidden {
