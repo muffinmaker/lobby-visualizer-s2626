@@ -218,6 +218,9 @@ export function panPerScreen(shaderId, values, aspect) {
     case 'gem':
     case 'aurora':
     case 'fireworks':
+    case 'landscape':
+    case 'city':
+    case 'water':
     case 'rain':
     case 'jelly':
     case 'gears':

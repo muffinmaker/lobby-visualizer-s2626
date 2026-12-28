@@ -28,6 +28,8 @@ export async function loadCustomShaders() {
         fed: shader.fed ?? null,
         // The picture's alpha says where it is solid (see MIX_FRAG in Visualizer.js).
         ownAlpha: Boolean(shader.ownAlpha),
+        particles: shader.particles ?? null,
+        frame: shader.frame ?? null,
         uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),

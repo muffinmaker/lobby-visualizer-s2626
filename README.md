@@ -126,7 +126,7 @@ flowchart TD
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Northern Lights, Fireworks, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Landscape, City, Water, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
 | `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
@@ -206,15 +206,17 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Spiro Lace**: rings of fine threads woven over and under each other, like the patterns on banknotes. **Petals**, **Rings** and **Threads** set the weave, **Swirl** winds it into a spiral. Extras: Shimmer, Beads, Flower shape, Cloth waves, Colored glass and Gold thread.
 - **Spiro Marble**: sticks run on spirograph loops through a screen full of wet paint and drag it into swirls. **Paint** picks how it was poured, **Stirring sticks**, **Stirring** and **Swirl size** how it is mixed. Extras: Gold lines, Comb, Bubbles, Pearl, Neon edges and Ragged edges.
 
-**Five scenes** are unlike anything else in the list. Each opens on its own preset and has five:
+**Five scenes** are unlike anything else in the list. Each opens on its own preset:
 
-- **Northern Lights**: curtains of light over hills, a forest, mountains or a lake. **Curtains**, height, folds and drift shape them; shooting stars, a moon and more are extras.
-- **Fireworks**: rockets that climb and burst over a city or water, in different burst shapes, with willows that hang in the air.
+- **Aurora** (called Northern Lights before): slow, soft curtains of light in an empty sky. **Direction** turns which way the light streams, **Drift** sets how fast the curtains glide and to which side, and **Blending** how much they melt into each other. A moon and shooting stars are extras.
+- **Fireworks**: rockets that climb and burst into real particles. **Shooting speed**, **Explosion speed**, **Gravity** and **Trail length** change how they fly. **Second explosions** and **Third explosions** let the sparks burst again, **Smoke** leaves puffs that catch the light, and **Wind** blows everything sideways.
 - **Rainy Window**: drops that gather and run down the glass in front of blurred city lights.
 - **Jellyfish**: glowing jellyfish that pulse and drift in deep water, with long tentacles.
 - **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
 
-The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Liquid & living, Objects & crystals, and Music.
+**Scenery to put on top**: **Landscape** (quiet hills), **City** (a skyline with lit windows) and **Water** (mirrors the picture above it). They are see-through where there is nothing, so they are meant as layers: open Visual Settings & Layers, press **+ Add a layer** and pick one as its Visual. Put Water last, so it mirrors the other layers too. Performance and random picks leave them out.
+
+The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
 
 Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
 
