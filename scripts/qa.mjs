@@ -262,6 +262,63 @@ try {
   await sleep(300);
   check('H hides the menu', !(await qa(() => window.__lobbyQA.menuVisible)));
 
+  // H again: everything back with the history; a third time: only the history goes.
+  const hud = () => qa(() => [window.__lobbyQA.menuVisible, window.__lobbyQA.history.shown]);
+  await page.keyboard.press('KeyH');
+  const hudBack = await hud();
+  await page.keyboard.press('KeyH');
+  const hudPlain = await hud();
+  // N: columns with everything open, and back to what was open before.
+  const openFolders = () => qa(() => window.__lobbyQA.openFolderCount);
+  const foldersBefore = await openFolders();
+  await page.keyboard.press('KeyN');
+  await sleep(500);
+  const inColumns = await qa(() => {
+    const list = document.querySelector('.lil-gui.root.menu-columns > .children');
+    const lefts = [...(list?.querySelectorAll('.controller') ?? [])].filter((row) => row.offsetParent).map((row) => Math.round(row.getBoundingClientRect().left / 100));
+    return { columns: new Set(lefts).size, sideways: list ? list.scrollWidth - list.clientWidth : -1 };
+  });
+  const foldersOpen = await openFolders();
+  await page.keyboard.press('KeyN');
+  await sleep(500);
+  check(
+    'H shows the history the second time; N shows the menu in columns and puts it back',
+    String(hudBack) === 'true,true' && String(hudPlain) === 'true,false' && inColumns.columns >= 3 && inColumns.sideways <= 1
+      && foldersOpen > foldersBefore && (await openFolders()) === foldersBefore && !(await qa(() => window.__lobbyQA.columnsOn)),
+    JSON.stringify({ hudBack, hudPlain, inColumns, foldersBefore, foldersOpen }),
+  );
+
+  // Reset all: normal values everywhere, and one undo brings everything back.
+  const resetAll = await qa(async () => {
+    const { state, resetAll: reset } = window.__lobbyQA;
+    const row = (name) => [...document.querySelectorAll('.lil-gui .controller')].find((el) => el.querySelector('.name')?.textContent === name);
+    const type = (name, value) => {
+      const input = row(name).querySelector('input:not([type=checkbox])');
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+    };
+    type('Quality', 50);
+    type('Menu opacity', 60);
+    type('Speed', 77);
+    const read = () => [state.qualityStep, state.menuOpacity, state.uSpeed].join();
+    const before = read();
+    const did = reset();
+    const after = read();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'z', ctrlKey: true, bubbles: true }));
+    await new Promise((done) => setTimeout(done, 300));
+    const undone = read();
+    reset();
+    return { before, did, after, undone, history: window.__lobbyQA.history.el.childElementCount };
+  });
+  check(
+    'Reset all puts everything back, and one Ctrl+Z undoes it',
+    resetAll.did && resetAll.before === '50,60,77' && /^100,30,(?!77)/.test(resetAll.after) && resetAll.undone === resetAll.before,
+    JSON.stringify(resetAll),
+  );
+  await page.keyboard.press('KeyH');
+  await sleep(300);
+
   await page.keyboard.press('Shift+Slash');
   await sleep(300);
   const tutOpen = await qa(() => window.__lobbyQA.tutorialOpen);
@@ -510,7 +567,7 @@ try {
   const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
   await buttonCheck('Next preset', () => window.__lobbyQA.presetName, changed, { wait: 600 });
   await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
-  await buttonCheck('Drift all', () => window.__lobbyQA.driftAll, changed, { again: true });
+  await buttonCheck('Auto', () => window.__lobbyQA.driftAll, changed, { again: true });
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
   await buttonCheck('Auto-play presets', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
@@ -724,7 +781,7 @@ try {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('ArrowRight');
       for (let j = 0; j < 4 && !reached; j += 1) {
-        await page.keyboard.press('ArrowDown'); // Drift all in this section, then Speed
+        await page.keyboard.press('ArrowDown'); // Auto for this section, then Speed
         reached = (await focusName()) === 'Speed';
       }
       break;

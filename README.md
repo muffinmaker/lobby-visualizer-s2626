@@ -285,7 +285,8 @@ These work on a computer when the notepad is closed.
 | --- | --- |
 | **Space** | Open or close the menu. Press it twice quickly to move the menu to another corner. |
 | **M** | Move the menu to another corner. |
-| **H** | Hide or show the menu and the FPS line together. |
+| **H** | Three steps: hide the menu and the FPS line, bring them back with a history of your latest changes (such as Bloom 40 → 65), hide the history. |
+| **N** | The whole menu in columns, with every section open. Press it again to put the menu back as it was. |
 | **F** | Fullscreen on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |
 | **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
@@ -303,7 +304,7 @@ These work on a computer when the notepad is closed.
 | **R**, **V**, or **Y** | Jump to another preset of the same mode. |
 | **[ / ]** | Previous or next logo pack. |
 
-Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual. Click the visual's name for the next one, or the ↕ beside it to pick from the list. **Reset** puts every setting of the picture back to normal (locked sections, logo, text and display settings stay as they are).
+Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual. Click the visual's name for the next one, or the ↕ beside it to pick from the list. **Reset** puts every setting of the picture back to normal (locked sections, logo, text and display settings stay as they are). **Reset all**, at the top of the menu, puts everything back to how the visualizer starts: also Auto, layers, display, logo and text style. It leaves locked sections, saved presets, the words you typed, MIDI, Calm and the menu's own place and size alone. Ctrl/⌘ + Z takes either one back.
 
 ### Using the menu with only the keyboard
 
@@ -320,7 +321,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Auto (every slider slowly wanders), smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 **Phone motion** (the leaning-phone button, or Mix → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
 

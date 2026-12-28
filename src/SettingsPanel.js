@@ -69,6 +69,8 @@ import {
 } from './logoPacks.js';
 import { TEXT_POSITIONS } from './textOverlay.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
+import { addRowIcon } from './menuIcons.js';
+import { createHudHistory, watchControls } from './hudHistory.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
@@ -76,8 +78,49 @@ const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 // Star Spin: the zoom left by another visual can put every star off the screen.
 const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
 
-const QUALITY_STEPS = ['full', 'balanced', 'lite'];
-const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
+/** Left to right on the Quality slider, which stands at 0, 50 or 100. */
+const QUALITY_STEPS = ['lite', 'balanced', 'full'];
+const QUALITY_LABELS = ['Lite', 'Balanced', 'Full'];
+const QUALITY_BEST = 100;
+const qualityIndex = (value) => Math.max(0, Math.min(2, Math.round((value ?? QUALITY_BEST) / 50)));
+
+const DISPLAY_NORMAL = {
+  qualityStep: QUALITY_BEST,
+  resolutionScale: 100,
+  motionTrails: 100,
+  trailsNeverDecay: false,
+  menuOpacity: 30,
+  autoQuality: true,
+};
+const DRIFT_NORMAL = {
+  driftInterval: 90, driftDuration: 55, driftSpeed: 30, driftSpeedAuto: true, driftLimit: 2,
+};
+/** What Reset all puts back, next to the look itself. Rows with their own normal value have it in _defaultValue. */
+const RESET_ALL_NORMAL = {
+  ...DISPLAY_NORMAL,
+  ...DRIFT_NORMAL,
+  ...TEXT_DEFAULTS,
+  driftMode: 'Random',
+  fpsLock: false,
+  fpsTarget: 30,
+  easeSeconds: 0.8,
+  mouseSensitivity: MOUSE_SENSITIVITY_DEFAULT,
+  textEnabled: false,
+  logoOverlay: 'none',
+  logoScale: 100,
+  logoOpacity: 100,
+  logoPack: 'none',
+  logoPackVariant: 'white',
+  logoPackDrift: false,
+  logoPackDriftSpeed: 50,
+  logoPackTextVisible: false,
+  uLogoCollider: SHADERS.flow.uniforms.uLogoCollider.value,
+  uLogoColliderBounce: SHADERS.flow.uniforms.uLogoColliderBounce.value,
+  musicSensitivity: 65,
+  musicResponse: 55,
+  musicDriveBpm: 0,
+};
+const asSpecs = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
 const DOUBLE_CLICK_MS = 280;
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
@@ -228,6 +271,21 @@ function configureNumberController(controller) {
   controller._displayFormatted = true;
   controller.updateDisplay();
   return controller;
+}
+
+/** A row that only tells something: as text that can wrap, instead of in a box that cuts it off. */
+function showAsText(controller) {
+  const text = document.createElement('div');
+  text.className = 'row-text';
+  controller.$input.hidden = true;
+  controller.$input.after(text);
+  const update = controller.updateDisplay.bind(controller);
+  controller.updateDisplay = () => {
+    update();
+    text.textContent = controller.getValue();
+    return controller;
+  };
+  controller.updateDisplay();
 }
 
 export class SettingsPanel {
@@ -405,11 +463,11 @@ export class SettingsPanel {
       mouseSensitivity: loadMouseSensitivity(),
       autoQuality: loadAutoQuality(),
       ...loadPhoneMotion(),
-      qualityStep: loadLiteMode() ? 2 : 0,
+      qualityStep: loadLiteMode() ? 0 : QUALITY_BEST,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
       perfNote: 'Measuring…',
-      menuOpacity: 80,
+      menuOpacity: DISPLAY_NORMAL.menuOpacity,
       menuPosition: loadMenuPosition(),
       menuScale: loadMenuScale(),
       musicEnabled: false,
@@ -436,6 +494,8 @@ export class SettingsPanel {
     this.complexityByShader = { [this.state.shader]: this.state.uComplexity };
     this.build();
     this.setupUndo();
+    this.history = createHudHistory();
+    watchControls((controller, before) => this.noteChange(controller, before));
 
     this.presetManager.subscribe((event, detail) => {
       if (event === 'activeShaderChanged') {
@@ -524,6 +584,10 @@ export class SettingsPanel {
         this.restoreLook(step);
         return step.label;
       }
+      if (step.all) {
+        this.undoResetAll(step.all);
+        return step.label;
+      }
       if (step.values) {
         if (step.shader !== this.state.shader) continue;
         this.applyLookValues(step.values);
@@ -563,7 +627,79 @@ export class SettingsPanel {
       if (this.undoStack.length > 30) this.undoStack.shift();
     }
     this.applyLookValues(defaults);
+    if (!this.quiet) this.history.addNote('Reset');
     return count;
+  }
+
+  /**
+   * Reset all: everything back to how the visualizer starts. The look, Auto, layers, display, drift
+   * timing, music strength, logo, text style and click effects. Locked sections keep their values,
+   * and saved presets, the words you typed, MIDI, Calm and the menu's own place and size stay.
+   * One Ctrl+Z brings it all back. Returns false when there was nothing to do.
+   */
+  resetAll() {
+    const locked = (folder) => Boolean(folder) && (this.isPresetFolderLocked(folder.lockId) || locked(folder.parent));
+    const look = this.getValues();
+    const rows = [];
+    for (const row of this.gui.controllersRecursive()) {
+      if (this.uniformControllers.has(row.property) || locked(row.parent)) continue;
+      const normal = row._defaultValue ?? RESET_ALL_NORMAL[row.property];
+      if (normal !== undefined && row.getValue() !== normal) rows.push({ row, before: row.getValue(), normal });
+    }
+    const drifting = [...this.driftManager.channels]
+      .filter(([key, each]) => each.enabled && !this.isPresetFolderLocked(this.folderForPresetKey(key)))
+      .map(([key]) => key);
+    const mixers = this.isPresetFolderLocked('Overlay') ? [] : this.getMixerSnapshot();
+    const steps = this.undoStack.length;
+    this.quiet = true;
+    try {
+      this.setDriftFor(drifting, false);
+      for (const { row, normal } of rows) row.setValue(normal);
+      if (mixers.length) this.restoreMixerSnapshot([]);
+      const changed = this.resetToDefaults();
+      if (!changed && !rows.length && !drifting.length && !mixers.length) return false;
+    } finally {
+      this.quiet = false;
+    }
+    this.undoStack.length = Math.min(steps, this.undoStack.length); // one step instead of the one Reset made
+    this.undoStack.push({ all: { look, rows, drifting, mixers }, label: 'Reset all' });
+    this.undoGestureKeys.clear();
+    this.history.addNote('Reset all');
+    return true;
+  }
+
+  undoResetAll({ look, rows, drifting, mixers }) {
+    this.quiet = true;
+    try {
+      for (const { row, before } of rows) row.setValue(before);
+      if (mixers.length) this.restoreMixerSnapshot(mixers);
+      this.applyLookValues(look);
+      this.setDriftFor(drifting, true);
+    } finally {
+      this.quiet = false;
+    }
+    this.undoGestureKeys.clear();
+  }
+
+  /** Switch drift on or off for these settings, with their boxes in the menu. */
+  setDriftFor(keys, on) {
+    for (const key of keys) {
+      const spec = this.driftManager.channels.get(key)?.spec;
+      if (!spec) continue;
+      this.driftManager.setEnabled(key, spec, on, this.state[key]);
+      const box = this.driftToggles.get(key);
+      if (box) box.checked = on;
+      box?.parentElement.classList.toggle('is-active', on);
+    }
+    for (const { specs } of this.folderDriftActions) this.syncFolderDriftToggles(specs);
+    this.notifyDriftStateChange();
+  }
+
+  /** The history in the HUD: a control in the menu got a new value (also by a drag, a key or a MIDI knob). */
+  noteChange(controller, before) {
+    if (this.quiet || this.undoing || !this.gui.domElement.contains(controller.domElement)) return;
+    if (controller === this.presetController || controller.property === 'shader') return; // see rememberLook
+    this.history.addChange(controller, before);
   }
 
   /** Jump several look settings at once and bring the menu, drift and music in step. */
@@ -749,16 +885,18 @@ export class SettingsPanel {
     this.patchNumberControllers();
     this.stepRemainingDropdowns();
     this.paintFolderHeaders();
-    // Start tidy: every section closed except the first, so the menu reads as a short list.
-    // The visual's own settings stay open inside "Visual Settings & Layers".
+    for (const row of [this.perfNoteCtrl, this.musicStatusCtrl, this.midiHeardCtrl]) if (row) showAsText(row);
+    // Start tidy: every section closed except the sliders of the visual on screen.
     for (const folder of this.gui.foldersRecursive()) folder.close();
-    this.menuFolder?.open();
+    this.overlayFolder?.open();
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
     this.showCutTextOnHover();
     this.gui.close();
     this.gui.onOpenClose((changed) => {
-      if (changed === this.gui && !changed._closed) this.refreshAllDisplays();
+      if (changed !== this.gui) return;
+      if (changed._closed) this.setColumns(false, { menuToo: false });
+      else this.refreshAllDisplays();
     });
   }
 
@@ -805,6 +943,7 @@ export class SettingsPanel {
   attachPresetOverride(folder, id) {
     const title = folder?.domElement?.querySelector(':scope > .title');
     if (!title || title.querySelector('.preset-override')) return;
+    folder.lockId = id;
     const label = document.createElement('label');
     label.className = 'preset-override';
     label.title = 'Lock: keep this section as it is when a preset loads';
@@ -1090,6 +1229,11 @@ export class SettingsPanel {
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
       .name('Close all sections');
     this.collapseCtrl.domElement.classList.add('collapse-all');
+    this.resetAllCtrl = this.gui
+      .add({ resetAll: () => document.dispatchEvent(new CustomEvent('lobby-reset-all')) }, 'resetAll')
+      .name('Reset all');
+    this.resetAllCtrl.domElement.classList.add('collapse-all', 'reset-all');
+    this.resetAllCtrl.domElement.dataset.help = tipFor('resetAll');
     this.search = createMenuSearch({ getItems: () => this.searchItems() });
 
     const menu = this.gui.addFolder('Visual & Presets');
@@ -1119,17 +1263,18 @@ export class SettingsPanel {
       .name('Undo my changes to this preset');
 
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
-    menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
+    const saveCtrl = menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
     this.renamePresetCtrl = menu.add({ renamePreset: () => fire('lobby-rename-preset') }, 'renamePreset').name('Rename my preset…');
     this.deletePresetCtrl = menu.add({ deletePreset: () => fire('lobby-delete-preset') }, 'deletePreset').name('Delete my preset');
-    menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
+    const uploadCtrl = menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
     const shareCtrl = menu.add({ shareLook: () => fire('lobby-share-look') }, 'shareLook').name('Copy link to this look');
     shareCtrl.domElement.dataset.help = tipFor('shareLook');
-    const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
+    const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Auto');
     driftAllBtn.domElement.classList.add('drift-all-wide');
-    menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
+    driftAllBtn.domElement.dataset.help = tipFor('driftAll');
+    const smoothCtrl = menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
     this.addFadeLength(menu, 'Fade length (s)');
-    menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
+    const autoplayCtrl = menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
     const fullscreenCtrl = menu.add({ fullscreen: () => fire('lobby-fullscreen') }, 'fullscreen').name('Full screen');
@@ -1178,8 +1323,14 @@ export class SettingsPanel {
     this.instrumentCtrl.domElement.classList.add('drift-all-wide');
     this.instrumentCtrl.domElement.dataset.help = 'Press I or this button, then hit letters and numbers: each one jumps to a preset and sends a ripple. Lock Camera & Motion to keep your ripple style while you play. I or Esc stops it.';
     menu.add({ keysHelp: () => fire('lobby-keys-help') }, 'keysHelp').name('Keys & buttons list (/)');
-    menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
-    menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
+    const tutorialCtrl = menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
+    const helpCtrl = menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
+    // The same icons as the toolbar buttons that do the same.
+    const icons = [
+      [saveCtrl, 'save'], [uploadCtrl, 'upload'], [smoothCtrl, 'smooth'],
+      [autoplayCtrl, 'autoplay'], [tutorialCtrl, 'info'], [helpCtrl, 'help'],
+    ];
+    for (const [ctrl, icon] of icons) addRowIcon(ctrl, icon);
   }
 
   buildOverlaySection() {
@@ -1383,13 +1534,10 @@ export class SettingsPanel {
     const display = this.gui.addFolder('Display & Quality');
     this.displayFolder = display;
     this.qualityCtrl = display
-      .add(this.state, 'qualityStep', 0, 2, 1)
+      .add(this.state, 'qualityStep', 0, QUALITY_BEST, 50)
       .name('Quality')
       .onChange((step) => {
-        const index = Math.max(0, Math.min(2, Math.round(step)));
-        this.state.qualityStep = index;
-        this.fpsQualityCeiling = index;
-        this.setPerformancePreset(QUALITY_STEPS[index]);
+        this.setPerformancePreset(QUALITY_STEPS[qualityIndex(step)]);
       });
     this.qualityCtrl.domElement.dataset.help = tipFor('performancePreset');
     this.qualityReadout = document.createElement('div');
@@ -1422,14 +1570,10 @@ export class SettingsPanel {
     this.state.fpsLock = false;
     this.state.fpsTarget = 30;
     this.fpsCeiling = this.state.resolutionScale;
-    this.fpsQualityCeiling = this.state.qualityStep ?? 0;
     this.fpsUnder = 0;
     this.fpsOver = 0;
     display.add(this.state, 'fpsLock').name('FPS lock').onChange((on) => {
-      if (on) {
-        this.fpsCeiling = this.state.resolutionScale;
-        this.fpsQualityCeiling = this.state.qualityStep ?? 0;
-      }
+      if (on) this.fpsCeiling = this.state.resolutionScale;
     });
     display.add(this.state, 'fpsTarget', 20, 60, 1).name('FPS target');
     display.add(this.state, 'easeSeconds', 0, 10, 0.1).name('Slider smoothing (s)').onChange((seconds) => {
@@ -1673,8 +1817,8 @@ export class SettingsPanel {
     const anchor = this.displayFolder?.domElement;
     const parent = anchor?.parentElement;
     if (!parent) return;
-    const collapseEl = this.collapseCtrl?.domElement;
-    if (collapseEl) parent.insertBefore(collapseEl, parent.firstElementChild);
+    const collapseEl = this.resetAllCtrl.domElement;
+    parent.prepend(this.collapseCtrl.domElement, collapseEl);
     const order = [
       this.menuFolder,
       this.displayFolder,
@@ -1689,8 +1833,8 @@ export class SettingsPanel {
     this.motionFolder.$children.prepend(this.cameraFolder.domElement);
     if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
     const searchEl = this.search?.el;
-    if (searchEl) parent.insertBefore(searchEl, collapseEl?.nextSibling ?? parent.firstElementChild);
-    let cursor = searchEl ?? collapseEl ?? null;
+    if (searchEl) collapseEl.after(searchEl);
+    let cursor = searchEl ?? collapseEl;
     for (const folder of order) {
       const el = folder?.domElement;
       if (!el) continue;
@@ -1733,21 +1877,8 @@ export class SettingsPanel {
       [this.mouseFolder, MOUSE_UNIFORMS],
       [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
-      [this.displayFolder, {
-        qualityStep: { value: 0 },
-        resolutionScale: { value: 100 },
-        motionTrails: { value: 100 },
-        trailsNeverDecay: { value: false },
-        menuOpacity: { value: 80 },
-        autoQuality: { value: true },
-      }],
-      [this.driftFolder, {
-        driftInterval: { value: 90 },
-        driftDuration: { value: 55 },
-        driftSpeed: { value: 30 },
-        driftSpeedAuto: { value: true },
-        driftLimit: { value: 2 },
-      }],
+      [this.displayFolder, asSpecs(DISPLAY_NORMAL)],
+      [this.driftFolder, asSpecs(DRIFT_NORMAL)],
     ];
     for (const [folder, specs] of sections) {
       this.attachResetButton(folder, () => this.resetSpecGroup(specs));
@@ -1785,7 +1916,11 @@ export class SettingsPanel {
       }
     });
     if (specs.mouseSensitivity) saveMouseSensitivity(this.state.mouseSensitivity);
-    if (specs.autoQuality) saveAutoQuality(this.state.autoQuality);
+    if (specs.qualityStep) {
+      saveAutoQuality(this.state.autoQuality);
+      this.applyMenuOpacity(this.state.menuOpacity);
+      this.setPerformancePreset('full');
+    }
     this.handleValueChange(false, true);
   }
 
@@ -1820,7 +1955,7 @@ export class SettingsPanel {
       menuPosition: 'Corner of the screen for this menu. M cycles the corners.',
       menuScale: 'Size of this menu.',
       menuOpacity: 'How solid the menu background is.',
-      qualityStep: 'Full, Balanced, or Lite quality.',
+      qualityStep: 'Lite, Balanced or Full quality. Full is on the right.',
     };
     this.gui?.controllersRecursive?.().forEach((controller) => {
       const el = controller.domElement;
@@ -1909,6 +2044,17 @@ export class SettingsPanel {
       label,
     });
     if (this.undoStack.length > 30) this.undoStack.shift();
+    this.noteLook(label);
+  }
+
+  /** For the history in the HUD: what the look became, once it has been replaced. */
+  noteLook(label) {
+    const { shader, preset } = this.state;
+    setTimeout(() => {
+      if (this.state.shader !== shader) this.history.addNote('Visual', `${getShaderLabel(shader)} → ${getShaderLabel(this.state.shader)}`);
+      else if (this.state.preset !== preset) this.history.addNote('Preset', `${preset} → ${this.state.preset}`);
+      else if (!/^(back from|preset|visual)/.test(label)) this.history.addNote(label);
+    });
   }
 
   /** Where the picture of an undone look was, for the one time it is put back (see applyPresetState). */
@@ -2117,7 +2263,7 @@ export class SettingsPanel {
 
   syncQualityLabel(preset) {
     const index = Math.max(0, QUALITY_STEPS.indexOf(preset));
-    this.state.qualityStep = index;
+    this.state.qualityStep = index * 50;
     this.state.qualityLabel = QUALITY_LABELS[index];
     this.qualityCtrl?.updateDisplay();
     if (this.qualityReadout) this.qualityReadout.textContent = this.state.qualityLabel;
@@ -2199,8 +2345,8 @@ export class SettingsPanel {
       if (this.state.resolutionScale > 30) {
         this.state.resolutionScale = Math.max(30, this.state.resolutionScale - 10);
         this.visualizer.setResolutionScale(this.state.resolutionScale);
-      } else if ((this.state.qualityStep ?? 0) < 2) {
-        this.setPerformancePreset(QUALITY_STEPS[(this.state.qualityStep ?? 0) + 1]);
+      } else if (qualityIndex(this.state.qualityStep) > 0) {
+        this.setPerformancePreset(QUALITY_STEPS[qualityIndex(this.state.qualityStep) - 1]);
       }
       this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
     } else if (this.fpsOver >= 4 && this.state.resolutionScale < (this.fpsCeiling ?? 100)) {
@@ -2389,7 +2535,7 @@ export class SettingsPanel {
 
     const driftAllKey = `driftAll_${this.folderDriftActions.length}`;
     const driftAllState = { [driftAllKey]: false };
-    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all in this section');
+    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Auto for this section');
     driftAllCtrl.domElement.classList.add('drift-check');
     // Side by side, with Change speed under them.
     for (const ctrl of [driftAllCtrl, this.addSmoothControls(folder, smoothId)]) ctrl.domElement.classList.add('half-row');
@@ -2710,6 +2856,7 @@ export class SettingsPanel {
   toggleDriftAll() {
     const next = !this.isDriftAllEnabled();
     this.setDriftAll(next);
+    this.history.addNote('Auto', next ? 'Off → On' : 'On → Off');
     return next;
   }
 
@@ -2819,6 +2966,7 @@ export class SettingsPanel {
       input.setAttribute('aria-label', 'Invert');
       input.addEventListener('change', () => {
         this.state.uInvert = input.checked ? 1 : 0;
+        this.history.addNote('Invert', input.checked ? 'Off → On' : 'On → Off');
         this.handleValueChange();
       });
       widget.append(input);
@@ -3618,6 +3766,34 @@ export class SettingsPanel {
         controller.updateDisplay();
       }
     }
+  }
+
+  /**
+   * N: the whole menu side by side in columns with every section unfolded, so as much as possible
+   * is on screen. Off folds the sections that were closed before, and puts the menu itself back too
+   * unless it was just closed (menuToo: false).
+   */
+  setColumns(on, { menuToo = true } = {}) {
+    if (on === Boolean(this.beforeColumns)) return;
+    if (on) {
+      this.beforeColumns = {
+        folded: this.gui.foldersRecursive().filter((folder) => folder._closed),
+        menuClosed: this.gui._closed,
+        visible: this.visible !== false,
+      };
+      for (const folder of this.beforeColumns.folded) folder.open();
+      this.setVisible(true);
+      this.openPanel();
+    } else {
+      const { folded, menuClosed, visible } = this.beforeColumns;
+      this.beforeColumns = null;
+      for (const folder of folded) folder.close();
+      if (menuToo && menuClosed) this.gui.close();
+      if (menuToo && !visible) this.setVisible(false);
+    }
+    this.gui.domElement.classList.toggle('menu-columns', on);
+    this.gui.$children.scrollTop = 0;
+    this.refreshNavigableItems();
   }
 
   /** Hidden → toolbar → full options → hidden. On a phone, hidden ↔ full sliders. */

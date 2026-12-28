@@ -159,7 +159,7 @@ export const FILTER_UNIFORMS = {
 /**
  * Mark a visual's own extra looks (added Dec 2026, named u + ModeName + Something, e.g.
  * uOrbRings) with `extra: true`. They start off, and Randomize, random presets and
- * "Drift all" leave them alone, so a random look doesn't switch on every effect at once.
+ * Auto leave them alone, so a random look doesn't switch on every effect at once.
  * Each one can still be moved or drifted by hand.
  */
 export function tagModeExtras(modeId, uniforms) {
@@ -344,7 +344,7 @@ export const CAMERA_UNIFORMS = {
 
 /**
  * "Auto mouse", inside Camera & Motion: an invisible hand that drags the picture along a
- * pattern (src/autoMouse.js). Off by default. Tagged `extra`, so Randomize and "Drift all"
+ * pattern (src/autoMouse.js). Off by default. Tagged `extra`, so Randomize and Auto
  * never switch it on; the shaders don't read these keys.
  */
 export const MOUSE_UNIFORMS = Object.fromEntries(Object.entries({

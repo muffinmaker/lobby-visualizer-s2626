@@ -478,6 +478,7 @@ async function start() {
 
   function onUndo() {
     const undone = settings.undoLastChange();
+    if (undone) settings.history.addNote(`Undo: ${undone}`);
     showGamepadToast(undone ? `Undo: ${undone}` : 'Nothing to undo');
     refreshShaderTransportLabel();
     refreshPresetTransportLabel();
@@ -514,6 +515,10 @@ async function start() {
   function onResetDefaults() {
     const changed = settings.resetToDefaults();
     showGamepadToast(changed ? 'Settings reset to defaults' : 'Settings are already at their defaults');
+  }
+
+  function onResetAll() {
+    showGamepadToast(settings.resetAll() ? 'Everything reset · Ctrl+Z (⌘Z) brings it back' : 'Everything is already at its start value');
   }
 
   function onShaderNext() {
@@ -711,6 +716,7 @@ async function start() {
   document.addEventListener('lobby-shader-changed', () => refreshShaderTransportLabel());
   document.addEventListener('lobby-preset-next', onPresetNext);
   document.addEventListener('lobby-save-preset', onSavePreset);
+  document.addEventListener('lobby-reset-all', onResetAll);
   document.addEventListener('lobby-drift-all', () => {
     const enabled = settings.toggleDriftAll();
     transport?.setDriftAllActive?.(enabled);
@@ -1836,11 +1842,23 @@ async function start() {
     }
     if (e.code === 'KeyF') toggleFullscreen();
     if (e.code === 'KeyH' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-      const hide = settings.visible !== false;
-      if (hide) settings.setVisible(false);
-      else settings.setVisible(true);
-      perfHidden = hide;
-      document.getElementById('perf-readout')?.classList.toggle('is-hidden', hide);
+      // Three steps: hide the menu and the HUD, bring them back with the history, hide the history.
+      const shown = settings.visible !== false;
+      if (shown && settings.history.shown) {
+        settings.history.setShown(false);
+      } else {
+        settings.setVisible(!shown);
+        settings.history.setShown(!shown);
+        perfHidden = shown;
+        document.getElementById('perf-readout')?.classList.toggle('is-hidden', shown);
+      }
+    }
+    // N: the whole menu in columns, everything unfolded. Not on a phone: there is room for one column.
+    if (e.code === 'KeyN' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !kiosk.on
+      && !document.body.classList.contains('phone-ui')
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      if (uiHidden) setUiHidden(false);
+      settings.setColumns(!settings.beforeColumns);
     }
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
     if (e.code === 'KeyK' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
@@ -1906,6 +1924,11 @@ async function start() {
       },
       get midiEnabled() {
         return Boolean(midi?.enabled);
+      },
+      history: settings.history,
+      resetAll: () => settings.resetAll(),
+      get columnsOn() {
+        return Boolean(settings.beforeColumns);
       },
       get menuVisible() {
         return settings.visible !== false;
@@ -2040,7 +2063,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }

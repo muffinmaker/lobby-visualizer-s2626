@@ -58,7 +58,7 @@ const SECTIONS = [
     title: 'Drift',
     body: `
       <p>The small square to the left of a slider is its <strong>drift</strong> switch. Tick it and that value slowly wanders on its own: a pause, then a slow blend to a new value.</p>
-      <p><strong>Drift all in this section</strong> ticks every square in a section. <strong>Drift Timing (slow change)</strong> sets how long it waits and how long each blend takes.</p>
+      <p><strong>Auto for this section</strong> ticks every square in a section. <strong>Drift Timing (slow change)</strong> sets how long it waits and how long each blend takes.</p>
     `,
   },
   {
@@ -92,7 +92,8 @@ const SECTIONS = [
         <li><kbd>F</kbd> Fullscreen</li>
         <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
-        <li><kbd>H</kbd> Hide the menu and the fps line (H again brings them back)</li>
+        <li><kbd>H</kbd> Hide the menu and the fps line. H again brings them back with a <strong>history</strong> of your latest changes under the fps line; once more hides the history</li>
+        <li><kbd>N</kbd> Show the whole menu in columns with every section open (N again puts it back)</li>
         <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change, random look, preset or visual</li>
         <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
@@ -100,7 +101,7 @@ const SECTIONS = [
         <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
         <li><strong>Pause / Play</strong> (transport bar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
-        <li><strong>Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
+        <li><strong>Auto</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
         <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
         <li><strong>⟳ Auto-cycle</strong> (transport bar, end) Toggle auto-cycling presets</li>
         <li><kbd>Z</kbd> Random <em>motion</em> on current preset (speed, bloom, trails…)</li>
@@ -131,7 +132,7 @@ const SECTIONS = [
         <li><strong>X</strong> Random <em>colors</em> — palette, tints, hues (same preset)</li>
         <li><strong>Y</strong> Random <em>preset</em> — jump to another saved look (same shader)</li>
       </ul>
-      <p><kbd>Space</kbd> or <strong>Select</strong> cycles: <strong>toolbar only</strong> → <strong>full options</strong> → <strong>hidden</strong> → toolbar… With <strong>full options</strong> open, the D-pad navigates settings: <strong>▲ ▼</strong> move the highlight (section headings and sliders), <strong>◀ ▶</strong> adjust a slider or <strong>expand / collapse</strong> a section heading (hold to slide faster on sliders), <strong>B</strong> randomize the focused row (or toggle a section). <kbd>H</kbd> also toggles UI visibility.</p>
+      <p><kbd>Space</kbd> or <strong>Select</strong> cycles: <strong>toolbar only</strong> → <strong>full options</strong> → <strong>hidden</strong> → toolbar… With <strong>full options</strong> open, the D-pad navigates settings: <strong>▲ ▼</strong> move the highlight (section headings and sliders), <strong>◀ ▶</strong> adjust a slider or <strong>expand / collapse</strong> a section heading (hold to slide faster on sliders), <strong>B</strong> randomize the focused row (or toggle a section). <kbd>H</kbd> also hides and shows the menu.</p>
     `,
   },
   {
@@ -150,7 +151,7 @@ const SECTIONS = [
       <p><strong>Trails</strong> are the marks that Spirograph, Spiro Flow, Flow Field and Star Spin leave behind. In the settings of the visual, <strong>Trails stay for</strong> goes from gone in a moment (0) to forever (100), and <strong>When trails overlap</strong> picks what happens where a new mark crosses an older one: Glow, Color shift, Deepen, Invert, Lighten or Multiply. <strong>Faint leftovers</strong> keeps a faint shadow of faded marks. In Display, <strong>Motion trails</strong> at 0 turns all trails off and <strong>Trails always stay</strong> keeps them forever.</p>
       <p>For weak lobby GPUs running <strong>Spirograph</strong>, pick the built-in <strong>Lobby Safe</strong> preset: it lowers iterations, turns motion trails off, sets Resolution % to 75, and uses conservative speed and brightness.</p>
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
-      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Drift all</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
+      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
       <p><strong>Background Red / Green / Blue</strong> (Display) sets the canvas and trail fade color — independent of square, tint, or palette colors in each shader.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride symbols). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo.</p>
     `,

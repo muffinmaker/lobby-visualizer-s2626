@@ -18,17 +18,19 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Settings**
 - The toolbar's Reset puts every look setting of the current visual to its normal value. It leaves alone what a preset leaves alone (locked sections, logo, text, display), and one Ctrl/⌘+Z brings everything back.
+- **Reset all** (top of the menu, `resetAll` in `src/SettingsPanel.js`) puts everything back to how the visualizer starts, except locked sections, saved presets, typed words, MIDI, Calm, Smooth changes and the menu's place and size. One Ctrl/⌘+Z brings it back. A new setting that isn't part of the look goes in `RESET_ALL_NORMAL`.
 - A new effect is off at its normal value, so older presets look the same. Declare its spec in `src/uniformSpecs.js` (or the visual's `uniforms`), so presets, reset, undo, share links, drift and MIDI pick it up by themselves.
-- Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
+- Sliders run 0–100, with less on the left and more on the right (Quality too: Full is 100), and must do something visible over the whole range. Counts and colors keep their own units.
 - A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices have nothing in between, so they jump and never drift; with Smooth changes on, the palette mixes in the shader and other choices blend over from a still of the old picture.
-- Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
+- Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them. Names that don't fit go on to a second line, never cut off. A section inside a section is indented by `--folder-indent`. Icons come from `src/menuIcons.js`, all `--icon-size` big, and a menu row that does the same as a toolbar button has the same icon.
+- At the start only Visual Settings & Layers is open, and Menu opacity is 30.
 - The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
 - Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
 - **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
-- Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
+- Extra sliders of one visual have `extra: true`: Randomize and Auto (`driftAll` in the code) leave them alone.
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
 
@@ -44,7 +46,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
 **Keys**
-- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M N P R V X Y Z. Check `src/main.js` before adding one.
+- H has three steps: everything hidden, back with the history (`src/hudHistory.js`: what a person changed, never drift, music or shows), history hidden. N shows the menu in columns (`setColumns`) and puts back what was open.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
 - Keys do nothing while someone types in a text box.
 - For signs such as `/` and `?` test `event.key`, not `event.code`: Captain J's keyboard is Finnish, where they sit on other keys.

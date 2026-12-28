@@ -11,7 +11,8 @@ const KEYS = [
   ['?', 'Open or close the tutorial'],
   ['I', 'Instrument mode on or off: letters and numbers play presets (see below)'],
   ['F', 'Fullscreen'],
-  ['H', 'Hide the menu and the fps counter (H again brings them back)'],
+  ['H', 'Hide the menu and the fps line. H again brings them back with a history of your latest changes, and once more hides the history'],
+  ['N', 'The whole menu in columns, with every section open (N again puts it back)'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
   ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen. To leave: K, or move the mouse and hold the button at the top right'],
   ['M', 'Move the menu to another side'],
@@ -47,6 +48,7 @@ const POINTER = [
 ];
 
 const MENU_BUTTONS = [
+  ['Reset all', 'Everything back to how the visualizer starts, except locked sections, your saved presets, your words and MIDI. Ctrl+Z (⌘Z) brings it back'],
   ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
@@ -55,7 +57,7 @@ const MENU_BUTTONS = [
   ['Rename / Delete my preset', 'Shown while one of your own presets is on screen'],
   ['Load a preset file…', 'Open a preset someone shared with you'],
   ['Copy link to this look', 'A web link that opens exactly what you see now'],
-  ['Drift all', 'Every slider slowly wanders on its own'],
+  ['Auto', 'Every slider slowly wanders on its own'],
   ['Smooth transitions', 'Fade between presets instead of jumping'],
   ['Auto-play presets', 'Change presets on a timer'],
   ['Performance', 'Hands-free show (same as P)'],
