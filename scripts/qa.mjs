@@ -1721,8 +1721,11 @@ try {
     const scales = new auto.constructor();
     for (let i = 0; i < 120; i += 1) known.push(scales.frame('slow', 1 / 30));
     window.__qaSlow = known.at(-1);
-    auto.frame(window.__lobbyQA.shader, 0.01);
-    auto.known.get(window.__lobbyQA.shader).step = 3;
+  });
+  await sleep(200); // it learns what is on screen with the next frame
+  await phone.evaluate(() => {
+    const auto = window.__lobbyQA.autoQuality;
+    auto.known.get(auto.id).step = 3;
   });
   await sleep(300);
   const lighter = await shapeOf();

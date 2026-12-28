@@ -5,6 +5,7 @@ import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
+import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
@@ -1263,8 +1264,12 @@ export class Visualizer {
       blending: THREE.NormalBlending,
     });
     if (points) material.uniforms.uPixelScale = { value: 1 };
-    material.uniforms.uPalFrom = { value: 0 };
     material.uniforms.uPalMix = { value: 0 };
+    for (const slot of ['uPal', 'uPalFrom']) {
+      material.uniforms[`${slot}Offset`] = { value: [0, 0, 0] };
+      material.uniforms[`${slot}Curve`] = { value: [1, 1, 1, 0] };
+      material.uniforms[`${slot}Bend`] = { value: [0, 0] };
+    }
     if (shader.audio) {
       material.uniforms.uBands = { value: this.spectrum.bands };
       material.uniforms.uPeaks = { value: this.spectrum.peaks };
@@ -1573,7 +1578,12 @@ export class Visualizer {
     if (stops) {
       for (const key in stops) if (material.uniforms[key]) material.uniforms[key].value = stops[key];
     }
-    material.uniforms.uPalFrom.value = from;
+    for (const [slot, id] of [['uPal', values.uPalette ?? 0], ['uPalFrom', from]]) {
+      const { offset, curve, bend } = paletteCurve(id);
+      material.uniforms[`${slot}Offset`].value = offset;
+      material.uniforms[`${slot}Curve`].value = curve;
+      material.uniforms[`${slot}Bend`].value = bend;
+    }
     material.uniforms.uPalMix.value = mix;
 
     this.applyTrailDecay(values);
