@@ -1455,6 +1455,9 @@ export class Visualizer {
   setShader(shaderId, uiValues = this.values) {
     if (!SHADERS[shaderId]) return;
     const prev = this.currentShaderId;
+    const fade = prev === shaderId ? 0 : this.fadeSeconds();
+    this.dissolve(fade);
+    if (fade) this.restartClock();
     this.currentShaderId = shaderId;
     for (const [id, mesh] of Object.entries(this.meshes)) {
       mesh.visible = id === shaderId;
@@ -1491,7 +1494,7 @@ export class Visualizer {
     const dpr = this.effectivePixelRatio();
     if (prev !== shaderId || this.renderer.getPixelRatio() !== dpr) {
       this.renderer.setPixelRatio(dpr);
-      this.onResize();
+      this.onResize({ keepPicture: fade > 0 && this.pictureDissolve.active });
     } else if (
       feedbackScale(prev, this.resolutionScale, this.liteMode)
       !== feedbackScale(shaderId, this.resolutionScale, this.liteMode)
@@ -1502,9 +1505,9 @@ export class Visualizer {
     this.applyTrailSettingsFromUi(uiValues);
   }
 
-  /** A finger is moving these values: keep up with it instead of gliding after it. */
-  followClosely(keys) {
-    this.uniformSmoother.follow(keys);
+  /** A hand is moving these values: keep up with it instead of gliding after it. */
+  followClosely(keys, seconds) {
+    this.uniformSmoother.follow(keys, seconds);
   }
 
   /** An angle went past the end of its slider and on from the other end: don't glide all the way back. */
@@ -1543,9 +1546,30 @@ export class Visualizer {
     this.paletteFade = { from, to, seconds, left: seconds };
   }
 
+  /** How long another visual or layer takes to blend in. main.js sets this; 0 is at once. */
+  fadeSeconds() {
+    return 0;
+  }
+
+  /**
+   * Many visuals multiply the time by a setting, so after hours of running a small change of that
+   * setting swings the whole picture round. Call this while a still of the old picture fades out.
+   */
+  restartClock() {
+    if (!this.pictureDissolve.active || this.animPhase < 12) return;
+    this.animPhase = 4 + Math.random() * 6;
+  }
+
   /** Blend from the picture on screen now to whatever is drawn next. */
   dissolve(seconds) {
     if (!this.hasPicture || this.blackout || seconds <= 0) return;
+    // Several changes before the next frame share one still. (After the first of them the old
+    // picture may be gone already.)
+    if (this.stillIsNew && this.pictureDissolve.active) {
+      this.pictureDissolve.extend(seconds);
+      return;
+    }
+    this.stillIsNew = true;
     this.pictureDissolve.start(seconds, (target) => {
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.compositeScene, this.quadCamera);
@@ -1564,9 +1588,10 @@ export class Visualizer {
   setResolutionScale(scale) {
     const next = Math.max(25, Math.min(100, Math.round(scale)));
     if (next === this.resolutionScale) return;
+    this.dissolve(0.5);
     this.resolutionScale = next;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
-    this.onResize();
+    this.onResize({ keepPicture: this.pictureDissolve.active });
   }
 
   applySmoothedUniforms(material, values) {
@@ -1686,7 +1711,7 @@ export class Visualizer {
     }
   }
 
-  applyValues(uiValues, { syncSmooth = false, deferRebuild = false } = {}) {
+  applyValues(uiValues, { syncSmooth = false } = {}) {
     this.applyTrailSettingsFromUi(uiValues);
     this.values = { ...uiValues };
     if (this.paletteFade && uiValues.uPalette !== undefined && uiValues.uPalette !== this.paletteFade.to) this.paletteFade = null;
@@ -1694,8 +1719,6 @@ export class Visualizer {
     if (syncSmooth) {
       this.uniformSmoother.syncCurrent(shaderValues);
     }
-
-    if (deferRebuild) return;
 
     if ((this.currentShaderId === 'spiro' || this.currentShaderId === 'starspin') && shaderValues.uOrbitCount !== undefined) {
       const pens = Math.min(
@@ -2080,8 +2103,22 @@ export class Visualizer {
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.compositeScene, this.quadCamera);
     this.hasPicture = true;
+    this.stillIsNew = false;
     if (this.blackout) this.pictureDissolve.stop();
     this.pictureDissolve.draw(this.lastDt);
+  }
+
+  /** Whether a layer comes, goes or becomes another visual at once (not by a fader or the music). */
+  layersJump(layers) {
+    const share = (layer) => (layer?.enabled ? layer.mix : 0);
+    const before = this.overlayLayers ?? [];
+    for (let i = 0; i < Math.max(layers.length, before.length); i += 1) {
+      if (layers[i]?.audio) continue;
+      const [now, was] = [share(layers[i]), share(before[i])];
+      const other = layers[i]?.shaderId !== before[i]?.shaderId || (layers[i]?.mode ?? 0) !== (before[i]?.mode ?? 0);
+      if (other ? now + was > 0 : Math.abs(now - was) > 0.2) return true;
+    }
+    return false;
   }
 
   setOverlay({ enabled, shaderId, mix, mode } = {}) {
@@ -2095,6 +2132,7 @@ export class Visualizer {
   }
 
   setOverlayLayers(layers = []) {
+    if (this.layersJump(layers)) this.dissolve(this.fadeSeconds());
     this.overlayLayers = layers.slice(0, 4).map((layer) => ({
       enabled: Boolean(layer.enabled),
       shaderId: layer.shaderId,

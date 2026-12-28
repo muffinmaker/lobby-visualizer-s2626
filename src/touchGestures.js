@@ -1,13 +1,3 @@
-const DEFAULT_PINCH_SENSITIVITY = 24;
-
-export function consumePinch(carry, ratio, sensitivity = DEFAULT_PINCH_SENSITIVITY) {
-  if (!Number.isFinite(carry)) carry = 0;
-  if (!Number.isFinite(ratio) || ratio <= 0) return { steps: 0, carry };
-  const next = carry + Math.log(ratio) * sensitivity;
-  const steps = Math.trunc(next);
-  return { steps, carry: next - steps };
-}
-
 function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -60,6 +50,13 @@ const PINCH_SLOP = 0.05;
 // Two fingers moving over the picture also tilt a little; only a clear twist (radians) counts.
 const TWIST_SLOP = 0.25;
 
+/** What a mouse press does: the scroll wheel button (or Shift) turns, the left button moves. */
+function mouseAction(event) {
+  if (event.button === 1) return 'turn';
+  if (event.button !== 0 || event.ctrlKey) return null; // Control + click is a right click on a Mac
+  return event.shiftKey ? 'turn' : 'move';
+}
+
 export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, onGestureEnd, onDoubleTap } = {}) {
   const pointers = new Map();
   let drag = null;
@@ -76,6 +73,8 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
 
   function onPointerDown(event) {
     if (!isGesturePointer(event)) return;
+    const action = isFinger(event) ? 'move' : mouseAction(event);
+    if (!action) return;
     const blocked = isBlockedTarget(event.target);
     pointers.set(event.pointerId, {
       x: event.clientX,
@@ -93,6 +92,7 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
         originX: event.clientX,
         originY: event.clientY,
         moved: false,
+        turn: action === 'turn',
       };
       duo = null;
       try {
@@ -129,6 +129,12 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
   function onPointerMove(event) {
     const point = pointers.get(event.pointerId);
     if (!point) return;
+    // The button came up where the page could not see it (a right-click menu, another window).
+    // Without this the picture would keep following the mouse.
+    if (!isFinger(event) && !event.buttons) {
+      finishPointer(event);
+      return;
+    }
     point.x = event.clientX;
     point.y = event.clientY;
 
@@ -142,7 +148,7 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
       if (travel > TAP_MOVE_SLOP) drag.moved = true;
       // A tap, or the first of two fingers to land, wobbles a little: that is not a swipe yet.
       else if (!drag.moved && isFinger(event)) return;
-      onDrag?.(dx, dy, event.pointerType);
+      onDrag?.(dx, dy, event.pointerType, drag.turn);
       return;
     }
 
@@ -204,13 +210,14 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
     pointers.delete(event.pointerId);
 
     if (drag && event.pointerId === drag.id) {
-      const moved = drag.moved;
+      const { moved, turn } = drag;
       drag = null;
       if (moved || point.blocked) {
         lastTap = null;
         if (moved) onGestureEnd?.('drag', event.pointerType);
         return;
       }
+      if (turn) return; // a press on the scroll wheel is not a tap
       const now = performance.now();
       const x = event.clientX;
       const y = event.clientY;
@@ -236,6 +243,10 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, 
   }
 
   document.addEventListener('pointerdown', onPointerDown, { passive: false });
+  // Browsers start scrolling by themselves when the scroll wheel is pressed, and take the drag away.
+  document.addEventListener('mousedown', (event) => {
+    if (event.button === 1 && !isBlockedTarget(event.target)) event.preventDefault();
+  }, { passive: false });
   document.addEventListener('pointermove', onPointerMove, { passive: true });
   document.addEventListener('pointerup', finishPointer);
   document.addEventListener('pointercancel', finishPointer);

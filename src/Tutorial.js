@@ -4,7 +4,7 @@ const SECTIONS = [
     body: `
       <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
       <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
-      <p>Click or tap the picture to send a ripple through it. Drag with the mouse to move it (the Orb and Optical Illusions turn instead). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
+      <p>Click or tap the picture to send a ripple through it. Drag with the mouse to move it, turn the scroll wheel to zoom, and press the scroll wheel and drag to turn it (or hold <kbd>Shift</kbd> and drag). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
     `,
   },
   {
@@ -64,7 +64,7 @@ const SECTIONS = [
   {
     title: 'Smooth changes',
     body: `
-      <p>Tick <strong>Smooth changes</strong> at the top of a section and nothing in it jumps any more. Sliders move to a new value as if you dragged them there slowly, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend into each other.</p>
+      <p><strong>Smooth changes</strong> at the top of a section keeps anything in it from jumping. It is on until you untick it. Sliders move to a new value as if you dragged them there slowly, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend into each other.</p>
       <p><strong>Change speed</strong> under it sets how fast: 0 is one step every 0.1 seconds, 100 is at once. Each section has its own, and this browser remembers them.</p>
     `,
   },
@@ -81,7 +81,7 @@ const SECTIONS = [
       <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. It is off to begin with, so presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
+      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> fades from one preset or visual to the next. It is on to begin with; turn it off and presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
     `,
   },
   {

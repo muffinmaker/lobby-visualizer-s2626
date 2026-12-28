@@ -29,7 +29,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
-- **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
+- **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu, and is on until someone turns it off. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
+- **Smooth transitions** (on until turned off; always on in Performance and Calm): nothing may jump when a preset, visual or layer changes. Numbers glide; whatever has nothing in between changes at the start, under a still of the old picture that fades out (`visualizer.dissolve`). `npm run qa` measures this.
 - Extra sliders of one visual have `extra: true`: Randomize and Auto (`driftAll` in the code) leave them alone.
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
@@ -41,7 +42,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
-- Mouse: click and drag moves the picture, and turns it on the Orb and Optical Illusions. The picture follows the hand on every visual.
+- Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. The right button does nothing.
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 

@@ -35,7 +35,7 @@ import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
 import { FADE_LENGTH } from './PresetManager.js';
 import {
-  isChoice, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
+  changesInSteps, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
 } from './smoothChanges.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
@@ -1525,6 +1525,7 @@ export class SettingsPanel {
         shaderId: slot.shader,
         mix,
         mode: { Mix: 0, Add: 1, Multiply: 2 }[slot.blend] ?? 0,
+        audio: Boolean(slot.audio && music?.enabled),
       };
     });
     this.visualizer.setOverlayLayers(layers);
@@ -2562,12 +2563,12 @@ export class SettingsPanel {
   /** The Smooth changes switch and its Change speed slider, for one section of the menu. */
   addSmoothControls(folder, id) {
     folder.smoothId = id;
-    const settings = (this.smoothSections[id] ??= { on: false, speed: SMOOTH_SPEED_DEFAULT });
+    const settings = (this.smoothSections[id] ??= { on: true, speed: SMOOTH_SPEED_DEFAULT });
     const toggle = folder.add(settings, 'on').name('Smooth changes');
     toggle.domElement.classList.add('drift-check');
     toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
     const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
-    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 60 takes 4 seconds, 100 is at once.';
+    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 85 takes 1.5 seconds, 100 is at once.';
     speed.domElement.dataset.knob = 'off'; // Launchkey knobs start at the first setting of the look
     speed.disable(!settings.on);
     toggle.onChange((on) => {
@@ -2608,10 +2609,10 @@ export class SettingsPanel {
     return atOnce;
   }
 
-  /** Whether these values pick another shape, style or switch than the ones on screen (colors aside). */
-  hasChoiceChange(values) {
-    return Object.entries(getSpecMap(this.state.shader)).some(([key, spec]) => isChoice(spec)
-      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]);
+  /** The shapes, styles, switches and small counts that differ from the ones on screen (colors aside). */
+  choiceChanges(values) {
+    return Object.entries(getSpecMap(this.state.shader)).filter(([key, spec]) => changesInSteps(spec)
+      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]).map(([key]) => key);
   }
 
   addUniformRow(folder, key, spec) {
@@ -3136,6 +3137,13 @@ export class SettingsPanel {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
 
+  /** A new look is here: whatever drifts goes on from its values, not back to where it was. */
+  driftFromHere() {
+    for (const key of this.driftManager.channels.keys()) {
+      if (this.state[key] !== undefined) this.driftManager.resetFrom(key, this.state[key]);
+    }
+  }
+
   applyDrift(driftValues) {
     if (!driftValues) return;
     const specs = getSpecMap(this.state.shader);
@@ -3147,6 +3155,7 @@ export class SettingsPanel {
     if (this.guiRefreshDue('drift')) {
       for (const key of Object.keys(driftValues)) this.uniformControllers.get(key)?.updateDisplay();
     }
+    if (this.choiceChanges(driftValues).length) this.visualizer.dissolve(0.6);
     this.visualizer.applyValues(this.getValues());
   }
 
