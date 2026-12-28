@@ -4,13 +4,14 @@
  *
  *   node scripts/qa-cloud.mjs [the same options as qa.mjs]
  *
- * Runs scripts/qa.mjs unchanged, but the browser draws half as many pixels each way. The page keeps its
- * size and layout. At full size a software-drawn picture is so slow that clicks time out halfway.
+ * Runs scripts/qa.mjs unchanged, but the browser draws a quarter as many pixels each way. The page keeps its
+ * size and layout. At full size a software-drawn picture is so slow that clicks time out halfway,
+ * and at half size Spirograph alone makes the check take most of an hour.
  * QA_SCALE sets another scale. Speed numbers are only comparable with other runs of this script at the same scale.
  */
 import { chromium } from 'playwright';
 
-const SCALE = Number(process.env.QA_SCALE) || 0.5;
+const SCALE = Number(process.env.QA_SCALE) || 0.25;
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (options) => {
   const browser = await launch(options);
