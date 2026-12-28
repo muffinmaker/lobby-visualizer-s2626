@@ -13,7 +13,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Presets**
 - Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
-- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Calm and the display settings are not part of a preset.
+- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
 **Settings**
@@ -38,6 +38,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Mouse: click and drag moves the picture, and turns it on the Orb and Optical Illusions. The picture follows the hand on every visual.
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 
+- Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
+
 **Keys**
 - Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
@@ -49,5 +51,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Launchkey layout** (`src/launchkey.js`): keys and the pitch strip add on top of the menu's values (`playOnTop`, `playSpin`) and never change them. Knobs move a slider on from where it is, so nothing jumps. Pads may unfold the menu, but not show it when it is hidden. A changed button goes in `LAUNCHKEY` in `src/keyboardHelp.js` too, and a sudden effect gets `sudden: true` so Calm leaves it out.
 
 **MIDI**: a turned knob shows its setting and value in the fps line (top left, `#perf-readout`), and an open menu goes to that row and lights it up. It never opens a closed or hidden menu, and does not move the menu while MIDI controller setup is open.
+
+**Auto quality** (`src/autoQuality.js`) draws fewer pixels on a slow device. Less sharp must be the only difference: sizes in pixels (`gl_PointSize`, line widths) go by `uResolution`, the full size, and dots also by `uPixelScale`. It is off under `?qa`, so the speed check sees the real speed.
 
 **Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer.

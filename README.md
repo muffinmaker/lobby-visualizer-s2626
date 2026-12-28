@@ -147,6 +147,8 @@ flowchart TD
 | `src/keyboardHelp.js` and `src/instrumentMode.js` | The list of every key and button (/), and playing presets from the keyboard (I). |
 | `src/backgroundMode.js` | `?background`: only the picture, for behind another website. |
 | `src/calmMode.js` | The limits Calm puts on speed, flashes and motion. |
+| `src/autoQuality.js` | Auto quality: draws fewer pixels when the device can't keep up, and more again when it can. |
+| `src/phoneMotion.js` | Phone motion: tilting, moving and shaking a phone or tablet. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
 
@@ -159,7 +161,7 @@ The menu starts with every section closed except the first, so you see a short l
 | Section | What's in it |
 | --- | --- |
 | **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, and the list of keys. |
-| **Display & Quality** | Quality (Full, Balanced, Lite), FPS lock, resolution, trails, menu size and position, and **Click effects**. |
+| **Display & Quality** | Quality (Full, Balanced, Lite), **Auto quality**, FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Overall Look** | Speed, scale, complexity, brightness, bloom and panning, for every visual. |
 | **Camera & Motion** | Camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples (style, size, speed, length, color, by themselves or while dragging), **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). Works on every visual. |
@@ -310,7 +312,22 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+
+**Phone motion** (the leaning-phone button, or Mix → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
+
+- **Tilt moves** and **Tilt in 3D**: tilt the phone and you look around in the picture, like through a window. The Orb turns instead. However you hold the phone becomes the new middle after a few seconds.
+- **Swing**: move the phone quickly and the picture swings after it, as if it hung on a spring.
+- **Stay level**: turn the phone like a steering wheel and the picture stays upright.
+- **Shake**: a good shake gives the next preset, new colors, ripples, or nothing.
+
+These are about your hand, not the look: they are remembered on that phone and are not part of presets or shared links. Calm makes tilting gentle and turns swing and shake off.
+
+**Copy link to this look** opens the phone's own share sheet.
+
+## On a slower computer
+
+**Auto quality** (Display & Quality, on by default) watches the speed. When a visual can't reach about 50 frames a second it is drawn a little less sharp, in small steps, and every now and then it tries to go sharper again. The look, the trails and the Resolution slider stay as they are; the fps line says `auto quality 72%` while it is helping. If fewer pixels turn out not to help (a TV or battery saver that runs at 30), it goes back to sharp. **Lite** is still there for very weak machines: it also leaves out trails and heavy settings.
 
 ## Lobby setup checklist
 
@@ -318,7 +335,7 @@ For a screen that runs on its own for hours:
 
 1. Use a computer connected to power. The page asks the browser to keep the screen awake while it runs (Chrome, Edge and Safari support this on https), but turning off sleep and the screensaver in the system settings is still the safest backup.
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
-3. Pick a mode and preset. Set **Quality** to Balanced or Lite on a weaker machine, and turn on **FPS lock**.
+3. Pick a mode and preset. **Auto quality** keeps a weaker machine smooth by itself; if that is not enough, set **Quality** to Balanced or Lite.
 4. Add the logo in the menu and set its size and opacity.
 5. If you want music: open Music Reactive, turn on Listen to music, allow the microphone, and check that the picture reacts.
 6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)

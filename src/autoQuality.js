@@ -5,7 +5,7 @@
 const STORAGE_KEY = 'lobby-visualizer-auto-quality';
 
 /** How much of the chosen resolution to use (sideways and up/down each). */
-const STEPS = [1, 0.85, 0.72, 0.6, 0.5, 0.42];
+const STEPS = [1, 0.85, 0.72, 0.6, 0.5, 0.42, 0.35];
 
 const WINDOW_SECONDS = 1; // look at the speed once a second
 const SETTLE_SECONDS = 1.5; // a new visual, or a new size, needs a moment to get going
@@ -65,8 +65,11 @@ export class AutoQuality {
   frame(id, seconds) {
     if (!this.enabled) return 1;
     if (id !== this.id) {
+      // The same visual with a mixer layer more or less: start from what it needed until now.
+      const same = this.id?.split('+')[0] === id.split('+')[0];
+      const step = same ? this.known.get(this.id).step : 0;
       this.id = id;
-      if (!this.known.has(id)) this.known.set(id, { step: 0, wait: TRY_AGAIN_SECONDS, before: 0, tried: false });
+      if (!this.known.has(id)) this.known.set(id, { step, wait: TRY_AGAIN_SECONDS, before: 0, tried: false });
       this.restart();
     }
     if (seconds > HICCUP_SECONDS) return this.scale;

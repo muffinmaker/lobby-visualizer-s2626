@@ -43,6 +43,7 @@ const POINTER = [
   ['Scroll / pinch', 'Zoom'],
   ['Phone: swipe with one finger', 'Keep turning: a longer swipe is faster, right is clockwise, left the other way. The Orb rolls the way you swipe'],
   ['Phone: drag with two fingers', 'Move the picture'],
+  ['Phone: tilt, move, shake', 'With Phone motion on (the leaning-phone button): look around, make the picture swing, next preset'],
 ];
 
 const MENU_BUTTONS = [
