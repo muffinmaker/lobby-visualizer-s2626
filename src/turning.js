@@ -1,6 +1,6 @@
-// Turning a picture by hand. A mouse drag turns the picture on the visuals listed in TURN_KEYS
-// (the others move left/right/up/down), and a one-finger swipe sets how fast and which way every
-// visual keeps turning.
+// Turning a picture by hand. Dragging with the scroll wheel pressed turns the picture: the visuals
+// listed in TURN_KEYS with their own turn, the others as a whole. A one-finger swipe sets how fast
+// and which way every visual keeps turning.
 
 /** Visuals with a turn of their own. x and y: what a sideways and an up/down drag change. */
 export const TURN_KEYS = {
@@ -10,12 +10,14 @@ export const TURN_KEYS = {
 
 /** Every other visual turns as a whole picture: Auto spin in Camera & Motion. */
 const CAMERA_SPIN = { x: 'uViewSpin' };
+const CAMERA_TURN = { x: 'uViewRotate' };
 
 /** Turn slider -> the slider that keeps it turning. */
 export const SPIN_OF_TURN = Object.fromEntries(
   Object.values(TURN_KEYS).flatMap(({ turn, spin }) => Object.keys(turn).map((axis) => [turn[axis], spin[axis]])),
 );
 
+export const turnKeys = (shaderId) => TURN_KEYS[shaderId]?.turn ?? CAMERA_TURN;
 export const spinKeys = (shaderId) => TURN_KEYS[shaderId]?.spin ?? CAMERA_SPIN;
 
 /**

@@ -71,18 +71,20 @@ const DISCRETE_KEYS = new Set([
 // after them at the slider smoothing time.
 const FOLLOW_SECONDS = 0.035;
 const FOLLOW_HOLD = 0.3;
+/** A scroll wheel moves in clicks: long enough to join them into one movement. */
+export const WHEEL_SECONDS = 0.12;
 
 export class UniformSmoother {
   constructor(smoothTime = 1.4) {
     this.smoothTime = smoothTime;
     this.current = {};
     this.targets = {};
-    this.following = new Map(); // key -> seconds left of following closely
+    this.following = new Map(); // key -> { left, seconds }: how long still, and how closely
   }
 
-  /** Follow these values closely for a moment: a finger is moving them. */
-  follow(keys) {
-    for (const key of keys) this.following.set(key, FOLLOW_HOLD);
+  /** Follow these values closely for a moment: a hand is moving them. */
+  follow(keys, seconds = FOLLOW_SECONDS) {
+    for (const key of keys) this.following.set(key, { left: Math.max(FOLLOW_HOLD, seconds * 6), seconds });
   }
 
   isFollowing(key) {
@@ -147,11 +149,11 @@ export class UniformSmoother {
       const current = this.current[key] ?? target;
       const delta = target - current;
       let smoothTime = this.smoothTimeFor();
-      const left = this.following.get(key);
-      if (left !== undefined) {
-        smoothTime = Math.min(smoothTime, FOLLOW_SECONDS);
-        if (left > dt) this.following.set(key, left - dt);
-        else this.following.delete(key);
+      const follow = this.following.get(key);
+      if (follow) {
+        smoothTime = Math.min(smoothTime, follow.seconds);
+        follow.left -= dt;
+        if (follow.left <= 0) this.following.delete(key);
       }
       if (smoothTime <= 0.02) {
         this.current[key] = target;

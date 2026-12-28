@@ -4,7 +4,7 @@ import { getSpecMap, upgradeTrailValues } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
 import { SHADERS, SHADER_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
-import { isChoice } from './smoothChanges.js';
+import { changesInSteps } from './smoothChanges.js';
 import {
   loadSavedPresets,
   writeSavedPresets,
@@ -31,9 +31,8 @@ const MOTION_BLEND_KEYS = new Set([
   'uRingSize',
 ]);
 
-// The -2: Performance mode used to write "on" under the old name, so what is stored there may not
-// be anyone's choice. Everyone starts once from the normal setting, off.
-const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-2';
+// The -3: the normal setting used to be off. Everyone starts once from the new one, on.
+const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-3';
 const FADE_LENGTH_KEY = 'lobby-smooth-transition-seconds';
 export const FADE_LENGTH = { min: 0.5, max: 30, normal: 6 };
 
@@ -54,7 +53,7 @@ function loadSmoothTransitionsPreference() {
   } catch {
     /* ignore */
   }
-  return false;
+  return true;
 }
 
 function saveSmoothTransitionsPreference(enabled) {
@@ -3144,9 +3143,10 @@ export class PresetManager {
       if (spec?.kind === 'palette') {
         // The new palette from the start: the picture mixes the old colors into it (Visualizer.fadePalette).
         blended[key] = b;
-      } else if (isChoice(spec)) {
-        // Hold counts/shapes until the cross-fade finishes — mid-blend snaps read as violent spins.
-        blended[key] = a;
+      } else if (changesInSteps(spec)) {
+        // Nothing in between: the new one from the start, while the picture blends over from a still
+        // of the old look (transitionStart in main.js). Going through the steps would flicker.
+        blended[key] = b;
       } else if (MOTION_BLEND_KEYS.has(key)) {
         blended[key] = lerp(a, b, easeInOutQuint(eased));
       } else {

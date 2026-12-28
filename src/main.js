@@ -13,7 +13,7 @@ import { createInstrumentMode } from './instrumentMode.js';
 import { mountTransportBar } from './TransportBar.js';
 import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
-import { consumePinch, mountTouchGestures } from './touchGestures.js';
+import { mountTouchGestures } from './touchGestures.js';
 import { createLaunchkey } from './launchkey.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
@@ -22,6 +22,8 @@ import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
 import { getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { wheelRatio } from './mouseSensitivity.js';
+import { WHEEL_SECONDS } from './UniformSmoother.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -301,6 +303,8 @@ async function start() {
   const driftManager = new DriftManager();
   const musicMode = new MusicMode();
   visualizer = new Visualizer(document.body);
+  // Another visual or layer blends in whenever presets do (Smooth transitions, Calm, Performance).
+  visualizer.fadeSeconds = () => (presetManager.resolveImmediate() ? 0 : dissolveSeconds(presetManager.transitionDuration / 3));
   visualizer.onViewportResize = () => updateFlowLogoColliderUniforms();
   mountLogoOverlayAboveCanvas(visualizer);
   visualizer.renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -765,8 +769,8 @@ async function start() {
       performance.mixers = settings.getMixerSnapshot();
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
-      if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setSmoothTransitions(true, { remember: false });
+      if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
       showGamepadToast('Performance on');
@@ -1147,6 +1151,23 @@ async function start() {
     phoneBar?.setShaderLabel?.(label);
   }
 
+  /** Performance goes on to the next visual every third preset. */
+  function nextPerformanceVisual() {
+    if (!performance.on) return;
+    const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
+    const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
+    const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
+    const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));
+    const list = pool.length ? pool : SHADER_IDS;
+    const idx = Math.max(0, list.indexOf(presetManager.activeShader));
+    const nextId = list[(idx + 1) % list.length];
+    if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
+    if (settings.state.performanceIncludeOverlay) {
+      const layer = list.find((id) => id !== nextId) || nextId;
+      settings.setFirstLayer({ shader: layer });
+    }
+  }
+
   presetManager.subscribe((event, detail) => {
     if (event === 'autoCycleChanged') {
       transport?.setAutocycleActive?.(detail.enabled);
@@ -1158,7 +1179,9 @@ async function start() {
     }
     if (event === 'activeShaderChanged') {
       refreshShaderTransportLabel(detail.shader);
-      refreshPresetTransportLabel();
+      // On the way to another visual the menu is still on the old one, and this label goes by the
+      // menu: it would turn the switch back. The preset that follows updates it.
+      if (detail.shader === settings.state.shader) refreshPresetTransportLabel();
       if (performance.on) {
         performance.driftKeys.push(...settings.setPerformanceDrift(true));
       }
@@ -1170,18 +1193,8 @@ async function start() {
         performance.steps += 1;
         if (performance.steps % 3 === 0) {
           performance.skipShaderStep = true;
-          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
-          const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
-          const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
-          const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));
-          const list = pool.length ? pool : SHADER_IDS;
-          const idx = Math.max(0, list.indexOf(presetManager.activeShader));
-          const nextId = list[(idx + 1) % list.length];
-          if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
-          if (settings.state.performanceIncludeOverlay) {
-            const layer = list.find((id) => id !== nextId) || nextId;
-            settings.setFirstLayer({ shader: layer });
-          }
+          // After everyone has heard that this preset is in: its values must not land on the next visual.
+          queueMicrotask(nextPerformanceVisual);
         }
       }
     }
@@ -1206,7 +1219,7 @@ async function start() {
   function applyPresetState(
     { shader, values, display },
     presetName,
-    { updateGui = true, changeShader = false, syncSmooth = false, clearTrails = true } = {},
+    { updateGui = true, changeShader = false, syncSmooth = false, clearTrails = true, fade = 0 } = {},
   ) {
     // A preset starts in the middle; an undone look goes back to where it was dragged.
     values = settings.withoutLockedPresetValues({ ...values, uPanX: 50, uPanY: 50, ...settings.takeUndoPan() });
@@ -1214,7 +1227,8 @@ async function start() {
       values.uPanX = settings.state.uPanX;
       values.uPanY = settings.state.uPanY;
     }
-    visualizer.endSmoothChanges({ pictureToo: clearTrails });
+    visualizer.dissolve(fade);
+    visualizer.endSmoothChanges({ pictureToo: clearTrails && !fade });
     visualizer.straighten();
     const trailSettings = {
       motionTrails: settings.state.motionTrails,
@@ -1259,31 +1273,43 @@ async function start() {
 
   presetManager.subscribe((event, detail) => {
     if (event === 'transitionStart') {
+      const values = settings.withoutLockedPresetValues(detail.toState.values);
+      // Shapes and other choices change right away: blend them over instead of a jump.
+      const choices = settings.choiceChanges(values);
+      visualizer.dissolve(dissolveSeconds(presetManager.transitionDuration / 2));
+      visualizer.restartClock();
+      if (choices.length) {
+        visualizer.applyValues({ ...visualizer.values, ...Object.fromEntries(choices.map((key) => [key, values[key]])) });
+        for (const key of choices) visualizer.jumpTo(key);
+      }
       // The colors mix during the whole change (unless the Colors section is locked).
-      const { uPalette } = settings.withoutLockedPresetValues(detail.toState.values);
+      const { uPalette } = values;
       if (uPalette !== undefined) visualizer.fadePalette(settings.state.uPalette, uPalette, presetManager.transitionDuration);
     }
     if (event === 'transitionEnd') {
-      // Shapes and other choices change only now: blend them over instead of a jump.
-      if (settings.hasChoiceChange(settings.withoutLockedPresetValues(detail.values))) {
-        visualizer.dissolve(dissolveSeconds(presetManager.transitionDuration / 2));
-      }
+      // No syncSmooth: the picture is still a little behind the sliders, and glides the last bit.
       applyPresetState(
         { values: detail.values, display: detail.preset?.display },
         detail.preset.name,
-        { syncSmooth: true, clearTrails: false },
+        { clearTrails: false },
       );
+      settings.driftFromHere();
     }
     if (event === 'preset') {
       const shader = detail.shader ?? detail.preset.shader;
+      const changeShader = Boolean(shader && shader !== settings.state.shader);
+      // Presets played at once (Instrument mode, undo) get a short blend.
+      const fade = changeShader ? visualizer.fadeSeconds() : Math.min(0.6, visualizer.fadeSeconds());
       applyPresetState(
         { shader, values: detail.values, display: detail.display },
         detail.preset.name,
         {
           syncSmooth: true,
-          changeShader: Boolean(shader && shader !== settings.state.shader),
+          changeShader,
+          fade,
         },
       );
+      settings.driftFromHere();
       if (musicMode.enabled) {
         musicMode.captureBaseline(settings.getValues());
         musicMode.currentShader = settings.state.shader;
@@ -1450,7 +1476,7 @@ async function start() {
       visualizer.setShader(shader, values);
       visualizer.applyValues(values);
     } else if (presetManager.isTransitioning) {
-      visualizer.applyValues(settings.withoutLockedPresetValues(transition.values), { deferRebuild: true });
+      visualizer.applyValues(settings.withoutLockedPresetValues(transition.values));
     }
 
     if (presetManager.isTransitioning) {
@@ -1576,7 +1602,7 @@ async function start() {
     const { dx, dy, swipeX, swipeY, ratio } = finger;
     Object.assign(finger, { dx: 0, dy: 0, swipeX: 0, swipeY: 0, ratio: 1, frame: 0 });
     if (ratio !== 1) pinchZoomLabel = `Zoom ${psyche.adjustPinch(ratio)}`;
-    if (dx || dy) psyche.adjustPan(dx, dy, { hand: true });
+    if (dx || dy) psyche.adjustPan(dx, dy);
     if (swipeX || swipeY) psyche.adjustSpin(swipeX, swipeY);
   }
   function onFinger({ dx = 0, dy = 0, swipeX = 0, swipeY = 0, ratio = 1 }) {
@@ -1592,10 +1618,10 @@ async function start() {
     onDoubleTap() {
       showMenu();
     },
-    onDrag(dx, dy, pointerType) {
+    onDrag(dx, dy, pointerType, turn) {
       if (pointerType && pointerType !== 'mouse') onFinger({ swipeX: dx, swipeY: dy });
-      // The mouse turns the Orb and the illusions, and moves every other picture.
-      else if (!psyche.adjustTurn(dx, dy)) psyche.adjustPan(dx, dy, { hand: true });
+      else if (turn) psyche.adjustTurn(dx, dy);
+      else psyche.adjustPan(dx, dy);
     },
     onPan(dx, dy) {
       onFinger({ dx, dy });
@@ -1624,33 +1650,22 @@ async function start() {
     },
   });
 
-  let wheelZoomCarry = 0;
-  let gestureScale = 1;
-
-  function zoomFromRatio(ratio) {
-    const pinch = consumePinch(wheelZoomCarry, ratio);
-    wheelZoomCarry = pinch.carry;
-    if (!pinch.steps) return;
-    psyche.adjustVertical(pinch.steps, { silent: true });
-    const zoom = settings.state.uZoom ?? settings.state.uScale;
-    if (zoom != null) showGamepadToast(`Zoom ${Math.round(zoom)}`);
+  /** A scroll wheel, or a pinch on a trackpad. */
+  function zoomBy(ratio, seconds) {
+    showGamepadToast(`Zoom ${psyche.adjustPinch(ratio, seconds)}`);
   }
 
   window.addEventListener('wheel', (event) => {
     if (!isMenuGestureTarget(event.target)) return;
     event.preventDefault();
-    if (event.ctrlKey || event.metaKey) {
-      zoomFromRatio(Math.exp(-event.deltaY / 100));
-      return;
-    }
-    psyche.adjustPan(-event.deltaX, -event.deltaY);
+    if (event.deltaY) zoomBy(wheelRatio(event, settings.state.mouseSensitivity), WHEEL_SECONDS);
   }, { passive: false });
 
+  let gestureScale = 1;
   window.addEventListener('gesturestart', (event) => {
     if (!isMenuGestureTarget(event.target)) return;
     event.preventDefault();
     gestureScale = event.scale || 1;
-    wheelZoomCarry = 0;
   }, { passive: false });
 
   window.addEventListener('gesturechange', (event) => {
@@ -1659,9 +1674,8 @@ async function start() {
     // iPhones send this next to the finger moves that already zoom. It is for Mac trackpads.
     if (touch.isDown()) return;
     const next = event.scale || 1;
-    const ratio = next / (gestureScale || 1);
+    zoomBy(next / gestureScale);
     gestureScale = next;
-    zoomFromRatio(ratio);
   }, { passive: false });
 
   function toggleFullscreen() {
@@ -1936,6 +1950,12 @@ async function start() {
         return visualizer.autoScale;
       },
       canvas: visualizer.renderer.domElement,
+      get clock() {
+        return visualizer.animPhase;
+      },
+      set clock(phase) {
+        visualizer.animPhase = phase;
+      },
       get framesDrawn() {
         return visualizer.frameId;
       },

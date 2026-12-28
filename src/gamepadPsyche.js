@@ -1,6 +1,6 @@
 import { GLOBAL_UNIFORMS } from './shaders/index.js';
 import { panStepsPerPixel, sensitivityFactor, zoomAfterPinch } from './mouseSensitivity.js';
-import { TURN_KEYS, spinKeys, splitDrag, turnPerScreen } from './turning.js';
+import { spinKeys, splitDrag, turnKeys, turnPerScreen } from './turning.js';
 import { getSpecMap, toShaderValues } from './uniformMap.js';
 
 /** Per-shader D-pad: ▲▼ zoom, ◀▶ element counts. */
@@ -191,12 +191,11 @@ export function createGamepadPsyche({ settings, onToast }) {
   }
 
   /**
-   * Look around: dx and dy are pixels of dragging or scrolling. Unlike the other gestures this
-   * keeps the fractions instead of moving in whole slider steps, so the picture glides.
-   * hand: a finger or a mouse drag. The picture goes where the hand goes on every visual, and
-   * keeps up with it.
+   * Move the picture: dx and dy are pixels of dragging. Unlike the other gestures this keeps the
+   * fractions instead of moving in whole slider steps, so the picture glides. It goes where the
+   * hand goes on every visual, and keeps up with it.
    */
-  function adjustPan(dx, dy, { hand = false } = {}) {
+  function adjustPan(dx, dy) {
     const { state } = settings;
     const [stepX, stepY] = panStepsPerPixel(
       state.shader,
@@ -204,20 +203,21 @@ export function createGamepadPsyche({ settings, onToast }) {
       state.mouseSensitivity,
       window.innerWidth,
       window.innerHeight,
-      { signed: hand },
+      { signed: true },
     );
-    if (hand) settings.visualizer.followClosely(['uPanX', 'uPanY']);
-    // The camera may have turned the finished picture: turn the drag the same way.
-    const angle = settings.visualizer.camera?.angle ?? 0;
-    const right = dx * Math.cos(angle) + dy * Math.sin(angle);
-    const up = dx * Math.sin(angle) - dy * Math.cos(angle);
+    settings.visualizer.followClosely(['uPanX', 'uPanY']);
+    // The camera may have turned and zoomed the finished picture: do the same to the drag.
+    const { angle = 0, zoom = 1 } = settings.visualizer.camera ?? {};
+    const scale = 1 / Math.max(zoom, 0.05);
+    const right = (dx * Math.cos(angle) + dy * Math.sin(angle)) * scale;
+    const up = (dx * Math.sin(angle) - dy * Math.cos(angle)) * scale;
     let moved = false;
     for (const [key, delta] of [['uPanX', right * stepX], ['uPanY', up * stepY]]) {
       const spec = GLOBAL_UNIFORMS[key];
       const current = state[key] ?? spec.value;
       const next = Math.max(spec.min, Math.min(spec.max, current + delta));
       if (next === current) continue;
-      settings.byHand = true; // Smooth changes would lag behind a scroll or drag
+      settings.byHand = true; // Smooth changes would lag behind the hand
       settings.uniformControllers.get(key)?.setValue(next); // also redraws and updates the menu
       settings.byHand = false;
       moved = true;
@@ -225,11 +225,10 @@ export function createGamepadPsyche({ settings, onToast }) {
     if (moved) lastGestureLabel = `Look ${Math.round(state.uPanX)},${Math.round(state.uPanY)}`;
   }
 
-  /** Mouse drag on a visual that turns instead of moving. False when this visual has no turn. */
+  /** Drag with the scroll wheel pressed: turn the Orb and the illusions themselves, the others as a whole picture. */
   function adjustTurn(dx, dy) {
     const { state } = settings;
-    const keys = TURN_KEYS[state.shader]?.turn;
-    if (!keys) return false;
+    const keys = turnKeys(state.shader);
     const specs = getSpecMap(state.shader);
     const perPixel = (turnPerScreen(state.shader, toShaderValues(state, state.shader).uZoom)
       * sensitivityFactor(state.mouseSensitivity)) / Math.max(window.innerHeight, 1);
@@ -245,7 +244,6 @@ export function createGamepadPsyche({ settings, onToast }) {
       settings.uniformControllers.get(key)?.setValue(next - rounds * range);
     }
     lastGestureLabel = `Turn ${Object.values(keys).map((key) => Math.round(state[key])).join(',')}`;
-    return true;
   }
 
   function spinLabel(keys) {
@@ -282,13 +280,13 @@ export function createGamepadPsyche({ settings, onToast }) {
     lastGestureLabel = spinLabel(keys);
   }
 
-  /** Two fingers moving apart (ratio above 1) zoom in, moving together zoom out. */
-  function adjustPinch(ratio) {
+  /** Two fingers moving apart (ratio above 1) zoom in, moving together zoom out. seconds: how gently. */
+  function adjustPinch(ratio, seconds) {
     const entry = getZoomEntry(settings.state.shader);
     const spec = getSpec(settings, entry.key, entry.global);
     const current = settings.state[entry.key] ?? spec.value;
     const next = zoomAfterPinch(settings.state.shader, spec, current, ratio);
-    settings.visualizer.followClosely([entry.key]);
+    settings.visualizer.followClosely([entry.key], seconds);
     if (Math.abs(next - current) > 1e-4) setControllerValue(entry, next);
     return Math.round(next);
   }
