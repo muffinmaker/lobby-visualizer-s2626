@@ -11,19 +11,16 @@ const SECTIONS = [
     title: 'The menu, section by section',
     body: `
       <ul class="tutorial-keys">
-        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI.</li>
+        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Auto-play Presets</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
-        <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
-        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, Mouse sensitivity (how far dragging moves the picture), and <strong>Ripples</strong> (what a click does: six styles, size, speed, length, up to five in a row, colors and rainbow, light only, a trail while dragging, or by themselves on the beat or like rain). <strong>Auto mouse</strong> at the bottom moves the picture by itself in circles, stars, flowers and more, at a steady or changing speed.</li>
-        <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
-        <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
-        <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
-        <li><strong>Weather &amp; Sparkle</strong> Snow, rain, confetti, wind, twinkles, floating lights, light leaks and lightning over any visual. <strong>Settings for all of them</strong> changes their direction, speed, size, population, color and more, all at once.</li>
-        <li><strong>Retro &amp; TV</strong> Game Boy and old-screen colors, dither dots, a curved old TV, tape wobble, a rolling bar, static and old film.</li>
-        <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
-        <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
+        <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
+        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
+        <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, tunnel, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>
+        <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
+        <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
       </ul>
+      <p><strong>Can't find something?</strong> Type part of its name, such as snow or neon, in <strong>Find a setting</strong> at the top of the menu. It finds settings, visuals and presets.</p>
       <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so nothing is left over from the look before.</p>
     `,
   },
@@ -46,7 +43,7 @@ const SECTIONS = [
     body: `
       <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Mix</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
       <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The Orb rolls the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
-      <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Mix → Camera &amp; Motion → Phone motion</strong>.</p>
+      <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Mix → Movement → Camera &amp; Motion → Phone motion</strong>.</p>
       <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
   },
@@ -75,7 +72,7 @@ const SECTIONS = [
     title: 'Choices and switches',
     body: `
       <p>Click a choice (a box with ↕ at its end) to move to the <strong>next choice</strong>. <strong>Double-click</strong> it to put it back to its normal setting. To pick from the whole list, click the <strong>↕</strong>. On/off switches work the same way: click for On or Off.</p>
-      <p>Each section header has <strong>↻</strong> to put the whole section back, and <strong>Ctrl+Z</strong> (<strong>⌘Z</strong> on a Mac) undoes the last slider change.</p>
+      <p>Each section header has <strong>↻</strong> to put the whole section back, and <strong>Ctrl+Z</strong> (<strong>⌘Z</strong> on a Mac) or the bent arrow in the toolbar undoes the last thing you did: a slider, Reset, a random look, a preset or another visual.</p>
     `,
   },
   {
@@ -93,10 +90,10 @@ const SECTIONS = [
       <ul class="tutorial-keys">
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
-        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave)</li>
+        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
         <li><kbd>H</kbd> Hide the menu and the fps line (H again brings them back)</li>
-        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change, random look, preset or visual</li>
         <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>

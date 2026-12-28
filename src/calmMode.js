@@ -32,6 +32,11 @@ export const CALM_CAPS = {
   uMirrorsTwinkle: 60,
   uBlocksChase: 60,
   uFrostSparkle: 40,
+  uAuroraMeteors: 30,
+  uShells: 3, // a count: fewer bursts at a time
+  uFireworksCrackle: 0,
+  uSwimPulse: 60,
+  uGearsTick: 0,
   uWxSpeed: 50,
   uMouseSpeed: 25,
   uMouseChange: 30,

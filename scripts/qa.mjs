@@ -204,7 +204,7 @@ try {
   // ---------- shaders: load, screenshot, FPS ----------
   const shaderIds = await page.evaluate(() => window.__lobbyQA.shaderIds);
   for (const id of shaderIds) {
-    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate((s) => window.__lobbyQA.openVisual(s), id); // the way a person opens it
     await sleep(1500);
     const active = await page.evaluate(() => window.__lobbyQA.shader);
     // Some modes fade in, so give a dark frame up to ~6 s before calling it blank.
@@ -403,10 +403,11 @@ try {
     const line = () => document.getElementById('perf-readout').textContent;
     const press = (...bytes) => { daw(...bytes, 127); daw(...bytes, 0); };
     const out = { dawMode: lights[0]?.join() === '159,12,127' };
-    press(0x90, 96 + 6); // seventh pad: Post Effects
+    press(0x90, 96 + 4); // fifth pad: Effects
+    press(0x90, 112 + 2); // third section inside it: Post Effects
     await wait(300);
     out.section = line().startsWith('Post Effects: Vignette');
-    out.pulses = lights.some(([status, note]) => status === 0x92 && note === 102);
+    out.pulses = lights.some(([status, note]) => status === 0x92 && note === 100);
     const grain = qa.state.uGrain;
     daw(0xbf, 22, 60);
     out.noJump = qa.state.uGrain === grain;
@@ -419,7 +420,7 @@ try {
     press(0xb0, 105);
     out.nextSliders = line().includes('(2 of 2)');
     press(0xb0, 104);
-    out.nextSections = line().startsWith('Pads: Retro');
+    out.allOnOnePage = line().startsWith('Pads: Display & Quality – Visual & Presets');
     press(0xbf, 104);
     out.back = line().startsWith('Pads: Display');
     press(0x90, 97);
@@ -709,6 +710,7 @@ try {
   });
   await page.keyboard.press('Home');
   const firstFocus = await focusName();
+  await page.keyboard.press('Enter'); // Close all sections, so the walk below meets only closed ones
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
   const movedFocus = await focusName();
   const speedBefore = await qa(() => window.__lobbyQA.state.uSpeed);
@@ -717,8 +719,10 @@ try {
   for (let i = 0; i < 140 && !reached; i += 1) {
     await page.keyboard.press('ArrowDown');
     const name = await focusName();
-    if (name?.startsWith('Overall Look')) {
-      await page.keyboard.press('ArrowRight'); // open the section
+    if (name?.startsWith('Look & Colors')) {
+      await page.keyboard.press('ArrowRight'); // open the group, then the section in it
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
       for (let j = 0; j < 4 && !reached; j += 1) {
         await page.keyboard.press('ArrowDown'); // Drift all in this section, then Speed
         reached = (await focusName()) === 'Speed';
@@ -1492,6 +1496,68 @@ try {
     colorLists[0].length === 51 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
     `${colorLists[0].length} palettes, ${colorLists[1].length} patterns ${colorTwins.slice(0, 4).join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // The way out of Kiosk without a keyboard, and nothing but the picture until then.
+  const exitProblems = [];
+  const visible = (selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== 'none', selector);
+  await qa(() => document.dispatchEvent(new CustomEvent('lobby-kiosk')));
+  await page.mouse.dblclick(500, 300);
+  await sleep(300);
+  if (await qa(() => window.__lobbyQA.menuVisible)) exitProblems.push('a double-click opened the menu');
+  if (await visible('#perf-readout')) exitProblems.push('the fps line shows');
+  const exitBox = await page.locator('.kiosk-exit').boundingBox();
+  if (exitBox) {
+    await page.mouse.click(exitBox.x + 20, exitBox.y + 20);
+    if (!(await qa(() => window.__lobbyQA.kioskOn))) exitProblems.push('a short press left Kiosk');
+    await page.mouse.down();
+    await sleep(1800);
+    await page.mouse.up();
+  } else exitProblems.push('no button after moving the mouse');
+  if (await qa(() => window.__lobbyQA.kioskOn)) exitProblems.push('holding the button did not leave Kiosk');
+  if (await visible('.kiosk-exit')) exitProblems.push('the button stays after Kiosk');
+  const exitErrors = takeErrors();
+  check('Kiosk: only the picture, and holding the corner button leaves it', exitProblems.length === 0 && exitErrors.length === 0, `${exitProblems.join(', ')} ${exitErrors.slice(0, 2).join(' | ')}`);
+
+  // The menu: 8 groups, every visual in a family, and the search box.
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(300);
+  const searchProblems = await page.evaluate(() => {
+    const problems = [];
+    const groups = document.querySelectorAll('.lil-gui.root:not(.phone-bar) > .children > .lil-gui').length;
+    if (groups !== 8) problems.push(`${groups} top sections`);
+    const list = document.querySelector('.lil-gui.root:not(.phone-bar) .visual-picker-list');
+    const loose = [...list.options].filter((o) => o.parentElement.tagName !== 'OPTGROUP').map((o) => o.textContent);
+    if (loose.length) problems.push(`no family: ${loose.join(', ')}`);
+    return problems;
+  });
+  const find = async (text) => {
+    await page.click('.menu-search input');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    await sleep(500);
+  };
+  // Only the settings that were there before: a visual opened for the first time adds its own, which change nothing here.
+  const lookNow = () => qa(() => ({ shader: window.__lobbyQA.shader, preset: window.__lobbyQA.presetName, ...window.__lobbyQA.values() }));
+  const changedFrom = (was, now) => Object.keys(was).filter((key) => was[key] !== now[key]).slice(0, 4).join(', ');
+  await find('snow');
+  if (!(await page.evaluate(() => document.querySelector('.search-hit > .name, .search-hit .name')?.textContent.includes('Snow')))) searchProblems.push('snow did not light up its row');
+  const lookBefore = await lookNow();
+  await find('golden willow');
+  if ((await qa(() => window.__lobbyQA.presetName)) !== 'Golden Willow') searchProblems.push('did not open the preset Golden Willow');
+  await page.mouse.click(640, 360);
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(400);
+  const afterPreset = changedFrom(lookBefore, await lookNow());
+  if (afterPreset) searchProblems.push(`undo of a preset missed ${afterPreset}`);
+  await page.keyboard.press('KeyB');
+  await sleep(300);
+  if (!changedFrom(lookBefore, await lookNow())) searchProblems.push('B changed nothing');
+  await page.click('.lil-gui.root:not(.phone-bar) .undo-btn');
+  await sleep(400);
+  const afterBurst = changedFrom(lookBefore, await lookNow());
+  if (afterBurst) searchProblems.push(`undo of B missed ${afterBurst}`);
+  const searchErrors = takeErrors();
+  check('Menu: 8 groups, families, search, and undo for presets and random looks', searchProblems.length === 0 && searchErrors.length === 0, `${searchProblems.join(', ')} ${searchErrors.slice(0, 2).join(' | ')}`);
 
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));

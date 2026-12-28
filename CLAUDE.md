@@ -22,6 +22,10 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
 - A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices have nothing in between, so they jump and never drift; with Smooth changes on, the palette mixes in the shader and other choices blend over from a still of the old picture.
 - Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
+- The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
+- Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
+- Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
+- Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
 - **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
 - Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
@@ -30,14 +34,13 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
 
-**Kiosk** shows only the picture: no menu, help screens or Instrument mode. K leaves it and puts everything back.
+**Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.
 
 **Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
 - Mouse: click and drag moves the picture, and turns it on the Orb and Optical Illusions. The picture follows the hand on every visual.
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
-
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
 **Keys**

@@ -151,6 +151,31 @@
         padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); font: 11px ui-monospace, monospace;
       }
       body.kiosk .corner-card { display: none; }
+      /* Kiosk: only the picture. The way out shows for a moment when the mouse moves or a finger
+         touches the screen (html.cursor-idle comes back after 3 still seconds). */
+      body.kiosk #perf-readout,
+      body.kiosk .phone-show-btn { display: none !important; }
+      .kiosk-exit {
+        display: none;
+        position: fixed;
+        top: calc(12px + env(safe-area-inset-top));
+        right: calc(12px + env(safe-area-inset-right));
+        z-index: 60;
+        padding: 14px 20px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 8px;
+        background: linear-gradient(rgba(143, 211, 255, 0.55) 0 0) no-repeat 0 0 / 0 100%, rgba(14, 14, 20, 0.82);
+        color: #fff;
+        font: 600 15px/1.2 system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .kiosk-exit.is-held { background-size: 100% 100%, auto; transition: background-size var(--hold) linear; }
+      body.kiosk .kiosk-exit { display: block; }
+      html.cursor-idle .kiosk-exit { display: none; }
       /* ?background: only the picture, for behind another website (src/backgroundMode.js).
          :not(#x#y) matches everything; it only makes this rule win over the phone bar's own. */
       body.background-only > :not(canvas):not(#x#y) { display: none !important; }
@@ -161,8 +186,9 @@
         bottom: 1.25rem;
         left: 50%;
         transform: translateX(-50%);
-        color: rgba(255, 255, 255, 0.35);
-        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.85);
+        text-shadow: 0 0 3px #000, 0 1px 6px #000;
+        font-size: 0.8rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         transition: opacity 1.2s ease;
@@ -913,6 +939,47 @@
 
       .lil-gui .controller.collapse-all button {
         background: #2f2f2f;
+      }
+
+      .menu-search { padding: 0 var(--padding) 4px; }
+      .menu-search input {
+        width: 100%;
+        height: calc(var(--widget-height) + 4px);
+        padding: 0 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font: inherit;
+        font-size: var(--font-size);
+      }
+      .menu-search input::placeholder { color: rgba(255, 255, 255, 0.6); }
+      .menu-search input:focus { outline: 2px solid #8fd3ff; outline-offset: -1px; }
+      .menu-search-results button {
+        display: block;
+        width: 100%;
+        margin-top: 2px;
+        padding: 5px 8px;
+        border: 0;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #fff;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu-search-results button.is-picked,
+      .menu-search-results button:hover { background: rgba(143, 211, 255, 0.24); }
+      .menu-search-results strong { font-weight: 600; }
+      .menu-search-results span { display: block; margin-top: 1px; color: rgba(255, 255, 255, 0.66); }
+      .menu-search-results p { margin: 6px 2px; color: rgba(255, 255, 255, 0.75); line-height: 1.4; }
+      /* Below 16px an iPhone zooms the whole page in when the box is tapped. */
+      body.phone-ui .menu-search input { height: 44px; font-size: 16px; }
+      body.phone-ui .menu-search-results button { min-height: 44px; }
+      .lil-gui .search-hit { animation: search-hit 2.4s ease-out; }
+      @keyframes search-hit {
+        0%, 45% { background: rgba(143, 211, 255, 0.34); }
+        100% { background: transparent; }
       }
 
       .lil-gui .controller.collapse-all button:hover {
@@ -1702,8 +1769,9 @@
         --title-background-color: rgb(17 17 17 / var(--solid-alpha));
       }
 
-      /* The narrowest phones: loading a preset file is in the menu too. */
+      /* The narrowest phones: saving and loading a preset are in the menu too. */
       @media (max-width: 359px) {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.save-btn,
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
           display: none;
         }

@@ -1032,7 +1032,10 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 // are scaled up, so they stay smooth on a 4K wall. A normal 1920 × 1080 picture is under the limit.
 // Spirograph draws up to 3 × 3 finer than the screen for thin, clean lines; 5 million is where a
 // finer picture stops looking any different (it was 75 million on a 4K wall).
-const PIXEL_BUDGET = { mirrors: 2.1e6, cave: 2.1e6, spocks: 5e6 };
+const PIXEL_BUDGET = {
+  mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
+  spocks: 5e6,
+};
 
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.

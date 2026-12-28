@@ -1,4 +1,4 @@
-import { SAVE_ICON_SVG } from './saveIcon.js';
+import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
 import { showPlayPause } from './playPauseIcon.js';
 import { createVisualPicker } from './visualPicker.js';
 
@@ -142,6 +142,7 @@ export function mountMobileBar(handlers) {
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
   );
+  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual', 'transport-btn undo-btn', { html: true });
   // Only on devices with motion sensors.
   const motion = handlers.onMotionToggle
     ? createBtn(TILT_ICON_SVG, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
@@ -163,6 +164,7 @@ export function mountMobileBar(handlers) {
   bindBtn(driftAll, handlers.onDriftAllToggle);
   bindBtn(smooth, handlers.onSmoothTransitionsToggle);
   bindBtn(autocycle, handlers.onAutoCycleToggle);
+  bindBtn(undo, handlers.onUndo);
   bindBtn(save, handlers.onSave);
   bindBtn(upload, handlers.onUpload);
   bindBtn(info, handlers.onInfo);
@@ -170,14 +172,14 @@ export function mountMobileBar(handlers) {
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
   if (motion) bindBtn(motion, handlers.onMotionToggle);
-  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, save, upload, info, help, playPause, hideBtn]) {
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, undo, save, upload, info, help, playPause, hideBtn]) {
     if (!btn) continue;
     btn.classList.add('phone-action');
   }
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';
-  actions.append(save, upload, info, help, playPause, hideBtn);
+  actions.append(undo, save, upload, info, help, playPause, hideBtn);
 
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
@@ -216,6 +218,7 @@ export function mountMobileBar(handlers) {
     driftAll,
     smoothTransitions: smooth,
     autocycle,
+    undo,
     save,
     upload,
     info,

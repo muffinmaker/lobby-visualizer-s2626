@@ -27,6 +27,7 @@ export function createGamepadChaos({
   }
 
   function applyMode(modeId) {
+    settings?.rememberLook?.(CHAOS_MODES[modeId]?.label ?? 'Random look');
     const result = presetManager.randomizeMode(modeId, {
       shader: settings?.state?.shader,
       presetName: settings?.state?.preset,

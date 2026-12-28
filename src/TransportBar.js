@@ -1,4 +1,4 @@
-import { SAVE_ICON_SVG } from './saveIcon.js';
+import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
 import { showPlayPause } from './playPauseIcon.js';
 import { createVisualPicker } from './visualPicker.js';
 
@@ -190,6 +190,9 @@ export function mountTransportBar(guiElement, handlers) {
   );
   bindBtn(reset, handlers.onResetDefaults);
 
+  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual (Ctrl+Z)', 'transport-btn undo-btn', { html: true });
+  bindBtn(undo, handlers.onUndo);
+
   const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
@@ -204,7 +207,7 @@ export function mountTransportBar(guiElement, handlers) {
   actions.append(save, upload, info, help);
   const rowBreak = document.createElement('div');
   rowBreak.className = 'toolbar-row-break';
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, smoothTransitions, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, smoothTransitions, autocycle, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -260,6 +263,7 @@ export function mountTransportBar(guiElement, handlers) {
     smoothTransitions,
     autocycle,
     reset,
+    undo,
     save,
     upload,
     info,
