@@ -10,6 +10,7 @@ import {
   DEPTH_UNIFORMS,
   CAMERA_UNIFORMS,
   SHADER_IDS,
+  SHOW_IDS,
   getShaderChoices,
   groupVisualList,
   getShaderLabel,
@@ -35,7 +36,7 @@ import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
 import { FADE_LENGTH } from './PresetManager.js';
 import {
-  isChoice, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
+  changesInSteps, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
 } from './smoothChanges.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
@@ -69,15 +70,58 @@ import {
 } from './logoPacks.js';
 import { TEXT_POSITIONS } from './textOverlay.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
+import { addRowIcon } from './menuIcons.js';
+import { createHudHistory, watchControls } from './hudHistory.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
 // Star Spin: the zoom left by another visual can put every star off the screen.
-const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
+const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'landscape', 'city', 'water', 'rain', 'jelly', 'gears']);
 
-const QUALITY_STEPS = ['full', 'balanced', 'lite'];
-const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
+/** Left to right on the Quality slider, which stands at 0, 50 or 100. */
+const QUALITY_STEPS = ['lite', 'balanced', 'full'];
+const QUALITY_LABELS = ['Lite', 'Balanced', 'Full'];
+const QUALITY_BEST = 100;
+const qualityIndex = (value) => Math.max(0, Math.min(2, Math.round((value ?? QUALITY_BEST) / 50)));
+
+const DISPLAY_NORMAL = {
+  qualityStep: QUALITY_BEST,
+  resolutionScale: 100,
+  motionTrails: 100,
+  trailsNeverDecay: false,
+  menuOpacity: 30,
+  autoQuality: true,
+};
+const DRIFT_NORMAL = {
+  driftInterval: 90, driftDuration: 55, driftSpeed: 30, driftSpeedAuto: true, driftLimit: 2,
+};
+/** What Reset all puts back, next to the look itself. Rows with their own normal value have it in _defaultValue. */
+const RESET_ALL_NORMAL = {
+  ...DISPLAY_NORMAL,
+  ...DRIFT_NORMAL,
+  ...TEXT_DEFAULTS,
+  driftMode: 'Random',
+  fpsLock: false,
+  fpsTarget: 30,
+  easeSeconds: 0.8,
+  mouseSensitivity: MOUSE_SENSITIVITY_DEFAULT,
+  textEnabled: false,
+  logoOverlay: 'none',
+  logoScale: 100,
+  logoOpacity: 100,
+  logoPack: 'none',
+  logoPackVariant: 'white',
+  logoPackDrift: false,
+  logoPackDriftSpeed: 50,
+  logoPackTextVisible: false,
+  uLogoCollider: SHADERS.flow.uniforms.uLogoCollider.value,
+  uLogoColliderBounce: SHADERS.flow.uniforms.uLogoColliderBounce.value,
+  musicSensitivity: 65,
+  musicResponse: 55,
+  musicDriveBpm: 0,
+};
+const asSpecs = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
 const DOUBLE_CLICK_MS = 280;
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
@@ -132,12 +176,34 @@ const OVERLAY_KEY = 'lobby-overlay';
 
 const MAX_MIXER_SLOTS = 4;
 
+/** Blend choice -> its number in MIX_FRAG. 'Mix' is what See-through replaced: layers saved with it become See-through. */
+const LAYER_BLENDS = { 'See-through': 3, Cover: 0, Add: 1, Multiply: 2 };
+const DEFAULT_BLEND = 'See-through';
+const knownBlend = (blend) => (blend in LAYER_BLENDS ? blend : DEFAULT_BLEND);
+
+// A layer moves with the main visual, takes its colors, and has no trails of its own.
+const NOT_A_LAYER_SETTING = new Set(['uTrailDecay', 'uTrailGhost', 'uTrailBlend', 'uTrailAlpha', 'uTrailPersist', ...FLOW_LOGO_COLLIDER_KEYS]);
+
+/** The settings a visual keeps for itself when it is a layer. */
+function layerSpecs(shaderId) {
+  return Object.entries(getSpecMap(shaderId)).filter(([key, spec]) => key in (SHADERS[shaderId]?.uniforms ?? {})
+    && !(key in GLOBAL_UNIFORMS) && !isColorKey(key) && spec.kind !== 'palette' && !NOT_A_LAYER_SETTING.has(key));
+}
+
+const LAYER_CHOICES = {
+  shape: SHAPE_OPTIONS, trailShape: TRAIL_SHAPE_OPTIONS, patternType: PATTERN_OPTIONS, spacingMode: SPACING_OPTIONS,
+  symmetry: SYMMETRY_OPTIONS, fieldShape: FIELD_SHAPE_OPTIONS, colorMode: COLOR_ALONG_OPTIONS, starMotion: STAR_MOTION_OPTIONS,
+  spiroMotion: SPIRO_MOTION_OPTIONS, ribbonShape: RIBBON_SHAPE_OPTIONS, ribbonSpin: RIBBON_SPIN_OPTIONS,
+  spectrumLayout: SPECTRUM_LAYOUT_OPTIONS, rdPattern: RD_PATTERN_OPTIONS, flowMotion: FLOW_MOTION_OPTIONS,
+  pointShape: POINT_SHAPE_OPTIONS, stampShape: STAMP_SHAPE_OPTIONS, toggle: { Off: 0, On: 1 },
+};
+
 function loadOverlayPrefs() {
   const fallback = {
     overlayOn: false,
     overlayShader: 'kaleido',
     overlayMix: 45,
-    overlayBlend: 'Mix',
+    overlayBlend: DEFAULT_BLEND,
     overlayAudio: false,
     mixers: [],
   };
@@ -153,8 +219,10 @@ function loadOverlayPrefs() {
       on: false,
       shader: known(slot?.shader),
       mix: Number.isFinite(slot?.mix) ? slot.mix : 45,
-      blend: slot?.blend || 'Mix',
+      blend: knownBlend(slot?.blend),
       audio: Boolean(slot?.audio),
+      // Settings of a visual that has been removed since are no use to the one that took its place.
+      values: SHADERS[slot?.shader] && slot.values && typeof slot.values === 'object' ? slot.values : undefined,
     }));
     return base;
   } catch {
@@ -228,6 +296,21 @@ function configureNumberController(controller) {
   controller._displayFormatted = true;
   controller.updateDisplay();
   return controller;
+}
+
+/** A row that only tells something: as text that can wrap, instead of in a box that cuts it off. */
+function showAsText(controller) {
+  const text = document.createElement('div');
+  text.className = 'row-text';
+  controller.$input.hidden = true;
+  controller.$input.after(text);
+  const update = controller.updateDisplay.bind(controller);
+  controller.updateDisplay = () => {
+    update();
+    text.textContent = controller.getValue();
+    return controller;
+  };
+  controller.updateDisplay();
 }
 
 export class SettingsPanel {
@@ -405,11 +488,11 @@ export class SettingsPanel {
       mouseSensitivity: loadMouseSensitivity(),
       autoQuality: loadAutoQuality(),
       ...loadPhoneMotion(),
-      qualityStep: loadLiteMode() ? 2 : 0,
+      qualityStep: loadLiteMode() ? 0 : QUALITY_BEST,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
       perfNote: 'Measuring…',
-      menuOpacity: 80,
+      menuOpacity: DISPLAY_NORMAL.menuOpacity,
       menuPosition: loadMenuPosition(),
       menuScale: loadMenuScale(),
       musicEnabled: false,
@@ -436,6 +519,8 @@ export class SettingsPanel {
     this.complexityByShader = { [this.state.shader]: this.state.uComplexity };
     this.build();
     this.setupUndo();
+    this.history = createHudHistory();
+    watchControls((controller, before) => this.noteChange(controller, before));
 
     this.presetManager.subscribe((event, detail) => {
       if (event === 'activeShaderChanged') {
@@ -524,6 +609,10 @@ export class SettingsPanel {
         this.restoreLook(step);
         return step.label;
       }
+      if (step.all) {
+        this.undoResetAll(step.all);
+        return step.label;
+      }
       if (step.values) {
         if (step.shader !== this.state.shader) continue;
         this.applyLookValues(step.values);
@@ -563,7 +652,81 @@ export class SettingsPanel {
       if (this.undoStack.length > 30) this.undoStack.shift();
     }
     this.applyLookValues(defaults);
+    if (!this.quiet) this.history.addNote('Reset');
     return count;
+  }
+
+  /**
+   * Reset all: everything back to how the visualizer starts. The look, Auto, layers, display, drift
+   * timing, music strength, logo, text style and click effects. Locked sections keep their values,
+   * and saved presets, the words you typed, MIDI, Calm and the menu's own place and size stay.
+   * One Ctrl+Z brings it all back. Returns false when there was nothing to do.
+   */
+  resetAll() {
+    const locked = (folder) => Boolean(folder) && (this.isPresetFolderLocked(folder.lockId) || locked(folder.parent));
+    const look = this.getValues();
+    const rows = [];
+    for (const row of this.gui.controllersRecursive()) {
+      if (this.uniformControllers.has(row.property) || locked(row.parent)) continue;
+      const normal = row._defaultValue ?? RESET_ALL_NORMAL[row.property];
+      if (normal !== undefined && row.getValue() !== normal) rows.push({ row, before: row.getValue(), normal });
+    }
+    const drifting = [...this.driftManager.channels]
+      .filter(([key, each]) => each.enabled && !this.isPresetFolderLocked(this.folderForPresetKey(key)))
+      .map(([key]) => key);
+    const mixers = this.isPresetFolderLocked('Overlay') ? [] : this.getMixerSnapshot();
+    // The main visual's own fader counts too, also when there are no other layers.
+    const layered = mixers.length > 0 || Boolean(mixers.main && (!mixers.main.on || mixers.main.mix < 100));
+    const steps = this.undoStack.length;
+    this.quiet = true;
+    try {
+      this.setDriftFor(drifting, false);
+      for (const { row, normal } of rows) row.setValue(normal);
+      if (layered) this.restoreMixerSnapshot([]);
+      const changed = this.resetToDefaults();
+      if (!changed && !rows.length && !drifting.length && !layered) return false;
+    } finally {
+      this.quiet = false;
+    }
+    this.undoStack.length = Math.min(steps, this.undoStack.length); // one step instead of the one Reset made
+    this.undoStack.push({ all: { look, rows, drifting, mixers: layered ? mixers : null }, label: 'Reset all' });
+    this.undoGestureKeys.clear();
+    this.history.addNote('Reset all');
+    return true;
+  }
+
+  undoResetAll({ look, rows, drifting, mixers }) {
+    this.quiet = true;
+    try {
+      for (const { row, before } of rows) row.setValue(before);
+      if (mixers) this.restoreMixerSnapshot(mixers);
+      this.applyLookValues(look);
+      this.setDriftFor(drifting, true);
+    } finally {
+      this.quiet = false;
+    }
+    this.undoGestureKeys.clear();
+  }
+
+  /** Switch drift on or off for these settings, with their boxes in the menu. */
+  setDriftFor(keys, on) {
+    for (const key of keys) {
+      const spec = this.driftManager.channels.get(key)?.spec;
+      if (!spec) continue;
+      this.driftManager.setEnabled(key, spec, on, this.state[key]);
+      const box = this.driftToggles.get(key);
+      if (box) box.checked = on;
+      box?.parentElement.classList.toggle('is-active', on);
+    }
+    for (const { specs } of this.folderDriftActions) this.syncFolderDriftToggles(specs);
+    this.notifyDriftStateChange();
+  }
+
+  /** The history in the HUD: a control in the menu got a new value (also by a drag, a key or a MIDI knob). */
+  noteChange(controller, before) {
+    if (this.quiet || this.undoing || !this.gui.domElement.contains(controller.domElement)) return;
+    if (controller === this.presetController || controller.property === 'shader') return; // see rememberLook
+    this.history.addChange(controller, before);
   }
 
   /** Jump several look settings at once and bring the menu, drift and music in step. */
@@ -749,16 +912,18 @@ export class SettingsPanel {
     this.patchNumberControllers();
     this.stepRemainingDropdowns();
     this.paintFolderHeaders();
-    // Start tidy: every section closed except the first, so the menu reads as a short list.
-    // The visual's own settings stay open inside "Visual Settings & Layers".
+    for (const row of [this.perfNoteCtrl, this.musicStatusCtrl, this.midiHeardCtrl]) if (row) showAsText(row);
+    // Start tidy: every section closed except the sliders of the visual on screen.
     for (const folder of this.gui.foldersRecursive()) folder.close();
-    this.menuFolder?.open();
+    this.overlayFolder?.open();
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
     this.showCutTextOnHover();
     this.gui.close();
     this.gui.onOpenClose((changed) => {
-      if (changed === this.gui && !changed._closed) this.refreshAllDisplays();
+      if (changed !== this.gui) return;
+      if (changed._closed) this.setColumns(false, { menuToo: false });
+      else this.refreshAllDisplays();
     });
   }
 
@@ -805,6 +970,7 @@ export class SettingsPanel {
   attachPresetOverride(folder, id) {
     const title = folder?.domElement?.querySelector(':scope > .title');
     if (!title || title.querySelector('.preset-override')) return;
+    folder.lockId = id;
     const label = document.createElement('label');
     label.className = 'preset-override';
     label.title = 'Lock: keep this section as it is when a preset loads';
@@ -1090,6 +1256,11 @@ export class SettingsPanel {
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
       .name('Close all sections');
     this.collapseCtrl.domElement.classList.add('collapse-all');
+    this.resetAllCtrl = this.gui
+      .add({ resetAll: () => document.dispatchEvent(new CustomEvent('lobby-reset-all')) }, 'resetAll')
+      .name('Reset all');
+    this.resetAllCtrl.domElement.classList.add('collapse-all', 'reset-all');
+    this.resetAllCtrl.domElement.dataset.help = tipFor('resetAll');
     this.search = createMenuSearch({ getItems: () => this.searchItems() });
 
     const menu = this.gui.addFolder('Visual & Presets');
@@ -1119,17 +1290,18 @@ export class SettingsPanel {
       .name('Undo my changes to this preset');
 
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
-    menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
+    const saveCtrl = menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
     this.renamePresetCtrl = menu.add({ renamePreset: () => fire('lobby-rename-preset') }, 'renamePreset').name('Rename my preset…');
     this.deletePresetCtrl = menu.add({ deletePreset: () => fire('lobby-delete-preset') }, 'deletePreset').name('Delete my preset');
-    menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
+    const uploadCtrl = menu.add({ uploadPreset: () => fire('lobby-upload-preset') }, 'uploadPreset').name('Load a preset file…');
     const shareCtrl = menu.add({ shareLook: () => fire('lobby-share-look') }, 'shareLook').name('Copy link to this look');
     shareCtrl.domElement.dataset.help = tipFor('shareLook');
-    const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
+    const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Auto');
     driftAllBtn.domElement.classList.add('drift-all-wide');
-    menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
+    driftAllBtn.domElement.dataset.help = tipFor('driftAll');
+    const smoothCtrl = menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
     this.addFadeLength(menu, 'Fade length (s)');
-    menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
+    const autoplayCtrl = menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
     const fullscreenCtrl = menu.add({ fullscreen: () => fire('lobby-fullscreen') }, 'fullscreen').name('Full screen');
@@ -1178,8 +1350,14 @@ export class SettingsPanel {
     this.instrumentCtrl.domElement.classList.add('drift-all-wide');
     this.instrumentCtrl.domElement.dataset.help = 'Press I or this button, then hit letters and numbers: each one jumps to a preset and sends a ripple. Lock Camera & Motion to keep your ripple style while you play. I or Esc stops it.';
     menu.add({ keysHelp: () => fire('lobby-keys-help') }, 'keysHelp').name('Keys & buttons list (/)');
-    menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
-    menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
+    const tutorialCtrl = menu.add({ tutorial: () => fire('lobby-tutorial') }, 'tutorial').name('Tutorial: how it works');
+    const helpCtrl = menu.add({ help: () => fire('lobby-help') }, 'help').name('Help: explain what I point at');
+    // The same icons as the toolbar buttons that do the same.
+    const icons = [
+      [saveCtrl, 'save'], [uploadCtrl, 'upload'], [smoothCtrl, 'smooth'],
+      [autoplayCtrl, 'autoplay'], [tutorialCtrl, 'info'], [helpCtrl, 'help'],
+    ];
+    for (const [ctrl, icon] of icons) addRowIcon(ctrl, icon);
   }
 
   buildOverlaySection() {
@@ -1194,28 +1372,72 @@ export class SettingsPanel {
       },
     }, 'collapse').name('Close these sections');
     collapseShaders.domElement.classList.add('collapse-shaders');
-    const addCtrl = overlay.add({ add: () => this.addMixerSlot() }, 'add').name('+ Add a layer (mix in another visual)');
+    // The main visual's own fader. Not remembered: the page starts with only the main visual, in full.
+    this.state.mainLayer = { on: true, mix: 100 };
     this.mixerFaders = createMixerFaders({
       getSlots: () => this.state.mixers,
-      getMain: () => this.state.shader,
+      getMain: () => ({ ...this.state.mainLayer, shader: this.state.shader }),
+      setMain: (change) => Object.assign(this.state.mainLayer, change),
       getLabel: (id) => getShaderLabel(id),
+      choices: getShaderChoices(),
+      groupList: groupVisualList,
+      canAdd: () => this.state.mixers.length < MAX_MIXER_SLOTS,
+      onAdd: (id) => this.addMixerSlot(id),
       onChange: (_index, final) => {
         this.pushOverlay();
         this.syncMixerFolders();
         if (final) saveOverlayPrefs(this.state);
       },
     });
-    addCtrl.domElement.after(this.mixerFaders.el);
+    collapseShaders.domElement.after(this.mixerFaders.el);
     this.rebuildMixerSlots();
     this.pushOverlay();
   }
 
-  addMixerSlot() {
+  /** What a visual's own settings start from as a layer: its first preset, so it looks its best at once. */
+  layerStartValues(shaderId) {
+    const preset = this.presetManager.getPresetsForShader(shaderId)[0]?.values ?? {};
+    return Object.fromEntries(layerSpecs(shaderId).map(([key, spec]) => [key, preset[key] ?? spec.value]));
+  }
+
+  /** Give a layer every setting of its visual, keeping the ones it has. */
+  fillLayerValues(slot) {
+    slot.values = { ...this.layerStartValues(slot.shader), ...slot.values };
+  }
+
+  /** The layer's own sliders, under its Visual and Blend rows. */
+  buildLayerRows(folder, slot, sync) {
+    for (const controller of folder.ownRows ?? []) controller.destroy();
+    this.fillLayerValues(slot);
+    const start = this.layerStartValues(slot.shader);
+    folder.ownRows = layerSpecs(slot.shader).map(([key, spec]) => {
+      const choices = spec.kind === 'options' ? spec.options : LAYER_CHOICES[spec.kind];
+      const label = this.labelFor(key, spec);
+      const controller = (choices
+        ? folder.add(slot.values, key, { ...choices })
+        : folder.add(slot.values, key, spec.min, spec.max, spec.step)
+      ).name(label).onChange(() => {
+        if (choices) this.visualizer.dissolve(0.5);
+        sync();
+      });
+      controller._defaultValue = spec.value;
+      // The main visual may have a setting of the same name: these belong to the layer.
+      controller._layerSpec = spec;
+      controller._layerStart = start[key];
+      if (!choices) configureNumberController(controller);
+      controller.domElement.dataset.help = tipFor(key, label, spec);
+      this.stepIfDropdown(folder, controller, label);
+      return controller;
+    });
+  }
+
+  /** shaderId: the visual to bring in. Without one: the first that is not in the picture yet. */
+  addMixerSlot(shaderId) {
     if (this.state.mixers.length >= MAX_MIXER_SLOTS) return;
     const choices = Object.values(getShaderChoices());
     const used = new Set([this.state.shader, ...this.state.mixers.map((slot) => slot.shader)]);
-    const shader = choices.find((id) => !used.has(id)) || choices[0] || 'kaleido';
-    this.state.mixers.push({ on: true, shader, mix: 40, blend: 'Mix', audio: false });
+    const shader = shaderId || choices.find((id) => !used.has(id)) || choices[0] || 'kaleido';
+    this.state.mixers.push({ on: true, shader, mix: 100, blend: DEFAULT_BLEND, audio: false });
     this.overlayFolder?.open();
     this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
@@ -1226,6 +1448,8 @@ export class SettingsPanel {
   removeMixerSlot(index) {
     if (!this.state.mixers?.[index]) return;
     this.state.mixers.splice(index, 1);
+    // The last layer is gone: a faded main visual would leave the screen dark for no reason.
+    if (!this.state.mixers.length) Object.assign(this.state.mainLayer, { on: true, mix: 100 });
     this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
@@ -1272,17 +1496,26 @@ export class SettingsPanel {
       const modeCtrl = folder.add(slot, 'shader', choices).name('Visual').onChange((id) => {
         folder.title(getShaderLabel(id));
         this.pinShaderRemove(folder, index);
+        slot.values = undefined;
+        this.buildLayerRows(folder, slot, sync);
+        this.patchNumberControllers();
         faderSync();
         this.paintFolderHeaders();
       });
       groupVisualList(modeCtrl.$select);
       this.stepIfDropdown(folder, modeCtrl, 'mode');
       const blendCtrl = folder
-        .add(slot, 'blend', { Mix: 'Mix', Add: 'Add', Multiply: 'Multiply' })
+        .add(slot, 'blend', Object.fromEntries(Object.keys(LAYER_BLENDS).map((name) => [name, name])))
         .name('Blend')
-        .onChange(sync);
+        .onChange(() => {
+          this.visualizer.dissolve(0.5);
+          sync();
+        });
+      blendCtrl._defaultValue = DEFAULT_BLEND;
+      blendCtrl.domElement.dataset.help = 'How this layer lies on the ones below. See-through: its empty, dark background lets them show. Cover: hides them, background too. Add: adds its light. Multiply: darkens them.';
       this.stepIfDropdown(folder, blendCtrl, 'blend');
       folder.add(slot, 'audio').name('Audio mix').onChange(sync);
+      this.buildLayerRows(folder, slot, sync);
       this.pinShaderRemove(folder, index);
       this.attachPresetOverride(folder, `Mixer ${index}`);
       slot.frozen = Boolean(this.presetOverrides?.[`Mixer ${index}`]);
@@ -1293,6 +1526,7 @@ export class SettingsPanel {
       });
       folder.domElement.dataset.help = `${getShaderLabel(slot.shader)}. Mixer ${index + 2} of ${totalShaders}. Its opacity is the fader above. The lock keeps Music and Drift from changing this slot.`;
     });
+    this.patchNumberControllers();
     this.mixerFaders?.refresh();
   }
 
@@ -1311,13 +1545,14 @@ export class SettingsPanel {
     let rebuild = false;
     if (!this.state.mixers.length) {
       const fallback = Object.values(getShaderChoices()).find((id) => id !== this.state.shader) || 'kaleido';
-      this.state.mixers.push({ on: false, shader: shader || fallback, mix: 40, blend: 'Mix', audio: false });
+      this.state.mixers.push({ on: false, shader: shader || fallback, mix: 40, blend: DEFAULT_BLEND, audio: false });
       rebuild = true;
     }
     const slot = this.state.mixers[0];
     if (on !== undefined) slot.on = Boolean(on);
     if (shader && slot.shader !== shader) {
       slot.shader = shader;
+      slot.values = undefined;
       rebuild = true;
     }
     if (mix !== undefined) slot.mix = Math.max(0, Math.min(100, Math.round(mix)));
@@ -1334,12 +1569,18 @@ export class SettingsPanel {
 
   /** Snapshot and restore of the layers, so Performance mode can put them back as they were. */
   getMixerSnapshot() {
-    return JSON.parse(JSON.stringify(this.state.mixers || []));
+    const snapshot = JSON.parse(JSON.stringify(this.state.mixers || []));
+    snapshot.main = { ...this.state.mainLayer };
+    return snapshot;
   }
 
   restoreMixerSnapshot(snapshot) {
     if (!Array.isArray(snapshot)) return;
     this.state.mixers = JSON.parse(JSON.stringify(snapshot.slice(0, MAX_MIXER_SLOTS)));
+    for (const slot of this.state.mixers) slot.blend = knownBlend(slot.blend);
+    // Without a note of it, and with no layers left, the main visual is back in full.
+    if (snapshot.main) Object.assign(this.state.mainLayer, snapshot.main);
+    else if (!snapshot.length) Object.assign(this.state.mainLayer, { on: true, mix: 100 });
     this.rebuildMixerSlots();
     this.paintFolderHeaders?.();
     saveOverlayPrefs(this.state);
@@ -1353,7 +1594,9 @@ export class SettingsPanel {
     if (!slot || !layerId || layerId === mainId) return;
     slot.on = true;
     slot.shader = mainId;
+    slot.values = undefined;
     this.setShader(layerId);
+    this.rebuildMixerSlots();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
     this.mixerFaders?.update();
@@ -1373,9 +1616,19 @@ export class SettingsPanel {
         enabled: Boolean(slot.on) && (slot.mix ?? 0) > 0 && mix > 0.001,
         shaderId: slot.shader,
         mix,
-        mode: { Mix: 0, Add: 1, Multiply: 2 }[slot.blend] ?? 0,
+        mode: LAYER_BLENDS[slot.blend] ?? LAYER_BLENDS[DEFAULT_BLEND],
+        audio: Boolean(slot.audio && music?.enabled && !slot.frozen),
+        values: slot.values,
       };
     });
+    const main = this.state.mainLayer;
+    // Layers grow with zooming in on this look, so note the zoom it came with.
+    const look = `${this.state.shader} ${this.state.preset}`;
+    if (look !== this.zoomLook || this.presetManager.isTransitioning) {
+      this.zoomLook = look;
+      this.visualizer.zoomStart = this.state.uZoom;
+    }
+    this.visualizer.setMainMix(!main || main.on ? (main?.mix ?? 100) / 100 : 0);
     this.visualizer.setOverlayLayers(layers);
   }
 
@@ -1383,13 +1636,10 @@ export class SettingsPanel {
     const display = this.gui.addFolder('Display & Quality');
     this.displayFolder = display;
     this.qualityCtrl = display
-      .add(this.state, 'qualityStep', 0, 2, 1)
+      .add(this.state, 'qualityStep', 0, QUALITY_BEST, 50)
       .name('Quality')
       .onChange((step) => {
-        const index = Math.max(0, Math.min(2, Math.round(step)));
-        this.state.qualityStep = index;
-        this.fpsQualityCeiling = index;
-        this.setPerformancePreset(QUALITY_STEPS[index]);
+        this.setPerformancePreset(QUALITY_STEPS[qualityIndex(step)]);
       });
     this.qualityCtrl.domElement.dataset.help = tipFor('performancePreset');
     this.qualityReadout = document.createElement('div');
@@ -1422,14 +1672,10 @@ export class SettingsPanel {
     this.state.fpsLock = false;
     this.state.fpsTarget = 30;
     this.fpsCeiling = this.state.resolutionScale;
-    this.fpsQualityCeiling = this.state.qualityStep ?? 0;
     this.fpsUnder = 0;
     this.fpsOver = 0;
     display.add(this.state, 'fpsLock').name('FPS lock').onChange((on) => {
-      if (on) {
-        this.fpsCeiling = this.state.resolutionScale;
-        this.fpsQualityCeiling = this.state.qualityStep ?? 0;
-      }
+      if (on) this.fpsCeiling = this.state.resolutionScale;
     });
     display.add(this.state, 'fpsTarget', 20, 60, 1).name('FPS target');
     display.add(this.state, 'easeSeconds', 0, 10, 0.1).name('Slider smoothing (s)').onChange((seconds) => {
@@ -1673,8 +1919,8 @@ export class SettingsPanel {
     const anchor = this.displayFolder?.domElement;
     const parent = anchor?.parentElement;
     if (!parent) return;
-    const collapseEl = this.collapseCtrl?.domElement;
-    if (collapseEl) parent.insertBefore(collapseEl, parent.firstElementChild);
+    const collapseEl = this.resetAllCtrl.domElement;
+    parent.prepend(this.collapseCtrl.domElement, collapseEl);
     const order = [
       this.menuFolder,
       this.displayFolder,
@@ -1689,8 +1935,8 @@ export class SettingsPanel {
     this.motionFolder.$children.prepend(this.cameraFolder.domElement);
     if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
     const searchEl = this.search?.el;
-    if (searchEl) parent.insertBefore(searchEl, collapseEl?.nextSibling ?? parent.firstElementChild);
-    let cursor = searchEl ?? collapseEl ?? null;
+    if (searchEl) collapseEl.after(searchEl);
+    let cursor = searchEl ?? collapseEl;
     for (const folder of order) {
       const el = folder?.domElement;
       if (!el) continue;
@@ -1733,21 +1979,8 @@ export class SettingsPanel {
       [this.mouseFolder, MOUSE_UNIFORMS],
       [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
-      [this.displayFolder, {
-        qualityStep: { value: 0 },
-        resolutionScale: { value: 100 },
-        motionTrails: { value: 100 },
-        trailsNeverDecay: { value: false },
-        menuOpacity: { value: 80 },
-        autoQuality: { value: true },
-      }],
-      [this.driftFolder, {
-        driftInterval: { value: 90 },
-        driftDuration: { value: 55 },
-        driftSpeed: { value: 30 },
-        driftSpeedAuto: { value: true },
-        driftLimit: { value: 2 },
-      }],
+      [this.displayFolder, asSpecs(DISPLAY_NORMAL)],
+      [this.driftFolder, asSpecs(DRIFT_NORMAL)],
     ];
     for (const [folder, specs] of sections) {
       this.attachResetButton(folder, () => this.resetSpecGroup(specs));
@@ -1785,7 +2018,11 @@ export class SettingsPanel {
       }
     });
     if (specs.mouseSensitivity) saveMouseSensitivity(this.state.mouseSensitivity);
-    if (specs.autoQuality) saveAutoQuality(this.state.autoQuality);
+    if (specs.qualityStep) {
+      saveAutoQuality(this.state.autoQuality);
+      this.applyMenuOpacity(this.state.menuOpacity);
+      this.setPerformancePreset('full');
+    }
     this.handleValueChange(false, true);
   }
 
@@ -1820,7 +2057,7 @@ export class SettingsPanel {
       menuPosition: 'Corner of the screen for this menu. M cycles the corners.',
       menuScale: 'Size of this menu.',
       menuOpacity: 'How solid the menu background is.',
-      qualityStep: 'Full, Balanced, or Lite quality.',
+      qualityStep: 'Lite, Balanced or Full quality. Full is on the right.',
     };
     this.gui?.controllersRecursive?.().forEach((controller) => {
       const el = controller.domElement;
@@ -1909,6 +2146,17 @@ export class SettingsPanel {
       label,
     });
     if (this.undoStack.length > 30) this.undoStack.shift();
+    this.noteLook(label);
+  }
+
+  /** For the history in the HUD: what the look became, once it has been replaced. */
+  noteLook(label) {
+    const { shader, preset } = this.state;
+    setTimeout(() => {
+      if (this.state.shader !== shader) this.history.addNote('Visual', `${getShaderLabel(shader)} → ${getShaderLabel(this.state.shader)}`);
+      else if (this.state.preset !== preset) this.history.addNote('Preset', `${preset} → ${this.state.preset}`);
+      else if (!/^(back from|preset|visual)/.test(label)) this.history.addNote(label);
+    });
   }
 
   /** Where the picture of an undone look was, for the one time it is put back (see applyPresetState). */
@@ -1969,7 +2217,7 @@ export class SettingsPanel {
     }
     const min = controller._min;
     const max = controller._max;
-    const value = this.presetDefaultFor(controller.property);
+    const value = controller._layerStart ?? this.presetDefaultFor(controller.property);
     if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(Number(value)) || max === min) {
       mark.hidden = true;
       return;
@@ -1985,10 +2233,10 @@ export class SettingsPanel {
 
   jumpToPresetDefault(controller) {
     const key = controller?.property;
-    const spec = this.getSpecForKey(key);
+    const spec = controller?._layerSpec ?? this.getSpecForKey(key);
     const min = spec?.min ?? controller?._min;
     const max = spec?.max ?? controller?._max;
-    let next = this.presetDefaultFor(key);
+    let next = controller?._layerStart ?? this.presetDefaultFor(key);
     if (!Number.isFinite(Number(next))) return;
     const step = spec?.step ?? controller?._step ?? 1;
     if (step) next = Math.round(next / step) * step;
@@ -2022,7 +2270,7 @@ export class SettingsPanel {
         clicks = 0;
         if (count < 2) return;
         const key = controller.property;
-        const spec = this.getSpecForKey(key);
+        const spec = controller._layerSpec ?? this.getSpecForKey(key);
         const min = spec?.min ?? controller._min;
         const max = spec?.max ?? controller._max;
         if (!Number.isFinite(min) || !Number.isFinite(max)) return;
@@ -2030,6 +2278,8 @@ export class SettingsPanel {
         let next;
         if (count >= 3) {
           next = (min + max) / 2;
+        } else if (controller._layerStart !== undefined) {
+          next = controller._layerStart;
         } else if (Object.prototype.hasOwnProperty.call(presetValues, key)) {
           next = presetValues[key];
         } else if (spec?.value != null) {
@@ -2117,7 +2367,7 @@ export class SettingsPanel {
 
   syncQualityLabel(preset) {
     const index = Math.max(0, QUALITY_STEPS.indexOf(preset));
-    this.state.qualityStep = index;
+    this.state.qualityStep = index * 50;
     this.state.qualityLabel = QUALITY_LABELS[index];
     this.qualityCtrl?.updateDisplay();
     if (this.qualityReadout) this.qualityReadout.textContent = this.state.qualityLabel;
@@ -2199,8 +2449,8 @@ export class SettingsPanel {
       if (this.state.resolutionScale > 30) {
         this.state.resolutionScale = Math.max(30, this.state.resolutionScale - 10);
         this.visualizer.setResolutionScale(this.state.resolutionScale);
-      } else if ((this.state.qualityStep ?? 0) < 2) {
-        this.setPerformancePreset(QUALITY_STEPS[(this.state.qualityStep ?? 0) + 1]);
+      } else if (qualityIndex(this.state.qualityStep) > 0) {
+        this.setPerformancePreset(QUALITY_STEPS[qualityIndex(this.state.qualityStep) - 1]);
       }
       this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
     } else if (this.fpsOver >= 4 && this.state.resolutionScale < (this.fpsCeiling ?? 100)) {
@@ -2389,7 +2639,7 @@ export class SettingsPanel {
 
     const driftAllKey = `driftAll_${this.folderDriftActions.length}`;
     const driftAllState = { [driftAllKey]: false };
-    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all in this section');
+    const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Auto for this section');
     driftAllCtrl.domElement.classList.add('drift-check');
     // Side by side, with Change speed under them.
     for (const ctrl of [driftAllCtrl, this.addSmoothControls(folder, smoothId)]) ctrl.domElement.classList.add('half-row');
@@ -2416,12 +2666,12 @@ export class SettingsPanel {
   /** The Smooth changes switch and its Change speed slider, for one section of the menu. */
   addSmoothControls(folder, id) {
     folder.smoothId = id;
-    const settings = (this.smoothSections[id] ??= { on: false, speed: SMOOTH_SPEED_DEFAULT });
+    const settings = (this.smoothSections[id] ??= { on: true, speed: SMOOTH_SPEED_DEFAULT });
     const toggle = folder.add(settings, 'on').name('Smooth changes');
     toggle.domElement.classList.add('drift-check');
     toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
     const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
-    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 60 takes 4 seconds, 100 is at once.';
+    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 85 takes 1.5 seconds, 100 is at once.';
     speed.domElement.dataset.knob = 'off'; // Launchkey knobs start at the first setting of the look
     speed.disable(!settings.on);
     toggle.onChange((on) => {
@@ -2462,10 +2712,10 @@ export class SettingsPanel {
     return atOnce;
   }
 
-  /** Whether these values pick another shape, style or switch than the ones on screen (colors aside). */
-  hasChoiceChange(values) {
-    return Object.entries(getSpecMap(this.state.shader)).some(([key, spec]) => isChoice(spec)
-      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]);
+  /** The shapes, styles, switches and small counts that differ from the ones on screen (colors aside). */
+  choiceChanges(values) {
+    return Object.entries(getSpecMap(this.state.shader)).filter(([key, spec]) => changesInSteps(spec)
+      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]).map(([key]) => key);
   }
 
   addUniformRow(folder, key, spec) {
@@ -2710,6 +2960,7 @@ export class SettingsPanel {
   toggleDriftAll() {
     const next = !this.isDriftAllEnabled();
     this.setDriftAll(next);
+    this.history.addNote('Auto', next ? 'Off → On' : 'On → Off');
     return next;
   }
 
@@ -2819,6 +3070,7 @@ export class SettingsPanel {
       input.setAttribute('aria-label', 'Invert');
       input.addEventListener('change', () => {
         this.state.uInvert = input.checked ? 1 : 0;
+        this.history.addNote('Invert', input.checked ? 'Off → On' : 'On → Off');
         this.handleValueChange();
       });
       widget.append(input);
@@ -2988,6 +3240,13 @@ export class SettingsPanel {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
 
+  /** A new look is here: whatever drifts goes on from its values, not back to where it was. */
+  driftFromHere() {
+    for (const key of this.driftManager.channels.keys()) {
+      if (this.state[key] !== undefined) this.driftManager.resetFrom(key, this.state[key]);
+    }
+  }
+
   applyDrift(driftValues) {
     if (!driftValues) return;
     const specs = getSpecMap(this.state.shader);
@@ -2999,6 +3258,7 @@ export class SettingsPanel {
     if (this.guiRefreshDue('drift')) {
       for (const key of Object.keys(driftValues)) this.uniformControllers.get(key)?.updateDisplay();
     }
+    if (this.choiceChanges(driftValues).length) this.visualizer.dissolve(0.6);
     this.visualizer.applyValues(this.getValues());
   }
 
@@ -3620,6 +3880,34 @@ export class SettingsPanel {
     }
   }
 
+  /**
+   * N: the whole menu side by side in columns with every section unfolded, so as much as possible
+   * is on screen. Off folds the sections that were closed before, and puts the menu itself back too
+   * unless it was just closed (menuToo: false).
+   */
+  setColumns(on, { menuToo = true } = {}) {
+    if (on === Boolean(this.beforeColumns)) return;
+    if (on) {
+      this.beforeColumns = {
+        folded: this.gui.foldersRecursive().filter((folder) => folder._closed),
+        menuClosed: this.gui._closed,
+        visible: this.visible !== false,
+      };
+      for (const folder of this.beforeColumns.folded) folder.open();
+      this.setVisible(true);
+      this.openPanel();
+    } else {
+      const { folded, menuClosed, visible } = this.beforeColumns;
+      this.beforeColumns = null;
+      for (const folder of folded) folder.close();
+      if (menuToo && menuClosed) this.gui.close();
+      if (menuToo && !visible) this.setVisible(false);
+    }
+    this.gui.domElement.classList.toggle('menu-columns', on);
+    this.gui.$children.scrollTop = 0;
+    this.refreshNavigableItems();
+  }
+
   /** Hidden → toolbar → full options → hidden. On a phone, hidden ↔ full sliders. */
   toggleSettingsPanel() {
     if (document.body.classList.contains('phone-ui')) {
@@ -3786,7 +4074,7 @@ export class SettingsPanel {
     const ordered = [...(gui.$children?.children ?? [])].map((el) => byElement.get(el)).filter(Boolean);
     for (const child of ordered.length ? ordered : gui.children) {
       if (child === faders) {
-        faders.items().forEach((fader, index) => items.push({ kind: 'fader', fader, key: `fader:${index}` }));
+        faders.menuItems().forEach((fader, index) => items.push({ kind: 'fader', fader, key: `fader:${index}` }));
         continue;
       }
       if (gui.folders.includes(child)) {
@@ -3995,8 +4283,8 @@ export class SettingsPanel {
         return;
       }
       if (key === 'shader') {
-        const idx = Math.floor(Math.random() * SHADER_IDS.length);
-        this.openVisual(SHADER_IDS[idx]);
+        const pool = SHOW_IDS();
+        this.openVisual(pool[Math.floor(Math.random() * pool.length)]);
         this.refreshNavigableItems();
         this.setGamepadFocusIndex(this.gamepadFocusIndex);
         return;

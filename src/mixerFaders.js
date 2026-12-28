@@ -1,9 +1,9 @@
 /**
  * DJ-style channel strip for the Shader Mixer. The first channel is always the active visual: the
- * picture everything else is mixed onto, so it stays at 100 %. After it comes one vertical opacity
- * fader per added shader layer.
- * Each channel has an on/off button, a fader (0–100 %) and its shader name. Pushing a fader up on an
- * off channel turns it on, like opening a channel on a DJ mixer.
+ * picture everything else is laid on. After it comes one opacity fader per added layer, and a +
+ * that brings in another visual. The channels share the width, however many there are.
+ * Each channel has its visual's name, an on/off button and a fader (0–100). Pushing a fader up on
+ * an off channel turns it on, like opening a channel on a DJ mixer.
  */
 
 const STYLE_ID = 'mixer-faders-style';
@@ -19,13 +19,13 @@ const CSS = `
 .mixer-faders[hidden] { display: none; }
 .mixer-channel {
   flex: 1 1 0;
-  min-width: calc(52px * var(--menu-scale, 1));
-  max-width: calc(84px * var(--menu-scale, 1));
+  min-width: calc(38px * var(--menu-scale, 1));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 5px 4px 6px;
+  padding: 5px 2px 6px;
+  container-type: inline-size;
   border-radius: 6px;
   background: rgb(0 0 0 / 0.28);
 }
@@ -36,8 +36,6 @@ const CSS = `
   outline-offset: -1px;
   background: rgba(143, 211, 255, 0.14);
 }
-.mixer-channel-main { pointer-events: none; }
-.mixer-channel.is-main .mixer-fader { cursor: default; }
 .mixer-channel-on {
   border: 0;
   border-radius: 4px;
@@ -54,7 +52,8 @@ const CSS = `
 .mixer-channel:not(.is-off) .mixer-channel-on { background: var(--number-color, #2cc9ff); color: #000; }
 .mixer-fader {
   position: relative;
-  width: calc(34px * var(--menu-scale, 1));
+  width: 100%;
+  max-width: calc(64px * var(--menu-scale, 1));
   height: calc(120px * var(--menu-scale, 1));
   cursor: ns-resize;
   touch-action: none;
@@ -81,8 +80,8 @@ const CSS = `
 }
 .mixer-fader-cap {
   position: absolute;
-  left: 2px;
-  right: 2px;
+  left: 15%;
+  right: 15%;
   height: 12px;
   margin-bottom: -6px;
   border-radius: 3px;
@@ -99,18 +98,42 @@ const CSS = `
   height: 2px;
   background: #222;
 }
-.mixer-channel-value {
-  font-size: calc(0.66rem * var(--menu-scale, 1));
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
-}
 .mixer-channel-name {
-  font-size: calc(0.62rem * var(--menu-scale, 1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Room for two lines, so the buttons and faders of all channels line up. */
+  min-height: calc(1.6rem * var(--menu-scale, 1));
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Smaller when there are many channels, so a name such as Fireworks stays in one piece. */
+  font-size: clamp(7.5px, 17cqw, calc(0.66rem * var(--menu-scale, 1)));
+  line-height: 1.2;
   text-align: center;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.mixer-add {
+  position: relative;
+  flex: 0 0 calc(34px * var(--menu-scale, 1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgb(255 255 255 / 0.35);
+  border-radius: 6px;
+  font-size: calc(1.3rem * var(--menu-scale, 1));
+  color: rgb(255 255 255 / 0.8);
+}
+.mixer-add[hidden] { display: none; }
+.mixer-add:hover, .mixer-add:focus-within { border-color: var(--number-color, #2cc9ff); color: #fff; }
+.mixer-add.gamepad-menu-focus { outline: 2px solid #8fd3ff; outline-offset: -1px; }
+/* The list of visuals lies over the +, unseen: a click on the + opens it. */
+.mixer-add select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 `;
 
@@ -127,35 +150,54 @@ const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
 /**
  * @param {object} opts
  * @param {() => Array<{on:boolean, shader:string, mix:number}>} opts.getSlots
- * @param {() => string} opts.getMain  id of the active visual
+ * @param {() => {on:boolean, shader:string, mix:number}} opts.getMain  the active visual
+ * @param {(change: {on?:boolean, mix?:number}) => void} opts.setMain
  * @param {(id: string) => string} opts.getLabel
- * @param {(index: number, final: boolean) => void} opts.onChange  called after a slot's mix/on changed
+ * @param {Record<string, string>} opts.choices  visual name -> id, for the + list
+ * @param {(select: HTMLSelectElement) => void} opts.groupList  sorts that list into families
+ * @param {() => boolean} opts.canAdd
+ * @param {(id?: string) => void} opts.onAdd
+ * @param {(index: number, final: boolean) => void} opts.onChange  called after a slot's mix/on changed (-1: the active visual)
  */
-export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
+export function createMixerFaders({ getSlots, getMain, setMain, getLabel, choices, groupList, canAdd, onAdd, onChange }) {
   ensureStyle();
   const root = document.createElement('div');
   root.className = 'mixer-faders';
-  root.dataset.help = 'The first channel is the active visual. The faders after it are your layers: slide up to fade a layer in, down to fade it out. The button turns a layer on or off.';
+  root.dataset.help = 'One fader for each visual in the picture. The first is the main one, the others lie on top of it. Slide up to make a visual stronger, down to fade it out. The button turns it on or off, and + brings in another visual.';
   let channels = [];
-  const main = buildMain();
+  const MAIN = -1;
+  const slotAt = (index) => (index === MAIN ? getMain() : getSlots()[index]);
+  const channelAt = (index) => (index === MAIN ? main : channels[index]);
+  const change = (index, values) => {
+    if (index === MAIN) setMain(values);
+    else Object.assign(getSlots()[index], values);
+  };
+  const main = build(MAIN);
+  main.el.classList.add('is-main');
+  const plus = buildPlus();
 
-  /** The active visual: always first, always full, nothing to drag. */
-  function buildMain() {
+  /** The + at the end: a click opens the list of visuals, picking one adds it as a layer. */
+  function buildPlus() {
     const el = document.createElement('div');
-    el.className = 'mixer-channel is-main';
-    el.innerHTML = `
-      <button type="button" tabindex="-1" class="mixer-channel-on mixer-channel-main">MAIN</button>
-      <div class="mixer-fader"><div class="mixer-fader-track"><div class="mixer-fader-fill" style="height:100%"></div></div></div>
-      <div class="mixer-channel-value">100%</div>
-      <div class="mixer-channel-name"></div>`;
-    return { el, name: el.querySelector('.mixer-channel-name') };
-  }
-
-  function paintMain() {
-    const name = getLabel(getMain());
-    if (main.name.textContent === name) return;
-    main.name.textContent = name;
-    main.el.title = `${name}: the active visual. Layers are mixed on top of it.`;
+    el.className = 'mixer-add';
+    el.append('+');
+    el.title = 'Add another visual on top';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Add another visual on top');
+    select.append(new Option('Add a visual…', ''));
+    for (const [name, id] of Object.entries(choices)) select.append(new Option(name, id));
+    groupList(select);
+    select.addEventListener('change', () => {
+      const id = select.value;
+      select.value = '';
+      select.blur(); // give the keys back to the picture
+      if (id) onAdd(id);
+    });
+    select.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
+    });
+    el.append(select);
+    return el;
   }
 
   function paint(channel, slot) {
@@ -164,24 +206,23 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     channel.on.textContent = slot.on ? 'ON' : 'OFF';
     channel.fill.style.height = `${mix}%`;
     channel.cap.style.bottom = `calc(6px + (100% - 12px) * ${mix / 100})`;
-    channel.value.textContent = `${mix}%`;
+    channel.fader.title = `${mix}`;
     channel.fader.setAttribute('aria-valuenow', String(mix));
     const name = getLabel(slot.shader);
     if (channel.name.textContent !== name) {
       channel.name.textContent = name;
-      channel.name.title = name;
+      channel.el.title = channel === main ? `${name}: the main visual. Layers lie on top of it.` : name;
       channel.fader.setAttribute('aria-label', `${name} opacity`);
     }
   }
 
   function setMix(index, value, final) {
-    const slot = getSlots()[index];
+    const slot = slotAt(index);
     if (!slot) return;
     const mix = clamp(value);
     if (mix === slot.mix && !final) return;
-    slot.mix = mix;
-    if (mix > 0 && !slot.on) slot.on = true;
-    paint(channels[index], slot);
+    change(index, { mix, on: slot.on || mix > 0 });
+    paint(channelAt(index), slotAt(index));
     onChange(index, final);
   }
 
@@ -191,7 +232,7 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     const on = document.createElement('button');
     on.type = 'button';
     on.className = 'mixer-channel-on';
-    on.title = 'Turn this layer on or off';
+    on.title = 'Turn this visual on or off';
     const fader = document.createElement('div');
     fader.className = 'mixer-fader';
     fader.tabIndex = 0;
@@ -207,18 +248,16 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     const cap = document.createElement('div');
     cap.className = 'mixer-fader-cap';
     fader.append(track, cap);
-    const value = document.createElement('div');
-    value.className = 'mixer-channel-value';
     const name = document.createElement('div');
     name.className = 'mixer-channel-name';
-    el.append(on, fader, value, name);
+    el.append(name, on, fader);
 
     on.addEventListener('click', (event) => {
       event.stopPropagation();
-      const slot = getSlots()[index];
+      const slot = slotAt(index);
       if (!slot) return;
-      slot.on = !slot.on;
-      paint(channels[index], slot);
+      change(index, { on: !slot.on });
+      paint(channelAt(index), slotAt(index));
       onChange(index, true);
     });
 
@@ -244,16 +283,16 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
       if (!dragging) return;
       dragging = false;
       fader.releasePointerCapture?.(event.pointerId);
-      setMix(index, getSlots()[index]?.mix ?? 0, true);
+      setMix(index, slotAt(index)?.mix ?? 0, true);
     };
     fader.addEventListener('pointerup', end);
     fader.addEventListener('pointercancel', end);
     fader.addEventListener('dblclick', (event) => {
       event.stopPropagation();
-      setMix(index, 0, true);
+      setMix(index, index === MAIN ? 100 : 0, true);
     });
     fader.addEventListener('keydown', (event) => {
-      const slot = getSlots()[index];
+      const slot = slotAt(index);
       if (!slot) return;
       const step = event.shiftKey ? 10 : 2;
       let next = null;
@@ -267,13 +306,13 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
       setMix(index, next, true);
     });
     fader.addEventListener('wheel', (event) => {
-      const slot = getSlots()[index];
+      const slot = slotAt(index);
       if (!slot) return;
       event.preventDefault();
       setMix(index, slot.mix - Math.sign(event.deltaY) * 4, true);
     }, { passive: false });
 
-    return { el, on, fader, fill, cap, value, name };
+    return { el, on, fader, fill, cap, name };
   }
 
   /** Rebuild channels after layers were added or removed. */
@@ -282,12 +321,14 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     root.replaceChildren(main.el);
     channels = slots.map((_, index) => build(index));
     for (const channel of channels) root.append(channel.el);
+    root.append(plus);
+    plus.hidden = !canAdd();
     update();
   }
 
   /** Repaint from slot state (after MIDI, presets or the folder controls change a layer). */
   function update() {
-    paintMain();
+    paint(main, getMain());
     const slots = getSlots();
     if (slots.length !== channels.length) {
       refresh();
@@ -296,18 +337,29 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
     slots.forEach((slot, index) => paint(channels[index], slot));
   }
 
-  /** The layer faders, left to right, for the menu's arrow keys (the main channel has nothing to move). */
-  function items() {
-    return channels.map((channel, index) => ({
+  function item(index) {
+    const channel = channelAt(index);
+    const finish = () => setMix(index, slotAt(index)?.mix ?? 0, true);
+    return {
       el: channel.el,
-      nudge: (delta) => setMix(index, (getSlots()[index]?.mix ?? 0) + delta, true),
+      nudge: (delta) => setMix(index, (slotAt(index)?.mix ?? 0) + delta, true),
       toggle: () => channel.on.click(),
       name: () => channel.name.textContent,
-      get: () => getSlots()[index]?.mix ?? 0,
+      get: () => slotAt(index)?.mix ?? 0,
       set: (mix) => setMix(index, mix, false),
-      finish: () => setMix(index, getSlots()[index]?.mix ?? 0, true),
-    }));
+      finish,
+    };
   }
 
-  return { el: root, refresh, update, items };
+  /** The layer faders, left to right. */
+  const layerItems = () => channels.map((_, index) => item(index));
+  /** Every fader, the main visual's first. */
+  const items = () => [item(MAIN), ...layerItems()];
+  /** What the menu's arrow keys walk through: the faders, then the + (Enter adds the next visual). */
+  function menuItems() {
+    if (!canAdd()) return items();
+    return [...items(), { el: plus, nudge: (delta) => delta > 0 && onAdd(), toggle: () => onAdd() }];
+  }
+
+  return { el: root, refresh, update, items, layerItems, menuItems };
 }

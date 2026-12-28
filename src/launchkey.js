@@ -66,14 +66,14 @@ function sectionControls(settings, folder) {
     if (settings.mixerFaders?.el === el) {
       for (const fader of settings.mixerFaders.items()) {
         found.push({
-          el: fader.el, name: () => `${fader.name()} layer`, value: fader.get, text: fader.get,
+          el: fader.el, name: fader.name, value: fader.get, text: fader.get,
           get: () => fader.get() / 100, set: (t) => fader.set(Math.round(t * 100)), finish: fader.finish,
         });
       }
       continue;
     }
     const controller = byElement.get(el);
-    // The section's own Drift all, Smooth changes and Change speed are not settings of the look.
+    // The section's own Auto, Smooth changes and Change speed are not settings of the look.
     if (!controller || controller._hidden || el.classList.contains('drift-check') || el.dataset.knob === 'off') continue;
     const control = knobControl(controller);
     if (control) found.push(control);

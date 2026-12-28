@@ -149,7 +149,7 @@ flowchart TD
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Northern Lights, Fireworks, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Landscape, City, Water, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
 | `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
@@ -187,7 +187,7 @@ The menu starts with every section closed except the first, so you see a short l
 | --- | --- |
 | **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer). |
 | **Display & Quality** | Quality (Full, Balanced, Lite), **Auto quality**, FPS lock, resolution, trails, menu size and position, and **Click effects**. |
-| **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
+| **Visual Settings & Layers** | The mixer: one fader for each visual in the picture. The first is the main visual, and **+** lays up to four more on top. Where a layer is dark and empty, the visuals below show through, so all of them can be at full strength (**Blend** also has Cover, Add and Multiply). Below the faders are the main visual's own sliders, then a section with each layer's own settings. |
 | **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual. *Colors*: 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
 | **Movement** | *Camera & Motion*: camera zoom and angle, Auto spin, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples, **Mouse sensitivity**, and **Auto mouse** (the picture moves by itself in a pattern). *Drift Timing (slow change)*: how often and how slowly drifting sliders wander. |
 | **Effects** | Five kinds, each works on every visual. *Mirroring & Pattern*: mirrors, kaleidoscope slices, repeat as a grid or bricks. *3D Effects*: wrap the picture onto a globe, column, tunnel or floor; tilt, depth, fisheye, red/blue glasses. *Post Effects*: vignette, grain, contrast, hue, soft glow, edge glow, pixelate, halftone dots, wave warp, glitch and more. *Weather & Sparkle*: snow, rain, confetti, twinkles, floating lights, light leaks and lightning, with ten shared settings under **Settings for all of them** (Calm keeps lightning off). *Retro & TV*: Game Boy, green or amber screen, sepia, heat camera, dither, a curved old TV, static and old film. The ↻ on Effects puts all five back to normal. |
@@ -202,13 +202,13 @@ Each section header has **↻** (reset the section to its defaults) and **🔓/�
 
 **Choices** (boxes with ↕ at the end, and on/off switches) click through: one click moves to the next choice, a double-click puts the normal setting back, and the ↕ end opens the whole list. The small square left of a slider is its **drift** switch.
 
-**Smooth changes** (at the top of each section) makes every change there gradual, as if you dragged the slider slowly: sliders glide, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend over. **Change speed** under it goes from one step every 0.1 seconds (0) to at once (100). For whole presets, **Smooth transitions** in Visual & Presets does the same, and **Fade length (s)** under it sets how long it takes. This browser remembers all of them.
+**Smooth changes** (at the top of each section, on until you turn it off) makes every change there gradual, as if you dragged the slider slowly: sliders glide, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend over. **Change speed** under it goes from one step every 0.1 seconds (0) to at once (100). For whole presets and visuals, **Smooth transitions** in Visual & Presets does the same (also on until you turn it off), and **Fade length (s)** under it sets how long it takes. This browser remembers all of them.
 
 Every visual has its own extra sliders at the end of its settings (for example Glow, Sparkle, Wobble, Rainbow, Spin, Planet rings, Rising sparks, Grid lines). They all start off, so saved presets look the same until you move them.
 
 The first time someone opens the site, a small card in the corner offers **Start the lobby show**, **Play with it** and **Show me around**. It shows once per browser and never in Kiosk mode.
 
-**Visuals** are the pictures. Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Spiro Knot, and Crystal 3D are the 3D ones. Drag with the mouse to move the picture; on the Orb and Optical Illusions a drag turns it instead (**Turn** in their own sliders, and **Keep turning** to let it go on by itself). A trackpad scroll and Pan left/right and up/down move every visual. Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other, each new square growing to full size (**New squares** picks how: grow, pop in, bounce, fade in, or grow and fade; **Smoother steps** gives each one more time; **Drop shape** makes its fresh bursts land as stars, hearts, rings and more); **Population** sets how full Life, Cyclic and Reaction are. Optical Illusions has eight tricks for the eye, picked with **Illusion**; slide **Illusion strength** to 0 to see what is really there, or turn up **Show the secret** to let it reveal itself now and then.
+**Visuals** are the pictures. Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Spiro Knot, and Crystal 3D are the 3D ones. Drag with the mouse to move the picture, turn the scroll wheel to zoom, and press the scroll wheel and drag sideways to turn it (without a scroll wheel: hold Shift and drag). The Orb and Optical Illusions turn by their own **Turn** sliders, with **Keep turning** to let it go on by itself; the others turn as a whole picture (**Camera angle**). Star Spin draws moving stars and spiro shapes. Spectrum shows audio bars from Music Mode (gentle idle bars when no audio is on). Mandala draws turning rings of petals. Reaction grows coral, cell and maze patterns that keep changing. Life runs Game of Life style cells, and Cyclic makes waves of color that chase each other, each new square growing to full size (**New squares** picks how: grow, pop in, bounce, fade in, or grow and fade; **Smoother steps** gives each one more time; **Drop shape** makes its fresh bursts land as stars, hearts, rings and more); **Population** sets how full Life, Cyclic and Reaction are. Optical Illusions has eight tricks for the eye, picked with **Illusion**; slide **Illusion strength** to 0 to see what is really there, or turn up **Show the secret** to let it reveal itself now and then.
 
 **Mirror Room**, **Block Hall** and **Crystal Cave** are places you stand inside.
 
@@ -229,15 +229,17 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Spiro Lace**: rings of fine threads woven over and under each other, like the patterns on banknotes. **Petals**, **Rings** and **Threads** set the weave, **Swirl** winds it into a spiral. Extras: Shimmer, Beads, Flower shape, Cloth waves, Colored glass and Gold thread.
 - **Spiro Marble**: sticks run on spirograph loops through a screen full of wet paint and drag it into swirls. **Paint** picks how it was poured, **Stirring sticks**, **Stirring** and **Swirl size** how it is mixed. Extras: Gold lines, Comb, Bubbles, Pearl, Neon edges and Ragged edges.
 
-**Five scenes** are unlike anything else in the list. Each opens on its own preset and has five:
+**Five scenes** are unlike anything else in the list. Each opens on its own preset:
 
-- **Northern Lights**: curtains of light over hills, a forest, mountains or a lake. **Curtains**, height, folds and drift shape them; shooting stars, a moon and more are extras.
-- **Fireworks**: rockets that climb and burst over a city or water, in different burst shapes, with willows that hang in the air.
+- **Aurora** (called Northern Lights before): slow, soft curtains of light in an empty sky. **Direction** turns which way the light streams, **Drift** sets how fast the curtains glide and to which side, and **Blending** how much they melt into each other. A moon and shooting stars are extras.
+- **Fireworks**: rockets that climb and burst into real particles. **Shooting speed**, **Explosion speed**, **Gravity** and **Trail length** change how they fly. **Second explosions** and **Third explosions** let the sparks burst again, **Smoke** leaves puffs that catch the light, and **Wind** blows everything sideways.
 - **Rainy Window**: drops that gather and run down the glass in front of blurred city lights.
 - **Jellyfish**: glowing jellyfish that pulse and drift in deep water, with long tentacles.
 - **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
 
-The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Liquid & living, Objects & crystals, and Music.
+**Scenery to put on top**: **Landscape** (quiet hills), **City** (a skyline with lit windows) and **Water** (mirrors the picture above it). They are see-through where there is nothing, so they are meant as layers: open Visual Settings & Layers, press **+ Add a layer** and pick one as its Visual. Put Water last, so it mirrors the other layers too. Performance and random picks leave them out.
+
+The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
 
 Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
 
@@ -251,11 +253,11 @@ More ripple options, all at today's normal look until you move them:
 
 **Instrument mode** (the I key, or the button in Visual & Presets) lets you play the picture like a keyboard: every letter and number jumps to a preset of the current visual and sends a ripple from that key's spot. I or Esc stops it. Lock Camera & Motion first if you want to keep your own ripple style while you play. Starting Kiosk turns it off.
 
-**Mouse sensitivity** (in Camera & Motion) sets how far the picture moves or turns when you drag, swipe or scroll on it. At 50 it moves as far as your hand does, on every visual. Lower is slower and finer, higher is faster. It is remembered in this browser and is not part of presets or shared links.
+**Mouse sensitivity** (in Camera & Motion) sets how far the picture moves, turns or zooms when you drag, swipe or scroll on it. At 50 it moves as far as your hand does, on every visual. Lower is slower and finer, higher is faster. It is remembered in this browser and is not part of presets or shared links.
 
 **Auto mouse** (in Movement → Camera & Motion, at the bottom) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Auto mouse section.
 
-**Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own and drifts a few sliders, so the picture can run without hands.
+**Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own, goes on to the next visual after every third one, and drifts a few sliders, so the picture can run without hands.
 
 **Click effects** (at the bottom of Display & Quality) is the short animation on whatever you press: a glow around the box (the default), blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or Off. **Strength** sets how far it reaches, **Size** how big the pieces are and **Brightness** how see-through it is. Length, number of particles and color (the section's color, white, rainbow or your own) can be changed, and **Try it** shows the result. They are remembered in this browser and are not part of presets or shared links. Calm, or a device set to reduce motion, keeps them gentle: no blinking.
 
@@ -308,7 +310,8 @@ These work on a computer when the notepad is closed.
 | --- | --- |
 | **Space** | Open or close the menu. Press it twice quickly to move the menu to another corner. |
 | **M** | Move the menu to another corner. |
-| **H** | Hide or show the menu and the FPS line together. |
+| **H** | Three steps: hide the menu and the FPS line, bring them back with a history of your latest changes (such as Bloom 40 → 65), hide the history. |
+| **N** | The whole menu in columns, with every section open. Press it again to put the menu back as it was. |
 | **F** | Fullscreen on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |
 | **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
@@ -326,7 +329,7 @@ These work on a computer when the notepad is closed.
 | **R**, **V**, or **Y** | Jump to another preset of the same mode. |
 | **[ / ]** | Previous or next logo pack. |
 
-Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual. Click the visual's name for the next one, or the ↕ beside it to pick from the list. **Reset** puts every setting of the picture back to normal (locked sections, logo, text and display settings stay as they are).
+Double-click the picture to open the menu. The toolbar ◀ and ▶ buttons step to the previous or next visual. Click the visual's name for the next one, or the ↕ beside it to pick from the list. **Reset** puts every setting of the picture back to normal (locked sections, logo, text and display settings stay as they are). **Reset all**, at the top of the menu, puts everything back to how the visualizer starts: also Auto, layers, display, logo and text style. It leaves locked sections, saved presets, the words you typed, MIDI, Calm and the menu's own place and size alone. Ctrl/⌘ + Z takes either one back.
 
 ### Using the menu with only the keyboard
 
@@ -343,7 +346,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Drift all, smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Auto (every slider slowly wanders), smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 **Phone motion** (the leaning-phone button, or Mix → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
 

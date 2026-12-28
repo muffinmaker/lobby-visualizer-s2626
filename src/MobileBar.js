@@ -1,14 +1,8 @@
-import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
+import { ICONS } from './menuIcons.js';
 import { showPlayPause } from './playPauseIcon.js';
 import { createVisualPicker } from './visualPicker.js';
 
 const FLASH_MS = 1000;
-
-// A phone leaning over, with a small arc on each side.
-const TILT_ICON_SVG = `<svg class="tilt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-  <rect x="8" y="4" width="8" height="16" rx="1.8" transform="rotate(18 12 12)"/>
-  <path d="M3.2 9.5a10 10 0 0 0 0 5M20.8 9.5a10 10 0 0 1 0 5"/>
-</svg>`;
 
 function flashButton(btn) {
   if (!btn) return;
@@ -67,8 +61,8 @@ function createNavGroup({
   const btnClass =
     size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
   const isVertical = orientation === 'vertical';
-  const prev = createBtn(isVertical ? '▲' : '◀', prevTitle, btnClass);
-  const next = createBtn(isVertical ? '▼' : '▶', nextTitle, btnClass);
+  const prev = createBtn(ICONS.prev, prevTitle, btnClass, { html: true });
+  const next = createBtn(ICONS.next, nextTitle, btnClass, { html: true });
   bindBtn(prev, onPrev);
   bindBtn(next, onNext);
 
@@ -128,29 +122,31 @@ export function mountMobileBar(handlers) {
   bindBtn(playPause, handlers.onPlayPauseToggle);
 
   const driftAll = createBtn(
-    'Drift all',
-    'Drift all parameters — toggle slow random blends',
+    'Auto',
+    'Auto: every slider slowly wanders on its own',
     'transport-btn drift-all-btn',
   );
   const smooth = createBtn(
-    '∿',
+    ICONS.smooth,
     'Smooth preset transitions — toggle cross-fade',
     'transport-btn smooth-btn',
+    { html: true },
   );
   const autocycle = createBtn(
-    '⟳',
+    ICONS.autoplay,
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
+    { html: true },
   );
-  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual', 'transport-btn undo-btn', { html: true });
+  const undo = createBtn(ICONS.undo, 'Undo: the last change, random look, preset or visual', 'transport-btn undo-btn', { html: true });
   // Only on devices with motion sensors.
   const motion = handlers.onMotionToggle
-    ? createBtn(TILT_ICON_SVG, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
+    ? createBtn(ICONS.tilt, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
     : null;
-  const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
-  const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
-  const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
-  const help = createBtn('?', 'Help — hover a control to read what it does', 'transport-btn help-btn');
+  const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
+  const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
+  const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
+  const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
   const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
   // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).

@@ -1879,10 +1879,16 @@ export const VISUAL_GROUPS = [
   ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions']],
   ['Places to travel through', ['wormhole', 'tunnel', 'mirrors', 'blocks', 'cave']],
   ['Nature & scenes', ['aurora', 'fireworks', 'rain', 'jelly']],
+  ['Scenery to put on top', ['landscape', 'city', 'water']],
   ['Liquid & living', ['metaballs', 'marble', 'reaction', 'life', 'cyclic']],
   ['Objects & crystals', ['orb', 'gears', 'frost', 'gem']],
   ['Music', ['spectrum']],
 ];
+
+const SCENERY = new Set(['landscape', 'city', 'water']);
+
+/** The visuals that can carry a picture by themselves: shows and random picks leave the scenery out. */
+export const SHOW_IDS = () => SHADER_IDS.filter((id) => !SCENERY.has(id));
 
 /** Put the visuals in family order. The first one stays first: the site starts on it. */
 export function sortShaderIds() {

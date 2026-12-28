@@ -1,10 +1,13 @@
 // "Smooth changes" in each section: a new value is reached little by little, as if someone dragged
 // the slider there slowly, instead of at once. It is about how the menu behaves, not about the look,
 // so it is remembered in this browser and is not part of presets, share links, Randomize or drift.
+// It is on in every section until someone turns it off.
 import * as THREE from 'three';
 
-const STORAGE_KEY = 'lobby-smooth-changes';
-export const SMOOTH_SPEED_DEFAULT = 60;
+// The -2: everything starts smooth once, also where the old normal setting (off) was stored.
+const STORAGE_KEY = 'lobby-smooth-changes-2';
+/** 1.5 seconds for a whole slider: no jumps, and still quick enough to try things. */
+export const SMOOTH_SPEED_DEFAULT = 85;
 /** At Change speed 0 a slider needs this long from end to end: one step in 0.1 seconds. */
 const SLOWEST_SECONDS = 10;
 /** A blend with a still of the old picture looks frozen if it takes longer than this. */
@@ -27,12 +30,17 @@ export function isChoice(spec) {
   return !NUMBER_KINDS.has(spec?.kind);
 }
 
+/** Choices, and counts with so few steps that you see each one: these change in one blend. */
+export function changesInSteps(spec) {
+  return isChoice(spec) || (spec?.kind === 'count' && spec.max - spec.min <= FEW_STEPS);
+}
+
 /** { [section]: { on, speed } } */
 export function loadSmoothSections() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
     return Object.fromEntries(Object.entries(stored).map(([id, { on, speed }]) => [id, {
-      on: on === true,
+      on: on !== false,
       speed: speed >= 0 && speed <= 100 ? Number(speed) : SMOOTH_SPEED_DEFAULT,
     }]));
   } catch {
@@ -137,6 +145,13 @@ export class PictureDissolve {
 
   get active() {
     return this.left > 0;
+  }
+
+  /** Take at least this long over the still that is there. */
+  extend(seconds) {
+    if (seconds <= this.left) return;
+    this.left = seconds;
+    this.seconds = seconds;
   }
 
   /** Keep what is on screen now (drawPicture draws it again into a target) and start fading it out. */

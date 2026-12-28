@@ -1,4 +1,4 @@
-import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
+import { ICONS } from './menuIcons.js';
 import { showPlayPause } from './playPauseIcon.js';
 import { createVisualPicker } from './visualPicker.js';
 
@@ -99,8 +99,8 @@ function createNavGroup({
   const btnClass =
     size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
   const isVertical = orientation === 'vertical';
-  const prev = createBtn(isVertical ? '▲' : '◀', prevTitle, btnClass);
-  const next = createBtn(isVertical ? '▼' : '▶', nextTitle, btnClass);
+  const prev = createBtn(ICONS.prev, prevTitle, btnClass, { html: true });
+  const next = createBtn(ICONS.next, nextTitle, btnClass, { html: true });
   bindBtn(prev, onPrev);
   bindBtn(next, onNext);
 
@@ -160,25 +160,27 @@ export function mountTransportBar(guiElement, handlers) {
   bindBtn(playPause, handlers.onPlayPauseToggle);
 
   const driftAll = createBtn(
-    'Drift all',
-    'Drift all parameters — toggle slow random blends',
+    'Auto',
+    'Auto: every slider slowly wanders on its own',
     'transport-btn drift-all-btn',
   );
   driftAll.setAttribute('aria-pressed', 'false');
   bindBtn(driftAll, handlers.onDriftAllToggle);
 
   const smoothTransitions = createBtn(
-    '∿',
+    ICONS.smooth,
     'Smooth preset transitions — toggle cross-fade',
     'transport-btn smooth-btn',
+    { html: true },
   );
   smoothTransitions.setAttribute('aria-pressed', 'false');
   bindBtn(smoothTransitions, handlers.onSmoothTransitionsToggle);
 
   const autocycle = createBtn(
-    '⟳',
+    ICONS.autoplay,
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
+    { html: true },
   );
   autocycle.setAttribute('aria-pressed', 'false');
   bindBtn(autocycle, handlers.onAutoCycleToggle);
@@ -190,13 +192,13 @@ export function mountTransportBar(guiElement, handlers) {
   );
   bindBtn(reset, handlers.onResetDefaults);
 
-  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual (Ctrl+Z)', 'transport-btn undo-btn', { html: true });
+  const undo = createBtn(ICONS.undo, 'Undo: the last change, random look, preset or visual (Ctrl+Z)', 'transport-btn undo-btn', { html: true });
   bindBtn(undo, handlers.onUndo);
 
-  const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
-  const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
-  const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
-  const help = createBtn('?', 'Help — hover a control to read what it does', 'transport-btn help-btn');
+  const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
+  const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
+  const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
+  const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
 
   bindBtn(save, handlers.onSave);

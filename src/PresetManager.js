@@ -2,9 +2,9 @@ import { randomizeSpecs, getSpecsForScope, randomBetween } from './randomize.js'
 import { getKeysForChaosMode } from './chaosModes.js';
 import { getSpecMap, upgradeTrailValues } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
-import { SHADERS, SHADER_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
+import { SHADERS, SHADER_IDS, SHOW_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
-import { isChoice } from './smoothChanges.js';
+import { changesInSteps } from './smoothChanges.js';
 import {
   loadSavedPresets,
   writeSavedPresets,
@@ -31,9 +31,8 @@ const MOTION_BLEND_KEYS = new Set([
   'uRingSize',
 ]);
 
-// The -2: Performance mode used to write "on" under the old name, so what is stored there may not
-// be anyone's choice. Everyone starts once from the normal setting, off.
-const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-2';
+// The -3: the normal setting used to be off. Everyone starts once from the new one, on.
+const SMOOTH_TRANSITIONS_KEY = 'lobby-smooth-transitions-3';
 const FADE_LENGTH_KEY = 'lobby-smooth-transition-seconds';
 export const FADE_LENGTH = { min: 0.5, max: 30, normal: 6 };
 
@@ -54,7 +53,7 @@ function loadSmoothTransitionsPreference() {
   } catch {
     /* ignore */
   }
-  return false;
+  return true;
 }
 
 function saveSmoothTransitionsPreference(enabled) {
@@ -1759,48 +1758,48 @@ const PRESET_LIST = [
     name: 'Lapland Night',
     shader: 'aurora',
     values: {
-      uSpeed: 20, uBrightness: 48, uSaturation: 72, uBloom: 35,
-      uCurtains: 3, uCurtainHeight: 45, uCurtainRays: 60, uSkyDance: 50, uStarCount: 45, uHills: 55, uLakeWaves: 35, uGlow: 50, uZoom: 50, uAuroraTrees: 45,
+      uSpeed: 18, uBrightness: 50, uSaturation: 72, uBloom: 35,
+      uAuroraAngle: 50, uAuroraDrift: 60, uCurtains: 3, uCurtainHeight: 50, uCurtainRays: 45, uSkyBlend: 65, uSkyDance: 45, uStarCount: 35, uGlow: 50, uZoom: 50,
     },
   },
   {
     name: 'Green Fire',
     shader: 'aurora',
     values: {
-      uSpeed: 28, uBrightness: 46, uSaturation: 74, uBloom: 45,
-      uCurtains: 5, uCurtainHeight: 75, uCurtainRays: 85, uSkyDance: 80, uStarCount: 30, uHills: 30, uLakeWaves: 20, uGlow: 65, uZoom: 46,
+      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 45,
+      uAuroraAngle: 46, uAuroraDrift: 68, uCurtains: 4, uCurtainHeight: 55, uCurtainRays: 90, uSkyBlend: 40, uSkyDance: 80, uStarCount: 25, uGlow: 45, uZoom: 46,
     },
   },
   {
-    name: 'Moonlit Cabins',
+    name: 'Moonlit Sky',
     shader: 'aurora',
     values: {
       uSpeed: 14, uBrightness: 50, uSaturation: 66, uBloom: 30,
-      uCurtains: 2, uCurtainHeight: 30, uCurtainRays: 25, uSkyDance: 35, uStarCount: 65, uHills: 70, uLakeWaves: 45, uGlow: 40, uZoom: 56, uAuroraMoon: 65, uAuroraCabins: 75, uAuroraTrees: 60,
+      uAuroraAngle: 53, uAuroraDrift: 42, uCurtains: 3, uCurtainHeight: 50, uCurtainRays: 20, uSkyBlend: 80, uSkyDance: 40, uStarCount: 45, uGlow: 75, uZoom: 54, uAuroraMoon: 65,
     },
   },
   {
     name: 'Pink Curtains',
     shader: 'aurora',
     values: {
-      uSpeed: 22, uBrightness: 46, uSaturation: 70, uBloom: 40,
-      uCurtains: 4, uCurtainHeight: 60, uCurtainRays: 70, uSkyDance: 95, uStarCount: 50, uHills: 85, uLakeWaves: 8, uGlow: 55, uZoom: 50,
+      uSpeed: 20, uBrightness: 48, uSaturation: 70, uBloom: 40,
+      uAuroraAngle: 62, uAuroraDrift: 64, uCurtains: 4, uCurtainHeight: 65, uCurtainRays: 55, uSkyBlend: 60, uSkyDance: 80, uStarCount: 35, uGlow: 55, uZoom: 50,
     },
   },
   {
     name: 'Falling Stars',
     shader: 'aurora',
     values: {
-      uSpeed: 18, uBrightness: 50, uSaturation: 72, uBloom: 35,
-      uCurtains: 2, uCurtainHeight: 90, uCurtainRays: 40, uSkyDance: 25, uStarCount: 95, uHills: 40, uLakeWaves: 15, uGlow: 45, uZoom: 45, uAuroraMeteors: 85, uAuroraTrees: 80,
+      uSpeed: 17, uBrightness: 50, uSaturation: 72, uBloom: 35,
+      uAuroraAngle: 50, uAuroraDrift: 55, uCurtains: 2, uCurtainHeight: 90, uCurtainRays: 40, uSkyBlend: 90, uSkyDance: 25, uStarCount: 95, uGlow: 45, uZoom: 45, uAuroraMeteors: 85,
     },
   },
   {
     name: 'New Year',
     shader: 'fireworks',
     values: {
-      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 40,
-      uFireworkKind: 0, uShells: 6, uBurstSize: 50, uSparkCount: 45, uSparkTail: 45, uSparkFall: 40, uSkyline: 50, uGlow: 50, uZoom: 50, uFireworksWater: 60,
+      uSpeed: 24, uBrightness: 50, uSaturation: 74, uBloom: 40,
+      uFireworkKind: 0, uShells: 6, uClimbSpeed: 50, uBurstSpeed: 50, uBurstSize: 55, uSparkCount: 45, uSparkTail: 45, uSparkFall: 40, uGlow: 50, uZoom: 50, uFireworksSmoke: 35, uFireworksSecond: 40,
     },
   },
   {
@@ -1808,31 +1807,87 @@ const PRESET_LIST = [
     shader: 'fireworks',
     values: {
       uSpeed: 17, uBrightness: 52, uSaturation: 68, uBloom: 45,
-      uFireworkKind: 3, uShells: 4, uBurstSize: 75, uSparkCount: 60, uSparkTail: 90, uSparkFall: 85, uSkyline: 30, uGlow: 55, uZoom: 50, uFireworksWater: 80,
+      uFireworkKind: 3, uShells: 4, uClimbSpeed: 40, uBurstSpeed: 45, uBurstSize: 78, uSparkCount: 60, uSparkTail: 90, uSparkFall: 62, uGlow: 55, uZoom: 50, uFireworksSmoke: 25,
     },
   },
   {
     name: 'Ring Parade',
     shader: 'fireworks',
     values: {
-      uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 40,
-      uFireworkKind: 2, uShells: 7, uBurstSize: 45, uSparkCount: 70, uSparkTail: 15, uSparkFall: 20, uSkyline: 65, uGlow: 50, uZoom: 50, uFireworksHeart: 85,
+      uSpeed: 24, uBrightness: 50, uSaturation: 74, uBloom: 40,
+      uFireworkKind: 2, uShells: 7, uClimbSpeed: 60, uBurstSpeed: 45, uBurstSize: 50, uSparkCount: 70, uSparkTail: 15, uSparkFall: 20, uGlow: 50, uZoom: 50, uFireworksHeart: 85,
     },
   },
   {
-    name: 'Hearts Over Town',
+    name: 'Falling Hearts',
     shader: 'fireworks',
     values: {
-      uSpeed: 19, uBrightness: 48, uSaturation: 78, uBloom: 40,
-      uFireworkKind: 5, uShells: 4, uBurstSize: 60, uSparkCount: 80, uSparkTail: 12, uSparkFall: 15, uSkyline: 45, uGlow: 60, uZoom: 50,
+      uSpeed: 19, uBrightness: 50, uSaturation: 78, uBloom: 40,
+      uFireworkKind: 5, uShells: 4, uClimbSpeed: 50, uBurstSpeed: 40, uBurstSize: 60, uSparkCount: 80, uSparkTail: 12, uSparkFall: 25, uGlow: 60, uZoom: 50,
     },
   },
   {
     name: 'Crackling Palms',
     shader: 'fireworks',
     values: {
-      uSpeed: 26, uBrightness: 48, uSaturation: 74, uBloom: 45,
-      uFireworkKind: 4, uShells: 6, uBurstSize: 65, uSparkCount: 55, uSparkTail: 80, uSparkFall: 50, uSkyline: 80, uGlow: 50, uZoom: 50, uFireworksCrackle: 75, uFireworksSmoke: 65,
+      uSpeed: 26, uBrightness: 50, uSaturation: 74, uBloom: 45,
+      uFireworkKind: 4, uShells: 6, uClimbSpeed: 65, uBurstSpeed: 65, uBurstSize: 70, uSparkCount: 55, uSparkTail: 80, uSparkFall: 50, uGlow: 50, uZoom: 50, uFireworksCrackle: 75, uFireworksSmoke: 65,
+    },
+  },
+  {
+    name: 'Chain Reaction',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 76, uBloom: 40,
+      uFireworkKind: 1, uShells: 3, uClimbSpeed: 60, uBurstSpeed: 55, uBurstSize: 85, uSparkCount: 35, uSparkTail: 50, uSparkFall: 35, uGlow: 55, uZoom: 50, uFireworksSecond: 85, uFireworksThird: 80, uFireworksSmoke: 40,
+    },
+  },
+  {
+    name: 'Quiet Hills',
+    shader: 'landscape',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 60, uBloom: 20,
+      uRidges: 3, uRidgeHeight: 40, uRidgeRough: 20, uRidgeLevel: 30, uRidgeMist: 35, uRidgeTint: 45, uRidgeSky: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Winter Forest',
+    shader: 'landscape',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 55, uBloom: 20,
+      uRidges: 4, uRidgeHeight: 65, uRidgeRough: 60, uRidgeLevel: 32, uRidgeMist: 55, uRidgeTint: 35, uRidgeSky: 40, uZoom: 50, uLandscapeTrees: 60, uLandscapeCabins: 35,
+    },
+  },
+  {
+    name: 'Sleeping City',
+    shader: 'city',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 60, uBloom: 20,
+      uSkylineHeight: 40, uSkylineWidth: 40, uSkylineLevel: 25, uSkylineWindows: 40, uSkylineTint: 35, uSkylineHaze: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Downtown',
+    shader: 'city',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 66, uBloom: 25,
+      uSkylineHeight: 75, uSkylineWidth: 30, uSkylineLevel: 15, uSkylineWindows: 70, uSkylineTint: 55, uSkylineHaze: 50, uZoom: 50, uCityTowers: 60,
+    },
+  },
+  {
+    name: 'Still Water',
+    shader: 'water',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 62, uBloom: 20,
+      uShoreLevel: 35, uShoreMirror: 65, uShoreWaves: 30, uShoreWaveSize: 40, uShoreBlur: 35, uShoreTint: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Moon Glitter',
+    shader: 'water',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 62, uBloom: 25,
+      uShoreLevel: 45, uShoreMirror: 75, uShoreWaves: 55, uShoreWaveSize: 55, uShoreBlur: 45, uShoreTint: 60, uZoom: 50, uWaterSparkle: 60,
     },
   },
   {
@@ -2283,6 +2338,64 @@ const PRESET_LIST = [
       uIllusion: 7, uTrick: 100, uDensity: 30, uTint: 70, uSway: 25, uZoom: 50,
     },
   },
+  // Show off the Post Effects, Mirroring, 3D and Camera sections, which every other built-in preset leaves off.
+  {
+    name: 'Comic Dots',
+    shader: 'metaballs',
+    values: {
+      uSpeed: 13, uScale: 13, uComplexity: 50, uBrightness: 42, uSaturation: 90, uBloom: 15,
+      uBallCount: 8, uSoftness: 28, uEdgeGlow: 40, uZoom: 50,
+      uFxHalftone: 75,
+    },
+  },
+  {
+    name: 'Pixel Arcade',
+    shader: 'kaleido',
+    values: {
+      uSpeed: 12, uScale: 12, uComplexity: 45, uBrightness: 60, uSaturation: 92, uBloom: 35,
+      uSegments: 8, uRingCount: 5, uWarp: 30, uLineWidth: 12, uCenterShape: 5, uCenterSize: 48, uCenterStrength: 70,
+      uShapeCount: 2, uShape2: 3, uShape3: 4, uShape4: 2, uShapeMorph: 20,
+      uFxPixelate: 45,
+    },
+  },
+  {
+    name: 'Mandala Globe',
+    shader: 'mandala',
+    values: {
+      uSpeed: 13, uBrightness: 66, uSaturation: 84, uBloom: 36,
+      uPetals: 10, uRings: 6, uSpin: 24, uDetail: 65, uGlow: 45, uWarp: 25, uLineWidth: 28, uZoom: 50,
+      uFx3dShape: 1, uFx3dShade: 80, uFxGlow: 25,
+    },
+  },
+  {
+    name: 'Silk Under Water',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 13, uScale: 16, uComplexity: 40, uBrightness: 36, uSaturation: 80, uBloom: 20,
+      uRibbonCount: 4, uThickness: 10, uTwistAmount: 28, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 45, uGlow: 38, uSpread: 20, uAngle: 30, uNoise: 10,
+      uShapeWaves: 45, uShapeSharp: 0, uShapeCurl: 62, uShapeTaper: 0, uShapeVariety: 30,
+      uFxWarp: 45, uFxGlow: 20, uViewSway: 25,
+    },
+  },
+  {
+    name: 'Fisheye Mosaic',
+    shader: 'layers',
+    values: {
+      uSpeed: 13, uScale: 14, uComplexity: 40, uBrightness: 36, uSaturation: 88, uBloom: 14,
+      uLayerCount: 3, uMix: 52, uLayerScale: 44, uSpeedOffset: 30, uZoom: 40, uPatternA: 0, uPatternB: 0, uPatternC: 3,
+      uFxFisheye: 70, uFxEdges: 35, uViewOrbit: 30,
+    },
+  },
+  {
+    name: 'Orb Choir',
+    shader: 'orb',
+    values: {
+      uSpeed: 16, uScale: 18, uComplexity: 45, uBrightness: 56, uSaturation: 84, uBloom: 34,
+      uSpin: 40, uDetail: 40, uZoom: 54,
+      uFxTile: 3, uFxTileStyle: 0, uFxGlow: 30,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -2423,14 +2536,21 @@ const PRESET_COLOR_PROFILES = {
   'Snowflake Dive': { uPalette: 15 },
   'Lapland Night': { uPalette: 34 },
   'Green Fire': { uPalette: 22 },
-  'Moonlit Cabins': { uPalette: 47 },
+  'Moonlit Sky': { uPalette: 47 },
   'Pink Curtains': { uPalette: 44 },
   'Falling Stars': { uPalette: 35 },
   'New Year': { uPalette: 8 },
   'Golden Willow': { uPalette: 42 },
   'Ring Parade': { uPalette: 44 },
-  'Hearts Over Town': { uPalette: 27 },
+  'Falling Hearts': { uPalette: 27 },
   'Crackling Palms': { uPalette: 26 },
+  'Chain Reaction': { uPalette: 11 },
+  'Quiet Hills': { uPalette: 34 },
+  'Winter Forest': { uPalette: 35 },
+  'Sleeping City': { uPalette: 8 },
+  'Downtown': { uPalette: 44 },
+  'Still Water': { uPalette: 34 },
+  'Moon Glitter': { uPalette: 35 },
   'Night Bus': { uPalette: 40 },
   'Cafe Window': { uPalette: 26 },
   'Neon Alley': { uPalette: 44 },
@@ -2467,6 +2587,12 @@ const PRESET_COLOR_PROFILES = {
   'Rolling Dots': { uPalette: 8 },
   'Moire Rings': { uPalette: 9 },
   'Hypno Spiral': { uPalette: 12 },
+  'Comic Dots': { uPalette: 48 },
+  'Pixel Arcade': { uPalette: 44 },
+  'Mandala Globe': { uPalette: 9 },
+  'Silk Under Water': { uPalette: 33 },
+  'Fisheye Mosaic': { uPalette: 11 },
+  'Orb Choir': { uPalette: 9 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {
@@ -2973,7 +3099,7 @@ export class PresetManager {
   }
 
   randomShader({ randomize = true, immediate } = {}) {
-    const shader = pickRandom(SHADER_IDS, this.activeShader);
+    const shader = pickRandom(SHOW_IDS(), this.activeShader);
     this.setActiveShader(shader);
     const indices = this.getShaderPresetIndices(shader);
     if (indices.length) {
@@ -2986,7 +3112,7 @@ export class PresetManager {
   }
 
   chaosFullShuffle({ immediate } = {}) {
-    const shader = pickRandom(SHADER_IDS, null);
+    const shader = pickRandom(SHOW_IDS(), null);
     this.setActiveShader(shader);
     const indices = this.getShaderPresetIndices(shader);
     if (indices.length) {
@@ -3144,9 +3270,10 @@ export class PresetManager {
       if (spec?.kind === 'palette') {
         // The new palette from the start: the picture mixes the old colors into it (Visualizer.fadePalette).
         blended[key] = b;
-      } else if (isChoice(spec)) {
-        // Hold counts/shapes until the cross-fade finishes — mid-blend snaps read as violent spins.
-        blended[key] = a;
+      } else if (changesInSteps(spec)) {
+        // Nothing in between: the new one from the start, while the picture blends over from a still
+        // of the old look (transitionStart in main.js). Going through the steps would flicker.
+        blended[key] = b;
       } else if (MOTION_BLEND_KEYS.has(key)) {
         blended[key] = lerp(a, b, easeInOutQuint(eased));
       } else {

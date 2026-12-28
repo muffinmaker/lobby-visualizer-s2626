@@ -35,6 +35,11 @@ export const CALM_CAPS = {
   uAuroraMeteors: 30,
   uShells: 3, // a count: fewer bursts at a time
   uFireworksCrackle: 0,
+  uBurstSpeed: 35,
+  uClimbSpeed: 50,
+  uFireworksSecond: 30,
+  uFireworksThird: 0,
+  uRidgeTravel: 40,
   uSwimPulse: 60,
   uGearsTick: 0,
   uWxSpeed: 50,

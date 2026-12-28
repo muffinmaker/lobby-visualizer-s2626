@@ -50,6 +50,17 @@ export function panStepsPerPixel(shaderId, shaderValues, slider, width, height, 
 /** Pinching: spreading the fingers to twice the distance makes the picture 2 to this power bigger. */
 const PINCH_POWER = 3;
 
+/** One click of a scroll wheel (about 100) makes the picture a fifth bigger or smaller. */
+const WHEEL_ZOOM = 0.0006;
+
+/** A scroll (WheelEvent) as the same kind of ratio a pinch gives. Up zooms in. */
+export function wheelRatio(event, slider) {
+  const pixels = event.deltaY * [1, 16, 400][event.deltaMode];
+  // Pinching on a trackpad arrives as a scroll with Control held, in much smaller amounts.
+  if (event.ctrlKey || event.metaKey) return Math.exp(-Math.max(-25, Math.min(25, pixels)) / 100);
+  return Math.exp(-Math.max(-300, Math.min(300, pixels)) * WHEEL_ZOOM * sensitivityFactor(slider));
+}
+
 /** How big a visual is drawn at this zoom value, as a logarithm. Each shader reads uZoom its own way. */
 function logSize(shaderId, zoom) {
   if (shaderId === 'spocks') return -0.08 * zoom;

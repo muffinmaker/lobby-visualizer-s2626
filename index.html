@@ -71,6 +71,34 @@
         display: none;
       }
 
+      /* Your latest changes, under the fps line (src/hudHistory.js). H shows and hides it. */
+      #hud-history {
+        position: fixed;
+        top: calc(1.9rem + env(safe-area-inset-top));
+        left: calc(0.6rem + env(safe-area-inset-left));
+        z-index: 25;
+        max-width: min(22rem, 92vw);
+        list-style: none;
+        color: rgba(255, 255, 255, 0.72);
+        font: 500 0.72rem/1.5 system-ui, sans-serif;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        pointer-events: none;
+      }
+      #hud-history strong { font-weight: 650; color: #fff; }
+      #hud-history li:nth-child(n + 4) { opacity: 0.75; }
+      #hud-history li:nth-child(n + 7) { opacity: 0.55; }
+      #hud-history[hidden],
+      body.kiosk #hud-history,
+      body.phone-ui #hud-history { display: none; }
+      /* Messages come below the history instead of on top of it. */
+      body:has(#hud-history:not([hidden])) #gamepad-toast { top: 11.5rem !important; }
+      /* A menu at the top left would cover both. */
+      body:not(.phone-ui):has(.lil-gui.root.menu-pos-top-left) :is(#perf-readout, #hud-history) {
+        left: auto;
+        right: calc(0.6rem + env(safe-area-inset-right));
+        text-align: right;
+      }
+
       .quality-readout {
         margin: -0.15rem 0.35rem 0.35rem;
         padding-left: 42%;
@@ -200,7 +228,7 @@
       }
 
       :root {
-        --menu-bg-alpha: 0.8;
+        --menu-bg-alpha: 0.3;
       }
 
       .lil-gui {
@@ -219,6 +247,9 @@
         --checkbox-size: var(--check-size);
         --value-width: 36px;
         --head-icon: var(--widget-height); /* the ↻ and 🔒 columns of a section header */
+        --icon-size: calc(var(--widget-height) * 0.7); /* every icon of the toolbar and the menu */
+        --folder-indent: 10px; /* a section inside a section starts this much further right */
+        --line: 1.25; /* line height of text that wraps */
         --widget-padding: 0 1px 0 1.5px;
         max-width: 100%;
         overflow-x: hidden;
@@ -257,7 +288,7 @@
         --value-width: calc(36px * var(--menu-scale));
         --slider-knob-width: calc(2px * var(--menu-scale));
         --scrollbar-width: calc(5px * var(--menu-scale));
-        --folder-indent: calc(7px * var(--menu-scale));
+        --folder-indent: calc(10px * var(--menu-scale));
         --widget-border-radius: calc(2px * var(--menu-scale));
         font-size: var(--font-size);
       }
@@ -280,7 +311,6 @@
 
       .lil-gui.root.menu-big-mode .controller > .name {
         font-size: var(--font-size);
-        line-height: var(--widget-height);
       }
 
       .lil-gui.root.menu-big-mode .controller .widget {
@@ -300,13 +330,6 @@
         line-height: var(--widget-height);
       }
 
-      .lil-gui.root.menu-big-mode .controller.option .display {
-        height: var(--widget-height);
-        min-height: var(--widget-height);
-        font-size: var(--font-size);
-        line-height: var(--widget-height);
-      }
-
       .lil-gui.root.menu-big-mode .controller.boolean .widget {
         font-size: var(--checkbox-size);
         line-height: var(--checkbox-size);
@@ -323,10 +346,9 @@
       }
 
       .lil-gui.root.menu-big-mode .title:not(.gui-title-row) {
-        height: var(--title-height);
         min-height: var(--title-height);
         font-size: var(--font-size);
-        line-height: var(--title-height);
+        line-height: var(--line);
       }
 
       .lil-gui.root.menu-big-mode .title.gui-title-row {
@@ -382,7 +404,7 @@
 
       /* Going to a section stops below the Close all sections button, which stays on top. */
       .lil-gui .lil-gui > .title {
-        scroll-margin-top: 2.2rem;
+        scroll-margin-top: calc(var(--widget-height) + 16px);
       }
 
       /* The sliders the Launchkey's eight knobs are on. */
@@ -417,11 +439,15 @@
         font-size: 0.85em;
       }
 
+      /* A long name goes on to a second line, so all of it can be read at every menu size. */
       .lil-gui .controller > .name {
         overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: break-word;
         min-width: 0;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        line-height: var(--line);
         flex: 0 0 var(--name-width);
         width: var(--name-width);
       }
@@ -430,6 +456,14 @@
         position: relative;
         box-sizing: border-box;
       }
+
+      /* A section inside a section: header and rows together, so it reads as a sub-menu. */
+      .lil-gui .lil-gui .lil-gui {
+        width: auto;
+        margin-left: var(--folder-indent);
+      }
+
+      .lil-gui .lil-gui .lil-gui > .children { margin-left: 0; }
 
       /*
        * Folders inside folders are indented. Shorten their name column by the indent so every
@@ -469,10 +503,58 @@
       }
 
       .lil-gui .controller.option .display {
-        padding: 0 1.4em 0 0.4em;
-        white-space: nowrap;
-        text-overflow: ellipsis;
+        display: flex;
+        align-items: center;
+        height: auto;
+        min-height: var(--widget-height);
+        padding: 1px 1.4em 1px 0.4em;
+        font-size: var(--font-size);
+        line-height: var(--line);
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: anywhere;
       }
+
+      .lil-gui .controller.option .display:after {
+        display: flex;
+        align-items: center;
+      }
+
+      .lil-gui .row-text {
+        padding: 2px 0;
+        line-height: var(--line);
+        color: var(--string-color);
+        overflow-wrap: anywhere;
+      }
+
+      .lil-gui .controller.midi-readout .row-text { color: rgb(150, 215, 255); }
+
+      .lil-gui .controller.function button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        height: auto;
+        min-height: var(--widget-height);
+        padding: 2px 6px;
+        line-height: var(--line);
+      }
+
+      /* Icons: one size everywhere. In a row they stand in their own column at the left. */
+      .menu-icon {
+        display: block;
+        flex: 0 0 auto;
+        width: var(--icon-size);
+        height: var(--icon-size);
+      }
+
+      .lil-gui .row-icon {
+        position: absolute;
+        left: 6px;
+        opacity: 0.8;
+      }
+
+      .lil-gui .controller.function button:has(.row-icon) { padding: 2px calc(var(--icon-size) + 10px); }
 
       /* Click the value to step to the next choice; only the ↕ end opens the list. */
       .lil-gui .controller.has-option-stepper .option-field {
@@ -499,7 +581,8 @@
       .lil-gui .controller.has-option-stepper .option-step {
         flex: 0 0 auto;
         width: var(--check-size);
-        height: var(--widget-height);
+        height: auto;
+        align-self: stretch;
         padding: 0;
         border: 0;
         border-radius: var(--widget-border-radius);
@@ -687,6 +770,8 @@
       .lil-gui .controller.midi-row .midi-field .display {
         flex: 1 1 0;
         min-width: 0;
+        padding: 1px 1.2em 1px 0.3em;
+        font-size: calc(var(--font-size) * 0.92);
       }
 
       .lil-gui .controller.midi-row .midi-learn,
@@ -920,28 +1005,35 @@
         font-size: 0.75rem;
       }
 
-      .lil-gui .controller.collapse-all {
-        margin: 0;
-        border: 0;
-      }
-
+      /* Close all sections and Reset all share the row that stays on top, with air on every side. */
       .lil-gui.root > .children > .controller.collapse-all {
+        display: inline-flex;
         position: sticky;
         top: 0;
         z-index: 6;
+        width: 62%;
+        height: calc(var(--widget-height) + 12px);
         margin: 0;
+        padding: 6px var(--padding);
+        border: 0;
+        vertical-align: top;
+      }
+
+      .lil-gui.root > .children > .controller.collapse-all.reset-all {
+        width: 38%;
+        padding-left: 0;
       }
 
       /* Solid, whatever Menu opacity says: it stays on top while the menu scrolls under it. */
       .lil-gui .controller.collapse-all {
-        background: #111;
+        background: #111 !important;
       }
 
       .lil-gui .controller.collapse-all button {
         background: #2f2f2f;
       }
 
-      .menu-search { padding: 0 var(--padding) 4px; }
+      .menu-search { padding: 4px var(--padding) 6px; }
       .menu-search input {
         width: 100%;
         height: calc(var(--widget-height) + 4px);
@@ -982,18 +1074,11 @@
         100% { background: transparent; }
       }
 
+      /* The blue frame stays inside the row, so it doesn't lie over the rows under it. */
+      .lil-gui.root .controller.collapse-all.gamepad-menu-focus { outline-width: 2px !important; outline-offset: -2px !important; }
+
       .lil-gui .controller.collapse-all button:hover {
         background: #454545;
-      }
-
-      .lil-gui .controller.collapse-all > .name {
-        width: 100%;
-        margin: 0;
-        padding: 0.35rem 0.55rem;
-        background: #111;
-        color: #fff;
-        font-weight: 800;
-        cursor: pointer;
       }
 
       .header-extra {
@@ -1180,11 +1265,21 @@
         font: inherit;
         letter-spacing: inherit;
         text-align: center;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        line-height: 1.1;
+        white-space: normal;
+        overflow-wrap: break-word;
         cursor: pointer;
       }
+
+      /* Small enough for the longest names, on one line or (in a big menu) two. */
+      .lil-gui.root:not(.phone-bar) .visual-picker .visual-picker-name {
+        padding: 0 1.3em 0 0.3em;
+        font-size: 0.84em;
+        line-height: 1.05;
+        letter-spacing: 0;
+      }
+
+      .lil-gui.root.menu-big-mode .visual-picker .visual-picker-name { font-size: 0.78em; }
 
       .visual-picker::after {
         content: '↕';
@@ -1378,12 +1473,6 @@
         border-radius: 0.3rem;
       }
 
-      .play-pause-icon {
-        width: 60%;
-        height: 60%;
-        display: block;
-      }
-
       .lil-gui.phone-bar .title.gui-title-row .transport-btn.play-pause-btn {
         width: 2.4rem;
         height: 2.4rem;
@@ -1399,12 +1488,6 @@
         width: 1.35rem;
         height: 1.25rem;
         font-size: 0.68rem;
-      }
-
-      .lil-gui .title.gui-title-row .transport-btn.save-btn .save-icon {
-        width: 0.92rem;
-        height: 0.92rem;
-        display: block;
       }
 
       .lil-gui .title.gui-title-row .transport-btn.transport-preset-btn {
@@ -1488,10 +1571,36 @@
         flex: 1.9 1 0;
       }
 
-      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-btn.save-btn .save-icon {
-        width: calc(var(--widget-height) * 0.7);
-        height: calc(var(--widget-height) * 0.7);
+      /* N: the whole menu in columns over the full width, every section unfolded. */
+      .lil-gui.root.menu-columns {
+        left: 0.75rem;
+        right: 0.75rem;
+        width: auto;
+        max-width: none;
       }
+
+      .lil-gui.root.menu-columns > .children {
+        columns: calc(236px * var(--menu-scale, 1));
+        column-gap: 10px;
+        column-rule: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 0 6px;
+      }
+
+      /* Boxes with hidden overflow can't be split over two columns. */
+      .lil-gui.root.menu-columns .lil-gui,
+      .lil-gui.root.menu-columns .lil-gui > .children { overflow: visible; }
+
+      .lil-gui.root.menu-columns .controller,
+      .lil-gui.root.menu-columns .mixer-faders { break-inside: avoid; }
+
+      .lil-gui.root.menu-columns .title {
+        break-inside: avoid;
+        break-after: avoid;
+      }
+
+      .lil-gui.root.menu-columns > .children > .controller.collapse-all { position: static; }
+
+      .lil-gui.root.menu-columns > .title.gui-title-row { max-width: 320px; }
 
       .tutorial {
         position: fixed;
@@ -1748,10 +1857,7 @@
         font-size: 0.78rem;
       }
 
-      .phone-bar .phone-action .tilt-icon {
-        width: 1.25rem;
-        height: 1.25rem;
-      }
+      .lil-gui.phone-bar { --icon-size: 1.25rem; }
 
       /* Blurring the moving picture behind the menu is work for every frame. Phones, and computers
          where Auto quality had to step in, get a plain, more solid background instead. */
@@ -1793,11 +1899,6 @@
           width: 760px;
           transform: translateX(-50%);
         }
-      }
-
-      .phone-bar .phone-action .play-pause-icon {
-        width: 1.3rem;
-        height: 1.3rem;
       }
 
       .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-hide-btn {
@@ -1872,11 +1973,6 @@
         padding: 0 0.55rem;
         font-size: 0.8rem;
         white-space: nowrap;
-      }
-
-      .phone-bar .title.gui-title-row .transport-btn.save-btn .save-icon {
-        width: 1.05rem;
-        height: 1.05rem;
       }
 
       .phone-bar .title.gui-title-row .transport-btn.phone-hide-btn {
@@ -1983,6 +2079,8 @@
         min-height: 2.4rem;
       }
 
+      body.phone-ui .lil-gui.root:not(.phone-bar) .controller.function button { min-height: 2.25rem; }
+
       body.phone-ui .lil-gui.root:not(.phone-bar) .controller.number .slider {
         height: 2.25rem;
         min-height: 2.25rem;
@@ -2055,14 +2153,16 @@
       .lil-gui .title.section-title {
         display: block;
         position: relative;
-        padding-right: calc(var(--padding) + 2 * var(--head-icon));
-        white-space: nowrap;
+        height: auto;
+        min-height: var(--title-height);
+        padding: calc((var(--title-height) - 1.25em) / 2) calc(var(--padding) + 2 * var(--head-icon)) calc((var(--title-height) - 1.25em) / 2) calc(var(--padding) + 1.7em);
+        line-height: var(--line);
         overflow: hidden;
-        text-overflow: ellipsis;
       }
 
       .lil-gui .title.section-title::before {
-        margin-right: 0.45em;
+        position: absolute;
+        left: var(--padding);
       }
 
       .lil-gui .title.section-title > .section-reset,
@@ -2126,7 +2226,7 @@
         content: '🔒';
       }
 
-      /* "Drift all in this section": checkbox first, then the words. */
+      /* "Auto for this section": checkbox first, then the words. */
       .lil-gui .controller.drift-check > .widget {
         flex: 0 0 auto;
         width: auto !important;
@@ -2141,7 +2241,7 @@
         color: rgba(255, 255, 255, 0.6);
       }
 
-      /* Drift all and Smooth changes share one row. */
+      /* Auto for this section and Smooth changes share one row. */
       .lil-gui .controller.half-row {
         display: inline-flex;
         width: 54.5%;
