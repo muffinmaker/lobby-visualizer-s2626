@@ -62,6 +62,29 @@ npm run build
 npm run preview
 ```
 
+## Trying a new version (test page)
+
+The test page is one address that always shows the version being tried out. Start it once and leave its Terminal window open:
+
+```bash
+cd /Users/s21/lobby-visualizer-s2626/.worktrees/test-tools
+node test-page.mjs serve
+```
+
+- **On the Mac:** http://localhost:5173
+- **On a phone on the same Wi-Fi:** the `https://…:5443` address it prints. The phone warns once about the certificate, because the Mac made it itself: choose to show details and visit the website anyway. It is https because phones only share tilt and shake with secure pages. Others on the same Wi-Fi can open this address too while the test page runs.
+- **Away from home:** https://test--s2626.netlify.app, when a version was also sent there (`--online`).
+
+When a new version is put on the page, open pages reload by themselves after a second or two. Presets saved on the page are copied to `.worktrees/test-data/` before the next version comes.
+
+For Claude threads: commit, then run this in your own folder.
+
+```bash
+node /Users/s21/lobby-visualizer-s2626/.worktrees/test-tools/test-page.mjs show "what to try"
+```
+
+It refuses while another branch is still being tried. `done` frees the page once Captain J is finished, `status` says what is on it. The script is `scripts/test-page.mjs`; the copy in `.worktrees/test-tools` is there so it works from every branch, so copy it again after changing it.
+
 ## Quality check
 
 `npm run qa` builds the site, opens it in headless Chrome and checks that:
