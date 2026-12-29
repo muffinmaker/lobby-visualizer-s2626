@@ -64,6 +64,7 @@ export default {
     uniform float uRound;
     uniform float uGlow;
     uniform float uAspect;
+    uniform vec2 uResolution;
     uniform float uLifeShape;
     uniform float uLifeGap;
     uniform float uLifeHollow;
@@ -111,8 +112,15 @@ export default {
         float arm = hs * 0.36;
         d = min(boxDist(f, vec2(hs, arm), arm * 0.4), boxDist(f, vec2(arm, hs), arm * 0.4));
       }
-      float shape = 1.0 - smoothstep(-0.04, 0.04, d);
+      // Close up (past 3.2x, slider 75) the edge gets thinner in the cell, so it stays as sharp on screen,
+      // and the glow ends at the cell's border instead of being cut off there.
+      float soft = 0.04;
       float halo = exp(-max(d, 0.0) * 7.0);
+      if (zoom > 3.2) {
+        soft = min(0.04, max(0.128 / zoom, 0.6 * size.y / (zoom * uResolution.y)));
+        halo *= 1.0 - smoothstep(0.3, 0.5, max(abs(f.x), abs(f.y))) * smoothstep(3.2, 8.0, zoom);
+      }
+      float shape = 1.0 - smoothstep(-soft, soft, d);
       if (uLifeHollow > 0.001) {
         shape = mix(shape, shape * smoothstep(-0.14, -0.09, d), uLifeHollow);
       }

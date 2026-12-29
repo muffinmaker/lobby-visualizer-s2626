@@ -857,6 +857,38 @@ try {
   const newSquareErrors = takeErrors();
   check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
 
+  // Life and Cyclic: the end of the Zoom slider is a real close-up, looks up to 75 keep their size,
+  // Calm changes the big cells less often.
+  const closeUps = [];
+  for (const id of ['life', 'cyclic']) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    const zooms = [];
+    for (const at of [50, 75, 76, 100]) {
+      await page.evaluate((v) => window.__lobbyQA.setValue('uZoom', v), at);
+      await sleep(100);
+      zooms.push(await qa(() => window.__lobbyQA.sent('uZoom')));
+    }
+    if (Math.abs(zooms[0] - 1.5) > 0.01 || Math.abs(zooms[1] - 3.122) > 0.01) closeUps.push(`${id}: 50 and 75 gave ${zooms.slice(0, 2)}`);
+    if (!(zooms[2] > zooms[1] && zooms[2] < zooms[1] * 1.15) || Math.abs(zooms[3] - 30) > 0.01) closeUps.push(`${id}: 76 and 100 gave ${zooms.slice(2)}`);
+    await sleep(1500);
+    if ((await imageContrast(await page.screenshot({ clip: { x: 0, y: 100, width: 640, height: 500 } }))) < BLANK_CONTRAST) closeUps.push(`${id}: nothing to see at 100`);
+    const pace = await page.evaluate((s) => {
+      const sim = window.__lobbyQA.sims[s];
+      const real = sim.runSteps;
+      const seen = [];
+      sim.runSteps = (dt, perSecond) => seen.push(perSecond);
+      const params = { speed: 0.07, aspect: 1.7, uniforms: { uZoom: { value: 30 } } };
+      sim.step(0, { ...params, calm: false }, 'qa1');
+      sim.step(0, { ...params, calm: true }, 'qa2');
+      sim.runSteps = real;
+      return seen[1] / seen[0];
+    }, id);
+    if (Math.abs(pace - 1 / 6) > 0.01) closeUps.push(`${id}: Calm runs at ${pace} of the pace up close`);
+    await qa(() => window.__lobbyQA.setValue('uZoom', 50));
+  }
+  const closeUpErrors = takeErrors();
+  check('Life and Cyclic: the Zoom slider ends in a close-up, and Calm keeps it slow', closeUps.length === 0 && closeUpErrors.length === 0, `${closeUps.join(', ')} ${closeUpErrors.slice(0, 2).join(' | ')}`);
+
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
   await sleep(200);

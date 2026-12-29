@@ -67,7 +67,7 @@ export class DriftManager {
 
   boundsFor(spec) {
     const min = spec?.min ?? 0;
-    const max = spec?.max ?? 100;
+    const max = spec?.randomMax ?? spec?.max ?? 100;
     const inset = (LIMIT_INSET[this.limit] ?? 0.12) * (max - min);
     const lo = min + inset;
     const hi = Math.max(lo, max - inset);
