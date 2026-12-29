@@ -47,6 +47,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
 - Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. The right button does nothing.
+- A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation.
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 

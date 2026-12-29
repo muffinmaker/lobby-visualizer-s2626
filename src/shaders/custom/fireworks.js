@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
 
 // Fireworks made of real particles: every spark is a small ribbon along the path it just flew, so
 // gravity bends the trails. Nothing is stored from frame to frame: the vertex shader works out where
@@ -18,6 +19,7 @@ const MAX_SPARKS = 158; // 2.25 × the most of the Sparks slider
 const MAX_SLOTS = SMOKE + 2 + MAX_SPARKS + 80 + PARENTS * CHILDREN + PARENTS * AGAIN * GRANDCHILDREN;
 const MAX_ROCKETS = 10;
 const STEPS = 11; // pieces in one trail
+const TAP_LIFE = 3; // seconds from a click until its last spark is gone
 
 /** One trail (a strip) and one soft dot. position.z tells them apart: 0 trail, 1 dot. */
 function buildGeometry(THREE) {
@@ -33,7 +35,7 @@ function buildGeometry(THREE) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
   geometry.setIndex(index);
-  const ids = new Float32Array(MAX_SLOTS * MAX_ROCKETS).map((_, i) => i);
+  const ids = new Float32Array(MAX_SLOTS * (MAX_ROCKETS + MAX_TAPS)).map((_, i) => i);
   geometry.setAttribute('aId', new THREE.InstancedBufferAttribute(ids, 1));
   geometry.instanceCount = 0;
   return geometry;
@@ -54,7 +56,8 @@ export default {
     u.uSlotInner.value = u.uFireworksHeart.value > 0.001 ? Math.min(80, Math.ceil(main * 0.5)) : 0;
     u.uSlotSecond.value = second > 0.001 ? PARENTS * CHILDREN : 0;
     u.uSlotThird.value = u.uFireworksThird.value > 0.001 ? PARENTS * AGAIN * GRANDCHILDREN : 0;
-    geometry.instanceCount = u.uRockets.value
+    // Every click adds a rocket of its own.
+    geometry.instanceCount = (u.uRockets.value + u.uTapCount.value)
       * (u.uSlotSmoke.value + 2 + main + u.uSlotInner.value + u.uSlotSecond.value + u.uSlotThird.value);
   },
   uniforms: {
@@ -113,6 +116,7 @@ export default {
     uniform float uSlotInner;
     uniform float uSlotSecond;
     uniform float uSlotThird;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -130,6 +134,7 @@ export default {
     // The rocket.
     vec2 top;
     float seed, topAt;
+    float ground = -0.62;
     // The path of the spark this vertex belongs to: up to three explosions, one after the other.
     vec2 push1, push2, push3;
     float born2, born3, opening, weight;
@@ -139,7 +144,7 @@ export default {
       float k = clamp(f / topAt, 0.0, 1.0);
       float rise = 1.0 - (1.0 - k) * (1.0 - k);
       float x = mix(top.x * 0.82, top.x, k) + 0.012 * sin(k * 7.0 + seed) * (1.0 - k);
-      return vec2(x, mix(-0.62, top.y, rise));
+      return vec2(x, mix(ground, top.y, rise));
     }
 
     // How far an explosion has opened: fast at first, then the air slows it down. Full size at 1.
@@ -190,8 +195,9 @@ export default {
       vSpot = vec4(0.0);
 
       float T = uTime * 4.0;
-      float rocket = mod(aId, uRockets);
-      float slot = floor(aId / uRockets + 0.0001);
+      float all = uRockets + float(uTapCount);
+      float slot = floor((aId + 0.5) / all);
+      float rocket = aId - slot * all;
       float clock = T * 0.17 * (0.85 + 0.3 * hash1(rocket + 2.0)) + rocket * 0.618034;
       float turn = floor(clock);
       float f = fract(clock);
@@ -200,9 +206,23 @@ export default {
       vec2 r = hash2(vec2(mod(turn, 977.0) + 0.5, rocket + 3.0));
       top = vec2((r.x - 0.5) * 1.35, 0.02 + r.y * 0.3);
       topAt = uClimbSpeed; // the part of its time a rocket needs to get up there
+      float big = 1.0;
+      if (rocket > uRockets - 0.5) {
+        // Somebody clicked: this rocket flies to that spot and bursts there, whatever the sliders for speed say.
+        vec4 tap = uTaps[int(rocket - uRockets + 0.5)];
+        f = tap.z / ${TAP_LIFE}.0;
+        if (f >= 1.0) return;
+        there = tap.w;
+        r = hash2(tap.xy * 91.0);
+        seed = 300.0 + 600.0 * r.y;
+        topAt = 0.19;
+        top = tap.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
+        ground = min(-0.62 / max(uZoom, 0.1) - uPanY * 0.05, top.y - 0.1);
+        big = 1.15 * uTapSize;
+      }
       float kind = floor(uFireworkKind + 0.5) - 1.0;
       if (kind < -0.5) kind = floor(hash1(seed + 1.3) * 4.0);
-      float size = uBurstSize * (0.75 + 0.5 * r.x);
+      float size = uBurstSize * (0.75 + 0.5 * r.x) * big;
       float hue = colorLook(hash1(seed + 0.7), top, T * 0.05, hash1(seed + 0.7));
       vec3 ink = namedPalette(hue, uPalette);
       opening = 4.5 * exp2(uBurstSpeed * 1.7);

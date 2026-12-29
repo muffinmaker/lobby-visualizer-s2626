@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { TAPS_GLSL } from '../../taps.js';
 
 // Still water along the bottom that mirrors the picture above it. Made for the mixer: uBelow is
 // everything under this layer (black when Water is the main visual, so then only its own shine shows).
@@ -37,6 +38,7 @@ export default {
     uniform float uShoreBlur;
     uniform float uShoreTint;
     uniform float uWaterSparkle;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -64,6 +66,18 @@ export default {
         + 0.6 * sin(p.x * 11.0 * k + deep * 38.0 * k * far - T * 0.4)
         + 0.4 * sin(p.x * -19.0 * k + deep * 61.0 * k * far + T * 0.63);
       float sway = wave * uShoreWaves * (0.15 + deep * 1.6);
+      // Clicks: a stone in the water. The rings are flat, because the water lies down in front of you.
+      float ring = 0.0;
+      for (int i = 0; i < uTapCount; i++) {
+        vec4 tap = uTaps[i];
+        vec2 spot = tap.xy / zoom - pan;
+        if (spot.y > uShoreLevel) continue; // thrown into the air
+        float size = 0.45 + 1.4 * (uShoreLevel - spot.y);
+        float out1 = length((p - spot) * vec2(1.0, 2.7)) / size - tap.z * 0.2;
+        float fade = tap.w * exp(-tap.z * 0.75) * smoothstep(7.0, 5.0, tap.z) * uTapSize;
+        ring += sin(out1 * 75.0) * exp(-out1 * out1 * 130.0) * fade;
+      }
+      sway += ring * 1.5;
       vec2 from = vec2(p.x + sway * 0.022, uShoreLevel + deep * 1.12 + sway * 0.03);
       vec2 at = (from + pan) * zoom / vec2(uAspect, 1.0) + 0.5;
       // The mirror picture gets softer with the distance from the shore.
@@ -82,7 +96,7 @@ export default {
       float crest = max(wave, 0.0) * 0.5;
       vec3 col = seen * uShoreMirror * (1.0 - 0.45 * clamp(deep * 1.6, 0.0, 1.0));
       vec3 own = ink * uShoreTint * (0.018 + 0.09 * exp(-deep * 9.0) + 0.05 * crest * uShoreWaves);
-      own += vec3(0.001, 0.003, 0.006);
+      own += vec3(0.001, 0.003, 0.006) + (ink * 0.5 + 0.2) * max(ring, 0.0) * 0.45;
       if (uWaterSparkle > 0.001) {
         vec2 g = vec2(p.x * 46.0, log(deep + 0.03) * 34.0);
         float id = dot(floor(g), vec2(12.99, 78.23));

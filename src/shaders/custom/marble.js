@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { TAPS_GLSL } from '../../taps.js';
 
 // Spiro Flow's pens as sticks that stir wet paint: they run on spirograph loops through a
 // full screen of glossy color and drag it into swirls, like marbled paper.
@@ -62,6 +63,7 @@ export default {
     uniform float uMarblePearl;
     uniform float uMarbleNeon;
     uniform float uMarbleRough;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -74,6 +76,19 @@ export default {
 
     // How far into the stripes of paint this spot lies, after all the stirring.
     float paintAt(vec2 p) {
+      // Clicks: a drop of paint lands on top and pushes everything else aside, as on real marbling
+      // water (a point outside the drop came from closer by). After a while it sinks away.
+      for (int i = uTapCount - 1; i >= 0; i--) {
+        vec4 tap = uTaps[i];
+        float size = 0.17 * sqrt(uTapSize) * tap.w * (1.0 - exp(-tap.z * 4.0)) * (1.0 - smoothstep(3.0, 6.9, tap.z));
+        vec2 mid = tap.xy / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
+        vec2 d = p - mid;
+        float far = dot(d, d);
+        if (far < size * size) {
+          return floor(fract(dot(tap.xy, vec2(7.13, 3.71))) * 40.0) + 2.999 * (1.0 - sqrt(far) / size);
+        }
+        p = mid + d * sqrt(1.0 - size * size / max(far, 1e-6));
+      }
       float reach = mix(0.12, 0.5, uStirSize);
       for (int i = 0; i < 12; i++) {
         float fi = float(i);

@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { TAPS_GLSL } from '../../taps.js';
 
 // Glowing jellyfish pulse slowly up through deep water.
 export default {
@@ -52,6 +53,7 @@ export default {
     uniform float uJellyPlankton;
     uniform float uJellyRays;
     uniform float uJellyBubbles;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -171,6 +173,13 @@ export default {
         float y = 0.1 + 0.36 * sin(T * 0.035 * (0.8 + 0.5 * r1) + 0.4 + fi * 2.4) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
         float x = (fract(fi * 0.754877 + 0.42) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
         vec2 d = p - vec2(x, y);
+        // Clicks scare the ones nearby: they swim off a little and come back.
+        for (int k = 0; k < uTapCount; k++) {
+          vec4 tap = uTaps[k];
+          vec2 off = vec2(x, y) - (tap.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05);
+          float scare = tap.w * (1.0 - exp(-tap.z * 2.2)) * (1.0 - smoothstep(1.5, 6.5, tap.z)) * uTapSize;
+          d -= off / (length(off) + 0.05) * 0.16 * scare * exp(-dot(off, off) * 7.0);
+        }
         if (abs(d.x) > size * 3.4 || d.y > size * 3.4) continue;
         float lean = 0.22 * uCurrent * sin(T * 0.12 + fi * 1.9 + 1.4);
         d = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)) * d;
@@ -187,6 +196,27 @@ export default {
         float ring = smoothstep(size, size * 0.9, length(d)) * smoothstep(size * 0.55, size, length(d));
         float glint = smoothstep(size * 0.35, 0.0, length(d - vec2(-0.35, 0.4) * size));
         col += vec3(0.6, 0.85, 1.0) * (ring * 0.55 + glint * 0.8) * step(r.x, uJellyBubbles * 0.45);
+      }
+      // Clicks: a handful of bubbles that spread and rise.
+      for (int k = 0; k < uTapCount; k++) {
+        vec4 tap = uTaps[k];
+        vec2 q = p - (tap.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05);
+        float age = tap.z;
+        if (abs(q.x) > 0.2 * uTapSize + 0.05 || q.y < -0.2 * uTapSize || age > 5.0) continue;
+        for (int j = 0; j < 9; j++) {
+          float r1 = hash1(float(j) + tap.x * 31.0), r2 = hash1(float(j) * 1.7 + tap.y * 23.0 + 4.0);
+          float a = float(j) * 2.4;
+          vec2 at = vec2(cos(a), sin(a)) * 0.1 * uTapSize * r1 * (1.0 - exp(-age * 5.0));
+          at += vec2(0.014 * sin(age * (2.5 + r1 * 2.0) + r2 * TAU), (0.1 + 0.16 * r2) * age * age / (0.6 + age));
+          float size = (0.007 + 0.017 * r2) * sqrt(uTapSize) * smoothstep(0.0, 0.2, age);
+          vec2 d = q - at;
+          float r = length(d) / max(size, 1e-4);
+          if (r > 1.0) continue;
+          float soft = px / max(size, 1e-4);
+          float ring = smoothstep(1.0, 1.0 - soft - 0.12, r) * smoothstep(0.45, 1.0, r);
+          float glint = smoothstep(0.35, 0.0, length(d / max(size, 1e-4) - vec2(-0.35, 0.4)));
+          col += vec3(0.6, 0.85, 1.0) * (ring * 0.7 + glint * 0.8) * tap.w * smoothstep(5.0, 3.0, age);
+        }
       }
       col += col * uBloom * 0.18;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
