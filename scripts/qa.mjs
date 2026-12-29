@@ -2406,6 +2406,7 @@ try {
     const api = window.__lobbyQA;
     const { visualizer: viz } = api;
     const problems = [];
+    const was = api.shader;
     const frames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r)); };
     const seedTo = async (seed) => { api.setValue('uVariant', seed); viz.endSmoothChanges(); await frames(3); };
     for (const id of api.shaderIds) {
@@ -2413,9 +2414,12 @@ try {
       const unknown = Object.keys(steps[id] ?? {}).filter((key) => !specs[key]);
       if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
       const inShader = (viz.materials[id]?.fragmentShader ?? '').split('uLifeKind').length + (viz.materials[id]?.vertexShader ?? '').split('uLifeKind').length > 3;
+      if (!steps[id] && !inShader && !viz.sims[id]) {
+        api.openVisual(id); // its simulation was put away
+        await frames(3);
+      }
       if (!steps[id] && !inShader && !viz.sims[id]?.plant) problems.push(`nothing differs in ${id}`);
     }
-    const was = api.shader;
     api.openVisual('ribbons');
     await seedTo(0);
     const uniform = (key) => viz.materials.ribbons.uniforms[key]?.value;
@@ -2435,7 +2439,8 @@ try {
     // A simulation starts from the seed.
     const start = async (seed) => {
       await seedTo(seed);
-      return viz.sims.frost.seeds.at(-1)?.spot.map((v) => v.toFixed(3)).join(); // the last crystal to start
+      for (let i = 0; i < 60 && !(viz.sims.frost.spots?.length >= 3); i += 1) await frames(1); // the number of crystals glides
+      return viz.sims.frost.spots.slice(0, 3).map((spot) => spot.map((v) => v.toFixed(3))).join(' ');
     };
     api.openVisual('frost');
     api.setValue('uIceSeeds', 9);

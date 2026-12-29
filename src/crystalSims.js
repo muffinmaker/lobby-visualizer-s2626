@@ -218,6 +218,7 @@ export class FrostSim {
       }
       seeds.push(best);
     }
+    this.spots = seeds; // for scripts/qa.mjs
     // Most start together, the rest a little later, so they end up in different sizes.
     this.seeds = seeds.map((spot, i) => ({ spot, id: (i + 0.5) / 64, at: i < seeds.length * 0.6 ? 0 : this.random() * 500 * TICK }));
   }
