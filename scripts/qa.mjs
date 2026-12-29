@@ -1317,6 +1317,7 @@ try {
 
   // Weather: the settings all effects share each change still snow, and do nothing without weather.
   const shared = {
+    uWxDepth: [0, 100],
     uWxDirection: [50, 75], uWxSize: [50, 100], uWxCount: [50, 100], uWxRandom: [50, 0], uWxSoft: [50, 0],
     uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2],
   };
@@ -1345,6 +1346,39 @@ try {
   await settled();
   const weatherErrors = takeErrors();
   check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
+
+  // Each effect's own settings change that effect and nothing else.
+  const own = {
+    uFxSnow: { uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100] },
+    uFxRain: { uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100] },
+    uFxConfetti: { uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
+    uFxSparkle: { uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
+    uFxBokeh: { uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },
+    uFxLeak: { uLeakSize: [50, 0], uLeakColors: [0, 1], uLeakRays: [0, 100] },
+  };
+  const ownProblems = [];
+  await set('uWxSpeed', 0);
+  for (const settings of Object.values(own)) for (const [key, [, value]] of Object.entries(settings)) await set(key, value);
+  if (difference(plain, await settled()) > 0.1) ownProblems.push('changed the picture with no weather on');
+  for (const settings of Object.values(own)) for (const [key, [normal]] of Object.entries(settings)) await set(key, normal);
+  for (const [effect, settings] of Object.entries(own)) {
+    await set(effect, 80);
+    const before = await settled();
+    if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
+    for (const [key, [normal, value]] of Object.entries(settings)) {
+      await set(key, value);
+      const changed = difference(before, await settled());
+      if (changed < 0.03) ownProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
+      await set(key, normal);
+    }
+    const back = difference(before, await settled());
+    if (back > 0.1) ownProblems.push(`normal values did not bring ${effect} back (${back.toFixed(2)})`);
+    await set(effect, 0);
+  }
+  await set('uWxSpeed', 50);
+  await settled();
+  const ownErrors = takeErrors();
+  check('Each weather effect has settings of its own that change it', ownProblems.length === 0 && ownErrors.length === 0, `${ownProblems.join(', ')} ${ownErrors.slice(0, 2).join(' | ')}`);
 
   // Auto mouse: moves this still picture, and Off brings it back to where it was.
   const mouseProblems = [];

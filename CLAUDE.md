@@ -31,6 +31,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Particles (`src/particleSim.js`) moves its particles on the graphics card and only remembers them there. Whatever pushes them goes through `poke()`; a click arrives as `tap()`. Speeds that multiply its clocks are whole hundredths, so nothing jumps when a clock starts over.
 - A visual's `frame()` counts along with the clock. Use it for a slider that sets a speed: multiplying `uTime` by a slider makes the picture jump when it moves.
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
+- Weather & Sparkle: a setting all effects share goes in `WEATHER_SHARED_UNIFORMS`, one for a single effect in its folder in `WEATHER_OWN_SECTIONS` (`src/uniformSpecs.js`). They are built into the shader only while that weather is on. Each effect counts its own time (`uWxTimes`), so a speed slider never makes it jump.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
 - **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu, and is on until someone turns it off. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.

@@ -245,11 +245,12 @@ export const WEATHER_EFFECT_UNIFORMS = {
 };
 
 /**
- * "Settings for all of them", inside Weather & Sparkle: ten settings that every weather effect
+ * Depth and "Settings for all of them", inside Weather & Sparkle: settings that every weather effect
  * shares. The normal values draw the effects as they always were. Tagged `extra`, because on
  * their own (with no weather on) they show nothing.
  */
 export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
+  uWxDepth: { ...pct(0, 0, 1), label: 'Depth', help: 'Makes the weather 3D: tiny ones far away behind the bright parts of the picture, big blurry ones close to your eyes, and near ones move more than far ones when the camera moves. 0 is flat, the normal look.' },
   uWxDirection: { ...center(50, -3.1416, 3.1416), label: 'Direction', help: 'Which way everything moves. 50 is the normal way (snow falls down). 75 goes right, 25 goes left, and 0 or 100 turns it upside down.' },
   uWxSpeed: { ...pct(50, 0, 2), label: 'Speed', help: 'How fast everything moves and twinkles. 0 hangs still in the air, 50 is normal, 100 is three times faster. Lightning keeps its own pace.' },
   uWxSize: { ...center(50, -1.6, 1.6), label: 'Size', help: 'How big each flake, drop, star or light is. 50 is normal, 100 is three times bigger. Bigger ones are also farther apart.' },
@@ -265,8 +266,83 @@ export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
   },
 }).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
+// Size and Population of one effect, on top of the shared ones, so their reach is wide.
+const ownSize = (label, help) => ({ ...center(50, -2, 2), label, help: `${help} 50 is normal, 100 is four times bigger, 0 four times smaller. Bigger ones are also farther apart.` });
+const ownCount = (label, help) => ({ ...center(50, -3, 3), label, help: `${help} 50 is normal, 0 is only a few, 100 is the most that fit.` });
+const ownSpeed = (label, help) => ({ ...pct(50, 0, 2), label, help: `${help} 0 stands still, 50 is normal, 100 is three times faster.` });
+
+/**
+ * The settings of one weather effect alone: a folder for each inside Weather & Sparkle. `effect` is
+ * the slider that switches it on. The normal values draw it as it always was.
+ */
+export const WEATHER_OWN_SECTIONS = [
+  ['Snow settings', 'uFxSnow', {
+    uSnowSize: ownSize('Flake size', 'How big the snowflakes are.'),
+    uSnowCount: ownCount('Flake count', 'Population: how many snowflakes there are.'),
+    uSnowSpeed: ownSpeed('Fall speed', 'How fast the snow falls.'),
+    uSnowShape: {
+      ...choice(0, 'Flake shape', ['Soft dots', 'Ice crystals', 'Dots and crystals', 'Cherry petals', 'Autumn leaves']),
+      help: 'What falls: soft dots (the normal look), six-armed ice crystals, a mix, or tumbling petals or leaves. Make them bigger to see the details.',
+    },
+    uSnowSway: { ...pct(0, 0, 1), label: 'Sway', help: 'The snow swings from side to side on its way down. 0 is the normal light wobble.' },
+  }],
+  ['Rain settings', 'uFxRain', {
+    uRainSize: ownSize('Drop size', 'How thick and long the rain streaks are.'),
+    uRainCount: ownCount('Drop count', 'Population: how many raindrops there are.'),
+    uRainSpeed: ownSpeed('Rain speed', 'How fast the rain falls.'),
+    uRainLength: { ...center(50, -2, 2), label: 'Streak length', help: 'Short drops or long streaks. 50 is normal. Longer ones also fall faster.' },
+    uRainSplash: { ...pct(0, 0, 1), label: 'Splashes', help: 'Rings spread where drops hit the ground, as if the bottom of the screen were a wet street. 0 is off.' },
+    uRainGlass: { ...pct(0, 0, 1), label: 'Drops on glass', help: 'Water drops sit on the screen and run down it, and bend the picture behind them. Higher means more drops. 0 is off.' },
+  }],
+  ['Confetti settings', 'uFxConfetti', {
+    uConfSize: ownSize('Paper size', 'How big the pieces of confetti are.'),
+    uConfCount: ownCount('Paper count', 'Population: how many pieces of confetti there are.'),
+    uConfSpeed: ownSpeed('Tumble speed', 'How fast the confetti falls and tumbles.'),
+    uConfShape: {
+      ...choice(0, 'Paper shape', ['Paper', 'Dots', 'Stars', 'Hearts', 'Streamers', 'Mixed']),
+      help: 'What the confetti is cut into. Streamers are long curly ribbons. Paper is the normal look.',
+    },
+    uConfShine: { ...pct(0, 0, 1), label: 'Foil shine', help: 'Shiny foil instead of paper: each piece flashes as it turns to the light and is darker on the back. 0 is paper.' },
+  }],
+  ['Twinkle settings', 'uFxSparkle', {
+    uTwinkleSize: ownSize('Star size', 'How big the twinkling stars are.'),
+    uTwinkleCount: ownCount('Star count', 'Population: how many stars there are.'),
+    uTwinkleSpeed: ownSpeed('Twinkle speed', 'How fast the stars go on and off.'),
+    uTwinkleShape: {
+      ...choice(0, 'Star shape', ['Four points', 'Six points', 'Eight points', 'Glowing dots']),
+      help: 'How many rays each star has. Four points is the normal look.',
+    },
+    uTwinkleRays: { ...pct(50, 0.14, 0.5), label: 'Ray length', help: 'How long the rays of the stars are. 50 is normal. Glowing dots get bigger.' },
+  }],
+  ['Floating light settings', 'uFxBokeh', {
+    uLightsSize: ownSize('Light size', 'How big the floating lights are.'),
+    uLightsCount: ownCount('Light count', 'Population: how many floating lights there are.'),
+    uLightsSpeed: ownSpeed('Float speed', 'How fast the lights float.'),
+    uLightsShape: {
+      ...choice(0, 'Light shape', ['Circles', 'Hexagons', 'Rings', 'Hearts', 'Soap bubbles']),
+      help: 'The shape of each light. Hexagons look like a camera lens. Circles is the normal look.',
+    },
+    uLightsRim: { ...pct(0, 0, 1), label: 'Bright rim', help: 'A brighter edge around each light, as in photos taken at night. 0 is off.' },
+  }],
+  ['Light leak settings', 'uFxLeak', {
+    uLeakSize: { ...center(50, -2, 2), label: 'Leak size', help: 'How far the glow reaches into the picture. 50 is normal.' },
+    uLeakSpeed: ownSpeed('Leak speed', 'How fast the glows wander.'),
+    uLeakColors: {
+      ...choice(0, 'Leak colors', ['Sunset', 'Ocean', 'Northern lights', 'Gold', 'Slow rainbow']),
+      help: 'The two colors of the light leaks. Sunset is the normal look. Color in Settings for all of them goes before this.',
+    },
+    uLeakRays: { ...pct(0, 0, 1), label: 'Sun rays', help: 'Beams of light shine in from the top corner and turn slowly, like sun through a window. 0 is off.' },
+  }],
+  ['Lightning settings', 'uFxLightning', {
+    uBoltFork: { ...pct(0, 0, 1), label: 'Lightning bolts', help: 'Draws a jagged bolt with branches at each flash. Higher is brighter and thicker. 0 is only the flash.' },
+    uBoltFlash: { ...pct(100, 0, 1), label: 'Flash brightness', help: 'How much the whole picture lights up. 100 is normal, 0 shows only the bolts.' },
+  }],
+].map(([title, effect, specs]) => ({
+  title, effect, specs: Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, { ...spec, extra: true }])),
+}));
+
 /** Whole "Weather & Sparkle" section, on every visual. */
-export const WEATHER_UNIFORMS = { ...WEATHER_EFFECT_UNIFORMS, ...WEATHER_SHARED_UNIFORMS };
+export const WEATHER_UNIFORMS = Object.assign({}, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, ...WEATHER_OWN_SECTIONS.map(({ specs }) => specs));
 
 /** "Retro & TV" section: old screens, tapes and film, on every visual. */
 export const RETRO_UNIFORMS = {
