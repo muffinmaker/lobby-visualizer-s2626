@@ -1326,8 +1326,11 @@ try {
     return [...shaderIds.filter((id) => !moods.includes(id)).map(label), ...leaked.map((key) => `${key} leaked`)];
   });
   if (noRecipe.length) soundProblems.push(`no soundscape: ${noRecipe.join(', ')}`);
+  const soundRows = () => qa(() => window.__lobbyQA.controllers().filter((c) => c.property in window.__lobbyQA.ownSound.settings && !c._hidden && !c.parent._hidden).length);
+  if (await soundRows() < 10) soundProblems.push('its settings do not show while it is on');
   await page.locator('.lil-gui.root:not(.phone-bar) .sound-btn').click();
   await soundIs('the button turns it off', (s) => !s.on && !s.playing && !s.plays && s.pressed === 'false');
+  if (await soundRows()) soundProblems.push('its settings show while it is off');
   await qa((id) => window.__lobbyQA.openVisual(id), soundVisual);
   await sleep(300);
   const soundErrors = takeErrors();
@@ -1990,7 +1993,10 @@ try {
     await page.mouse.wheel(0, -100);
     await sleep(50);
     const [closer] = await valuesOf(['uZoom']);
-    await page.mouse.wheel(0, 200);
+    // Two scrolls: qa-cloud.mjs draws at a quarter size, where a scroll counts four times and one big one is cut off.
+    await page.mouse.wheel(0, 100);
+    await sleep(50);
+    await page.mouse.wheel(0, 100);
     await sleep(50);
     const after = await valuesOf(keys);
     if (!(closer > 50 && after[3] < 50)) turnProblems.push(`${id}: the scroll wheel gave zoom ${closer}, then ${after[3]}`);

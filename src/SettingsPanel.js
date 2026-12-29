@@ -1833,7 +1833,7 @@ export class SettingsPanel {
       return ctrl;
     };
     this.soundCtrl = folder.add(own, 'on').name('Sound');
-    this.soundCtrl.domElement.dataset.help = 'The visualizer plays music of its own that fits the picture, and answers your clicks. Nothing is a recording: it makes everything up as it goes. A page always starts silent. S or the loudspeaker button does the same, and an address with ?sound starts with it on.';
+    this.soundCtrl.domElement.dataset.help = 'The visualizer plays music of its own that fits the picture, and answers your clicks. Nothing is a recording: it makes everything up as it goes. A page always starts silent. S or the loudspeaker button does the same, and an address with ?sound starts with it on. Its volume, soundscape, mood, singing, clicks and spoken voice appear here once it is on.';
     this.soundCtrl._defaultValue = false;
     add(folder, 'soundVolume', 'Volume', 'How loud all of it is. Clicks, soundscape and weather have their own sliders below.', 0, 100, 1);
     add(folder, 'soundScape', 'Soundscape', 'The music and the sounds of the place that belong to each visual: waves at the lake, crickets under the fireworks, drops in the cave. It starts with one deep note and grows for a few minutes. Faster pictures play faster, brighter ones sound brighter. 0 leaves it out.', 0, 100, 1);
@@ -1853,7 +1853,7 @@ export class SettingsPanel {
     const tryCtrl = voice.add({ sayNow: () => {
       if (!own.sayNow()) showGamepadToast('This browser has no voice of its own on this device');
     } }, 'sayNow').name('Say something now');
-    tryCtrl.domElement.dataset.help = 'Lets you hear the voice, also when Sound is off.';
+    tryCtrl.domElement.dataset.help = 'Lets you hear the voice right away.';
     // Browsers hand over their list of voices a little later.
     const listVoices = () => {
       const names = deviceVoices().map(({ name, lang }) => [`${name} (${lang})`, name]);
@@ -1866,6 +1866,12 @@ export class SettingsPanel {
     const reset = (keys) => () => {
       for (const key of keys) rows[key].setValue(SOUND_DEFAULTS[key]);
     };
+    // While it is silent there is only the switch, so the menu stays short.
+    this.soundChanged = () => {
+      this.soundCtrl.updateDisplay();
+      for (const ctrl of folder.children) if (ctrl !== this.soundCtrl) ctrl.show(own.on);
+    };
+    this.soundChanged();
     this.attachResetButton(folder, reset(Object.keys(rows)));
     this.attachResetButton(voice, reset(Object.keys(rows).filter((key) => key.startsWith('speak'))));
   }

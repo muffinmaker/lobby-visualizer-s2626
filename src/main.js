@@ -333,7 +333,7 @@ async function start() {
     }),
     getListening: () => (musicMode.enabled ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
     onChange: (on) => {
-      settings.soundCtrl?.updateDisplay();
+      settings.soundChanged?.();
       transport?.setSoundActive(on);
       phoneBar?.setSoundActive(on);
     },
