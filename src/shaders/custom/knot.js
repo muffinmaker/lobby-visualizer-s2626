@@ -140,6 +140,7 @@ export default {
       gMinor = 0.42 * (1.0 + uWarp * 0.35 * sin(t * 0.4));
 
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
+      uv /= clamp(uAspect * 1.1, 0.5, 1.0); // phones held upright: fit the width
       vec3 ro = vec3(0.0, 0.0, -5.0);
       vec3 rd = normalize(vec3(uv * 0.62, 1.0));
       mat2 tilt = rot(0.95 + 0.35 * sin(t * 0.13));

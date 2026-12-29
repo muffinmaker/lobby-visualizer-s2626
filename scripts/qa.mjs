@@ -683,6 +683,46 @@ try {
     `${sweep.moved} controls, contrast ${sweepContrast.toFixed(1)} ${sweepErrors.slice(0, 3).join(' | ')}`,
   );
 
+  // Colors: one row moves all three settings, follows them, and one Ctrl+Z puts them back.
+  // Opening a visual shows its preset, and a hands-free show plays presets as they were made.
+  const colorAndPreset = await qa(() => {
+    const q = window.__lobbyQA;
+    const pm = q.presetManager;
+    const problems = [];
+    const shaderWas = q.shader;
+    const look = () => [q.state.uBgRed, q.state.uBgGreen, q.state.uBgBlue].join();
+    const row = q.controllers().find((c) => c._name === 'Background' && c.domElement.classList.contains('color-row'));
+    const before = look();
+    row.setValue('#336699');
+    if (look() !== '51,102,153') problems.push(`the color row set ${look()}`);
+    q.setValue('uBgRed', 255);
+    if (row.getValue() !== '#ff6699') problems.push(`the color row shows ${row.getValue()}`);
+    q.setValue('uBgRed', 51);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true }));
+    if (look() !== before) problems.push(`undo left ${look()} instead of ${before}`);
+    for (const id of q.shaderIds) {
+      q.openVisual(id);
+      const preset = pm.currentPreset;
+      if (preset?.shader !== id || q.state.preset !== preset.name) problems.push(`${id} opened on ${preset?.name}, the menu says ${q.state.preset}`);
+    }
+    q.openVisual('kaleido');
+    const made = pm.getBuiltinOriginal(pm.currentPreset.name, 'kaleido').values.uSegments;
+    pm.currentPreset.values.uSegments = made + 3;
+    const played = [false, true].map((show) => {
+      pm.playOriginals = show;
+      return pm.buildState(pm.currentPreset).values.uSegments - made;
+    });
+    pm.playOriginals = false;
+    pm.resetToOriginals({ immediate: true });
+    if (pm.currentPreset.values.uSegments !== made) problems.push('Undo my changes to this preset did nothing');
+    pm.currentPreset.values.uSegments = made;
+    if (played.join() !== '3,0') problems.push(`edited presets play as ${played}`);
+    q.openVisual(shaderWas);
+    return problems;
+  });
+  const colorErrors = takeErrors();
+  check('Color rows, opening on a preset, and shows without edits', colorAndPreset.length === 0 && colorErrors.length === 0, `${colorAndPreset.join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`);
+
   // Trails: every overlap choice draws on every visual with trails, and old looks keep their trails.
   const trailShader = await qa(() => window.__lobbyQA.shader);
   const dullTrails = [];

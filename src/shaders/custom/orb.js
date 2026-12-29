@@ -152,7 +152,7 @@ export default {
       surfStart();
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       uv -= vec2(uPanX, uPanY) * 0.35;
-      float zoom = max(uZoom, 0.18);
+      float zoom = max(uZoom * clamp(uAspect * 1.1, 0.5, 1.0), 0.18); // phones held upright: fit the width
       vec3 ro = vec3(0.0, 0.05, -2.4 / zoom);
       vec3 rd = normalize(vec3(uv, 1.15));
       vec3 lamp = normalize(vec3(0.4, 0.7, 0.5));

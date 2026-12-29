@@ -204,7 +204,7 @@ export default {
       float there = clamp(uShells - rocket, 0.0, 1.0);
       seed = mod(turn, 977.0) * 3.17 + rocket * 17.3;
       vec2 r = hash2(vec2(mod(turn, 977.0) + 0.5, rocket + 3.0));
-      top = vec2((r.x - 0.5) * 1.35, 0.02 + r.y * 0.3);
+      top = vec2((r.x - 0.5) * 1.35 * clamp(uAspect, 0.4, 1.0), 0.02 + r.y * 0.3); // inside a phone held upright too
       topAt = uClimbSpeed; // the part of its time a rocket needs to get up there
       float big = 1.0;
       if (rocket > uRockets - 0.5) {

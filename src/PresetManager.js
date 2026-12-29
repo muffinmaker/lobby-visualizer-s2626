@@ -497,9 +497,9 @@ const PRESET_LIST = [
       uSpeed: 11,
       uScale: 12,
       uComplexity: 28,
-      uBrightness: 42,
-      uSaturation: 52,
-      uBloom: 22,
+      uBrightness: 85,
+      uSaturation: 60,
+      uBloom: 45,
       uUp: 50,
       uDown: 50,
       uScaleY: 49,
@@ -508,12 +508,12 @@ const PRESET_LIST = [
       uHeight: 40,
       uRotate: 40,
       uMyTime: 38,
-      uZoom: 55,
+      uZoom: 50,
       uRed: 0,
       uGreen: 100,
       uBlue: 140,
-      uLineWidth: 34,
-      uIterations: 28,
+      uLineWidth: 62, uSpocksGlow: 50,
+      uIterations: 44,
       uTrailDecay: 55,
       uWidthRand: 0,
       uHeightRand: 0,
@@ -2848,7 +2848,7 @@ const PRESET_COLOR_PROFILES = {
   'Proxus Vortex': { uPalette: 20, uHueShift: 88, uColorSpeed: 70 },
   'Syrax Bloom': { uPalette: 16, uHueShift: 42, uColorSpeed: 44 },
   'Zephon Void': { uPalette: 7, uHueShift: 5, uColorSpeed: 22, uSaturation: 28 },
-  'Lobby Safe': { uPalette: 2, uHueShift: 60, uColorSpeed: 25 },
+  'Lobby Safe': { uPalette: 55, uHueShift: 0, uColorSpeed: 25 },
   'Calm Orbits': { uPalette: 2, uHueShift: 42 },
   Hyperspin: { uPalette: 3, uHueShift: 72 },
   'Rigel Trails': { uPalette: 1, uHueShift: 28 },
@@ -3053,7 +3053,8 @@ export const PRESETS = PRESET_LIST.map((preset) => {
 
 export class PresetManager {
   constructor() {
-    this.presets = [...PRESETS];
+    // Copies: a preset remembers slider changes, and PRESETS must stay as they were made.
+    this.presets = PRESETS.map((preset) => ({ ...preset, values: { ...preset.values } }));
     this.loadSavedPresets();
     const flowIndex = this.presets.findIndex((preset) => preset.shader === 'flow');
     this.currentIndex = flowIndex >= 0 ? flowIndex : 0;
