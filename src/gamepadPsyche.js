@@ -31,6 +31,7 @@ const PSYCHE_PROFILES = {
   },
   aurora: { horizontal: { key: 'uCurtains', label: 'Curtains' } },
   fireworks: { horizontal: { key: 'uShells', label: 'Rockets' } },
+  particles: { horizontal: { key: 'uGrains', label: 'Particles' } },
   landscape: { horizontal: { key: 'uRidges', label: 'Ridges' } },
   city: { horizontal: { key: 'uSkylineHeight', label: 'Building height' } },
   water: { horizontal: { key: 'uShoreLevel', label: 'Water level' } },

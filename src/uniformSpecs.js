@@ -618,6 +618,27 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
     uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
   },
+  particles: {
+    uPalette: fullPalette(9),
+    uDance: {
+      ...choice(0, 'What they do', ['Currents', 'Galaxy', 'Fountain', 'Tornado', 'Shapes', 'Sea']),
+      help: 'How the particles move: along streams, as a turning galaxy, up from a fountain, around in a tornado, together as shapes, or as waves on a sea.',
+    },
+    uGrainForm: {
+      ...choice(0, 'Shape', ['Taking turns', 'Ball', 'Ring', 'Heart', 'Cube', 'Knot']),
+      help: 'The shape they build when What they do is on Shapes. Taking turns goes from one to the next.',
+    },
+    uGrains: { ...pct(45, 0.06, 1), label: 'Particles', help: 'How many particles there are, from a few hundred to 65,000. Quality Lite stops at 16,000.' },
+    uGrainLook: { ...choice(0, 'Look', ['Dots', 'Stars', 'Bubbles', 'Hearts']), help: 'What each particle looks like. Turn up Particle size to see it well.' },
+    uGrainSize: { ...pct(25, 0.0009, 0.013), label: 'Particle size' },
+    uGrainMix: { ...pct(55, 0, 1), label: 'Big and small', help: 'How much the particles differ in size. 0 = all the same.' },
+    uGrainTail: { ...pct(35, 0, 1), label: 'Streaks', help: 'Stretches moving dots into streaks. 0 = round dots. Only for the look Dots.' },
+    uGrainForce: { ...pct(50, 0, 2), label: 'Energy', help: 'How strong the movement is: faster streams, a quicker turning galaxy, tornado or shape, a higher fountain, bigger waves.' },
+    uGrainSwirl: { ...pct(25, 0, 1.4), label: 'Turbulence', help: 'Stirs the particles about, like wind. 0 = they fly neatly.' },
+    uGrainHold: { ...pct(55, 0, 1), label: 'Hold together', help: 'High keeps them close to their path or shape and brings them back quickly after a push. Low lets them float off.' },
+    uGlow: { ...pct(40, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   // Scenery: dark and quiet, to lie on top of another visual as a mixer layer.
   landscape: {
     uPalette: fullPalette(34),

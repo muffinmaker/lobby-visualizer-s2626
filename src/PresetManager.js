@@ -1843,6 +1843,70 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'River of Light',
+    shader: 'particles',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 72, uBloom: 40,
+      uDance: 0, uGrains: 60, uGrainSize: 13, uGrainMix: 60, uGrainTail: 90, uGrainForce: 50, uGrainSwirl: 20, uGrainHold: 55, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Spiral Galaxy',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 50, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 62, uGrainSize: 14, uGrainMix: 75, uGrainTail: 0, uGrainForce: 45, uGrainSwirl: 12, uGrainHold: 60, uGlow: 45, uParticlesTwinkle: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Golden Fountain',
+    shader: 'particles',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 72, uBloom: 45,
+      uDance: 2, uGrains: 38, uGrainSize: 20, uGrainMix: 50, uGrainTail: 30, uGrainForce: 50, uGrainSwirl: 18, uGrainHold: 60, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Tornado',
+    shader: 'particles',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 70, uBloom: 35,
+      uDance: 3, uGrains: 55, uGrainSize: 16, uGrainMix: 50, uGrainTail: 45, uGrainForce: 55, uGrainSwirl: 20, uGrainHold: 70, uGlow: 35, uZoom: 50,
+    },
+  },
+  {
+    name: 'Shape Shifter',
+    shader: 'particles',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
+      uDance: 4, uGrainForm: 0, uGrains: 52, uGrainSize: 18, uGrainMix: 50, uGrainTail: 30, uGrainForce: 55, uGrainSwirl: 12, uGrainHold: 60, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Sea of Lights',
+    shader: 'particles',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 70, uBloom: 40,
+      uDance: 5, uGrains: 62, uGrainSize: 16, uGrainMix: 55, uGrainTail: 0, uGrainForce: 55, uGrainSwirl: 8, uGrainHold: 60, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Floating Bubbles',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 50, uSaturation: 66, uBloom: 30,
+      uDance: 0, uGrains: 10, uGrainLook: 2, uGrainSize: 100, uGrainMix: 90, uGrainForce: 40, uGrainSwirl: 30, uGrainHold: 40, uGlow: 15, uZoom: 50,
+    },
+  },
+  {
+    name: 'Exploding Heart',
+    shader: 'particles',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 78, uBloom: 45,
+      uDance: 4, uGrainForm: 3, uGrains: 50, uGrainSize: 20, uGrainMix: 50, uGrainTail: 45, uGrainForce: 35, uGrainSwirl: 10, uGrainHold: 42, uGlow: 45, uParticlesBursts: 55, uParticlesHeat: 30, uZoom: 50,
+    },
+  },
+  {
     name: 'Quiet Hills',
     shader: 'landscape',
     values: {
@@ -2589,6 +2653,14 @@ const PRESET_COLOR_PROFILES = {
   'Neon Alley': { uPalette: 44 },
   'Cloudburst': { uPalette: 33 },
   'Holiday Lights': { uPalette: 50 },
+  'River of Light': { uPalette: 9 },
+  'Spiral Galaxy': { uPalette: 35 },
+  'Golden Fountain': { uPalette: 38 },
+  'Tornado': { uPalette: 34 },
+  'Shape Shifter': { uPalette: 8 },
+  'Sea of Lights': { uPalette: 33 },
+  'Exploding Heart': { uPalette: 37 },
+  'Floating Bubbles': { uPalette: 42 },
   'Moon Jellies': { uPalette: 35 },
   'Lagoon Drift': { uPalette: 33 },
   'Neon Deep': { uPalette: 44 },

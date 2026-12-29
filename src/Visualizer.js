@@ -14,6 +14,7 @@ import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
 import { FrostSim, GemSim } from './crystalSims.js';
+import { ParticleSim } from './particleSim.js';
 
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
@@ -21,6 +22,7 @@ const SIM_CLASSES = {
   cyclic: CyclicSim,
   frost: FrostSim,
   gem: GemSim,
+  particles: ParticleSim,
 };
 
 const FULLSCREEN_VERT = `
@@ -1305,6 +1307,7 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 const PIXEL_BUDGET = {
   mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
   landscape: 3.7e6, city: 3.7e6, water: 3.7e6,
+  particles: 3.7e6,
   spocks: 5e6,
 };
 
@@ -1624,7 +1627,7 @@ export class Visualizer {
     mesh.userData.phase = this.animPhase;
     // Another visual can set the clock differently: a big step is a jump, not time that went by.
     const step = Math.max(0, Math.min(0.1, this.animPhase - last));
-    frame(mesh.material.uniforms, step, mesh.geometry);
+    frame(mesh.material.uniforms, step, mesh.geometry, this.liteMode);
   }
 
   /** Remember a material's own shader text and which keys may be compiled out (see fixUniforms). */
@@ -2607,6 +2610,8 @@ export class Visualizer {
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
       lite: this.liteMode,
+      calm: this.calm,
+      pointer: this.camera,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
       aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
       freshOnChange: shaderId === 'tunnel',
