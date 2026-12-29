@@ -3331,10 +3331,19 @@ export class Visualizer {
     return this.liquidTrails.render(source, { melt, shine, glints: values.uSurfShine ?? 1, clock: this.animPhase, background: this.backgroundColor });
   }
 
-  render() {
+  /** How far this frame moves on, in seconds. */
+  nextStep() {
+    const before = this.frameSeconds ?? 0;
     this.frameSeconds = this.clock.getDelta(); // the real time, for the fps line and Auto quality
-    const dt = Math.min(this.frameSeconds, 0.05);
-    this.lastDt = dt;
+    // One long frame, such as a visual that is drawn for the first time: go on at the pace from before it,
+    // or everything that is moving or fading takes one big step.
+    const stalled = this.frameSeconds > 0.15 && before < 0.05 && this.lastDt > 0;
+    if (!stalled) this.lastDt = Math.min(this.frameSeconds, 0.05);
+    return this.lastDt;
+  }
+
+  render() {
+    const dt = this.nextStep();
     this.frameId += 1;
     if ((this.frameId & 63) === 0) this.releaseIdleSims();
     const shaderId = this.currentShaderId;
