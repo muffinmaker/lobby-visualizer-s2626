@@ -150,6 +150,22 @@ export const SHADERS = {
         );
       }
 
+      // Two circles around the middle of a shape: its outline lies between them.
+      vec2 shapeRing(float shapeId, vec2 halfSize, float sides) {
+        float r = max(min(halfSize.x, halfSize.y), 0.015);
+        float rMax = max(max(halfSize.x, halfSize.y), 0.015);
+        shapeId = floor(shapeId + 0.5);
+        if (shapeId < 0.5) return vec2(min(halfSize.x, halfSize.y), length(halfSize));
+        if (shapeId < 1.5) return vec2(r * cos(3.1415927 / max(sides, 3.0)), r);
+        if (shapeId < 2.5) return vec2(r);
+        if (shapeId < 3.5) return vec2(r * 0.66, r * 1.33);
+        if (shapeId < 4.5) return vec2(r, r * 1.4143);
+        if (shapeId < 5.5) return vec2(r, r * 1.155);
+        if (shapeId < 6.5) return vec2(0.0, r * 2.62);
+        if (shapeId < 7.5) return vec2(r * 0.85, r * 1.2022);
+        return vec2(rMax * 0.36, rMax * 1.1211);
+      }
+
       float stampOutline(vec2 p, float shapeId, vec2 halfSize, float sides, float lw) {
         float d = abs(shapeDistance(p, shapeId, halfSize, sides));
         return 1.0 - smoothstep(lw * 0.35, lw * 0.35 + lw, d);
@@ -200,9 +216,39 @@ export const SHADERS = {
 
         // Each layer is the one before, scaled and turned once more: worked out step by step, because
         // powers, sines and cosines for up to 220 layers in every pixel are slow.
-        mat2 turnStep = rot(-ang);
-        mat2 turn = mat2(1.0);
-        vec2 scalePow = vec2(1.0);
+        vec2 step1 = vec2(cos(ang), sin(ang));
+        vec2 shrink1 = 1.0 / sx;
+
+        // Which layers can reach this pixel at all? Every outline lies between two circles around the
+        // middle of its shape, so the size of the layers says which ones to work out. This leaves out
+        // most of the work, and nothing that shows.
+        float wobble = uSpocksWobble > 0.001 ? uSpocksWobble * 0.17 * max(uScale, 0.2) : 0.0;
+        float reach = lw * 1.4;
+        if (uSpocksGlow > 0.001) reach = max(reach, (lw * 3.0 + 0.04 * uSpocksGlow) * log(max(uSpocksGlow * 900.0, 2.0)));
+        vec2 ring = shapeRing(uStampShape, halfSize, uPolygonSides);
+        ring = vec2(uSpocksFill > 0.001 ? 0.0 : max(ring.x - reach, 0.0), ring.y + reach * 2.0);
+        float aside = length(offset) + wobble;
+        float nearest = max(max(ring.x - aside, aside - 2.0 * wobble - ring.y), 0.0);
+        float farthest = ring.y + aside;
+        ring *= ring;
+        float away = max(length(uv), 1e-6);
+        float first = 0.0;
+        float last = uIterations - 1.0;
+        float big = log(max(sx.x, sx.y));
+        float small = log(min(sx.x, sx.y));
+        float k = log(away / farthest);
+        if (big > 1e-6) first = max(first, k / big - 1.0);
+        else if (big < -1e-6) last = min(last, k / big + 1.0);
+        else if (k > 1e-3) last = -1.0;
+        if (nearest > 0.0) {
+          k = log(away / nearest);
+          if (small > 1e-6) last = min(last, k / small + 1.0);
+          else if (small < -1e-6) first = max(first, k / small - 1.0);
+          else if (k < -1e-3) last = -1.0;
+        }
+        first = min(floor(first), 220.0);
+        vec2 turn = vec2(cos(ang * first), sin(ang * first));
+        vec2 shrink = pow(shrink1, vec2(first));
 
         float edge = 0.0;
         vec3 accCol = vec3(0.0);
@@ -210,18 +256,19 @@ export const SHADERS = {
         float radial = clamp(length(uv) / max(uScale * 0.9, 0.15), 0.0, 1.35);
         float iterDenom = max(uIterations - 1.0, 1.0);
 
-        for (float i = 0.0; i < 220.0; i++) {
-          if (i >= uIterations) break;
+        for (float i = first; i < 220.0; i++) {
+          if (i > last) break;
 
-          if (i > 0.5) {
-            scalePow *= sx;
-            turn = turnStep * turn;
-          }
-          vec2 local = turn * (uv / scalePow);
-          local -= offset;
+          vec2 local = uv * shrink;
+          local = vec2(turn.x * local.x - turn.y * local.y, turn.y * local.x + turn.x * local.y) - offset;
+          vec2 scalePow = shrink;
+          shrink *= shrink1;
+          turn = vec2(turn.x * step1.x - turn.y * step1.y, turn.y * step1.x + turn.x * step1.y);
           if (uSpocksWobble > 0.001) {
             local += vec2(sin(t * 1.3 + i * 0.47), cos(t * 1.07 + i * 0.39)) * uSpocksWobble * 0.12 * max(uScale, 0.2);
           }
+          float middle = dot(local, local);
+          if (middle < ring.x || middle > ring.y) continue;
 
           float layerEdge;
           if (uSpocksGlow > 0.001 || uSpocksFill > 0.001) {
@@ -237,7 +284,7 @@ export const SHADERS = {
           if (uSpocksFade > 0.001) { float keep = 1.0 - layerDepth * uSpocksFade * 0.95; layerEdge *= keep * keep; }
           if (layerEdge < 0.001) continue;
 
-          float localRadial = clamp(length(local) * scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
+          float localRadial = clamp(length(local) / scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
           float hueT = colorLook(
             layerDepth,
             local,

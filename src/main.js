@@ -1915,6 +1915,8 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('qa')) {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
+      visualizer, // for scripts/frame-time.mjs, which draws the frames itself
+      presetManager,
       setShader: (id) => settings.setShader(id),
       openVisual: (id) => settings.openVisual(id),
       label: (id) => getShaderLabel(id),

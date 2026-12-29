@@ -17,6 +17,7 @@ import { FrostSim, GemSim } from './crystalSims.js';
 import { ParticleSim } from './particleSim.js';
 import { SURFACE_POST_GLSL } from './surface.js';
 import { SurfaceMaps } from './surfaceMaps.js';
+import { LookAhead } from './lookAhead.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
 
 const SIM_CLASSES = {
@@ -2016,6 +2017,7 @@ export class Visualizer {
     const extras = [...Object.entries(shader.uniforms ?? {}), ...surface].filter(
       ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
     );
+    if (shader.fragment.includes('uAhead')) material.userData.ahead = new LookAhead(this.renderer, material, shader.fragment);
     this.prepareFixing(material, { vertex, fragment: shader.fragment }, extras);
     this.fixDefaults(material, {});
 
@@ -3044,9 +3046,9 @@ export class Visualizer {
   prepareShader(shaderId) {
     const shader = SHADERS[shaderId];
     this.runFrame(shaderId);
-    if (!shader?.simulation) return;
     const material = this.materials[shaderId];
-    if (!material) return;
+    material?.userData.ahead?.render();
+    if (!shader?.simulation || !material) return;
     if (shaderId === 'tunnel') material.uniforms.uTunnelRun.value = (this.animPhase * WORMHOLE_SPEED) % WORMHOLE_LAP;
     // Tunnel only needs its pattern while Living walls is on.
     if (shaderId === 'tunnel' && !(material.uniforms.uTunnelLiving?.value > 0.001)) return;
@@ -3094,6 +3096,9 @@ export class Visualizer {
 
   /** Drop sims for shaders that are no longer on screen, so their buffers are freed. */
   releaseIdleSims() {
+    for (const [id, { userData }] of Object.entries(this.materials)) {
+      if (userData.ahead && !this.shaderOnScreen(id)) userData.ahead.release();
+    }
     for (const [id, sim] of Object.entries(this.sims)) {
       if (this.shaderOnScreen(id)) continue;
       sim.dispose();
@@ -3317,7 +3322,10 @@ export class Visualizer {
     for (const rt of this.trailTargets) rt.dispose();
     for (const sim of Object.values(this.sims)) sim.dispose();
     for (const geo of Object.values(this.geometries)) geo.dispose();
-    for (const mat of Object.values(this.materials)) mat.dispose();
+    for (const mat of Object.values(this.materials)) {
+      mat.userData.ahead?.dispose();
+      mat.dispose();
+    }
     this.trailMaterial.dispose();
     this.trailOverlap?.destroy();
     this.liquidTrails?.destroy();

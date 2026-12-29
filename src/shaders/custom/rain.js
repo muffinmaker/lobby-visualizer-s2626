@@ -73,14 +73,19 @@ export default {
       vec2 g = q * scale;
       g.x += seed * 3.7 + T * uTraffic * 0.05 * (seed < 1.5 ? 1.0 : -0.6);
       vec2 base = floor(g);
+      float most = uLightSize * 1.15;
       for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
           vec2 cell = base + vec2(float(x), float(y));
+          // A lamp sits in the middle half of its cell: most cells around are too far away to matter.
+          vec2 gap = max(abs(g - cell - 0.5) - 0.25, 0.0);
+          if (dot(gap, gap) > most * most) continue;
           vec2 r = hash2(cell + seed * 19.0);
           if (r.x > uLightCount) continue;
           vec2 r2 = hash2(cell.yx + seed * 7.0 + 3.0);
           float size = uLightSize * (0.55 + 0.6 * r2.x);
           float d = length(g - cell - 0.25 - 0.5 * r2);
+          if (d >= size) continue;
           // A lens draws a lamp as a flat disc with a slightly brighter rim.
           float disc = smoothstep(size, size * (1.0 - soft), d) * (0.55 + 0.45 * smoothstep(size * 0.5, size, d));
           float hue = colorLook(r.y, q, T * 0.05, r.y + T * 0.004);
@@ -225,7 +230,7 @@ export default {
       vec3 col = city(bent, soft);
       col *= 0.75 + 0.5 * uGlow;
       float mist = uMist * (1.0 - max(glass.z, wiped * 0.85));
-      col = mix(col, col * 0.55 + vec3(0.075, 0.085, 0.11) + city(p * 0.5, 0.95) * 0.25, mist);
+      if (mist > 0.001) col = mix(col, col * 0.55 + vec3(0.075, 0.085, 0.11) + city(p * 0.5, 0.95) * 0.25, mist);
       if (glass.z > 0.0) {
         vec2 n = glass.xy;
         float r = length(n);
