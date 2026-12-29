@@ -267,13 +267,13 @@ function cyclicPace(speed) {
   return Math.pow(10, -below * below);
 }
 
-/** Zoomed in further than this, cells are so big on screen that Calm slows them down. */
-const CALM_CLOSE = 5;
+/** Zoomed in further than this, cells are so big on screen that Calm slows them down, and Life watches for an empty view. */
+const CLOSE_UP = 5;
 
 /** Calm: the bigger the cells on screen, the fewer changes a second, so big squares never flicker. */
 function calmPace(params) {
   if (!params.calm) return 1;
-  return Math.min(1, CALM_CLOSE / Math.max(params.uniforms?.uZoom?.value ?? 1, 0.3));
+  return Math.min(1, CLOSE_UP / Math.max(params.uniforms?.uZoom?.value ?? 1, 0.3));
 }
 
 /* ------------------------------ Shared base ---------------------------- */
@@ -490,6 +490,55 @@ export class LifeSim extends CellSim {
       uBomb: { value: 0 },
     }, { uDensity: { value: 0.3 } });
     this.lastRule = -1;
+    this.lookTimer = 0;
+    this.looking = false;
+    this.viewEmpty = false;
+  }
+
+  /**
+   * Close up only a few cells fit on screen, and now and then none of them is alive. So every half second,
+   * look whether anything lives in view. The graphics card answers a few frames later, so nothing waits for it.
+   */
+  watchView(dt, uniforms) {
+    const zoom = uniforms?.uZoom?.value ?? 1;
+    if (zoom <= CLOSE_UP) {
+      this.viewEmpty = false;
+      return;
+    }
+    this.lookTimer += dt;
+    if (this.looking || this.lookTimer < 0.5) return;
+    this.lookTimer = 0;
+    this.looking = true;
+    const { width, height } = this;
+    const cells = new Uint8Array(width * height * 4);
+    const x = 0.5 + uniforms.uPanX.value * 0.02; // the middle of the view, as in life.js
+    const y = 0.5 + uniforms.uPanY.value * 0.02;
+    const answer = this.renderer.readRenderTargetPixelsAsync(this.targets[0], 0, 0, width, height, cells);
+    // three.js leaves its buffer connected while it waits, which would break other reads (src/taps.js).
+    const gl = this.renderer.getContext();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    answer.then(() => {
+      let living = 0;
+      const wrap = (value, size) => ((value % size) + size) % size;
+      for (let row = Math.floor((y - 0.5 / zoom) * height); row < (y + 0.5 / zoom) * height; row += 1) {
+        for (let col = Math.floor((x - 0.5 / zoom) * width); col < (x + 0.5 / zoom) * width; col += 1) {
+          if (cells[(wrap(row, height) * width + wrap(col, width)) * 4] > 127) living += 1;
+        }
+      }
+      this.viewEmpty = living === 0;
+    }).catch(() => {}).finally(() => { this.looking = false; }); // graphics memory lost: look again later
+  }
+
+  /** Nothing alive in view: let a seed drop land there. */
+  dropInView(uniforms) {
+    const zoom = uniforms.uZoom.value;
+    const spot = (pan) => {
+      const at = 0.5 + pan * 0.02 + (Math.random() - 0.5) * 0.6 / zoom;
+      return at - Math.floor(at);
+    };
+    this.dropSeed(0.05);
+    this.simMaterial.uniforms.uSeedPos.value.set(spot(uniforms.uPanX.value), spot(uniforms.uPanY.value));
+    this.viewEmpty = false;
   }
 
   /** params: { rule, population, seeds, cells, trail, speed, beat, lite, aspect } */
@@ -522,9 +571,11 @@ export class LifeSim extends CellSim {
     } else if (!u.uSeedOn.value) {
       u.uBomb.value = 0;
       this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * (0.3 + pop * 1.4) }, 0.05);
+      if (this.viewEmpty && !u.uSeedOn.value) this.dropInView(params.uniforms);
     }
     const speed = Math.max(0, params.speed ?? 0);
     if (speed < 0.002 && !tap) return;
+    this.watchView(dt, params.uniforms);
     this.runSteps(dt, (3 + speed * 60) * calmPace(params), params.lite ? 2 : 4);
   }
 }

@@ -870,8 +870,23 @@ try {
     }
     if (Math.abs(zooms[0] - 1.5) > 0.01 || Math.abs(zooms[1] - 3.122) > 0.01) closeUps.push(`${id}: 50 and 75 gave ${zooms.slice(0, 2)}`);
     if (!(zooms[2] > zooms[1] && zooms[2] < zooms[1] * 1.15) || Math.abs(zooms[3] - 30) > 0.01) closeUps.push(`${id}: 76 and 100 gave ${zooms.slice(2)}`);
-    await sleep(1500);
-    if ((await imageContrast(await page.screenshot({ clip: { x: 0, y: 100, width: 640, height: 500 } }))) < BLANK_CONTRAST) closeUps.push(`${id}: nothing to see at 100`);
+    // Life starts from an empty grid here, without seed drops: new cells have to land where you look by themselves.
+    if (id === 'life') {
+      await qa(() => {
+        const sim = window.__lobbyQA.sims.life;
+        window.__lobbyQA.setValue('uSeeds', 0);
+        sim.initMaterial.uniforms.uDensity.value = 0;
+        sim.reseed();
+      });
+    }
+    // Only a few cells fit, so a single look can be empty. A close-up that is really broken stays empty.
+    let seen = 0;
+    for (let look = 0; look < 12 && seen < BLANK_CONTRAST; look += 1) {
+      await sleep(700);
+      seen = await imageContrast(await page.screenshot({ clip: { x: 0, y: 100, width: 640, height: 500 } }));
+    }
+    if (seen < BLANK_CONTRAST) closeUps.push(`${id}: nothing to see at 100 in 12 looks`);
+    if (id === 'life') await qa(() => window.__lobbyQA.setValue('uSeeds', window.__lobbyQA.defaultValues().uSeeds));
     const pace = await page.evaluate((s) => {
       const sim = window.__lobbyQA.sims[s];
       const real = sim.runSteps;
