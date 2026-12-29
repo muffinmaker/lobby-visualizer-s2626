@@ -8,6 +8,8 @@
 // - memory: what people play by clicking is remembered, and comes back in the tunes.
 
 import { CALM_SOUND } from '../calmMode.js';
+import { seededRandom } from '../seed.js';
+import { GALAXY_KINDS } from './galaxySounds.js';
 import { HOMES, nextChord, noteToFreq, safeIndex, safeStep } from './notes.js';
 
 /**
@@ -26,6 +28,7 @@ import { HOMES, nextChord, noteToFreq, safeIndex, safeStep } from './notes.js';
  *          per note, level, high }. With a beat it plays on every step-th sixteenth instead
  * air      the sounds of the place that are always there (AIRS), each with its loudness
  * now      sounds that come by now and then: { what, every: [seconds, seconds] } (SOUNDS_BY)
+ * orbit    the roll goes round you once in this many notes
  * beat     a quiet steady pattern, for the visuals that run like a machine or a dance
  *
  * Two visuals should never sound like each other: scripts/sound-check.mjs compares them.
@@ -58,6 +61,8 @@ export const SOUNDSCAPES = {
   aurora: { mood: 'Northern night', home: 'F', roads: ['F', 'C', 'G', 'A'], chord: 20, pad: 'sing', high: 7, under: 0.4, tune: 'glass', light: 0.65, busy: 0.6, air: { wind: 0.7 }, now: [{ what: 'star', every: [14, 40] }] },
   fireworks: { mood: 'Festival night', home: 'G', roads: ['G', 'C', 'F', 'D'], chord: 12, pad: 'organ', carpet: 0.6, under: 0.3, tune: 'reed', light: 0.6, busy: 1.8, air: { crickets: 1 }, now: [{ what: 'farBurst', every: [4, 13] }] },
   particles: { mood: 'Dust in the light', home: 'D', roads: ['D', 'A', 'F', 'C'], pad: 'glass', high: 4, under: 0.2, carpet: 0.6, tune: 'harp', light: 0.6, busy: 1, roll: { what: 'thumb', shape: 'wave', step: 0.16, level: 0.7, high: 5 }, air: { embers: 0.6 }, now: [{ what: 'gust', every: [9, 22] }] },
+  // Particles while they are a galaxy; each kind has its own changes in galaxySounds.js.
+  galaxy: { mood: 'Among the galaxies', home: 'D', roads: ['D', 'A', 'F', 'C'], chord: 15, pad: 'strings', high: 2, under: 0.8, tune: 'glass', light: 0.5, busy: 0.7, air: { space: 0.6 }, now: [{ what: 'star', every: [12, 30] }] },
   rain: { mood: 'Warm inside', home: 'A', roads: ['A', 'F', 'C', 'E'], chord: 16, pad: 'pad', under: 0.5, carpet: 0.7, tune: 'keys', light: 0.4, busy: 1.3, air: { rain: 1 }, now: [{ what: 'drip', every: [3, 10] }] },
   jelly: { mood: 'Under the sea', home: 'F', roads: ['F', 'A', 'C', 'D'], chord: 19, pad: 'sing', under: 0.7, tune: 'glass', light: 0.35, busy: 0.7, roll: { what: 'glass', shape: 'wave', step: 0.9, level: 0.7, high: 6 }, air: { deepSea: 1 }, now: [{ what: 'bubbles', every: [4, 11] }, { what: 'whale', every: [30, 70] }] },
   smoke: { mood: 'Smoky room', home: 'A', roads: ['A', 'D', 'F', 'E'], chord: 17, pad: 'pad', high: -3, under: 0.8, tune: 'reed', light: 0.2, busy: 0.8, air: { embers: 0.5, wind: 0.2 }, now: [{ what: 'gust', every: [8, 20] }] },
@@ -86,6 +91,8 @@ const LOUDER = {
   illusions: 4.4, coderain: 1.6, wormhole: -4.1, tunnel: 2.2, mirrors: -1.1, blocks: 3.5, cave: 3.1, aurora: -3,
   fireworks: 4, particles: 2.7, rain: 2.2, jelly: -3.8, smoke: 5.7, city: -0.9, water: -3.5, metaballs: 3.6,
   marble: -6, reaction: -1.1, life: 4.9, cyclic: 1.6, gears: 2.7, frost: -1.4, gem: -1.7, spectrum: 1.4,
+  galaxy: -1, 'galaxy Spiral': 1.2, 'galaxy Grand spiral': 1.3, 'galaxy Barred spiral': 1.5, 'galaxy Feathery': -3, 'galaxy Ring': 3.2, 'galaxy Wheel': 3,
+  'galaxy Sombrero': 1.2, 'galaxy Star ball': 1.5, 'galaxy Two meeting': 1.4, 'galaxy With jets': 0.8, 'galaxy Star cloud': 0,
 };
 
 /** The orders in which a roll walks over the notes of the chord, counted from the lowest. */
@@ -100,7 +107,9 @@ const SHAPES = {
 /** The chord as a ladder: its three notes, again and again, an octave higher each time. */
 const rung = (n) => 7 * Math.floor(n / 3) + [0, 2, 4][n % 3];
 
-export const recipeFor = (visual) => ({ ...PLAIN, ...SOUNDSCAPES[visual] });
+/** kind: which galaxy, for the soundscape `galaxy`. */
+export const recipeFor = (visual, kind) => ({ ...PLAIN, ...SOUNDSCAPES[visual], ...(visual === 'galaxy' ? GALAXY_KINDS[kind] : null) });
+const louder = (visual, kind) => 10 ** ((LOUDER[visual === 'galaxy' && kind ? `galaxy ${kind}` : visual] ?? 0) / 20);
 
 /** For the menu: the moods to pick from, next to following the visual. */
 export const MOOD_CHOICES = {
@@ -126,6 +135,8 @@ const AIRS = {
   stream: { noise: 'white', filters: [['bandpass', 900, 0.5]], level: 0.035, wave: [0.13, 0.25], extra: ['bubbles', 0.7] },
   cave: { noise: 'deep', filters: [['lowpass', 260, 0.9]], level: 0.24, wave: [0.041, 0.4] },
   space: { noise: 'soft', filters: [['bandpass', 210, 2.5]], level: 0.4, wave: [0.037, 0.55], sweep: [0.023, 120] },
+  jets: { noise: 'white', filters: [['bandpass', 620, 1.8]], level: 0.07, wave: [0.19, 0.3], sweep: [0.083, 420] }, // two beams that never stop
+  pull: { noise: 'soft', filters: [['bandpass', 130, 3]], level: 0.5, wave: [0.31, 0.8] }, // two galaxies that tug at each other
   crickets: { noise: 'deep', filters: [['lowpass', 200, 0.5]], level: 0.1, wave: [0.05, 0.3], extra: ['crickets', 0.35] },
   city: { noise: 'deep', filters: [['lowpass', 480, 0.5]], level: 0.22, wave: [0.047, 0.4], sweep: [0.031, 90] },
   machine: { noise: 'deep', filters: [['lowpass', 130, 1.2]], level: 0.2, wave: [0.21, 0.25] },
@@ -234,7 +245,7 @@ const SOUNDS_BY = {
     kit.slide({ at, from: 2600, to: 900, length: 1.3, level: 0.018, pan, echo: 1, peak: 0.25 });
     for (let i = 0; i < 4; i += 1) kit.bell({ at: at + 0.12 * i, freq: noteToFreq(safeStep(43 - i * 2)), level: 0.016, pan: pan + i * 0.12, light, ring: 1.6, echo: 1 });
   },
-  gust: (kit, at, { pan }) => kit.whoosh({ at, length: 3.5, from: 250, to: 900, level: 0.035, pan, narrow: 1.6, echo: 0.5 }),
+  gust: (kit, at, { pan }) => kit.whoosh({ at, length: 3.5, from: 250, to: 900, level: 0.035, pan, panTo: -pan * 0.6, narrow: 1.6, echo: 0.5 }),
   pass: (kit, at, { pan }) => kit.whoosh({ at, length: 2.6, from: 1100, to: 180, level: 0.045, pan, narrow: 1.4, echo: 0.6, peak: 0.45 }),
   glint: (kit, at, { pan, light, random }) => {
     const top = 38 + Math.floor(random() * 5);
@@ -270,6 +281,38 @@ const SOUNDS_BY = {
   whale: (kit, at, { home, pan }) => {
     kit.sing({ at, freq: noteToFreq(home + 21), level: 0.05, length: 4, vowel: 'uo', singers: 1, pan, slide: 500, echo: 1.4 });
     kit.sing({ at: at + 4.5, freq: noteToFreq(home + 25), level: 0.035, length: 5, vowel: 'ou', singers: 1, pan: -pan, slide: -300, echo: 1.4 });
+  },
+  // Two galaxies: one calls on the left, the other answers on the right. The closer they are, the closer their
+  // notes, and near each other they end on the same one.
+  callAnswer: (kit, at, { random, near = 0.5 }) => {
+    const middle = 29 + Math.floor(random() * 3);
+    const apart = Math.round(4 * (1 - near));
+    [[0.85, 2], [-0.85, -2], [0.6, 1], [-0.6, -1], [0.35, 0], [-0.35, 0]].forEach(([side, up], i) => {
+      const place = middle + up + Math.sign(side) * apart;
+      const about = { at: at + i * 0.85, freq: noteToFreq(safeStep(place)), length: 1, light: 0.4, pan: -side * (1 - 0.6 * near), echo: 1, attack: 0.18 };
+      if (side > 0) kit.flute({ ...about, level: 0.034 });
+      else kit.reed({ ...about, level: 0.026 });
+    });
+  },
+  // Out of the middle both ways: one beam up, one down.
+  jet: (kit, at, { random }) => {
+    const low = 23 + Math.floor(random() * 4);
+    kit.whoosh({ at, length: 3.2, from: 260, to: 2300, level: 0.045, pan: 0, panTo: 0.8, narrow: 1.8, echo: 0.9, peak: 0.35 });
+    kit.whoosh({ at: at + 0.15, length: 3.2, from: 900, to: 170, level: 0.04, pan: 0, panTo: -0.8, narrow: 1.8, echo: 0.9, peak: 0.35 });
+    for (let i = 0; i < 6; i += 1) kit.glass({ at: at + 0.3 + i * 0.22, freq: noteToFreq(safeStep(low + i * 2)), length: 1, level: 0.024 * (1 - i / 9), pan: i * 0.14, light: 0.6, echo: 1 });
+  },
+  // The star in the middle that turns like a lighthouse: always exactly in time, and softly gone again.
+  pulsar: (kit, at, { home, pan }) => {
+    for (let i = 0; i < 9; i += 1) {
+      const loud = Math.sin(((i + 0.7) / 9.4) * Math.PI);
+      kit.thumb({ at: at + i * 0.5, freq: noteToFreq(home + 21), level: 0.034 * loud, pan: pan * 0.5, light: 0.2, ring: 0.5, echo: 0.8, attack: 0.02 });
+    }
+  },
+  // A cloud lights up from inside: a note that swells, and a star on top of it.
+  starBorn: (kit, at, { pan, light, random }) => {
+    const step = 27 + Math.floor(random() * 7);
+    kit.glass({ at, freq: noteToFreq(safeStep(step)), length: 2.6, level: 0.04, pan, light: 0.3, echo: 1 });
+    kit.bell({ at: at + 1.5, freq: noteToFreq(safeStep(step + 5)), level: 0.02, pan, light, ring: 2.4, echo: 1.1, attack: 0.03 });
   },
   bird: (kit, at, { pan, random }) => {
     const base = 1900 + random() * 1500;
@@ -325,6 +368,8 @@ const SUDDEN = new Set(['farBurst', 'pass', 'grind', 'ratchet', 'crack']);
 // ---------- the composer ----------
 
 const FULL_GROWN = 150; // seconds until everything has joined in
+/** A seed must be left alone this long before its tune plays, or a slider on its way would play a hundred. */
+const SEED_RESTS = 0.45; // seconds
 const REMEMBER = 24; // notes that people played
 
 /** The notes that people played by clicking. It lives on when the visual changes. */
@@ -360,11 +405,18 @@ export class Memory {
 export class Soundscape {
   /**
    * kit: where it plays, with outputs of its own that fade. update() gets what the picture does now (STILL_WORLD).
+   * seed: 0 makes up a new tune every time; any other number (Seed in Overall Look, or a new life of the
+   * visual) has a tune and a row of chords of its own, always the same ones.
    */
-  constructor(kit, visual, memory, now) {
+  constructor(kit, visual, memory, now, { seed = 0, galaxy = null } = {}) {
     this.kit = kit;
     this.visual = visual;
-    this.recipe = recipeFor(visual);
+    this.kind = galaxy?.name;
+    this.recipe = recipeFor(visual, this.kind);
+    this.seed = seed;
+    this.wantedSeed = { seed, at: now };
+    this.reborn = -9;
+    this.roads = this.seededRoads();
     this.memory = memory;
     this.born = now;
     this.voices = null;
@@ -379,15 +431,66 @@ export class Soundscape {
     this.rolled = 0;
     this.beat = 0;
     this.motif = null;
-    this.comeBy = (this.recipe.now ?? []).map(({ what, every }) => ({ what, every, at: now + between(kit.random, every) * 0.6 }));
+    this.comeBy = this.plannedVisits(now);
     this.wave = kit.random() * 100;
     for (const { gain } of [kit.out, kit.room]) {
       gain.setValueAtTime(0, now);
-      gain.linearRampToValueAtTime(10 ** ((LOUDER[visual] ?? 0) / 20), now + 1.2);
+      gain.linearRampToValueAtTime(louder(visual, this.kind), now + 1.2);
     }
     this.greet = true;
     this.guests = new Map(); // the visuals that lie on top as layers, and what comes by from them
     this.duet = null;
+  }
+
+  plannedVisits(now) {
+    return (this.recipe.now ?? []).map(({ what, every }) => ({ what, every, at: now + between(this.kit.random, every) * 0.6 }));
+  }
+
+  /** The chords it goes through. A seed walks the same roads in an order of its own, from the same home. */
+  seededRoads() {
+    const [home, ...rest] = this.recipe.roads;
+    if (!this.seed) return [home, ...rest];
+    const random = seededRandom(this.seed, 1);
+    return [home, ...rest.map((road) => [random(), road]).sort(([a], [b]) => a - b).map(([, road]) => road)];
+  }
+
+  followSeed(now, world) {
+    const { seed = 0 } = world;
+    if (seed !== this.wantedSeed.seed) this.wantedSeed = { seed, at: now };
+    if (seed === this.seed || now - this.wantedSeed.at < SEED_RESTS) return;
+    this.seed = seed;
+    this.roads = this.seededRoads();
+    // A new life has just played its first notes already.
+    if (now - this.reborn < 3) this.motif = this.newMotif();
+    else this.turnPage(now, world);
+  }
+
+  /** The stars fly off and make another galaxy: a wind of stars, and the same tune on the instrument over there. */
+  flyTo(kind, now, { calm, light: shine }) {
+    this.kind = kind;
+    this.recipe = recipeFor(this.visual, kind);
+    this.home = HOMES[this.recipe.home];
+    this.roads = this.seededRoads();
+    this.road = 0;
+    this.comeBy = this.plannedVisits(now + 3);
+    const { kit } = this;
+    const { random } = kit;
+    for (const { gain } of [kit.out, kit.room]) {
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(louder(this.visual, kind), now, 0.7);
+    }
+    if (now - this.born < 2) return;
+    const light = clamp01(this.recipe.light * (0.5 + shine));
+    const side = random() < 0.5 ? -1 : 1;
+    kit.whoosh({ at: now + 0.05, length: 3, from: 300, to: 1500, level: calm ? 0.025 : 0.05, pan: -0.8 * side, panTo: 0.8 * side, narrow: 1, echo: 1, peak: 0.5 });
+    for (let i = 0; i < 9; i += 1) {
+      kit.bell({ at: now + 0.25 + i * 0.21 + random() * 0.08, freq: noteToFreq(safeStep(33 + Math.floor(random() * 9))), level: 0.013, pan: side * (i / 4.5 - 0.9), light: 0.5, ring: 1.2, echo: 1.1, attack: 0.02 });
+    }
+    this.nextChordAt = now + 1.4;
+    this.nextRollAt = Math.max(this.nextRollAt, now + 2.6);
+    this.motif ??= this.newMotif();
+    this.nextTuneAt = now + 2.8;
+    this.sayTheme = true;
   }
 
   /**
@@ -420,20 +523,23 @@ export class Soundscape {
   }
 
   update(now, world) {
+    if (this.visual === 'galaxy' && world.galaxy && world.galaxy.name !== this.kind) this.flyTo(world.galaxy.name, now, world);
+    this.followSeed(now, world);
+    const { soft = 0, swirl = 0, loose = 0 } = world.feel ?? {};
     const life = this.life(now, world);
     const horizon = now + 0.35;
     // A page that was asleep must not play everything it missed at once.
     for (const key of ['nextChordAt', 'nextTuneAt', 'nextBeatAt', 'nextRollAt']) if (this[key] < now) this[key] = now + 0.05;
     const pace = 0.7 + 0.6 * world.speed; // a faster picture plays faster
-    const light = clamp01(this.recipe.light * (0.5 + world.light));
-    if (this.nextChordAt < horizon) this.playChord(this.nextChordAt, { life, pace, light, choir: world.choir });
-    if (this.nextTuneAt < horizon) this.playTune(this.nextTuneAt, { life, pace, light, calm: world.calm });
+    const light = clamp01(this.recipe.light * (0.5 + world.light) * (1 - 0.6 * soft));
+    if (this.nextChordAt < horizon) this.playChord(this.nextChordAt, { life, pace, light, choir: world.choir, loose });
+    if (this.nextTuneAt < horizon) this.playTune(this.nextTuneAt, { life, pace, light, calm: world.calm || soft > 0.4, loose });
     if (this.greet) this.arrive(now, light, world.calm);
-    const about = { home: this.home, light, tune: this.recipe.tune, random: this.kit.random };
+    const about = { home: this.home, light, tune: this.recipe.tune, random: this.kit.random, near: world.galaxy?.near };
     for (const by of this.comeBy) {
       if (by.at > horizon) continue;
       if (!(world.calm && SUDDEN.has(by.what))) SOUNDS_BY[by.what](this.kit, Math.max(by.at, now + 0.05), { ...about, pan: this.kit.random() * 1.6 - 0.8 });
-      by.at = now + between(this.kit.random, by.every) * (1.6 - 0.9 * life);
+      by.at = now + (between(this.kit.random, by.every) * (1.6 - 0.9 * life)) / (1 + swirl);
     }
     this.hostGuests(world.layers ?? [], now, horizon, { life, about, calm: world.calm });
     const { beat, roll } = this.recipe;
@@ -484,6 +590,7 @@ export class Soundscape {
     const light = clamp01(this.recipe.light * (0.5 + shine));
     const at = now + 0.1;
     if (news === 'born') {
+      this.reborn = now;
       this.motif = this.newMotif();
       this.road = 0; // home again
       this.nextChordAt = Math.min(this.nextChordAt, now + 0.8);
@@ -525,17 +632,18 @@ export class Soundscape {
     const accent = n % order.length === 0 ? 1 : 0.62 + 0.2 * kit.random();
     const loud = { bell: 0.05, harp: 0.06, wood: 0.08, glass: 0.06, drop: 0.055, thumb: 0.065, pluck: 0.055 }[what];
     this.note(what, {
-      freq: noteToFreq(28 + this.root + high + rung(place)), at, level: loud * level * here * accent * (calm ? 0.7 : 1), pan: 0.7 * Math.sin(n * 0.37), light, soft: calm,
+      freq: noteToFreq(28 + this.root + high + rung(place)), at, level: loud * level * here * accent * (calm ? 0.7 : 1),
+      pan: this.recipe.orbit ? 0.85 * Math.cos((n * 2 * Math.PI) / this.recipe.orbit) : 0.7 * Math.sin(n * 0.37), light, soft: calm,
     });
   }
 
-  playChord(at, { life, pace, light, choir }) {
+  playChord(at, { life, pace, light, choir, loose = 0 }) {
     const { kit, recipe } = this;
     const { random } = kit;
     const length = recipe.chord / pace;
     this.nextChordAt = at + length;
     // Mostly along its roads, always coming home again.
-    this.root = HOMES[recipe.roads[this.road % recipe.roads.length]];
+    this.root = HOMES[this.roads[this.road % this.roads.length]];
     this.road += random() < 0.2 ? 2 : 1;
     this.voices = nextChord(this.root, this.voices, { count: 4, low: 24 + recipe.high, high: 40 + recipe.high });
     if (recipe.under) kit.drone({ freq: noteToFreq(14 + this.root - (this.root > 4 ? 7 : 0) + 7), at, length: length * 1.1, level: 0.075 * recipe.under, light });
@@ -545,7 +653,7 @@ export class Soundscape {
       const instrument = recipe.pad === 'sing' && choir < 0.02 ? 'pad' : recipe.pad;
       const level = recipe.carpet * { pad: 0.065, strings: 0.065, organ: 0.05, glass: 0.055, sing: 0.13 }[instrument] * (0.6 + 0.5 * life);
       kit[instrument]({
-        freq: noteToFreq(step), at: at + i * 0.35 + random() * 0.3, length: length * 0.95, level, light, pan: (i - 1.5) * 0.4, vowel: pick(random, ['ua', 'ou', 'oa']),
+        freq: noteToFreq(step), at: at + i * 0.35 + random() * (0.3 + 1.6 * loose), length: length * 0.95, level, light, pan: (i - 1.5) * 0.4, vowel: pick(random, ['ua', 'ou', 'oa']),
       });
     });
     // The choir joins when there is enough going on: an octave above, in two parts.
@@ -558,12 +666,18 @@ export class Soundscape {
   }
 
   /** A short tune. Mostly one that was heard before, a little changed, so people start to know it. */
-  playTune(at, { life, pace, light, calm }) {
+  playTune(at, { life, pace, light, calm, loose = 0 }) {
     const { kit, recipe, memory } = this;
     const { random } = kit;
-    const quoted = random() < 0.45 ? memory.phrase(random) : null;
-    let tune = quoted;
-    if (!tune) {
+    const plain = this.sayTheme;
+    this.sayTheme = false;
+    let tune = !plain && random() < 0.45 ? memory.phrase(random) : null;
+    if (plain) tune = this.motif;
+    else if (!tune && this.seed) {
+      // The tune of this seed: every other time as it is, so people get to know it, and always starting from it.
+      this.motif = this.newMotif();
+      tune = random() < 0.5 ? this.motif : this.change(this.motif);
+    } else if (!tune) {
       if (!this.motif || random() < 0.18) this.motif = this.newMotif();
       else if (random() < 0.6) this.motif = this.change(this.motif);
       tune = this.motif;
@@ -578,7 +692,7 @@ export class Soundscape {
       this.note(tuneOf, { freq: noteToFreq(safeStep(index)), at: t, level: loud, pan, light, soft: calm });
       // Its echo an octave higher, once everything has grown.
       if (life > 0.65 && random() < 0.3) this.note(recipe.tune, { freq: noteToFreq(safeStep(index + 5)), at: t + wait / 2, level: loud * 0.4, pan: -pan, light, soft: calm });
-      t += wait / pace;
+      t += (wait / pace) * (1 + loose * (random() - 0.4));
     });
     const rest = (3 + (1 - life) * 13) / recipe.busy;
     this.nextTuneAt = t + rest * (0.6 + random() * 0.8);
@@ -591,7 +705,8 @@ export class Soundscape {
   }
 
   newMotif() {
-    const { random } = this.kit;
+    // The same seed is another tune in another visual.
+    const random = this.seed ? seededRandom(this.seed, 2 + [...this.visual].reduce((sum, letter) => sum + letter.charCodeAt(0), 0)) : this.kit.random;
     let index = 26 + Math.floor(random() * 6);
     const beat = pick(random, [0.3, 0.4, 0.5]);
     return Array.from({ length: 3 + Math.floor(random() * 4) }, () => {

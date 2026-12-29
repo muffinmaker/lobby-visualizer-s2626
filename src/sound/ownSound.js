@@ -104,6 +104,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
   let lastSpoke = -Infinity;
   let lastClick = -Infinity;
   let clicks = 0;
+  let newLook = false; // another preset came on, and is not heard yet
   let seen = null; // the picture at the last look, to notice what is new
   const speaker = createSpeaker({
     onSpeaking(speaking) {
@@ -218,19 +219,25 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
 
   /** Something happens that the voice may talk about. The weather and good players don't push away what is rarer. */
   function happens(what, visual) {
-    if (moment && ['storm', 'player'].includes(what)) return;
+    if (moment && ['storm', 'player', 'galaxy'].includes(what)) return;
     moment = { what, visual, at: window.performance.now() };
   }
 
   /** Compare the picture with a moment ago. */
   function notice(world) {
     const { rain, snow, confetti = 0 } = world.weather;
-    const now = { visual: world.visual, rain: rain > 0.05, snow: snow > 0.05, confetti: confetti > 0.05, strike: world.strike };
+    const now = { visual: world.visual, galaxy: world.galaxy?.name, rain: rain > 0.05, snow: snow > 0.05, confetti: confetti > 0.05, strike: world.strike };
     if (seen) {
-      if (now.visual !== seen.visual && engine.ctx.state === 'running') engine.changed({ visual: true });
+      // A visual that was just opened comes with its preset: only the longer sound for that is played.
+      const other = now.visual !== seen.visual;
+      const flies = now.galaxy !== seen.galaxy;
+      // From one galaxy to another has a sound of its own (flyTo in soundscapes.js).
+      if ((other || (newLook && !flies)) && engine.ctx.state === 'running') engine.changed({ visual: other });
+      if (now.galaxy && flies) happens('galaxy', now.galaxy);
       if (now.strike && now.strike !== seen.strike && !world.calm) happens('storm');
       for (const what of ['rain', 'snow', 'confetti']) if (now[what] && !seen[what]) happens(what);
     }
+    newLook = false;
     seen = now;
   }
 
@@ -277,8 +284,8 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       lastHour = date.getHours();
       say();
     } else if (what === 'name') {
-      if (world.visual === lastVisual) return;
-      lastVisual = world.visual;
+      if (world.label === lastVisual) return;
+      lastVisual = world.label;
       say();
     } else if (what === 'text') {
       // New words are read at once, the same words again after a while.
@@ -338,19 +345,19 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       else if (clicks === 12) happens('player');
       lastClick = now;
       // With another mood picked, the clicks still sound like what they do.
-      engine.click({ x, y, visual, size, calm: world.calm, choice: settings.soundClickKind });
+      engine.click({ x, y, visual: visual === 'particles' && world.galaxy ? 'galaxy' : visual, size, calm: world.calm, choice: settings.soundClickKind });
     },
     /** The visual on the screen grows, blooms or is born again (src/lifeCycle.js). */
     lived(event) {
-      if (!api.playing || !heard().scape || event.visual !== getWorld().visual) return;
+      const { visual, galaxy } = getWorld();
+      if (!api.playing || !heard().scape || event.visual !== (galaxy ? 'particles' : visual)) return;
       engine.lived(event);
-      if (event.type === 'born') happens('born', event.visual);
-      else if (event.type === 'stage' && ['blooming', 'old'].includes(event.stage)) happens(event.stage, event.visual);
+      if (event.type === 'born') happens('born', visual);
+      else if (event.type === 'stage' && ['blooming', 'old'].includes(event.stage)) happens(event.stage, visual);
     },
-    /** The same visual in another look. */
+    /** The same visual in another look. notice() plays it, when it can see what the look has become. */
     changed() {
-      // A visual that was just opened comes with its preset: notice() plays the longer sound for that.
-      if (api.playing && heard().scape && getWorld().visual === seen?.visual) engine.changed();
+      if (api.playing && heard().scape) newLook = true;
     },
     /** Text or a logo does something (momentSounds.js). When the picture listens to this sound, it would drive itself. */
     moved(kind, count) {

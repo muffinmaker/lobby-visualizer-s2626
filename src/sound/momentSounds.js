@@ -22,10 +22,43 @@ const SKY = {
     const low = 20 + Math.floor(random() * 4);
     [0, 2, 5].forEach((up, i) => kit.organ({ at: at + i * 0.5, freq: note(low + up), level: 0.03, length: 5, pan: pan * (1 - i * 0.5), light: 0.2, echo: 0.8 }));
   } },
+  // ---- Falls towards you: some of it brushes past your ears, and some lands on you. ----
+  pastSnow: { every: [7, 1.8], play: (kit, at, { random, pan }) => {
+    kit.whoosh({ at, length: 1.5 + random(), from: 500, to: 1300 + 600 * random(), level: 0.02, pan: pan * 0.15, panTo: pan * 1.15, narrow: 1.1, echo: 0.1, peak: 0.7 });
+  } },
+  pastRain: { every: [2.4, 0.5], play: (kit, at, { random, pan }) => {
+    kit.whoosh({ at, length: 0.45 + 0.2 * random(), from: 1500, to: 3600, level: 0.014, pan: pan * 0.2, panTo: pan * 1.15, narrow: 1, echo: 0.1, peak: 0.75 });
+  } },
+  pastConfetti: { every: [5, 1.3], play: (kit, at, { random, pan }) => {
+    for (let i = 0; i < 4; i += 1) kit.whoosh({ at: at + i * 0.13, length: 0.12, from: 1600, to: 2600, level: 0.012 * (0.5 + i / 5), pan: pan * (0.2 + i * 0.3), narrow: 1.2, echo: 0.1, peak: 0.4 });
+    if (random() < 0.3) kit.bell({ at: at + 0.5, freq: note(37 + Math.floor(random() * 6)), level: 0.008, pan, light: 0.4, ring: 0.8, echo: 0.6 });
+  } },
+  // A flake that comes to rest: hardly a sound at all, and a note that melts.
+  landSnow: { every: [6, 1.4], play: (kit, at, { random, pan }) => {
+    kit.boom({ at, level: 0.018, pan: pan * 0.6, freq: 150, dull: 420, length: 0.18, echo: 0.05 });
+    kit.glass({ at: at + 0.03, freq: note(31 + Math.floor(random() * 7)), length: 0.9, level: 0.02, pan: pan * 0.6, light: 0.15, echo: 0.3 });
+  } },
+  landRain: { every: [2.2, 0.32], play: (kit, at, { random, pan }) => {
+    kit.drop({ at, freq: note(28 + Math.floor(random() * 9)), level: 0.03 + 0.02 * random(), pan: pan * 0.7, big: random() * 0.35, echo: 0.12 });
+  } },
+  landConfetti: { every: [4, 0.9], play: (kit, at, { random, pan }) => {
+    kit.tick({ at, level: 0.026, freq: 1100 + 700 * random(), pan: pan * 0.7, echo: 0.05 });
+    kit.tick({ at: at + 0.05 + 0.04 * random(), level: 0.013, freq: 1500 + 700 * random(), pan: pan * 0.7, echo: 0.05 });
+  } },
+  // ---- Falls away from you: it leaves, lower and softer and into the distance. ----
+  off: { every: [9, 3], play: (kit, at, { pan }) => {
+    kit.whoosh({ at, length: 3, from: 1300, to: 260, level: 0.035, pan: pan * 1.1, panTo: pan * 0.1, narrow: 1.2, echo: 1.4, peak: 0.2 });
+  } },
   snow: { every: [16, 5], play: (kit, at, { random, pan }) => {
     kit.bell({ at, freq: note(33 + Math.floor(random() * 6)), level: 0.016, pan, light: 0.2, ring: 2.6, echo: 1.2, attack: 0.05 });
   } },
 };
+
+/** Which of those are heard, for weather that flies towards you (falls: 'toward') or away ('away'). lands: 0–1. */
+export function flying({ falls, lands = 0, rain = 0, snow = 0, confetti = 0 }) {
+  if (falls === 'toward') return { pastSnow: snow, pastRain: rain, pastConfetti: confetti, landSnow: snow * lands, landRain: rain * lands, landConfetti: confetti * lands };
+  return falls === 'away' ? { off: Math.max(rain, snow, confetti) } : {};
+}
 
 export class Sky {
   constructor(kit) {
@@ -34,15 +67,16 @@ export class Sky {
   }
 
   /** weather: how much there is of each effect, 0–1. */
-  update(weather, now) {
+  update(weather, now, calm = false) {
     const { random } = this.kit;
+    const all = { ...weather, ...flying(weather) };
     for (const [name, { every: [few, many], play }] of Object.entries(SKY)) {
-      const much = weather[name] ?? 0;
+      const much = all[name] ?? 0;
       if (much < 0.02) {
         delete this.next[name];
         continue;
       }
-      const wait = () => (few + (many - few) * Math.sqrt(much)) * between(random, 0.5, 1.5);
+      const wait = () => (few + (many - few) * Math.sqrt(much)) * between(random, 0.5, 1.5) * (calm ? 1.6 : 1);
       this.next[name] ??= now + wait() * 0.4;
       // After a sleep only one, not all that were missed.
       if (now + 0.3 < this.next[name]) continue;

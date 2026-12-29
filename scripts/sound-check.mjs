@@ -40,7 +40,7 @@ const pages = await Promise.all(Array.from({ length: Math.min(4, cpus().length) 
 const [page] = pages;
 
 /** Plays one piece and measures it. In the page. */
-const play = (where, job) => where.evaluate(async ({ visual, seconds, world, clicks, events, wav, volumes, start }) => {
+const play = (where, job) => where.evaluate(async ({ visual, seconds, world, clicks, events, worlds, wav, volumes, start }) => {
   const { SoundEngine } = await import('/src/sound/SoundEngine.js');
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, seconds * rate, rate);
@@ -54,7 +54,9 @@ const play = (where, job) => where.evaluate(async ({ visual, seconds, world, cli
   engine.setVolumes({ volume: 60, scape: 50, clicks: 50, weather: 50, ...volumes }, 0.001);
   let most = 0;
   const step = () => {
-    engine.update({ visual, ...world });
+    // worlds: [{ at, … }] is what the picture changes to on the way.
+    const { at: _, ...then } = worlds?.findLast(({ at }) => ctx.currentTime >= at) ?? {};
+    engine.update({ visual, ...world, ...then });
     if (start) engine.current && (engine.current.born = -start);
     for (const click of clicks ?? []) {
       if (!click.done && ctx.currentTime >= click.at) {
@@ -186,12 +188,23 @@ const world = { speed: 0.4, light: 0.5 };
 for (const visual of ONLY.length ? ONLY : visuals) {
   measure(visual, { visual, seconds: SECONDS, start: 120, world }, { quiet: -40, loud: -18 });
 }
+// Every kind of galaxy, and a tour past all of them.
+const galaxies = await page.evaluate(async () => (await import('/src/galaxies.js')).GALAXIES.map(({ name }) => name));
+if (!ONLY.length || ONLY.includes('galaxy')) {
+  for (const name of galaxies) measure(`galaxy ${name}`, { visual: 'galaxy', seconds: SECONDS, start: 120, world: { ...world, galaxy: { name, near: 0.5 } } }, { quiet: -40, loud: -18 });
+  measure('scene Galaxy Tour', { visual: 'galaxy', seconds: 60, start: 120, world, worlds: galaxies.slice(0, 6).map((name, i) => ({ at: i * 10, galaxy: { name, near: 0.5 } })) }, { quiet: -40, loud: -18 });
+}
 // The voice has something to say about every visual.
 problems.push(...await page.evaluate(async (ids) => {
   const { invitationFor, momentLine } = await import('/src/sound/spokenLines.js');
   const plain = invitationFor('no such visual');
   return ids.filter((id) => invitationFor(id) === plain || invitationFor(id, 1) === invitationFor(id) || !momentLine('blooming', id)).map((id) => `${id}: a spoken line is missing`);
 }, visuals));
+problems.push(...await page.evaluate(async (names) => {
+  const { momentLine } = await import('/src/sound/spokenLines.js');
+  const { GALAXY_KINDS } = await import('/src/sound/galaxySounds.js');
+  return names.filter((name) => !momentLine('galaxy', name) || !GALAXY_KINDS[name]).map((name) => `${name}: a sound or a spoken line is missing`);
+}, galaxies));
 const special = await page.evaluate(async () => (await import('/src/sound/clickSounds.js')).SPECIAL_CLICKS);
 const kinds = await page.evaluate(async () => Object.values((await import('/src/sound/clickSounds.js')).CLICK_SOUNDS).filter((id) => id !== 'match'));
 const oneClick = (extra) => ({ visual: null, seconds: 3, clicks: [{ at: 0, x: 0.6, y: 0.5, ...extra }] });
@@ -208,6 +221,9 @@ if (!ONLY.length) {
   // What happens on top, each by itself.
   const alone = (extra) => ({ visual: null, seconds: 6, ...extra });
   for (const air of ['snow', 'confetti', 'twinkle', 'lights', 'leak']) measure(`weather ${air}`, alone({ seconds: 24, world: { ...world, weather: { [air]: 1 } } }), { quiet: -52, loud: -26 });
+  for (const air of ['snow', 'rain', 'confetti']) {
+    for (const falls of ['toward', 'away']) measure(`${air} ${falls}`, alone({ seconds: 24, world: { ...world, weather: { [air]: 1, falls, lands: 1 } } }), { quiet: -52, loud: -24 });
+  }
   const { MOVE_SOUNDS } = await page.evaluate(async () => ({ MOVE_SOUNDS: (await import('/src/sound/momentSounds.js')).MOVE_SOUNDS }));
   for (const kind of MOVE_SOUNDS) {
     const often = kind === 'typewriter' ? 20 : 3;
