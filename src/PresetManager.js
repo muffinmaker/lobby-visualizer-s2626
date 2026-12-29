@@ -2211,19 +2211,19 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Snow Star',
-    shader: 'frost',
-    values: {
-      uSpeed: 18, uBrightness: 50, uSaturation: 66, uBloom: 35,
-      uIceArms: 6, uIceSeeds: 1, uIceBranch: 58, uIceSharp: 62, uIceTwigs: 8, uIceTurn: 0, uIceGrow: 35, uIceStay: 20, uIceRelief: 65, uGlow: 50, uZoom: 50, uFrostTips: 45, uFrostSparkle: 35,
-    },
-  },
-  {
     name: 'Window Frost',
     shader: 'frost',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 70, uBloom: 30,
       uIceArms: 6, uIceSeeds: 22, uIceBranch: 78, uIceSharp: 70, uIceTwigs: 14, uIceTurn: 100, uIceGrow: 30, uIceStay: 25, uIceRelief: 60, uGlow: 40, uZoom: 50, uFrostTips: 40,
+    },
+  },
+  {
+    name: 'Snow Star',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 66, uBloom: 35,
+      uIceArms: 6, uIceSeeds: 1, uIceBranch: 58, uIceSharp: 62, uIceTwigs: 8, uIceTurn: 0, uIceGrow: 35, uIceStay: 20, uIceRelief: 65, uGlow: 50, uZoom: 50, uFrostTips: 45, uFrostSparkle: 35,
     },
   },
   {

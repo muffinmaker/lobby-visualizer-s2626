@@ -670,7 +670,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
   metaballs: {
     uBallCount: count(7, 3, 12),
     uSoftness: pct(35, 0.2, 1.2),
-    uEdgeGlow: pct(40, 0, 3),
+    uEdgeGlow: { ...pct(40, 0, 3), help: 'Light around the rim of the balls. When the balls fill the whole screen no rim is left to see: make them smaller with Ball size or Zoom.' },
     uDrift: { ...pct(55, 0, 1.2), label: 'Drift' },
     uWarp: { ...pct(30, 0, 1), label: 'Wander' },
     uNoise: { ...pct(0, 0, 1), label: 'Noise' },

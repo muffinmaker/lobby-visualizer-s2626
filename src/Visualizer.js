@@ -21,6 +21,7 @@ import { LookAhead } from './lookAhead.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
 import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
+const FX3D_DONUT = 6; // in the list Wrap onto (uFx3dShape)
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
@@ -3137,6 +3138,8 @@ export class Visualizer {
   /** `values` with what the life cycle makes of them. ui: the same settings as slider values. */
   grown(shaderId, values, ui, specs) {
     const out = { ...values, ...this.life.numbers() };
+    // The middle of the picture lies in the hole of the donut: something small there would be a black screen.
+    if (ui.uFx3dShape === FX3D_DONUT && out.uLifeOn) out.uLifeGrow = 0.5 + 0.5 * out.uLifeGrow;
     const calm = (key, value) => (this.calm ? calmValues({ [key]: value }, shaderId)[key] : value);
     for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui))) {
       const spec = specs[key];

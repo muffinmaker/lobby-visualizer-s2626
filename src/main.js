@@ -1350,6 +1350,13 @@ async function start() {
     }
   }
 
+  // A phone starts on something with a clear shape: Flow Field's dots are large and blurry on a small
+  // screen. Any visual's id will do here ('flow' is what computers start on).
+  const PHONE_STARTS_ON = 'mandala';
+  if (isPhoneLayout() && !isBackgroundMode()) {
+    presetManager.setActiveShader(PHONE_STARTS_ON);
+    [presetManager.currentIndex] = presetManager.getShaderPresetIndices(PHONE_STARTS_ON);
+  }
   applyPresetState(
     {
       shader: presetManager.currentPreset.shader,

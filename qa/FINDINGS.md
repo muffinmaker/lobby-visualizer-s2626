@@ -18,10 +18,7 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
-| 18 | Metaballs: Edge glow does nothing while the balls fill the whole screen. | Fine with small balls; say so in its help text, or leave it. |
-| 19 | The first thing a phone visitor sees is Deep Flow: large, blurry dots. It says little about what is in here. | Let Captain J pick the visual a phone starts on, for example Mandala or Kaleidoscope. |
-| 20 | Crystal 2D's first preset, Snow Star, is a small star in the middle of a dark screen, even fully grown. | A larger star, or open on a fuller preset. |
-| 21 | Mirror Donut (Mandala) is black while its flower is young, because the donut has a hole there. | Only seen when somebody turns Grow & change on by hand; start such looks further on. |
+| – | Nothing open. | |
 
 ## Done in this round
 
@@ -54,6 +51,10 @@ on a real one (marked "speed: to be measured").
 - **Ripple Layers turned nearly white in full bloom.** It keeps its colors now.
 - **Phone:** words under the signs, buttons of thumb height, Help reads out what you tap, a section opened at the bottom moves into sight, the notepad fits when the phone lies on its side, and messages no longer cover the fps line.
 - **Text without words:** switching on Show the text opens the notepad, instead of showing nothing.
+- **A phone starts on Mandala** (Lotus Mandala) instead of Flow Field, whose dots are large and blurry there. Mandala is sharp, fills an upright screen and is light to draw. Another one: change `PHONE_STARTS_ON` in `src/main.js`; `'flow'` puts back how it was, and Jellyfish (`'jelly'`) looks great too but is heavier. Computers, lobby shows on a big screen and websites still start on Flow Field.
+- **Crystal 2D opens on Window Frost**, which fills the screen with stars within half a minute. Snow Star, one small star on a dark screen, is second now.
+- **Mirror Donut is never black.** The donut has a hole where a young flower stands, so on a donut a life starts half grown.
+- **Metaballs' Edge glow** says in its help text that there is no rim to light up while the balls fill the whole screen. It draws the same, so saved looks don't change.
 - **As a DJ:** 545 random keys, pads, knobs, notes and clicks with music on gave no errors, and the menu always named the look on screen.
 
 ## Looks broken, but isn't
