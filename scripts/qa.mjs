@@ -2621,6 +2621,56 @@ try {
     `largest jumps ${JSON.stringify(jumpSizes)}, Performance reached ${performanceVisual} ${smoothPageErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // A show: three presets of a visual, then the next one, and other presets when it comes round again.
+  const showPage = await browser.newPage({ viewport: { width: 320, height: 180 } });
+  await showPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await showPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  const show = await showPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const { presetManager: pm, settings } = q;
+    const problems = [];
+    const seen = [];
+    pm.subscribe((event, detail) => {
+      if (event === 'preset' || event === 'transitionStart') seen.push((detail.to ?? detail.preset).name);
+      if (event === 'transitionStart' && !pm.presets.includes(pm.currentPreset)) problems.push('no preset');
+    });
+    const until = async (done, ms) => {
+      for (const from = performance.now(); performance.now() - from < ms && !done(); ) await new Promise((r) => setTimeout(r, 20));
+      return done();
+    };
+    const [first, second] = ['flow', 'kaleido'].map((id) => q.presetNames(id));
+    q.openVisual('flow');
+    q.goToPreset(first[0]);
+    settings.state.performanceInterval = 0.8;
+    pm.transitionDuration = 0.2;
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    seen.length = 0;
+    await until(() => seen.length >= 6, 20000);
+    const expected = [first[1], first[2], ...second.slice(0, 3)].join();
+    if (seen.slice(0, 5).join() !== expected) problems.push(`it showed ${seen.slice(0, 5)}, not ${expected}`);
+    // As if the last visual of the round were on for the third time.
+    const last = Object.keys(q.visualizer.meshes).filter((id) => !['landscape', 'city', 'water'].includes(id)).at(-1);
+    q.openVisual(last);
+    pm.next();
+    pm.next();
+    seen.length = 0;
+    await until(() => seen.length >= 1, 5000);
+    if (q.shader === 'flow' && seen[0] !== first[3]) problems.push(`the second round starts with ${seen[0]}, not ${first[3]}`);
+    if (q.presetName !== settings.state.preset) problems.push(`the menu says ${settings.state.preset}, the show plays ${q.presetName}`);
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    // Calm: the new look is there at once, under a still of the old one, instead of gliding there.
+    settings.setCalm(true);
+    q.openVisual('layers');
+    await new Promise((r) => setTimeout(r, 300));
+    pm.transitionDuration = 3;
+    pm.goToByName('Forest Ripple', { shader: 'layers', randomize: false });
+    if (pm.isTransitioning || !q.smoothNow.blending) problems.push('Calm glides from preset to preset');
+    settings.setCalm(false);
+    return problems;
+  });
+  await showPage.close();
+  check('A show plays three presets of each visual, and others the next round; Calm fades plainly', show.length === 0, show.join(', '));
+
   // Phone: the bar's layout, Hide, one-finger turn, two-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();
@@ -2643,6 +2693,22 @@ try {
   if ((await shown()).some(Boolean)) phoneProblems.push('Hide left the bar or the fps line');
   await phone.tap('.phone-show-btn');
   if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
+  // Help reads out what is tapped without pressing it, and a section opened at the bottom moves into sight.
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-bar .play-pause-btn');
+  if (await phone.evaluate(() => window.__lobbyQA.paused || document.querySelector('.help-tip').hidden)) phoneProblems.push('Help on a phone does not read out what is tapped');
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-settings-btn');
+  await phone.tap('.section-title:has-text("Text & Logo")');
+  await sleep(1200);
+  const inSight = await phone.evaluate(() => {
+    const menu = window.__lobbyQA.settings.gui.$children.getBoundingClientRect();
+    const section = [...document.querySelectorAll('.lil-gui.section-top')].at(-1).getBoundingClientRect();
+    return section.bottom <= menu.bottom + 4 || section.top < menu.top + menu.height / 2;
+  });
+  if (!inSight) phoneProblems.push('a section opened at the bottom stays out of sight');
+  await phone.evaluate(() => window.__lobbyQA.settings.closeAllFolders());
+  await phone.tap('.phone-settings-btn');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));

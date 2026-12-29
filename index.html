@@ -6,6 +6,7 @@
     <title>Lobby Visualizer</title>
     <!-- Opened from a phone's Home Screen there is no address bar. -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-180.png" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -95,6 +96,7 @@
       body.kiosk #hud-history,
       body.phone-ui #hud-history { display: none; }
       /* Messages come below the history instead of on top of it. */
+      body.phone-ui #gamepad-toast { top: calc(2rem + env(safe-area-inset-top)) !important; } /* under the fps line */
       body:has(#hud-history:not([hidden])) #gamepad-toast { top: 11.5rem !important; }
       /* A menu at the top left would cover both. */
       body:not(.phone-ui):has(.lil-gui.root.menu-pos-top-left) :is(#perf-readout, #hud-history) {
@@ -1944,7 +1946,7 @@
         flex: 1 1 0;
         width: auto;
         min-width: 0;
-        height: 2.4rem;
+        height: 2.75rem;
         padding: 0 0.2rem;
         margin: 0;
         border-radius: 0.35rem;
