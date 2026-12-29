@@ -66,9 +66,12 @@ import {
 import { applyMenuScale, loadMenuScale, saveMenuScale, MENU_SCALE_MIN, MENU_SCALE_MAX } from './menuBigMode.js';
 import {
   LOGO_PACK_CHOICES,
+  LOGO_VARIANTS,
   getPackSymbolChoices,
 } from './logoPacks.js';
 import { TEXT_POSITIONS } from './textOverlay.js';
+import { LOGO_FX_DEFAULTS, LOGO_OPTIONS } from './logoFx.js';
+import { styleValues } from './textLooks.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
@@ -115,6 +118,7 @@ const RESET_ALL_NORMAL = {
   logoPackDrift: false,
   logoPackDriftSpeed: 50,
   logoPackTextVisible: false,
+  ...LOGO_FX_DEFAULTS,
   uLogoCollider: SHADERS.flow.uniforms.uLogoCollider.value,
   uLogoColliderBounce: SHADERS.flow.uniforms.uLogoColliderBounce.value,
   musicSensitivity: 65,
@@ -341,6 +345,8 @@ export class SettingsPanel {
     onLogoPackDriftSpeedChange,
     onLogoPackTextVisibleChange,
     onLogoPackCycle,
+    initialLogoOptions = {},
+    onLogoOptionChange,
     initialTextEnabled = false,
     initialTextSize = 100,
     initialTextOpacity = 100,
@@ -401,6 +407,7 @@ export class SettingsPanel {
     this.onLogoPackDriftSpeedChange = onLogoPackDriftSpeedChange;
     this.onLogoPackTextVisibleChange = onLogoPackTextVisibleChange;
     this.onLogoPackCycle = onLogoPackCycle;
+    this.onLogoOptionChange = onLogoOptionChange;
     this.onTextOptionChange = onTextOptionChange;
     this.onTextEnabledChange = onTextEnabledChange;
     this.onTextSizeChange = onTextSizeChange;
@@ -445,6 +452,8 @@ export class SettingsPanel {
       logoPackDrift: initialLogoPackDrift,
       logoPackDriftSpeed: initialLogoPackDriftSpeed,
       logoPackTextVisible: initialLogoPackTextVisible,
+      ...LOGO_FX_DEFAULTS,
+      ...initialLogoOptions,
       ...initialTextOptions,
       textEnabled: initialTextEnabled,
       textSize: initialTextSize,
@@ -1077,14 +1086,11 @@ export class SettingsPanel {
     this.stepIfDropdown(logo, this.logoPackSymbolController, 'pack symbol');
 
     this.logoPackVariantController = logo
-      .add(this.state, 'logoPackVariant', { White: 'white', Black: 'black' })
+      .add(this.state, 'logoPackVariant', LOGO_VARIANTS)
       .name('Pack variant')
       .onChange((value) => {
         this.onLogoPackVariantChange?.(value);
       });
-    if (this.logoPackVariantController?.domElement) {
-      this.logoPackVariantController.domElement.dataset.stepped = '1';
-    }
 
     this.logoPackDriftController = logo
       .add(this.state, 'logoPackDrift')
@@ -1117,7 +1123,40 @@ export class SettingsPanel {
       .name('Logo Bounce')
       .onChange(() => this.handleValueChange());
 
+    const motion = logo.addFolder('Movement & Music');
+    for (const [key, spec] of Object.entries(LOGO_OPTIONS)) this.addOverlayOption(motion, key, spec, 'onLogoOptionChange');
+    this.attachResetButton(motion, () => {
+      for (const ctrl of motion.controllers) ctrl.setValue(LOGO_OPTIONS[ctrl.property].value);
+    });
+
     this.updateLogoPackSymbolCtrl();
+  }
+
+  /** One row of the text and logo tables (TEXT_OPTIONS, LOGO_OPTIONS): a slider, choice, switch or color. */
+  addOverlayOption(folder, key, spec, handler) {
+    let ctrl;
+    if (spec.color) ctrl = folder.addColor(this.state, key);
+    else if (spec.choices) ctrl = folder.add(this.state, key, spec.choices);
+    else if (spec.min !== undefined) ctrl = folder.add(this.state, key, spec.min, spec.max, spec.step);
+    else ctrl = folder.add(this.state, key);
+    ctrl.name(spec.label).onChange((value) => this[handler]?.(key, value));
+    if (spec.choices) ctrl._defaultValue = spec.value; // a double-click on a choice puts this back
+    ctrl.domElement.dataset.help = spec.help;
+    return ctrl;
+  }
+
+  /** A ready-made text style: sets every other look setting of the text in one go. */
+  applyTextStyle(name) {
+    if (this.quiet || this.resettingText) return; // Reset and undo put each row back themselves
+    const values = styleValues(name, TEXT_DEFAULTS);
+    this.quiet = true;
+    try {
+      for (const ctrl of this.textFolder.controllersRecursive()) {
+        if (ctrl.property in values && ctrl.getValue() !== values[ctrl.property]) ctrl.setValue(values[ctrl.property]);
+      }
+    } finally {
+      this.quiet = false;
+    }
   }
 
   syncLogoPackSymbolDisplay(symbolId) {
@@ -1160,23 +1199,23 @@ export class SettingsPanel {
     });
     text.add({ openNotepad: () => this.onOpenNotepad?.() }, 'openNotepad').name('Open notepad (type here)');
 
-    const groups = { main: text };
+    const groups = { main: text, top: text };
     const add = (folder, key, label, handler, ...range) =>
       folder.add(this.state, key, ...range).name(label).onChange((value) => this[handler]?.(value));
     const addOptions = (group) => {
       for (const [key, spec] of Object.entries(TEXT_OPTIONS)) {
         if (spec.group !== group) continue;
-        const folder = groups[group];
-        let ctrl;
-        if (spec.color) ctrl = folder.addColor(this.state, key);
-        else if (spec.choices) ctrl = folder.add(this.state, key, spec.choices);
-        else if (spec.min !== undefined) ctrl = folder.add(this.state, key, spec.min, spec.max, spec.step);
-        else ctrl = folder.add(this.state, key);
-        ctrl.name(spec.label).onChange((value) => this.onTextOptionChange?.(key, value));
-        ctrl.domElement.dataset.help = spec.help;
+        const ctrl = this.addOverlayOption(groups[group], key, spec, 'onTextOptionChange');
+        if (key === 'textStyle') {
+          ctrl.onChange((value) => {
+            this.onTextOptionChange?.(key, value);
+            this.applyTextStyle(value);
+          });
+        }
       }
     };
 
+    addOptions('top');
     const fonts = Object.fromEntries(Object.keys(TEXT_FONTS).map((name) => [name, name]));
     add(text, 'textFont', 'Font', 'onTextFontChange', fonts);
     add(text, 'textSize', 'Text size %', 'onTextSizeChange', TEXT_SIZE_MIN, TEXT_SIZE_MAX, 1);
@@ -1189,8 +1228,9 @@ export class SettingsPanel {
     const style = text.addFolder('Outline, Glow & Box');
     const place = text.addFolder('Position & Fit');
     const motion = text.addFolder('Animation & Drift');
+    const music = text.addFolder('Move with the Music');
     const messages = text.addFolder('Rotating Messages');
-    Object.assign(groups, { letters, style, place, motion, messages });
+    Object.assign(groups, { letters, style, place, motion, music, messages });
 
     addOptions('letters');
     add(letters, 'textCaps', 'All caps', 'onTextCapsChange');
@@ -1212,15 +1252,17 @@ export class SettingsPanel {
     add(motion, 'textDrift', 'Drift', 'onTextDriftChange');
     add(motion, 'textDriftSpeed', 'Drift speed', 'onTextDriftSpeedChange', 0, 100, 1);
     add(motion, 'textDriftDirection', 'Drift direction', 'onTextDriftDirectionChange', TEXT_DRIFT_DIRECTIONS);
-    addOptions('motion');
+    addOptions('music');
 
     addOptions('messages');
 
     // ↻ puts the look back to the start; your words and the Enabled switch are kept.
     this.attachResetButton(text, () => {
+      this.resettingText = true;
       for (const ctrl of text.controllersRecursive()) {
         if (ctrl.property in TEXT_DEFAULTS) ctrl.setValue(TEXT_DEFAULTS[ctrl.property]);
       }
+      this.resettingText = false;
     });
   }
 
