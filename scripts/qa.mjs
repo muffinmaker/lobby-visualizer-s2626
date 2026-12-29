@@ -1407,6 +1407,7 @@ try {
   for (const settings of Object.values(own)) for (const [key, [normal]] of Object.entries(settings)) await set(key, normal);
   for (const [effect, settings] of Object.entries(own)) {
     await set(effect, 80);
+    await sleep(3000);
     const before = await settled();
     if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
     for (const [key, [normal, value]] of Object.entries(settings)) {
@@ -1415,7 +1416,12 @@ try {
       if (changed < 0.03) ownProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
       await set(key, normal);
     }
-    const back = difference(before, await settled());
+    // Sliders ease in for a few seconds, and the last bit is too slow for settled() to notice.
+    let back = Infinity;
+    for (let i = 0; i < 12 && back > 0.1; i += 1) {
+      await sleep(1000);
+      back = difference(before, await grab());
+    }
     if (back > 0.1) ownProblems.push(`normal values did not bring ${effect} back (${back.toFixed(2)})`);
     await set(effect, 0);
   }
