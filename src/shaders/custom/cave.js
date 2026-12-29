@@ -2,6 +2,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { LOOK_AHEAD_GLSL } from '../../lookAhead.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 /** Crystal Cave: a dark cave with a still lake, hanging stone and glowing crystals that light the rock. */
 export default {
@@ -65,6 +66,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -129,8 +131,11 @@ export default {
     vec4 gStone[4]; // which way it points (xyz), how tall it is (w)
     vec2 gTurn[4];
     vec3 gInk = vec3(0.0); // the color of their light
+    float gGrown = 1.0; // life cycle: how far this group has grown
+    float grownAt(vec3 r) { return mix(0.12, 1.0, lifePart(fract(r.x * 7.3 + r.y), fract(r.y * 5.1 + r.x))); }
     void keepStones(vec2 cell, vec3 r) {
       gKept = cell;
+      gGrown = grownAt(r);
       for (int i = 0; i < 4; i++) {
         float k = float(i);
         float a = k * 1.9 + r.x * 6.283;
@@ -138,7 +143,7 @@ export default {
         gTurn[i] = vec2(c, s);
         gStone[i] = vec4(
           i == 0 ? normalize(vec3(0.12 * c, 1.0, 0.12 * s)) : normalize(vec3(c * 0.55, 1.0, s * 0.55)),
-          (i == 0 ? 0.72 : 0.3 + 0.2 * fract(r.y * 7.0 + k * 0.37)) * (0.6 + 0.7 * r.y) * gSize);
+          (i == 0 ? 0.72 : 0.3 + 0.2 * fract(r.y * 7.0 + k * 0.37)) * (0.6 + 0.7 * r.y) * gSize * gGrown);
       }
     }
 
@@ -153,7 +158,7 @@ export default {
         vec3 s = p - axis * along;
         vec2 h = abs(vec2(gTurn[i].x * s.x + gTurn[i].y * s.z, gTurn[i].x * s.z - gTurn[i].y * s.x));
         float hexa = max(h.x * 0.866 + h.y * 0.5, h.y);
-        float thick = (i == 0 ? 0.085 : 0.05) * gSize;
+        float thick = (i == 0 ? 0.085 : 0.05) * gSize * sqrt(gGrown);
         // Straight sides, then a pointed tip.
         float e = max(hexa - thick, (hexa + (along - tall) * 0.5) * 0.85);
         if (e < d) { d = e; gTall = along / tall; }
@@ -231,7 +236,7 @@ export default {
           if (c <= 0.0) {
             if (cell != gKept) {
               keepStones(cell, r);
-              gInk = crystalInk(r.x + r.y, p);
+              gInk = crystalInk(r.x + r.y, p) * gGrown;
             }
             float d = stones(q);
             float go = min(max(d, 0.006), next);
@@ -266,7 +271,7 @@ export default {
         vec3 l = vec3(home.x, LAKE + 0.3 * gSize, home.y) - p;
         float dist = length(l);
         float reach = max(1.0 - dist / 1.4, 0.0);
-        if (reach > 0.0) sum += crystalInk(r.x + r.y, p) * reach * reach * (0.45 + 0.75 * clamp(dot(n, l / dist), 0.0, 1.0));
+        if (reach > 0.0) sum += grownAt(r) * crystalInk(r.x + r.y, p) * reach * reach * (0.45 + 0.75 * clamp(dot(n, l / dist), 0.0, 1.0));
       }
       return sum;
     }

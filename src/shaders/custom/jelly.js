@@ -1,8 +1,10 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
+import { LIFE_GLSL, MAX_PLANTS, PLANTS_GLSL } from '../../lifeCycle.js';
 
 // Glowing jellyfish pulse slowly up through deep water.
+
 export default {
   id: 'jelly',
   label: 'Jellyfish',
@@ -56,11 +58,14 @@ export default {
     ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${PLANTS_GLSL}
 
     varying vec2 vUv;
 
     const float TAU = 6.2831853;
     float T;
+    float gLong; // how long the tentacles are
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     vec2 hash2(vec2 c) {
@@ -101,8 +106,8 @@ export default {
         solid = inside * 0.62;
       }
       float below = -q.y;
-      if (below > 0.0 && below < uTentacleLength * 1.2) {
-        float len = below / uTentacleLength;
+      if (below > 0.0 && below < gLong * 1.2) {
+        float len = below / gLong;
         float sway = uCurrent * below * 0.16 * sin(below * 1.1 - beat * 0.5 + seed) + 0.05 * below * sin(below * 2.6 - beat);
         float x = q.x - sway;
         // Thin threads from the hem: one per slice, each with its own wave and length.
@@ -162,16 +167,36 @@ export default {
       }
       float px = fwidth(p.y);
       // Far ones first, so near ones swim in front.
-      for (int i = 0; i < 9; i++) {
+      for (int i = 0; i < 9 + ${MAX_PLANTS}; i++) {
         float fi = float(i);
-        if (fi >= uSwarm) break;
-        float near = (fi + 1.0) / uSwarm;
+        vec4 young = vec4(0.0);
+        if (fi >= uSwarm) {
+          if (uLifeOn < 0.5) break;
+          // Life cycle: the ones that hatched where somebody clicked.
+          int k = int(fi - ceil(uSwarm));
+          if (k >= uLifePlantCount) break;
+          young = uLifePlants[k];
+          fi = 20.0 + young.w * 50.0;
+        }
+        float near = young.z > 0.0 ? 0.35 + 0.4 * young.w : (fi + 1.0) / uSwarm;
+        // Life cycle: big ones hatch first. Old ones shrink, go pale and sink.
+        float part = uLifeOn < 0.5 ? 1.0 : young.z > 0.0 ? young.z : lifePart(1.0 - near, 0.2 + 0.8 * hash1(fi + uLifeSeed));
+        if (uLifeOn > 0.5 && young.z <= 0.0 && near > 0.6) part = max(part, 0.05); // eggs wait at the bottom
+        gLong = uTentacleLength * mix(0.15, 1.0, part * part) + 0.001;
+        if (part <= 0.001) continue;
         float r1 = hash1(fi + 1.7), r2 = hash1(fi * 2.3 + 5.1);
-        float size = uBellSize * mix(0.42, 1.0, near);
+        float size = uBellSize * mix(0.42, 1.0, near) * mix(0.16, 1.0, part);
         float beat = T * (0.9 + 0.35 * r2) + fi * 2.1;
         // They rise and sink slowly and never leave the picture. Every push lifts them a little.
         float y = 0.1 + 0.36 * sin(T * 0.035 * (0.8 + 0.5 * r1) + 0.4 + fi * 2.4) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
         float x = (fract(fi * 0.754877 + 0.42) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
+        if (uLifeOn > 0.5 && young.z > 0.0) {
+          vec2 from = young.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
+          x = from.x + 0.05 * sin(T * 0.11 + fi);
+          y = from.y + 0.07 * sin(T * 0.07 + fi * 2.0) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
+        } else if (uLifeOn > 0.5) {
+          y = mix(-0.5, y, smoothstep(0.04, 0.7, part));
+        }
         vec2 d = p - vec2(x, y);
         // Clicks scare the ones nearby: they swim off a little and come back.
         for (int k = 0; k < uTapCount; k++) {
@@ -185,7 +210,8 @@ export default {
         d = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)) * d;
         float hue = colorLook(r2, d, T * 0.05, r2 * 0.8 + T * 0.006);
         vec4 one = jellyfish(d / size, px / size, fi, beat, namedPalette(hue, uPalette), namedPalette(hue + 0.22, uPalette));
-        float dim = mix(0.3, 1.0, near) * (0.6 + 0.4 * uGlow);
+        float dim = mix(0.3, 1.0, near) * (0.6 + 0.4 * uGlow) * smoothstep(0.0, 0.25, part);
+        if (part < 0.5) one.rgb += (namedPalette(hue, uPalette) + 0.3) * exp(-dot(d, d) / (size * size) * 1.5) * (1.0 - 2.0 * part); // still an egg
         col = col * (1.0 - one.a * 0.75) + one.rgb * dim;
       }
       if (uJellyBubbles > 0.001) {

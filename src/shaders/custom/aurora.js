@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
+import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
 
 // Soft curtains of northern light in an empty sky. The landscape and the water are visuals of their
 // own (landscape.js, water.js), to put on top as mixer layers.
@@ -54,6 +55,8 @@ export default {
     ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${PLANTS_GLSL}
 
     varying vec2 vUv;
 
@@ -106,6 +109,10 @@ export default {
         float fi = float(i);
         float here = clamp(uCurtains - fi, 0.0, 1.0);
         if (here <= 0.0) break;
+        // Life cycle: the curtains light up one behind the other, and go out again.
+        float part = lifePart(fi / max(uCurtains, 1.0), 1.0 - fi / max(uCurtains, 1.0));
+        if (part <= 0.0) continue;
+        here *= smoothstep(0.0, 0.6, part);
         // Long slow folds; each curtain runs a little faster than the one behind it.
         float fold = a.x * (0.8 + fi * 0.16) - uAuroraRun * (0.75 + fi * 0.2) + fi * 7.3;
         float slow = T * 0.022 + fi * 2.1;
@@ -113,7 +120,7 @@ export default {
         float up = a.y - foot;
         float line = up / (0.02 + foggy * 0.7);
         if (line < -2.6) continue; // below this curtain: no light, so no work
-        float tall = uCurtainHeight * (0.75 + 0.6 * noise1(fold * 1.4 + 3.0 + slow * 0.4));
+        float tall = uCurtainHeight * (0.75 + 0.6 * noise1(fold * 1.4 + 3.0 + slow * 0.4)) * mix(0.22, 1.0, part);
         float body = smoothstep(-foggy, foggy * 0.7 + 0.02, up) * exp(-max(up, 0.0) / tall);
         // Rays lean a little, so the curtain seems to hang in space. Blending fades from fine rays to
         // wide ones; stretching one pattern instead would make it race past while the slider moves.
@@ -162,6 +169,16 @@ export default {
         float wide = 0.0055 * sqrt(uTapSize);
         col += vec3(0.9, 0.95, 1.0) * bright * smoothstep(wide, 0.0, side) * step(0.0, back) * exp(-back * 7.0 / uTapSize);
         col += (vec3(0.6, 0.75, 1.0) * 0.7) * bright * exp(-dot(d, d) * 2600.0 / uTapSize);
+      }
+      // Life cycle: a new star stays where somebody sent one.
+      for (int i = 0; uLifeOn > 0.5 && i < uLifePlantCount; i++) {
+        vec4 plant = uLifePlants[i];
+        vec2 d = p - (plant.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05);
+        float far = dot(d, d);
+        if (far > 0.02) continue;
+        float shine = plant.z * (0.8 + 0.2 * sin(T * (0.4 + 0.5 * plant.w) + plant.w * 40.0));
+        float rays = exp(-abs(d.x) * 900.0 - abs(d.y) * 90.0) + exp(-abs(d.y) * 900.0 - abs(d.x) * 90.0);
+        col += mix(vec3(1.0), namedPalette(plant.w, uPalette), 0.35) * shine * (exp(-far * 60000.0) * 1.2 + rays * 0.8 + exp(-far * 2500.0) * 0.12);
       }
       col += col * uBloom * 0.18;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

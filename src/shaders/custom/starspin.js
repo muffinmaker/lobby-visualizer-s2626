@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct, toggle } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
   id: 'starspin',
@@ -65,6 +66,7 @@ export default {
     uniform float uStarspinDepth;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     attribute float aIndex;
     attribute float aPhase;
@@ -74,7 +76,8 @@ export default {
     void main() {
       float orbit = aIndex;
       float orbitCount = max(uOrbitCount, 1.0);
-      if (orbit >= orbitCount) {
+      float part = lifePart(orbit < 0.5 ? 0.0 : fract(orbit * 0.618034), orbit < 0.5 ? 1.0 : fract(orbit * 0.754877 + 0.3)); // life cycle: the pens join in one by one
+      if (orbit >= orbitCount || part <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = 0.0;
         return;
@@ -120,6 +123,7 @@ export default {
         pos *= 1.0 + uStarspinBurst * beat * (0.9 + 0.5 * fract(orbit * 0.618));
       }
       float distFrac = length(pos) / max(uScale * 0.85 * clamp(uPointSize, 0.2, 3.2), 0.02);
+      pos *= mix(0.12, 1.0, part);
       pos.x /= max(uAspect, 0.75);
       pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
@@ -140,7 +144,7 @@ export default {
       gl_Position = projectionMatrix * mv;
       float sizeMul = 1.0;
       if (uStarspinDepth > 0.001) sizeMul = mix(1.0, 0.25 + 1.75 * clamp(distFrac, 0.0, 1.4), uStarspinDepth);
-      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul, 8.0, 420.0) * uPixelScale;
+      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul * mix(0.5, 1.0, part), 8.0, 420.0) * uPixelScale;
     }
   `,
   fragment: /* glsl */ `

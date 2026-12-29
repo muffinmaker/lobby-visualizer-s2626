@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 const LAMPS = 9;
 const ROOM = [1.3, 0.95, 1.3]; // half the room
@@ -65,6 +66,7 @@ export default {
     uniform vec2 uMirrorsSpots[${LAMPS}];
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
     const int LAMPS = ${LAMPS};
 
     varying vec2 vUv;
@@ -78,6 +80,7 @@ export default {
         if (float(j) >= uLampCount) break;
         float k = float(j);
         float on = 1.0 - uMirrorsTwinkle * (0.5 + 0.5 * sin(uTime * 14.0 + k * 2.4)) * 0.95;
+        on *= lifePart(k / uLampCount, 1.0 - k / uLampCount) * 0.96 + 0.04; // life cycle: lit one by one
         float hue = colorLook(k * 0.21, uMirrorsSpots[j], uTime * 0.6, k * 0.137 + uTime * 0.35);
         vec3 ink = namedPalette(hue, uPalette);
         uvec2 packed = uvec2(packHalf2x16(ink.rg), packHalf2x16(vec2(ink.b, on)));

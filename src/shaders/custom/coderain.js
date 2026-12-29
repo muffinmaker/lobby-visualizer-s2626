@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
 
 // Columns of made-up letters that light up from the top down, like the computer screens in old films.
@@ -54,6 +55,7 @@ export default {
     uniform float uCoderainRows;
     uniform float uCoderainColumns;
     ${TAPS_GLSL}
+    ${LIFE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -112,11 +114,13 @@ export default {
         // Rows behind the head: 0 at the head, growing upward.
         float behind = cell.y - floor(rowsTall * 0.55 - at);
         if (behind < 0.0 || behind > tail) continue;
+        // Life cycle: every stream wakes up and is switched off at its own moment.
+        float part = lifePart(hash(vec2(col, 31.0 + s)), hash(vec2(col, 37.0 + s)));
         float fade = 1.0 - behind / tail;
-        light = max(light, fade * fade);
+        light = max(light, fade * fade * part);
         // The head hands over to the next letter softly instead of blinking.
-        if (behind < 1.0) head = max(head, 1.0 - fract(at) * 0.5);
-        else if (behind < 2.0) head = max(head, 0.5 - fract(at) * 0.5);
+        if (behind < 1.0) head = max(head, (1.0 - fract(at) * 0.5) * part);
+        else if (behind < 2.0) head = max(head, (0.5 - fract(at) * 0.5) * part);
       }
       if (uCoderainSparks > 0.001) {
         float turn = T * 0.3 + hash(cell + layer * 5.0 + 40.0) * 9.0;

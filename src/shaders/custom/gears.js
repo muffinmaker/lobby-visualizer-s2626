@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Layers of interlocking metal gears. Neighbors turn opposite ways and their teeth really mesh.
 export default {
@@ -58,6 +59,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -95,7 +97,7 @@ export default {
     }
 
     // One layer: color, how solid it is, and how high the surface stands.
-    vec4 gearLayer(vec2 g, float layer, float px) {
+    vec4 gearLayer(vec2 g, float layer, float px0) {
       vec4 best = vec4(0.0);
       // Teeth reach into the next cell, so look there too.
       vec2 near = sign(fract(g) - 0.5);
@@ -106,6 +108,11 @@ export default {
         gearAt(g + step1, layer, d, rot, rnd, there);
         if (there < 0.5) continue;
         d -= step1;
+        // Life cycle: gears are put in one by one, and taken out again when they are worn.
+        float part = lifePart(0.9 * pow(fract(rnd.x * 13.7 + uLifeSeed), 1.8), fract(rnd.y * 7.3 + uLifeSeed));
+        if (part < 0.02) continue;
+        d /= part;
+        float px = px0 / part;
         float r = length(d);
         if (r > 0.5 + 1.15 / teeth + px) continue; // past the tips of the teeth
         float a = atan(d.y, d.x);
@@ -137,6 +144,10 @@ export default {
         vec3 raw = mix(vec3(0.72, 0.5, 0.24), vec3(0.62, 0.65, 0.7), step(0.55, fract(rnd.x * 7.0)));
         raw = mix(raw, vec3(0.7, 0.36, 0.22), step(0.8, fract(rnd.y * 5.0)));
         vec3 ink = mix(paint * paint * 0.95, raw, uGearMetal);
+        if (uLifeTired > 0.0) {
+          float rust = noise1(a * 3.0 + rnd.x * 40.0) * 0.5 + noise1(r * 23.0 + a * 1.5 + rnd.y * 30.0) * 0.5;
+          ink = mix(ink, vec3(0.42, 0.17, 0.06) * (0.6 + 0.8 * rust), uLifeTired * smoothstep(0.75 - 0.6 * uLifeTired, 0.85, rust + 0.25 * rnd.x));
+        }
         vec3 col = ink * lathe * (mix(0.62, 0.3 + 0.25 * (1.0 - surfShine), uGearMetal) + uGearShine * surfShine * mix(0.4, 0.75, uGearMetal) * fan) + vec3(1.0, 0.95, 0.85) * fan * fan * 0.2 * uGearShine * surfShine;
         col *= 1.0 - groove * 0.45;
         col += (ink * 0.6 + 0.25) * bevel * face * 0.75 * (0.4 + 0.6 * surfShine);
@@ -174,7 +185,8 @@ export default {
       vec2 d, rnd;
       float rot, there;
       gearAt(g, layer, d, rot, rnd, there);
-      float r = length(d);
+      float part = lifePart(0.9 * pow(fract(rnd.x * 13.7 + uLifeSeed), 1.8), fract(rnd.y * 7.3 + uLifeSeed));
+      float r = length(d) / max(part, 0.01);
       return there * smoothstep(0.56, 0.42, r) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.17, r) * step(r, 0.375));
     }
 

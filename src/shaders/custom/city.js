@@ -1,5 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // A skyline in plain silhouettes, made to lie on top of another visual as a mixer layer.
 export default {
@@ -7,6 +9,7 @@ export default {
   label: 'City',
   ownAlpha: true,
   uniforms: {
+    ...OWN_SKY_UNIFORMS,
     uCityTowers: {
       ...pct(0, 0, 1), label: 'Tower lights',
       help: 'A slow red light on top of the tallest buildings. 0 = none.',
@@ -37,10 +40,12 @@ export default {
     uniform float uCityTowers;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    ${OWN_SKY_GLSL}
     float noise1(float x) {
       float i = floor(x), f = fract(x);
       return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
@@ -64,11 +69,15 @@ export default {
         float at = (floor(gx) + 0.5 - fi * 0.37) * grid;
         float middle = exp(-at * at * 1.6);
         float tall = uSkylineHeight * (0.2 + pow(hash1(id), 2.0) * (0.35 + 0.65 * middle)) * (1.15 - fi * 0.33);
+        tall *= mix(0.08, 1.0, lifePart(hash1(id + 21.0), hash1(id + 25.0))); // life cycle: built one by one
         // Some buildings step back near the top.
         float narrow = 0.16 + 0.16 * hash1(id + 4.0);
         float body = hash1(id + 9.0) < 0.55 || (x > narrow && x < 1.0 - narrow) ? tall : tall * 0.78;
         float cover = smoothstep(px, -px, up - body);
         vec3 ink = air * mix(0.11, 0.014, fi * 0.5) + vec3(0.004, 0.005, 0.01);
+
+        // The far houses fade into the light of their own sky.
+        if (uOwnSky > 0.001) ink += skyLow() * uOwnSky * mix(0.34, 0.035, fi * 0.5) * (0.75 + 0.25 * hash1(id + 15.0));
 
         // Windows go on and off one by one, so slowly that nothing blinks.
         vec2 w = vec2(x * floor(4.0 + 3.0 * hash1(id + 2.0)), up * 80.0);
@@ -88,6 +97,10 @@ export default {
           float high = smoothstep(0.55, 0.7, hash1(id));
           col += vec3(1.0, 0.12, 0.08) * high * uCityTowers * beat * (exp(-dot(d, d) * 90000.0) + 0.25 * exp(-length(d) * 90.0));
         }
+      }
+      if (uOwnSky > 0.001) {
+        col = mix(col, col + ownSky(p, uSkylineLevel, T) * (1.0 - a), uOwnSky);
+        a = max(a, uOwnSky);
       }
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;

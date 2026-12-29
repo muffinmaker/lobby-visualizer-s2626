@@ -301,6 +301,11 @@ export class ParticleSim {
     this.poke(x, y, 0.5 + 0.5 * size, 0.16 + 0.1 * size);
   }
 
+  /** The life cycle starts a new life (src/lifeCycle.js): everyone back to their place. */
+  rebirth() {
+    this.uniforms.uFresh.value = 1;
+  }
+
   /** Shapes: which form they make now, and which one they are on their way to. */
   updateForm(dt, wanted) {
     const form = this.form;

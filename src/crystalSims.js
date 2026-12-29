@@ -218,6 +218,11 @@ export class FrostSim {
     this.seeds = seeds.map((spot, i) => ({ spot, id: (i + 0.5) / 64, at: i < seeds.length * 0.6 ? 0 : Math.random() * 500 * TICK }));
   }
 
+  /** The life cycle starts a new life (src/lifeCycle.js). */
+  rebirth() {
+    if (this.targets.length && this.grown) this.restart(this.grown);
+  }
+
   /** Someone clicked (src/taps.js): a crystal starts there, or the next one does if there is no water left. */
   tap(x, y, size, calm, { uZoom, uPanX, uPanY }) {
     if (!this.targets.length) return;
@@ -467,6 +472,13 @@ export class GemSim {
       }
     }
     this.build(u);
+  }
+
+  /** The life cycle starts a new life (src/lifeCycle.js). */
+  rebirth() {
+    this.grown = 0;
+    this.phase = 'grow';
+    this.seed = (this.seed + 1) % 1000;
   }
 
   /** Work out where every face of every crystal is now. */

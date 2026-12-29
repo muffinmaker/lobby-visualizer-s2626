@@ -597,6 +597,7 @@ async function start() {
       name,
       shader: settings.state.shader,
       values,
+      scene: settings.sceneNow(),
       overwrite: false,
     });
 
@@ -611,11 +612,13 @@ async function start() {
         name,
         shader: settings.state.shader,
         values,
+        scene: settings.sceneNow(),
         overwrite: true,
       });
     }
 
     if (!result || result.conflict || result.error) return;
+    settings.adoptScene(result);
 
     settings.applyExternalState({
       values: result.values,
@@ -663,6 +666,7 @@ async function start() {
         name,
         shader: entry.shader,
         values: entry.values,
+        scene: entry.scene,
         overwrite: true,
       });
       if (saved && !saved.error && !saved.conflict) imported.push(saved);
@@ -709,6 +713,7 @@ async function start() {
       shader: settings.state.shader,
       presetName: settings.state.preset,
       values: settings.getValues(),
+      scene: settings.sceneNow(),
     });
     // Phones have their own share sheet: straight to a message, AirDrop and so on.
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
@@ -731,6 +736,9 @@ async function start() {
       presetManager.switchToShader(look.shader);
     }
     settings.applyExternalState({ shader: look.shader, values: look.values });
+    // A link carries the layers of its look. One without any leaves the layers alone, as links always did.
+    if (look.scene) settings.applyScene({ ...look.scene });
+    settings.scenePreset = presetManager.currentPreset;
     refreshShaderTransportLabel();
     refreshPresetTransportLabel();
     return true;
@@ -790,9 +798,10 @@ async function start() {
   /** Bring the Performance overlay layer in, or put the layers back as they were before Performance mode. */
   function applyPerformanceOverlay(on) {
     if (!on) {
-      if (performance.mixers) settings.restoreMixerSnapshot(performance.mixers);
+      if (performance.mixers) settings.restoreOwnLayers(performance.mixers);
       return;
     }
+    if (settings.inScene) return; // this preset brings its own layers
     const first = settings.state.mixers?.[0];
     const shader = !first || first.shader === settings.state.shader
       ? SHADER_IDS.find((id) => id !== settings.state.shader)
@@ -805,9 +814,21 @@ async function start() {
     if (performance.on) applyPerformanceOverlay(Boolean(settings.state.performanceIncludeOverlay));
   });
 
+  /**
+   * In a show every visual lives one life (src/lifeCycle.js) while its three presets are on: it grows,
+   * blooms, and is fading when the next visual comes. Looks people saved stay as they were saved.
+   */
+  function updateLifeShow() {
+    const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
+    const seconds = 3 * (presetManager.cycleInterval + presetManager.transitionDuration);
+    visualizer.lifeShow = grows ? { minutes: (seconds * 1.15) / 60 } : null;
+  }
+  document.addEventListener('lobby-performance-grow', updateLifeShow);
+
   function setPerformanceMode(on) {
     if (on === performance.on) return;
     performance.on = on;
+    queueMicrotask(updateLifeShow); // when the interval below is set
     settings.performanceLive = on;
     presetManager.playOriginals = on;
     if (on) {
@@ -818,7 +839,7 @@ async function start() {
       performance.randomize = presetManager.randomizeOnCycle;
       performance.steps = 0;
       presetManager.randomizeOnCycle = false;
-      performance.mixers = settings.getMixerSnapshot();
+      performance.mixers = settings.getOwnLayers();
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
       presetManager.setSmoothTransitions(true, { remember: false });
@@ -831,7 +852,7 @@ async function start() {
       presetManager.cycleInterval = performance.interval;
       settings.state.cycleInterval = performance.interval;
       if (performance.mixers) {
-        settings.restoreMixerSnapshot(performance.mixers);
+        settings.restoreOwnLayers(performance.mixers);
         performance.mixers = null;
       }
       settings.setPerformanceDrift(false, performance.driftKeys);
@@ -1220,7 +1241,7 @@ async function start() {
     const idx = Math.max(0, list.indexOf(presetManager.activeShader));
     const nextId = list[(idx + 1) % list.length];
     if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
-    if (settings.state.performanceIncludeOverlay) {
+    if (settings.state.performanceIncludeOverlay && !settings.inScene) {
       const layer = list.find((id) => id !== nextId) || nextId;
       settings.setFirstLayer({ shader: layer });
     }
@@ -1264,6 +1285,7 @@ async function start() {
       event === 'presetSaved'
     ) {
       refreshPresetTransportLabel();
+      updateLifeShow();
     }
   });
 
@@ -1343,6 +1365,7 @@ async function start() {
       // The colors mix during the whole change (unless the Colors section is locked).
       const { uPalette } = values;
       if (uPalette !== undefined) visualizer.fadePalette(settings.state.uPalette, uPalette, presetManager.transitionDuration);
+      settings.applyScene(detail.to, { again: Boolean(detail.reset) });
     }
     if (event === 'transitionEnd') {
       // No syncSmooth: the picture is still a little behind the sliders, and glides the last bit.
@@ -1367,6 +1390,7 @@ async function start() {
           fade,
         },
       );
+      settings.applyScene(detail.preset, { again: Boolean(detail.reset) });
       settings.driftFromHere();
       if (musicMode.enabled) {
         musicMode.captureBaseline(settings.getValues());
@@ -2007,7 +2031,7 @@ async function start() {
         return presetManager.currentPreset?.name;
       },
       savePreset: (name) =>
-        presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues() }),
+        settings.adoptScene(presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues(), scene: settings.sceneNow() })),
       get shader() {
         return settings.state.shader;
       },

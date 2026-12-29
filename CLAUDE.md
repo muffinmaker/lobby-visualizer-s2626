@@ -18,6 +18,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A locked section (🔒) keeps its values. Logo, text overlay, click effects, its own sound, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
+- A preset can hold layers (`layers`, and `main` for the main visual's fader): a scene. `src/presetLayers.js` is the one place that reads them. Such a preset brings its layers and the next preset without layers puts back the ones someone made by hand (`applyScene` in `src/SettingsPanel.js`). A preset without layers never touches layers that a person put there, so older saved presets open as they always did. A locked Visual Settings & Layers keeps its layers.
+
 **Settings**
 - The toolbar's Reset puts every look setting of the current visual to its normal value. It leaves alone what a preset leaves alone (locked sections, logo, text, display), and one Ctrl/⌘+Z brings everything back.
 - **Reset all** (top of the menu, `resetAll` in `src/SettingsPanel.js`) puts everything back to how the visualizer starts, except locked sections, saved presets, typed words, MIDI, Calm, Smooth changes and the menu's place and size. One Ctrl/⌘+Z brings it back. A new setting that isn't part of the look goes in `RESET_ALL_NORMAL`.
@@ -29,7 +31,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - At the start only Visual Settings & Layers is open, and Menu opacity is 30.
 - The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
 - Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
-- Scenery (`SCENERY` in `src/shaders/index.js`: Landscape, City, Water) lies on top of other visuals as a layer. Shows and random picks use `SHOW_IDS()`, which leaves it out. It writes how solid each pixel is as alpha, with the color already multiplied by it (`ownAlpha: true`), and its slider names are its own, because visuals share values by name.
+- Scenery (`SCENERY` in `src/shaders/index.js`: Landscape, City, Water) lies on top of other visuals as a layer. Shows and random picks use `SHOW_IDS()`, which leaves it out. On its own it stands before its own sky (`src/shaders/ownSky.js`, on in its built-in presets); as a layer that sky starts at 0. It writes how solid each pixel is as alpha, with the color already multiplied by it (`ownAlpha: true`), and its slider names are its own, because visuals share values by name.
 - Particles (`src/particleSim.js`) moves its particles on the graphics card and only remembers them there. Whatever pushes them goes through `poke()`; a click arrives as `tap()`. Speeds that multiply its clocks are whole hundredths, so nothing jumps when a clock starts over.
 - A visual's `frame()` counts along with the clock. Use it for a slider that sets a speed: multiplying `uTime` by a slider makes the picture jump when it moves.
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
@@ -44,6 +46,14 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - **Surface & Texture** (`src/surface.js`): visuals with real surfaces have `surface: true` and put the texture on their own shapes; on all others the final pass prints the finished picture on it, never both. A new visual with reflections or highlights multiplies them by `uSurfShine` (`surfShine` when it has `surface: true`). The materials (`src/surfaceMaps.js`) are painted once, when picked, so detail goes there and not in the shaders that run every frame. They should look used, not like a clean repeating pattern.
 - Extra sliders of one visual have `extra: true`: Randomize and Auto (`driftAll` in the code) leave them alone. While the preset doesn't use them they are folded behind **Show … more looks** (`markSpareRows` in `src/SettingsPanel.js`): the row gets `is-spare`, and search, MIDI and the columns menu unfold it.
 - *What the music moves* has a row only for links that exist (`rebuildAudioLinks`).
+
+**Grow & change** (`src/lifeCycle.js`)
+- A visual that runs has a life: seed, growing, in bloom, old, resting, then a new one. A new visual needs a story in `STORIES` (with a reason for every stage, in plain words), and should also grow in its own shader with `lifePart()`.
+- It is off at its normal value (Life cycle 0): the shader parts are then built in as "fully grown", so looks and speed stay the same. Built-in presets keep it off, unless they are made for it.
+- Shows (Performance, Kiosk, `?background`) turn it on for the time they run (`visualizer.lifeShow`), but never for a preset someone saved, and no slider moves.
+- A story moves settings on top of the sliders, never a setting that the shader multiplies by the time (the picture would swing round). What changes in jumps (counts, choices) goes in `genes`, which change only between two lives, under a still of the old picture.
+- The seed must not leave the screen empty for long, and nothing in it may flash.
+- `visualizer.life.on(fn)` tells what happens (`stage`, `fed`, `planted`, `born`), for sound and other things that want to follow along.
 
 **Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
 
@@ -69,7 +79,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
 - Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. The right button does nothing.
-- A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation.
+- A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation or as a plant of its life (below).
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
