@@ -2283,6 +2283,87 @@ const PRESET_LIST = [
       uIllusion: 7, uTrick: 100, uDensity: 30, uTint: 70, uSway: 25, uZoom: 50,
     },
   },
+  {
+    name: 'Green Terminal',
+    shader: 'coderain',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 29, uLetterSize: 40, uStreams: 60, uStreamLength: 45, uStreamMix: 60, uLetterChange: 35, uRainLayers: 2, uHeadLight: 60, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Neon Downpour',
+    shader: 'coderain',
+    values: {
+      uSpeed: 30, uBrightness: 50, uSaturation: 80, uBloom: 45,
+      uPalette: 35, uLetterSize: 28, uStreams: 90, uStreamLength: 30, uStreamMix: 85, uLetterChange: 55, uRainLayers: 3, uHeadLight: 75, uGlow: 60, uZoom: 50, uCoderainColumns: 100,
+    },
+  },
+  {
+    name: 'Slow Archive',
+    shader: 'coderain',
+    values: {
+      uSpeed: 9, uBrightness: 48, uSaturation: 60, uBloom: 25,
+      uPalette: 36, uLetterSize: 72, uStreams: 55, uStreamLength: 80, uStreamMix: 35, uLetterChange: 12, uRainLayers: 1, uHeadLight: 30, uGlow: 35, uZoom: 50, uCoderainSparks: 50,
+    },
+  },
+  {
+    name: 'Silk Curtain Code',
+    shader: 'coderain',
+    values: {
+      uSpeed: 15, uBrightness: 50, uSaturation: 76, uBloom: 40,
+      uPalette: 28, uLetterSize: 34, uStreams: 80, uStreamLength: 70, uStreamMix: 40, uLetterChange: 25, uRainLayers: 2, uHeadLight: 45, uGlow: 70, uZoom: 50, uCoderainWave: 80,
+    },
+  },
+  {
+    name: 'Scanner',
+    shader: 'coderain',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 40, uLetterSize: 45, uStreams: 35, uStreamLength: 35, uStreamMix: 70, uLetterChange: 30, uRainLayers: 2, uHeadLight: 70, uGlow: 50, uZoom: 50, uCoderainRows: 90, uCoderainSparks: 25,
+    },
+  },
+  {
+    name: 'Dream Clouds',
+    shader: 'smoke',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 72, uBloom: 35,
+      uPalette: 33, uSmokeKind: 0, uPuffSize: 55, uThickness: 60, uCurl: 50, uWisps: 40, uRise: 35, uGlow: 50, uZoom: 50, uSmokeSecond: 60,
+    },
+  },
+  {
+    name: 'Incense',
+    shader: 'smoke',
+    values: {
+      uSpeed: 16, uBrightness: 56, uSaturation: 45, uBloom: 30,
+      uPalette: 28, uSmokeKind: 1, uPuffSize: 42, uThickness: 78, uCurl: 45, uWisps: 55, uRise: 55, uGlow: 60, uZoom: 50, uSmokeEdges: 60,
+    },
+  },
+  {
+    name: 'Moor at Night',
+    shader: 'smoke',
+    values: {
+      uSpeed: 14, uBrightness: 50, uSaturation: 55, uBloom: 25,
+      uPalette: 34, uSmokeKind: 2, uPuffSize: 60, uThickness: 62, uCurl: 35, uWisps: 50, uRise: 40, uGlow: 45, uZoom: 50, uSmokeBeams: 70,
+    },
+  },
+  {
+    name: 'Campfire Smoke',
+    shader: 'smoke',
+    values: {
+      uSpeed: 20, uBrightness: 54, uSaturation: 74, uBloom: 40,
+      uPalette: 36, uSmokeKind: 1, uPuffSize: 65, uThickness: 85, uCurl: 60, uWisps: 60, uRise: 70, uGlow: 65, uZoom: 44, uSmokeEmbers: 80,
+    },
+  },
+  {
+    name: 'Silk Smoke',
+    shader: 'smoke',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 35, uSmokeKind: 0, uPuffSize: 80, uThickness: 45, uCurl: 85, uWisps: 15, uRise: 25, uGlow: 50, uZoom: 50, uSmokeEdges: 85, uSmokeSecond: 40,
+    },
+  },
+
   // Showcase presets: each one shows off a filter from Filters, Mirroring & Pattern or 3D Effects,
   // most of them with a gentle camera move. One per visual, last in its list. They use Sway and not
   // Auto spin, because the angle of a spin stays on when the next preset opens.

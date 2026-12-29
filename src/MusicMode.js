@@ -100,6 +100,8 @@ const SHADER_MODS = {
   rain: ['uGlow', 'uLightSize'],
   jelly: ['uGlow', 'uSwimPulse', 'uBellSize'],
   gears: ['uGlow', 'uGearShine'],
+  coderain: ['uGlow', 'uHeadLight', 'uStreams'],
+  smoke: ['uGlow', 'uThickness', 'uCurl'],
   spectrum: ['uGlow', 'uZoom'],
   mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
   knot: ['uWarp', 'uGlow', 'uGloss', 'uZoom'],

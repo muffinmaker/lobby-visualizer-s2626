@@ -1033,7 +1033,7 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 // Spirograph draws up to 3 × 3 finer than the screen for thin, clean lines; 5 million is where a
 // finer picture stops looking any different (it was 75 million on a 4K wall).
 const PIXEL_BUDGET = {
-  mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
+  mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6, smoke: 2.1e6, coderain: 3.7e6,
   spocks: 5e6,
 };
 

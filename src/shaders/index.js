@@ -1876,9 +1876,9 @@ export function getShaderLabel(shaderId) {
 /** Families in the visual lists. The ◀ ▶ order follows this too; a visual that is not here comes last, under More. */
 export const VISUAL_GROUPS = [
   ['Lines & threads', ['spocks', 'spiro', 'knot', 'lace', 'ribbons', 'starspin', 'flow']],
-  ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions']],
+  ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions', 'coderain']],
   ['Places to travel through', ['wormhole', 'tunnel', 'mirrors', 'blocks', 'cave']],
-  ['Nature & scenes', ['aurora', 'fireworks', 'rain', 'jelly']],
+  ['Nature & scenes', ['aurora', 'fireworks', 'rain', 'jelly', 'smoke']],
   ['Liquid & living', ['metaballs', 'marble', 'reaction', 'life', 'cyclic']],
   ['Objects & crystals', ['orb', 'gears', 'frost', 'gem']],
   ['Music', ['spectrum']],

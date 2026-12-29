@@ -34,6 +34,8 @@ const PSYCHE_PROFILES = {
   rain: { horizontal: { key: 'uDropCount', label: 'Drops' } },
   jelly: { horizontal: { key: 'uSwarm', label: 'Jellyfish' } },
   gears: { horizontal: { key: 'uGearLayers', label: 'Layers' } },
+  coderain: { horizontal: { key: 'uRainLayers', label: 'Layers' } },
+  smoke: { horizontal: { key: 'uThickness', label: 'Thickness' } },
 };
 
 /** A stick pushed all the way, per second: screens moved, and steps of the Camera zoom and Camera angle sliders. */

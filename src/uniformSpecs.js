@@ -596,6 +596,32 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
     uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
   },
+  coderain: {
+    uPalette: fullPalette(29),
+    uLetterSize: { ...pct(40, 0.018, 0.085), label: 'Letter size' },
+    uStreams: { ...pct(60, 0.08, 1), label: 'Streams', help: 'How many columns have a stream of letters.' },
+    uStreamLength: { ...pct(45, 0.08, 1), label: 'Stream length', help: 'How long the fading tail behind each stream is.' },
+    uStreamMix: { ...pct(60, 0, 1), label: 'Mixed speeds', help: 'How different the speeds of the streams are. 0 = all the same.' },
+    uLetterChange: { ...pct(35, 0, 2.5), label: 'Letters change', help: 'How often a letter turns into another one. 0 = never.' },
+    uRainLayers: { ...count(2, 1, 4), label: 'Layers', help: 'Sheets of rain behind each other, smaller and dimmer further back.' },
+    uHeadLight: { ...pct(60, 0, 1.6), label: 'Bright first letter', help: 'How white the lowest letter of each stream shines.' },
+    uGlow: { ...pct(45, 0, 1.6), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  smoke: {
+    uPalette: fullPalette(33),
+    uSmokeKind: {
+      ...choice(0, 'Kind', ['Clouds', 'Rising column', 'Low fog']),
+      help: 'Clouds fill the screen, Rising column climbs from one spot like incense, Low fog drifts along the floor.',
+    },
+    uPuffSize: { ...pct(50, 0.14, 0.75), label: 'Puff size' },
+    uThickness: { ...pct(50, 0, 1), label: 'Thickness', help: 'How much smoke there is. Low leaves dark gaps, high fills the picture.' },
+    uCurl: { ...pct(50, 0, 1), label: 'Curls', help: 'How much the smoke folds and swirls. 0 = plain puffs.' },
+    uWisps: { ...pct(45, 0, 1), label: 'Fine wisps', help: 'Adds thin detail to the big soft shapes.' },
+    uRise: { ...pct(40, 0, 1.2), label: 'Drift speed', help: 'How fast the smoke rises or drifts. The curls keep moving at 0.' },
+    uGlow: { ...pct(50, 0, 1.6), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   fireworks: {
     uPalette: fullPalette(8),
     uFireworkKind: {
