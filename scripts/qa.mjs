@@ -1373,8 +1373,8 @@ try {
       airs: [...(engine?.airs.running.keys() ?? [])],
       weather: [...(engine?.weather.running.keys() ?? [])],
       played: engine?.memory.notes.length ?? 0,
-      scape: engine?.parts.scape.dry.gain.value,
-      clicks: engine?.parts.clicks.dry.gain.value,
+      scape: engine?.loud.scape,
+      clicks: engine?.loud.clicks,
       pressed: document.querySelector('.lil-gui.root:not(.phone-bar) .sound-btn').getAttribute('aria-pressed'),
     };
   });
@@ -1459,6 +1459,41 @@ try {
     return engine.current.life(engine.ctx.currentTime + 9999, { full: 1, calm: true });
   });
   if (calmLife > 0.5) soundProblems.push(`Calm lets it get as busy as ${calmLife}`);
+  // Layers join in, a text that types is heard, and so are a new look and another visual.
+  const calls = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const heard = [];
+    for (const name of ['move', 'changed']) {
+      const real = engine[name];
+      engine[name] = (...about) => { heard.push(`${name} ${typeof about[0] === 'string' ? about[0] : Boolean(about[0]?.visual)}`); real.apply(engine, about); };
+    }
+    const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    const text = document.querySelector('#notepad-input');
+    const was = text.value;
+    const set = (key, value) => q.controllers().find((c) => c.property === key).setValue(value);
+    text.value = 'Hello lobby';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    set('textEnabled', true);
+    set('textEffect', 'typewriter');
+    await pause(1500);
+    set('textEffect', 'none');
+    set('textEnabled', false);
+    text.value = was;
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    document.dispatchEvent(new CustomEvent('lobby-preset-next'));
+    await pause(400);
+    q.openVisual('aurora');
+    q.addLayer('city');
+    await pause(1200);
+    const guests = [...(engine.current?.guests.keys() ?? [])];
+    delete engine.move;
+    delete engine.changed;
+    return { heard: [...new Set(heard)], guests };
+  });
+  for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
+  if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
+  await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Every visual has a recipe, and none of the settings end up in a look.
   const noRecipe = await qa(() => {
     const { shaderIds, ownSound, state, label } = window.__lobbyQA;

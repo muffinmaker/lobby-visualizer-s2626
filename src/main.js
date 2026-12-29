@@ -341,6 +341,12 @@ async function start() {
   });
   musicMode.openEar = () => ownSound?.openEar();
   visualizer.life?.on((event) => ownSound?.lived(event));
+  presetManager.subscribe((event, detail) => {
+    // Another visual is heard by itself, however it was picked. This is a new look of the same one.
+    const same = event === 'preset' && (detail.shader ?? detail.preset.shader) === settings.state.shader;
+    if (event === 'transitionStart' || same) ownSound?.changed();
+  });
+  for (const words of [textOverlay, logoFx]) words.setOnMove((kind, count) => ownSound?.moved(kind, count));
   visualizer.onTap = (x, y, answered) => ownSound?.click({ x, y, ...answered });
 
   /** S and the loudspeaker button. */

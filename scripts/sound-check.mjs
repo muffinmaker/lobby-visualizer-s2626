@@ -40,7 +40,7 @@ const pages = await Promise.all(Array.from({ length: Math.min(4, cpus().length) 
 const [page] = pages;
 
 /** Plays one piece and measures it. In the page. */
-const play = (where, job) => where.evaluate(async ({ visual, seconds, world, clicks, wav, volumes, start }) => {
+const play = (where, job) => where.evaluate(async ({ visual, seconds, world, clicks, events, wav, volumes, start }) => {
   const { SoundEngine } = await import('/src/sound/SoundEngine.js');
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, seconds * rate, rate);
@@ -60,6 +60,12 @@ const play = (where, job) => where.evaluate(async ({ visual, seconds, world, cli
       if (!click.done && ctx.currentTime >= click.at) {
         click.done = true;
         engine.click(click);
+      }
+    }
+    for (const event of events ?? []) {
+      if (!event.done && ctx.currentTime >= event.at) {
+        event.done = true;
+        engine[event.call](...(event.with ?? []));
       }
     }
     most = Math.max(most, engine.store.voices);
@@ -163,7 +169,7 @@ const jobs = [];
 const measure = (name, job, limits) => jobs.push({ name, job, limits });
 const soundscapes = new Map();
 function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud: perSecond, like, ...got }) {
-  if (job.start && !job.clicks) soundscapes.set(name, { like, small: got.small, rms: got.rms });
+  if (job.start && !job.clicks && !name.startsWith('scene')) soundscapes.set(name, { like, small: got.small, rms: got.rms });
   if (file) save(name.replace(/\W+/g, '-'), file);
   const wrong = [];
   if (got.bad) wrong.push('broken samples');
@@ -180,6 +186,12 @@ const world = { speed: 0.4, light: 0.5 };
 for (const visual of ONLY.length ? ONLY : visuals) {
   measure(visual, { visual, seconds: SECONDS, start: 120, world }, { quiet: -40, loud: -18 });
 }
+// The voice has something to say about every visual.
+problems.push(...await page.evaluate(async (ids) => {
+  const { invitationFor, momentLine } = await import('/src/sound/spokenLines.js');
+  const plain = invitationFor('no such visual');
+  return ids.filter((id) => invitationFor(id) === plain || invitationFor(id, 1) === invitationFor(id) || !momentLine('blooming', id)).map((id) => `${id}: a spoken line is missing`);
+}, visuals));
 const special = await page.evaluate(async () => (await import('/src/sound/clickSounds.js')).SPECIAL_CLICKS);
 const kinds = await page.evaluate(async () => Object.values((await import('/src/sound/clickSounds.js')).CLICK_SOUNDS).filter((id) => id !== 'match'));
 const oneClick = (extra) => ({ visual: null, seconds: 3, clicks: [{ at: 0, x: 0.6, y: 0.5, ...extra }] });
@@ -188,6 +200,22 @@ for (const visual of ONLY.length ? special.filter((id) => ONLY.includes(id)) : s
   measure(`click ${visual} (Calm)`, oneClick({ visual, look: visual, calm: true }), { quiet: -46, loud: -22, peak: -8 });
 }
 if (!ONLY.length) {
+  // The six scenes: two or three visuals at once must not get louder or muddier than one.
+  const on = (visual) => ({ visual, level: 1 });
+  for (const [visual, ...layers] of [['aurora', 'city', 'water'], ['aurora', 'landscape', 'water'], ['fireworks', 'city', 'water'], ['particles', 'landscape'], ['orb', 'landscape'], ['mandala', 'water']]) {
+    measure(`scene ${visual}+${layers.join('+')}`, { visual, seconds: 40, start: 120, world: { ...world, layers: layers.map(on) } }, { quiet: -36, loud: -19 });
+  }
+  // What happens on top, each by itself.
+  const alone = (extra) => ({ visual: null, seconds: 6, ...extra });
+  for (const air of ['snow', 'confetti', 'twinkle', 'lights', 'leak']) measure(`weather ${air}`, alone({ seconds: 24, world: { ...world, weather: { [air]: 1 } } }), { quiet: -52, loud: -26 });
+  const { MOVE_SOUNDS } = await page.evaluate(async () => ({ MOVE_SOUNDS: (await import('/src/sound/momentSounds.js')).MOVE_SOUNDS }));
+  for (const kind of MOVE_SOUNDS) {
+    const often = kind === 'typewriter' ? 20 : 3;
+    measure(`text ${kind}`, alone({ seconds: 4, events: Array.from({ length: often }, (_, i) => ({ at: 0.25 + (i * 3) / often, call: 'move', with: [kind, { count: i * 4 + 1 }] })) }), { quiet: -54, loud: -24, peak: -6 });
+  }
+  measure('another visual', alone({ seconds: 4, events: [{ at: 0.25, call: 'changed', with: [{ visual: true }] }] }), { quiet: -48, loud: -24, peak: -8 });
+  measure('another preset', alone({ seconds: 4, events: [{ at: 0.25, call: 'changed' }] }), { quiet: -50, loud: -24, peak: -8 });
+  measure('a whole life', { visual: 'jelly', seconds: 40, world: { ...world, grown: 0.6 }, events: ['growing', 'blooming', 'old', 'resting'].map((stage, i) => ({ at: 7 + i * 8, call: 'lived', with: [{ type: 'stage', stage }] })).concat([{ at: 12, call: 'lived', with: [{ type: 'planted', x: 0.3, y: 0.4 }] }, { at: 38, call: 'lived', with: [{ type: 'born' }] }]) }, { quiet: -38, loud: -18 });
   for (const choice of kinds) measure(`click kind ${choice}`, oneClick({ choice }), { quiet: -46, loud: -20 });
   // Everything turned up, with weather, and rockets all over the place.
   const clicks = Array.from({ length: 60 }, (_, i) => ({ at: 4 + i * 0.25, x: (i * 0.37) % 1, y: (i * 0.23) % 1, visual: 'fireworks' }));
