@@ -470,7 +470,7 @@ export class ParticleSim {
     if (!this.galaxy) return;
     const { old, now: kind, share } = this.galaxy;
     u.uHeart.value = GALAXIES[old].heart * (1 - share) + GALAXIES[kind].heart * share;
-    u.uJets.value = this.shareOf(JETS);
+    u.uJets.value = this.uniforms.uDance.value === GALAXY ? this.shareOf(JETS) : 0;
     u.uDusty.value = 1 - this.shareOf(BALL);
   }
 
