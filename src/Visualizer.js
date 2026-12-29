@@ -157,6 +157,8 @@ uniform float uWxClock;
 uniform vec2 uWxTimes[6];
 uniform float uWxWindNow;
 uniform float uWxDepth;
+uniform vec4 uFlyLayers[19];
+uniform vec2 uFlyShift[19];
 uniform float uWxFly;
 uniform float uWxLand;
 uniform float uSnowColor;
@@ -848,22 +850,24 @@ vec2 flySpace(vec2 uv) {
   return p * exp2(-uWxSize);
 }
 
-// Layer j of "count", the farthest first. x: how near it is (0 the sky, 1 your eyes); y: its seed, the same
-// for its whole way. "clock" goes up by one each time a layer starts.
-vec2 flyLayer(float clock, float j, float count) {
-  float part = fract(clock);
-  vec2 layer = uWxFly > 1.5 ? vec2(j + 1.0 - part, floor(clock) + j) : vec2(j + part, floor(clock) - j);
-  return vec2(layer.x / count, mod(layer.y, 89.0) * 1.7 + 3.0);
+// The layers of every effect, the farthest first (FLY and updateFlight work them out once per frame).
+// uFlyLayers: how near it is (0 the sky, 1 your eyes), its scale, how much of it shows, its seed.
+// uFlyShift: which part of the pattern it looks at.
+#define FLY_SNOW 0
+#define FLY_RAIN 5
+#define FLY_CONFETTI 9
+#define FLY_TWINKLE 13
+#define FLY_LIGHTS 16
+
+// The share of cells that hold something, once for all layers of an effect instead of in every one.
+float gFill = 0.0;
+
+void flyFill(float amount, float own) {
+  gFill = wxFill(amount, vec2(0.0), own);
 }
 
-// How much of a layer shows: it appears out of the sky, and is gone before it is right in your eyes.
-float flyFade(float near) {
-  return smoothstep(0.0, 0.25, near) * smoothstep(1.0, 0.72, near);
-}
-
-// Every layer looks at another part of the pattern.
-vec2 flyShift(float seed) {
-  return 20.0 + 40.0 * vec2(hash12(vec2(seed, 1.0)), hash12(vec2(seed, 2.0)));
+float cellFill(float amount, vec2 id, float own) {
+  return uWxFly > 0.5 && uWxRandom < 1.001 ? gFill : wxFill(amount, id, own);
 }
 
 // Above 0 while the layer that lies on the screen is drawn: how many land.
@@ -954,7 +958,7 @@ vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float
     seed += floor(life) * 3.3;
   }
   float h = hash12(id + seed);
-  if (h > wxFill(amount, id, uSnowCount)) return color;
+  if (h > cellFill(amount, id, uSnowCount)) return color;
   vec2 o = (vec2(hash12(id + seed + 3.1), hash12(id + seed + 7.7)) - 0.5) * 0.6;
   if (lies) {
     vec3 rest = landed(fract(life), fract(h * 77.0));
@@ -1047,12 +1051,11 @@ vec3 rainLayer(vec3 color, vec3 picture, vec2 at, vec2 scale, float speed, float
 }
 
 // Rain that flies towards you or away: short streaks that point at the spot in the sky it comes from.
-vec3 rainFlyLayer(vec3 color, vec3 picture, vec2 at, float scale, float seed, float alpha) {
-  vec2 shift = flyShift(seed);
+vec3 rainFlyLayer(vec3 color, vec3 picture, vec2 at, float scale, vec2 shift, float seed, float alpha) {
   vec2 p = at * scale + shift;
   vec2 id = floor(p);
   float h = hash12(id + seed);
-  if (h >= wxFill(uFxRain * 0.5, id, uRainCount)) return color;
+  if (h >= cellFill(uFxRain * 0.58, id, uRainCount)) return color;
   vec2 o = (vec2(hash12(id + 2.0), hash12(id + 6.0)) - 0.5) * 0.3 * wxJitter();
   vec2 drop = id + 0.5 + o;
   vec2 way = drop - shift;
@@ -1165,7 +1168,7 @@ vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, f
     seed += floor(life) * 3.3;
   }
   float h = hash12(id + seed);
-  if (h >= wxFill(uFxConfetti * (lies ? 0.4 * gLanding : 0.45), id, uConfCount)) return color;
+  if (h >= cellFill(uFxConfetti * (lies ? 0.4 * gLanding : uWxFly > 0.5 ? 0.52 : 0.45), id, uConfCount)) return color;
   vec2 o = (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5 * wxJitter();
   float kind = uConfShape;
   if (kind > 4.5) kind = floor(fract(h * 191.0) * 5.0);
@@ -1221,7 +1224,7 @@ vec3 twinkleLayer(vec3 color, vec3 picture, vec2 at, float scale, float alpha, f
   vec2 p = at * scale;
   vec2 id = floor(p);
   float h = hash12(id + seed);
-  if (h >= wxFill(uFxSparkle * 0.7, id, uTwinkleCount)) return color;
+  if (h >= cellFill(uFxSparkle * (uWxFly > 0.5 ? 0.8 : 0.7), id, uTwinkleCount)) return color;
   float tw = sin(WX_TWINKLE * (1.2 + h * 2.5) + h * 60.0);
   if (tw <= 0.0) return color; // out at the moment
   tw = pow(tw, 6.0);
@@ -1255,7 +1258,7 @@ vec3 lightsLayer(vec3 color, vec3 picture, vec2 at, float scale, float rise, flo
   if (uWxFly < 0.5) p.y -= WX_LIGHTS * rise;
   vec2 id = floor(p);
   float h = hash12(id + seed);
-  if (h >= wxFill(uFxBokeh * 0.8, id, uLightsCount)) return color;
+  if (h >= cellFill(uFxBokeh * (uWxFly > 0.5 ? 0.88 : 0.8), id, uLightsCount)) return color;
   vec2 o = (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4 * wxJitter();
   vec2 f = fract(p) - 0.5 - o;
   float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
@@ -1323,28 +1326,31 @@ vec3 flyWeather(vec3 color, vec2 uv) {
   vec2 slide = wxParallax(1.0);
   float behind = mix(1.0, wxBehind(picture), uWxDepth);
   float lands = wxLands();
+  vec2 glass = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5) * exp2(-uWxSize); // where things lie: no wind moves them there
   if (uFxSnow > 0.001) {
     vec2 s = sky * exp2(-uSnowSize);
-    for (int i = 0; i < 6; i++) {
-      vec2 layer = flyLayer(WX_SNOW * 0.375, float(i), 6.0);
+    flyFill(uFxSnow * 0.62, uSnowCount);
+    for (int i = 0; i < 5; i++) {
+      vec4 layer = uFlyLayers[FLY_SNOW + i];
       float near = layer.x;
-      float scale = 30.0 * pow(0.06, near);
-      float alpha = 0.95 * flyFade(near) * mix(behind, 1.0, near);
-      color = snowLayer(color, picture, s + slide * (0.15 + 1.4 * near) + flyShift(layer.y) / scale, scale, 0.0, uFxSnow * 0.55, 0.16, alpha, alpha, layer.y, smoothstep(0.45, 1.0, near) * (0.5 + 0.5 * uWxDepth));
+      float alpha = 0.95 * layer.z * mix(behind, 1.0, near);
+      color = snowLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_SNOW + i], layer.y, 0.0, uFxSnow * 0.62, 0.16, alpha, alpha, layer.w, smoothstep(0.45, 1.0, near) * (0.5 + 0.5 * uWxDepth));
     }
     if (uSnowGround > 0.001) color = snowGround(color, picture, uv);
     if (lands > 0.001) {
       gLanding = lands;
-      color = snowLayer(color, picture, s + 9.0, 5.5, 0.0, uFxSnow * 0.55 * lands, 0.17, 0.92, 0.6, 151.0, 0.0);
+      flyFill(uFxSnow * 0.62 * lands, uSnowCount);
+      color = snowLayer(color, picture, glass * exp2(-uSnowSize) + 9.0, 5.5, 0.0, uFxSnow * 0.62 * lands, 0.17, 0.92, 0.6, 151.0, 0.0);
       gLanding = 0.0;
     }
   }
   if (uFxRain > 0.001) {
     vec2 s = sky * exp2(-uRainSize);
-    for (int i = 0; i < 5; i++) {
-      vec2 layer = flyLayer(WX_RAIN * 1.5, float(i), 5.0);
+    flyFill(uFxRain * 0.58, uRainCount);
+    for (int i = 0; i < 4; i++) {
+      vec4 layer = uFlyLayers[FLY_RAIN + i];
       float near = layer.x;
-      color = rainFlyLayer(color, picture, s + slide * (0.15 + 1.4 * near), 24.0 * pow(0.1, near), layer.y, 0.8 * flyFade(near) * mix(behind, 1.0, near));
+      color = rainFlyLayer(color, picture, s + slide * (0.15 + 1.4 * near), layer.y, uFlyShift[FLY_RAIN + i], layer.w, 0.8 * layer.z * mix(behind, 1.0, near));
     }
     if (uRainSplash > 0.001) color = rainSplashes(color, picture, uv);
     color *= 1.0 - uFxRain * 0.18 * uWxStrength;
@@ -1352,34 +1358,35 @@ vec3 flyWeather(vec3 color, vec2 uv) {
   }
   if (uFxConfetti > 0.001) {
     vec2 s = sky * exp2(-uConfSize);
-    for (int i = 0; i < 5; i++) {
-      vec2 layer = flyLayer(WX_CONFETTI * 0.5, float(i), 5.0);
+    flyFill(uFxConfetti * 0.52, uConfCount);
+    for (int i = 0; i < 4; i++) {
+      vec4 layer = uFlyLayers[FLY_CONFETTI + i];
       float near = layer.x;
-      float scale = 26.0 * pow(0.075, near);
-      color = confettiLayer(color, picture, s + slide * (0.15 + 1.4 * near) + flyShift(layer.y) / scale, scale, 0.0, flyFade(near) * mix(behind, 1.0, near), layer.y, smoothstep(0.5, 1.0, near) * (0.3 + 0.7 * uWxDepth));
+      color = confettiLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_CONFETTI + i], layer.y, 0.0, layer.z * mix(behind, 1.0, near), layer.w, smoothstep(0.5, 1.0, near) * (0.3 + 0.7 * uWxDepth));
     }
     if (lands > 0.001) {
       gLanding = lands;
-      color = confettiLayer(color, picture, s + 9.0, 5.0, 0.0, 1.0, 151.0, 0.0);
+      flyFill(uFxConfetti * 0.4 * lands, uConfCount);
+      color = confettiLayer(color, picture, glass * exp2(-uConfSize) + 9.0, 5.0, 0.0, 1.0, 151.0, 0.0);
       gLanding = 0.0;
     }
   }
   if (uFxSparkle > 0.001) {
     vec2 s = sky * exp2(-uTwinkleSize);
-    for (int i = 0; i < 4; i++) {
-      vec2 layer = flyLayer(WX_TWINKLE * 0.2, float(i), 4.0);
+    flyFill(uFxSparkle * 0.8, uTwinkleCount);
+    for (int i = 0; i < 3; i++) {
+      vec4 layer = uFlyLayers[FLY_TWINKLE + i];
       float near = layer.x;
-      float scale = 32.0 * pow(0.1, near);
-      color = twinkleLayer(color, picture, s + slide * (0.15 + 1.4 * near) + flyShift(layer.y) / scale, scale, flyFade(near) * mix(behind, 1.0, near), layer.y);
+      color = twinkleLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_TWINKLE + i], layer.y, layer.z * mix(behind, 1.0, near), layer.w);
     }
   }
   if (uFxBokeh > 0.001) {
     vec2 s = sky * exp2(-uLightsSize);
-    for (int i = 0; i < 4; i++) {
-      vec2 layer = flyLayer(WX_LIGHTS * 0.15, float(i), 4.0);
+    flyFill(uFxBokeh * 0.88, uLightsCount);
+    for (int i = 0; i < 3; i++) {
+      vec4 layer = uFlyLayers[FLY_LIGHTS + i];
       float near = layer.x;
-      float scale = 9.0 * pow(0.13, near);
-      color = lightsLayer(color, picture, s + slide * (0.15 + 1.4 * near) + flyShift(layer.y) / scale, scale, 0.0, 1.2 * flyFade(near) * mix(behind, 1.0, near), layer.y);
+      color = lightsLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_LIGHTS + i], layer.y, 0.0, 1.2 * layer.z * mix(behind, 1.0, near), layer.w);
     }
   }
   return color;
@@ -1865,6 +1872,20 @@ function weatherGroupLive({ effects, specs }, values) {
 /** The effects with a clock of their own: its place in uWxTimes, and the setting that drives it. */
 const WEATHER_SPEEDS = ['uSnowSpeed', 'uRainSpeed', 'uConfSpeed', 'uTwinkleSpeed', 'uLightsSpeed', 'uLeakSpeed'];
 
+/**
+ * Falls (uWxFly), towards you or away: the layers of each effect. `clock` is its place in WEATHER_SPEEDS, `pace` how many
+ * layers start in a second, `far` the scale of a layer in the sky, `grow` how much of that is left right before your eyes.
+ * The order and the counts match the FLY_ numbers in the shader. Paces make whole numbers an hour, when the clocks start over.
+ */
+const FLY = [
+  { clock: 0, count: 5, pace: 0.3125, far: 30, grow: 0.06 },
+  { clock: 1, count: 4, pace: 1.2, far: 24, grow: 0.1 },
+  { clock: 2, count: 4, pace: 0.4, far: 26, grow: 0.075 },
+  { clock: 3, count: 3, pace: 0.15, far: 32, grow: 0.1 },
+  { clock: 4, count: 3, pace: 0.1125, far: 9, grow: 0.13 },
+];
+const FLY_COUNT = FLY.reduce((sum, { count }) => sum + count, 0);
+
 function shaderDefault(spec) {
   let value = shaderDefaults.get(spec);
   if (value === undefined) {
@@ -2128,6 +2149,8 @@ export class Visualizer {
         uWxClock: { value: 0 },
         uWxTimes: { value: WEATHER_SPEEDS.map(() => new THREE.Vector2()) },
         uWxWindNow: { value: 0 },
+        uFlyLayers: { value: Array.from({ length: FLY_COUNT }, () => new THREE.Vector4()) },
+        uFlyShift: { value: Array.from({ length: FLY_COUNT }, () => new THREE.Vector2()) },
         uBoltStrike: { value: 0 },
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
@@ -2922,6 +2945,7 @@ export class Visualizer {
       uniforms.uWxClock.value = cam.weatherClock;
       uniforms.uWxTimes.value = cam.weatherTimes;
       uniforms.uWxWindNow.value = cam.windNow;
+      this.updateFlight(cam, uniforms);
       uniforms.uBoltStrike.value = cam.strikeNow ? 1 : 0;
     }
   }
@@ -3018,6 +3042,36 @@ export class Visualizer {
     const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
+  }
+
+  /**
+   * Weather that flies towards you or away: where each layer is on its way. A layer keeps its seed for the
+   * whole way, and it appears out of the sky and is gone before it is right in your eyes.
+   */
+  updateFlight(cam, uniforms) {
+    const way = this.postFx.uWxFly ?? 0;
+    if (way < 0.5) return;
+    const part = (x) => x - Math.floor(x);
+    const smooth = (from, to, x) => {
+      const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    let at = 0;
+    for (const { clock, count, pace, far, grow } of FLY) {
+      const time = cam.weatherTimes[clock].x * pace;
+      const start = Math.floor(time);
+      for (let i = 0; i < count; i += 1) {
+        const near = (way > 1.5 ? i + 1 - (time - start) : i + time - start) / count;
+        const number = way > 1.5 ? start + i : start - i;
+        const seed = (((number % 89) + 89) % 89) * 1.7 + 3;
+        const scale = far * grow ** near;
+        uniforms.uFlyLayers.value[at].set(near, scale, smooth(0, 0.25, near) * smooth(1, 0.72, near), seed);
+        uniforms.uFlyShift.value[at].set(20 + 40 * part(seed * 0.7548777), 20 + 40 * part(seed * 0.5698403));
+        // Rain needs the middle it points at in cells, the others only their place.
+        if (clock !== 1) uniforms.uFlyShift.value[at].divideScalar(scale);
+        at += 1;
+      }
+    }
   }
 
   /**
