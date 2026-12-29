@@ -87,6 +87,10 @@ async function openPage() {
       if (key === 'uFx3dHeight' || key === 'uFx3dBlock') return { uFx3dBuild: 1 };
       if (key.startsWith('uSurf') && key !== 'uSurfTexture') return { uSurfTexture: 1 };
       if (key === 'uFxBorder') return { uViewZoom: 20 };
+      if (key.startsWith('uWxMine')) return { uFxSnow: 60, uWxColor: 11 };
+      if (key.startsWith('uLeakMine')) return { uFxLeak: 70, uLeakColors: 5 };
+      if (key.includes('Mine') && weatherOf[key]) return { [weatherOf[key]]: 70, [key.replace(/Mine.$/, 'Color')]: 11 };
+      if (key === 'uWxLand') return { uFxSnow: 60, uFxConfetti: 60, uWxFly: 1 };
       if (key === 'uFxWind' || key.startsWith('uWx')) return { uFxSnow: 60, uFxConfetti: 60 };
       return weatherOf[key] ? { [weatherOf[key]]: 70 } : {};
     };

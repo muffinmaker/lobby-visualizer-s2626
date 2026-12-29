@@ -1822,7 +1822,7 @@ try {
   const shared = {
     uWxDepth: [0, 100],
     uWxDirection: [50, 75], uWxSize: [50, 100], uWxCount: [50, 100], uWxRandom: [50, 0], uWxSoft: [50, 0],
-    uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2],
+    uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2], uWxFly: [0, 1],
   };
   const weatherProblems = [];
   for (const [key, [, value]] of Object.entries(shared)) await set(key, value);
@@ -1842,6 +1842,28 @@ try {
     if (changed < 0.1) weatherProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
     await set(key, normal);
   }
+  // Falls: towards you and away from you are two different pictures, and what lands on you can be seen.
+  await set('uWxFly', 1);
+  const towards = await settled();
+  await set('uWxLand', 0);
+  if (difference(towards, await settled()) < 0.05) weatherProblems.push('nothing lands on you');
+  await set('uWxLand', 50);
+  await set('uWxFly', 2);
+  if (difference(towards, await settled()) < 0.1) weatherProblems.push('away from you looks like towards you');
+  await set('uWxFly', 0);
+  // My color: the picker waits until the color is on it, and then colors the snow.
+  const picker = () => page.evaluate(() => {
+    const { settings } = window.__lobbyQA;
+    return settings.uniformControllers.get('uSnowMineR').domElement.previousElementSibling.classList.contains('is-idle');
+  });
+  if (!(await picker())) weatherProblems.push('the snow color picker does not wait for My color');
+  await set('uSnowColor', 11);
+  if (await picker()) weatherProblems.push('the snow color picker still waits on My color');
+  const mine = await settled();
+  await set('uSnowMineG', 0);
+  if (difference(mine, await settled()) < 0.1) weatherProblems.push('My color does not color the snow');
+  await set('uSnowMineG', 200);
+  await set('uSnowColor', 0);
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
   // Wind right of the middle blows to the right, as its help text says: the pattern under the pixels goes left, so its count runs down.
@@ -1865,11 +1887,11 @@ try {
 
   // Each effect's own settings change that effect and nothing else.
   const own = {
-    uFxSnow: { uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100], uSnowGround: [0, 60] },
-    uFxRain: { uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100], uFxWind: [50, 90] },
-    uFxConfetti: { uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
-    uFxSparkle: { uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
-    uFxBokeh: { uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },
+    uFxSnow: { uSnowColor: [0, 7], uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100], uSnowGround: [0, 60] },
+    uFxRain: { uRainColor: [0, 7], uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100], uFxWind: [50, 90] },
+    uFxConfetti: { uConfColor: [0, 8], uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
+    uFxSparkle: { uTwinkleColor: [0, 7], uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
+    uFxBokeh: { uLightsColor: [0, 7], uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },
     uFxLeak: { uLeakSize: [50, 0], uLeakColors: [0, 1], uLeakRays: [0, 100] },
   };
   const ownProblems = [];

@@ -264,6 +264,25 @@ export const WEATHER_EFFECT_UNIFORMS = {
   uFxLightning: { ...pct(0, 0, 1), label: 'Lightning flashes', help: 'Now and then the whole picture flashes like lightning. 0 is off; higher means more often. Calm turns it off.' },
 };
 
+/** Presets store the number, so add new colors at the end. `My color` is the picker under it. */
+const WEATHER_COLORS = ['White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture', 'Fire', 'Ocean', 'Forest', 'Pastel', 'My color'];
+export const WEATHER_MY_COLOR = WEATHER_COLORS.indexOf('My color') + 1;
+export const LEAK_MY_COLOR = 5;
+
+/** The red, green and blue of a "My color": one row with a picker in the menu (src/colorRows.js). */
+const myColor = (prefix, [r, g, b]) => ({
+  [`${prefix}MineR`]: { ...rgb(r), label: 'My color red' },
+  [`${prefix}MineG`]: { ...rgb(g), label: 'My color green' },
+  [`${prefix}MineB`]: { ...rgb(b), label: 'My color blue' },
+});
+const ownColor = (prefix, label, what, mine) => ({
+  [`${prefix}Color`]: {
+    ...choice(0, label, ['Normal', ...WEATHER_COLORS]),
+    help: `The color of ${what}. Normal follows Color in Settings for all of them. My color is any color you pick in the row below.`,
+  },
+  ...myColor(prefix, mine),
+});
+
 /**
  * Depth and "Settings for all of them", inside Weather & Sparkle: settings that every weather effect
  * shares. The normal values draw the effects as they always were. Tagged `extra`, because on
@@ -271,7 +290,12 @@ export const WEATHER_EFFECT_UNIFORMS = {
  */
 export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
   uWxDepth: { ...pct(0, 0, 1), label: 'Depth', help: 'Makes the weather 3D: tiny ones far away behind the bright parts of the picture, big blurry ones close to your eyes, and near ones move more than far ones when the camera moves. 0 is flat, the normal look.' },
-  uWxDirection: { ...center(50, -3.1416, 3.1416), label: 'Direction', help: 'Which way everything moves. 50 is the normal way (snow falls down). 75 goes right, 25 goes left, and 0 or 100 turns it upside down.' },
+  uWxFly: {
+    ...choice(0, 'Falls', ['Down the screen', 'Towards you', 'Away from you']),
+    help: 'Towards you is like lying on the ground and looking up: everything floats down around you, and some of it lands on you. Away from you flies off into the distance. Down the screen is the normal look.',
+  },
+  uWxLand: { ...pct(50, 0, 1), label: 'Lands on you', help: 'How much lands on the screen when it falls Towards you: snow rests there and melts, confetti lies still for a while, rain leaves drops. 0 lets everything float past.' },
+  uWxDirection: { ...center(50, -3.1416, 3.1416), label: 'Direction', help: 'Which way everything moves. 50 is the normal way (snow falls down). 75 goes right, 25 goes left, and 0 or 100 turns it upside down. When it falls towards or away from you, this moves the point in the sky it comes from.' },
   uWxSpeed: { ...pct(50, 0, 2), label: 'Speed', help: 'How fast everything moves and twinkles. 0 hangs still in the air, 50 is normal, 100 is three times faster. Lightning keeps its own pace.' },
   uWxSize: { ...center(50, -1.6, 1.6), label: 'Size', help: 'How big each flake, drop, star or light is. 50 is normal, 100 is three times bigger. Bigger ones are also farther apart.' },
   uWxCount: { ...center(50, -3, 3), label: 'Population', help: 'How many there are at once. 0 is only a few, 50 is normal, 100 fills the screen. Light leaks and lightning get weaker or stronger.' },
@@ -282,9 +306,10 @@ export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
   uWxGust: { ...pct(0, 0, 1), label: 'Gusts', help: 'The wind swells and drops, now from one side and then the other. Moves snow, rain and confetti. 0 is steady air.' },
   uWxSwirl: { ...pct(0, 0, 1), label: 'Swirl', help: 'Bends the paths, so things float along curves as if in moving air. 0 is straight.' },
   uWxColor: {
-    ...choice(0, 'Color', ['Their own', 'White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture']),
-    help: 'One color for all the weather effects. Their own keeps the normal colors. From the picture takes the color of whatever is behind.',
+    ...choice(0, 'Color', ['Their own', ...WEATHER_COLORS]),
+    help: 'One color for all the weather effects. Their own keeps the normal colors. From the picture takes the color of whatever is behind, and My color is any color you pick in the row below. Each effect also has a color of its own, which goes before this.',
   },
+  ...myColor('uWx', [255, 140, 60]),
 }).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
 // Size and Population of one effect, on top of the shared ones, so their reach is wide.
@@ -298,6 +323,7 @@ const ownSpeed = (label, help) => ({ ...pct(50, 0, 2), label, help: `${help} 0 s
  */
 export const WEATHER_OWN_SECTIONS = [
   ['Snow settings', 'uFxSnow', {
+    ...ownColor('uSnow', 'Snow color', 'the snow, and of snow on the ground', [150, 200, 255]),
     uSnowSize: ownSize('Flake size', 'How big the snowflakes are.'),
     uSnowCount: ownCount('Flake count', 'Population: how many snowflakes there are.'),
     uSnowSpeed: ownSpeed('Fall speed', 'How fast the snow falls.'),
@@ -309,6 +335,7 @@ export const WEATHER_OWN_SECTIONS = [
     uSnowGround: { ...pct(0, 0, 1), label: 'Snowy ground', help: 'Soft hills of snow on the ground along the bottom of the screen. 0 is none.' },
   }],
   ['Rain settings', 'uFxRain', {
+    ...ownColor('uRain', 'Rain color', 'the rain and its splashes', [90, 170, 255]),
     uRainSize: ownSize('Drop size', 'How thick and long the rain streaks are.'),
     uRainCount: ownCount('Drop count', 'Population: how many raindrops there are.'),
     uRainSpeed: ownSpeed('Rain speed', 'How fast the rain falls.'),
@@ -317,6 +344,7 @@ export const WEATHER_OWN_SECTIONS = [
     uRainGlass: { ...pct(0, 0, 1), label: 'Drops on glass', help: 'Water drops sit on the screen and run down it, and bend the picture behind them. Higher means more drops. 0 is off.' },
   }],
   ['Confetti settings', 'uFxConfetti', {
+    ...ownColor('uConf', 'Confetti color', 'the confetti', [255, 80, 120]),
     uConfSize: ownSize('Paper size', 'How big the pieces of confetti are.'),
     uConfCount: ownCount('Paper count', 'Population: how many pieces of confetti there are.'),
     uConfSpeed: ownSpeed('Tumble speed', 'How fast the confetti falls and tumbles.'),
@@ -327,6 +355,7 @@ export const WEATHER_OWN_SECTIONS = [
     uConfShine: { ...pct(0, 0, 1), label: 'Foil shine', help: 'Shiny foil instead of paper: each piece flashes as it turns to the light and is darker on the back. 0 is paper.' },
   }],
   ['Twinkle settings', 'uFxSparkle', {
+    ...ownColor('uTwinkle', 'Twinkle color', 'the stars', [255, 210, 110]),
     uTwinkleSize: ownSize('Star size', 'How big the twinkling stars are.'),
     uTwinkleCount: ownCount('Star count', 'Population: how many stars there are.'),
     uTwinkleSpeed: ownSpeed('Twinkle speed', 'How fast the stars go on and off.'),
@@ -337,6 +366,7 @@ export const WEATHER_OWN_SECTIONS = [
     uTwinkleRays: { ...pct(50, 0.14, 0.5), label: 'Ray length', help: 'How long the rays of the stars are. 50 is normal. Glowing dots get bigger.' },
   }],
   ['Floating light settings', 'uFxBokeh', {
+    ...ownColor('uLights', 'Light color', 'the floating lights', [255, 150, 70]),
     uLightsSize: ownSize('Light size', 'How big the floating lights are.'),
     uLightsCount: ownCount('Light count', 'Population: how many floating lights there are.'),
     uLightsSpeed: ownSpeed('Float speed', 'How fast the lights float.'),
@@ -350,12 +380,14 @@ export const WEATHER_OWN_SECTIONS = [
     uLeakSize: { ...center(50, -2, 2), label: 'Leak size', help: 'How far the glow reaches into the picture. 50 is normal.' },
     uLeakSpeed: ownSpeed('Leak speed', 'How fast the glows wander.'),
     uLeakColors: {
-      ...choice(0, 'Leak colors', ['Sunset', 'Ocean', 'Northern lights', 'Gold', 'Slow rainbow']),
-      help: 'The two colors of the light leaks. Sunset is the normal look. Color in Settings for all of them goes before this.',
+      ...choice(0, 'Leak colors', ['Sunset', 'Ocean', 'Northern lights', 'Gold', 'Slow rainbow', 'My color']),
+      help: 'The two colors of the light leaks. Sunset is the normal look. My color is any color you pick in the row below. Color in Settings for all of them goes before the others.',
     },
+    ...myColor('uLeak', [170, 90, 255]),
     uLeakRays: { ...pct(0, 0, 1), label: 'Sun rays', help: 'Beams of light shine in from the top corner and turn slowly, like sun through a window. 0 is off.' },
   }],
   ['Lightning settings', 'uFxLightning', {
+    ...ownColor('uBolt', 'Lightning color', 'the flash and the bolts', [170, 130, 255]),
     uBoltFork: { ...pct(0, 0, 1), label: 'Lightning bolts', help: 'Draws a jagged bolt with branches at each flash. Higher is brighter and thicker. 0 is only the flash.' },
     uBoltFlash: { ...pct(100, 0, 1), label: 'Flash brightness', help: 'How much the whole picture lights up. 100 is normal, 0 shows only the bolts.' },
   }],
