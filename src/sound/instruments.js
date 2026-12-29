@@ -256,7 +256,7 @@ export class Kit {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const low = this.filter('lowpass', 300, 0.5);
-    const top = Math.min(6000, 260 + freq * (1.2 + 4 * light));
+    const top = Math.min(6000, 300 + freq * (1.4 + 6 * light));
     low.frequency.setValueAtTime(260, at);
     low.frequency.linearRampToValueAtTime(top, at + length * 0.5);
     low.frequency.linearRampToValueAtTime(260 + freq * 0.8, at + length * 1.3);
@@ -270,6 +270,99 @@ export class Kit {
     });
     low.connect(input);
     const end = swell(input.gain, at, { attack: length * 0.3, hold: length * 0.6, release: length * 0.7, level });
+    this.run(tones, [...nodes, low], at, end);
+  }
+
+  /** A few violins and cellos: brighter than the pad, with a bow that never moves quite evenly. */
+  strings({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.6 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    const low = this.filter('lowpass', 900 + 3200 * light, 0.4);
+    const thin = this.filter('highpass', Math.min(420, freq * 0.8), 0.5);
+    const wobble = this.tone('sine', 5 + this.random() * 0.8, at);
+    const depth = this.gain(0);
+    depth.gain.setValueAtTime(0, at + length * 0.2);
+    depth.gain.linearRampToValueAtTime(9, at + length * 0.5); // cents
+    wobble.connect(depth);
+    const bows = [-8, 1, 9].map((cents) => {
+      const osc = this.tone('sawtooth', freq, at);
+      osc.detune.value = cents + (this.random() - 0.5) * 4;
+      depth.connect(osc.detune);
+      osc.connect(low);
+      return osc;
+    });
+    low.connect(thin).connect(input);
+    const end = swell(input.gain, at, { attack: length * 0.35, hold: length * 0.45, release: length * 0.7, level: level * 0.42 });
+    this.run([...bows, wobble], [...nodes, low, thin, depth], at, end);
+  }
+
+  /** A small old organ: pipes of one, two, three and four times the note, and a slow tremble. */
+  organ({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.5 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    const shake = this.gain(0.85);
+    const tremble = this.tone('sine', 0.9 + this.random() * 0.5, at);
+    const depth = this.gain(0.15);
+    tremble.connect(depth).connect(shake.gain);
+    shake.connect(input);
+    const pipes = [[1, 0.7], [2, 0.4], [3, 0.1 + 0.2 * light], [4, 0.08 + 0.18 * light], [6, 0.12 * light]].map(([times, loud]) => {
+      const osc = this.tone('sine', freq * times, at);
+      osc.detune.value = (this.random() - 0.5) * 6;
+      const part = this.gain(loud);
+      osc.connect(part).connect(shake);
+      nodes.push(part);
+      return osc;
+    });
+    const end = swell(input.gain, at, { attack: length * 0.2, hold: length * 0.65, release: length * 0.55, level: level * 0.8 });
+    this.run([...pipes, tremble], [...nodes, shake, depth], at, end);
+  }
+
+  // ---------- blown sounds, for tunes ----------
+
+  /** A wooden flute: a round tone that starts with a bit of breath. */
+  flute({ freq, at, level = 0.1, length = 0.8, pan = 0, light = 0.5, echo = 0.8, attack = 0.06 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    const tones = [[1, 1], [2, 0.12 + 0.2 * light], [3, 0.08 * light]].map(([times, loud]) => {
+      const osc = this.tone('sine', freq * times, at);
+      osc.detune.setValueAtTime(-30, at);
+      osc.detune.linearRampToValueAtTime(0, at + 0.09);
+      const part = this.gain(loud);
+      osc.connect(part).connect(input);
+      nodes.push(part);
+      return osc;
+    });
+    const wobble = this.tone('sine', 4.8 + this.random(), at);
+    const depth = this.gain(0);
+    depth.gain.setValueAtTime(0, at + length * 0.4);
+    depth.gain.linearRampToValueAtTime(16, at + length); // cents
+    wobble.connect(depth);
+    for (const osc of tones) depth.connect(osc.detune);
+    const band = this.filter('bandpass', freq * 2, 2);
+    const breath = this.gain(0);
+    const air = this.noise('white');
+    air.connect(band).connect(breath).connect(input);
+    breath.gain.setValueAtTime(0.35, at);
+    breath.gain.setTargetAtTime(0.07, at + 0.04, 0.05);
+    const end = swell(input.gain, at, { attack, hold: length * 0.6, release: length * 0.9, level });
+    this.run([...tones, wobble, air], [...nodes, depth, band, breath], at, end);
+  }
+
+  /** Something between a clarinet and an accordion: hollow and warm. */
+  reed({ freq, at, level = 0.1, length = 0.8, pan = 0, light = 0.5, echo = 0.6, attack = 0.05 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    const low = this.filter('lowpass', 500 + freq * (1.5 + 3 * light), 0.8);
+    const tones = [['square', 0, 0.5], ['square', 7, 0.3], ['triangle', 0, 0.5]].map(([type, cents, loud]) => {
+      const osc = this.tone(type, freq, at);
+      osc.detune.value = cents;
+      const part = this.gain(loud);
+      osc.connect(part).connect(low);
+      nodes.push(part);
+      return osc;
+    });
+    low.connect(input);
+    const end = swell(input.gain, at, { attack, hold: length * 0.65, release: length * 0.7, level: level * 0.75 });
     this.run(tones, [...nodes, low], at, end);
   }
 
@@ -399,6 +492,61 @@ export class Kit {
       input.gain.linearRampToValueAtTime(level * 3.2, at + attack);
     } else input.gain.value = level * 3.2;
     this.run([string], [...nodes, low], at, at + string.buffer.duration);
+  }
+
+  /** A metal tongue on a wooden box, played with the thumbs. */
+  thumb({ freq, at, level = 0.1, pan = 0, light = 0.5, echo = 0.45, ring = 1.3, attack }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    input.gain.value = level * 1.25;
+    const tones = [[1, 1, ring], [2, 0.18, ring * 0.5], [5.4, 0.3 * (0.4 + light), ring * 0.13], [8.9, 0.14 * light, ring * 0.05]].map(([times, loud, long]) => {
+      const osc = this.tone('sine', freq * times, at);
+      const part = this.gain();
+      struck(part.gain, at, loud, long, attack ?? 0.002);
+      osc.connect(part).connect(input);
+      nodes.push(part);
+      return osc;
+    });
+    this.run(tones, nodes, at, at + ring * 1.9);
+  }
+
+  /** The electric piano of a hotel bar: soft at first touch, brighter when played louder. */
+  keys({ freq, at, level = 0.1, pan = 0, light = 0.5, echo = 0.45, ring = 2.4, attack = 0.004 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    // One tone shakes the other: that gives the bark at the start.
+    const tone = this.tone('sine', freq, at);
+    const shaker = this.tone('sine', freq, at);
+    const depth = this.gain(0);
+    struck(depth.gain, at, freq * (0.9 + 1.2 * light), ring * 0.45, attack);
+    shaker.connect(depth).connect(tone.frequency);
+    const tine = this.tone('sine', freq * 7, at);
+    const ping = this.gain(0);
+    struck(ping.gain, at, 0.05 + 0.09 * light, 0.25, attack);
+    const body = this.gain(0);
+    const end = struck(body.gain, at, 1, ring, attack);
+    tone.connect(body).connect(input);
+    tine.connect(ping).connect(input);
+    input.gain.value = level;
+    this.run([tone, shaker, tine], [...nodes, depth, ping, body], at, end);
+  }
+
+  /** A short bright note of a synthesizer, whose light goes out faster than its sound. */
+  pluck({ freq, at, level = 0.1, pan = 0, light = 0.5, echo = 0.4, ring = 0.7, attack = 0.004 }) {
+    if (!this.free) return;
+    const { input, nodes } = this.spot(pan, echo);
+    const low = this.filter('lowpass', 400, 3);
+    low.frequency.setValueAtTime(Math.min(9000, freq * (3 + 9 * light)), at);
+    low.frequency.setTargetAtTime(freq * 1.1, at, ring * 0.16);
+    const tones = [['sawtooth', -6], ['sawtooth', 6]].map(([type, cents]) => {
+      const osc = this.tone(type, freq, at);
+      osc.detune.value = cents;
+      osc.connect(low);
+      return osc;
+    });
+    low.connect(input);
+    const end = struck(input.gain, at, level * 1.15, ring, attack);
+    this.run(tones, [...nodes, low], at, end);
   }
 
   /** A drop falling into water: a round blip that jumps up. */
