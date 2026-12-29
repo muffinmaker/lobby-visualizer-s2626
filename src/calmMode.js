@@ -107,6 +107,8 @@ export function calmValues(values, visual) {
   for (const [key, reach] of Object.entries(CALM_CENTRED)) {
     if (typeof out[key] === 'number') out[key] = Math.max(50 - reach, Math.min(50 + reach, out[key]));
   }
+  // Drops that fly at the viewer pass the whole screen, so they are slower than rain that falls down it.
+  if (out.uWxFly > 0 && typeof out.uRainSpeed === 'number') out.uRainSpeed = Math.min(out.uRainSpeed, 32);
   // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat,
   // no rings of light (they bend the picture instead).
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;

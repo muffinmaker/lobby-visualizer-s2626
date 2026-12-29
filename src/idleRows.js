@@ -5,7 +5,7 @@
 // To add one: name the setting, what it waits for (in the menu's own words), and when that is so.
 // `v` holds the menu's values.
 
-import { SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS } from './uniformSpecs.js';
+import { SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_MY_COLOR, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, LEAK_MY_COLOR } from './uniformSpecs.js';
 
 const all = (keys, waitsFor, works) => Object.fromEntries(keys.map((key) => [key, { waitsFor, works }]));
 const hasPack = (v) => v.logoPack !== 'none';
@@ -16,6 +16,7 @@ const usesTextColor = (v, textColors, accent) => textColors.includes(v.textColor
   || (v.textStroke > 0 && v.textOutlineColor === accent) || (v.textBox > 0 && v.textBoxColor === accent)
   || ((v.textGlow > 0 || v.textMusicGlow > 0) && v.textGlowColor === accent);
 const FALLING = ['uFxSnow', 'uFxRain', 'uFxConfetti'];
+const mine = (prefix) => ['R', 'G', 'B'].map((part) => `${prefix}Mine${part}`);
 const WEATHER = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
 
 const WAITING = {
@@ -39,6 +40,12 @@ const WAITING = {
   ...Object.assign({}, ...WEATHER_OWN_SECTIONS.map(({ effect, specs }) => all(
     Object.keys(specs), WEATHER_EFFECT_UNIFORMS[effect].label, (v) => v[effect] > 0,
   ))),
+  ...all(['uWxLand'], 'Falls on Towards you, with Snow, Rain or Confetti', (v) => v.uWxFly === 1 && FALLING.some((key) => v[key] > 0)),
+  ...all(mine('uWx'), 'Color on My color', (v) => v.uWxColor === WEATHER_MY_COLOR && WEATHER.some((key) => v[key] > 0)),
+  ...Object.assign({}, ...[
+    ['uSnow', 'uFxSnow'], ['uRain', 'uFxRain'], ['uConf', 'uFxConfetti'], ['uTwinkle', 'uFxSparkle'], ['uLights', 'uFxBokeh'], ['uBolt', 'uFxLightning'],
+  ].map(([prefix, effect]) => all(mine(prefix), 'the color choice above on My color', (v) => v[effect] > 0 && v[`${prefix}Color`] === WEATHER_MY_COLOR))),
+  ...all(mine('uLeak'), 'Leak colors on My color', (v) => v.uFxLeak > 0 && v.uLeakColors === LEAK_MY_COLOR),
 
   ...all(Object.keys(MOUSE_UNIFORMS).filter((key) => key !== 'uMousePath'), 'Pattern', (v) => v.uMousePath > 0),
   ...all(['uMouseChangeStyle', 'uMouseChangePace'], 'Pattern and Speed changes', (v) => v.uMousePath > 0 && v.uMouseChange > 0),
@@ -87,7 +94,7 @@ const WAITING = {
 
 /** Dim or undim one row of the menu. Does nothing for rows that always work. */
 export function markIdle(controller, values) {
-  const rule = WAITING[controller.property];
+  const rule = WAITING[controller.idleKey ?? controller.property];
   if (!rule) return;
   const row = controller.domElement;
   const idle = !rule.works(values);

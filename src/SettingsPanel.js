@@ -2048,11 +2048,12 @@ export class SettingsPanel {
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
     this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
-    const { uWxDepth, ...shared } = WEATHER_SHARED_UNIFORMS;
-    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', { ...WEATHER_EFFECT_UNIFORMS, uWxDepth });
+    const { uWxFly, uWxLand, uWxDepth, ...shared } = WEATHER_SHARED_UNIFORMS;
+    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', { ...WEATHER_EFFECT_UNIFORMS, uWxFly, uWxLand, uWxDepth });
     const settingsFolder = (title, specs) => {
       const folder = this.weatherFolder.addFolder(title);
       for (const [key, spec] of Object.entries(specs)) this.addUniformRow(folder, key, spec);
+      this.addColorRows(folder);
       return [folder, specs];
     };
     this.weatherSubfolders = [
@@ -2189,9 +2190,9 @@ export class SettingsPanel {
   }
 
   /** One row with a color picker for every red, green, blue trio. */
-  addColorRows() {
+  addColorRows(folder = this.colorFolder) {
     return addColorRows({
-      folder: this.colorFolder,
+      folder,
       state: this.state,
       sliders: this.uniformControllers,
       onPick: (parts, name) => {

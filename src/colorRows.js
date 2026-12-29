@@ -12,6 +12,12 @@ const ROWS = [
     keys: ['R', 'G', 'B'].map((part) => `uPal${n - 1}${part}`),
     help: 'One of the three colors of your own palette. It shows when Colors (palette) is on Custom.',
   })),
+  // Weather & Sparkle: one for all effects, and one for each.
+  ...['uWx', 'uSnow', 'uRain', 'uConf', 'uTwinkle', 'uLights', 'uLeak', 'uBolt'].map((prefix) => ({
+    name: 'My color',
+    keys: ['R', 'G', 'B'].map((part) => `${prefix}Mine${part}`),
+    help: 'Any color you like. It shows when the color choice above is on My color.',
+  })),
 ];
 
 const toHex = (parts) => `#${parts.map((part) => Math.round(Math.min(255, Math.max(0, part ?? 0))).toString(16).padStart(2, '0')).join('')}`;
@@ -30,6 +36,7 @@ export function addColorRows({ folder, state, sliders, onPick }) {
     const row = folder.addColor(picked, 'color').name(name);
     row.domElement.dataset.help = `${help} Click the color to choose one. ▸ shows its red, green and blue.`;
     row.domElement.classList.add('color-row');
+    row.idleKey = keys[0]; // it waits for what its colors wait for (src/idleRows.js)
 
     const unfold = document.createElement('button');
     unfold.type = 'button';
@@ -46,7 +53,7 @@ export function addColorRows({ folder, state, sliders, onPick }) {
     // Whatever moves one of the three (a preset, drift, a MIDI knob) also repaints the color.
     row.repaint = () => {
       row.updateDisplay();
-      markIdle({ property: keys[0], domElement: row.domElement }, state);
+      markIdle(row, state);
     };
     for (const part of parts) {
       part.domElement.classList.add('color-part');

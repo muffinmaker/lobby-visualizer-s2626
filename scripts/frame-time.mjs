@@ -67,6 +67,8 @@ const EFFECTS = [
   ['build2-glasses', { uFx3dBuild: 2, uFx3dGlasses: 50 }],
   ['texture', { uSurfTexture: 3 }],
   ...['uFxSnow', 'uFxRain', 'uFxConfetti', 'uFxSparkle', 'uFxBokeh'].map((key) => [`${key}-deep`, { [key]: 70, uWxDepth: 100 }]),
+  ...['uFxSnow', 'uFxRain', 'uFxConfetti', 'uFxSparkle', 'uFxBokeh'].map((key) => [`${key}-towards`, { [key]: 70, uWxFly: 1 }]),
+  ['weather-all-towards', { uFxSnow: 70, uFxRain: 70, uFxConfetti: 70, uFxSparkle: 70, uFxBokeh: 70, uWxFly: 1 }],
   ['weather-all-deep', { uFxSnow: 70, uFxRain: 70, uFxConfetti: 70, uFxSparkle: 70, uFxBokeh: 70, uWxDepth: 100 }],
   ['weather-shapes', { uFxSnow: 70, uSnowShape: 1, uFxConfetti: 70, uConfShape: 5, uFxSparkle: 70, uTwinkleShape: 2, uFxBokeh: 70, uLightsShape: 4, uWxDepth: 60, uWxGlow: 50 }],
   ['rain-glass', { uFxRain: 70, uRainGlass: 70, uRainSplash: 70 }],
