@@ -109,7 +109,7 @@ export default {
         if (there < 0.5) continue;
         d -= step1;
         // Life cycle: gears are put in one by one, and taken out again when they are worn.
-        float part = lifePart(0.1 + 0.9 * fract(rnd.x * 13.7 + uLifeSeed), fract(rnd.y * 7.3 + uLifeSeed));
+        float part = lifePart(0.9 * pow(fract(rnd.x * 13.7 + uLifeSeed), 1.8), fract(rnd.y * 7.3 + uLifeSeed));
         if (part < 0.02) continue;
         d /= part;
         float px = px0 / part;
@@ -185,7 +185,7 @@ export default {
       vec2 d, rnd;
       float rot, there;
       gearAt(g, layer, d, rot, rnd, there);
-      float part = lifePart(0.1 + 0.9 * fract(rnd.x * 13.7 + uLifeSeed), fract(rnd.y * 7.3 + uLifeSeed));
+      float part = lifePart(0.9 * pow(fract(rnd.x * 13.7 + uLifeSeed), 1.8), fract(rnd.y * 7.3 + uLifeSeed));
       float r = length(d) / max(part, 0.01);
       return there * smoothstep(0.56, 0.42, r) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.17, r) * step(r, 0.375));
     }
