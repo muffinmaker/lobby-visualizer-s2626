@@ -465,7 +465,8 @@ export class LifeCycle {
     this.differ = 0.5;
     this.appetite = 1;
     this.plants = [];
-    this.family = this.random();
+    /** What the genes start from: start() draws a new one, so no two visits are the same. */
+    this.family = 0.5;
     this.palette = null;
     this.begin();
     this.generation = 0;

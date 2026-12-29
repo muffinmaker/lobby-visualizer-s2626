@@ -79,6 +79,7 @@ for (const port of ports) {
       viz.turnClock = undefined;
       viz.autoMouse = undefined;
       viz.trailFadeDue = 0;
+      if (viz.life) viz.life.strength = 0; // the one of the look before fades out slowly
       viz.animPhase = shader === 'starspin' && !upgradeSavedLook ? 52 : 12;
       viz.lastAnimSpeed = null;
       viz.frameId = 1000;
