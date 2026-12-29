@@ -77,7 +77,7 @@ void main() {
 /** Feed / kill pairs. Order matches RD_PATTERN_OPTIONS in shapeOptions.js. */
 export const RD_PATTERNS = [
   [0.0545, 0.062], // Coral
-  [0.0367, 0.0649], // Mitosis
+  [0.0367, 0.0631], // Mitosis (at 0.0649 the first spots died before they could split)
   [0.029, 0.057], // Maze
   [0.025, 0.06], // Spots
   [0.018, 0.051], // Waves
