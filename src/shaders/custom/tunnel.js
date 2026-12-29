@@ -401,9 +401,12 @@ export default {
       float zoom = max(uZoom, 0.22);
       vec3 ro, rd;
       view(vUv, ro, rd);
-      float t = aheadStart();
-      float hit = 0.0;
       float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
+      // Nothing past 10 can be made out in a winding tunnel, and a wormhole's exit light hides even more.
+      float end = 14.0 - 4.0 * uTunnelOrganic - 3.0 * uTunnelWormhole;
+      // The light at the far end depends on the last steps, so those are always walked.
+      float t = min(aheadStart(), end * (alive > 0.001 ? 0.5 : 1.0));
+      float hit = 0.0;
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
       for (int i = 0; i < 56; i++) {
@@ -412,8 +415,7 @@ export default {
         // Close enough: in the winding tunnel that means less exact further away (it settles below).
         if (d < 0.004 + (uTunnelOrganic > 0.001 ? 0.004 + 0.006 * t : 0.0)) { hit = 1.0; break; }
         t += max(d * stride, 0.02);
-        // Nothing past 10 can be made out in a winding tunnel, and a wormhole's exit light hides even more.
-        if (t > 14.0 - 4.0 * uTunnelOrganic - 3.0 * uTunnelWormhole) break;
+        if (t > end) break;
       }
       // Rays that run out of steps are next to a wall or very far off: draw that instead of a black crack.
       if (alive > 0.001) {

@@ -107,6 +107,7 @@ export default {
         if (there < 0.5) continue;
         d -= step1;
         float r = length(d);
+        if (r > 0.5 + 1.15 / teeth + px) continue; // past the tips of the teeth
         float a = atan(d.y, d.x);
         float edge = gearEdge(r, a, rot);
         if (edge > px) continue;

@@ -96,17 +96,21 @@ export default {
       float i = 0.0;
       gTrap = 1e3;
       gInside = 1.0;
-      for (int k = 0; k < 260; k++) {
+      // Plain squares, the usual case, have a loop of their own: hundreds of rounds for every pixel.
+      if (n < 2.5) for (int k = 0; k < 260; k++) {
         if (i >= maxIter) break;
-        float r = sqrt(r2);
-        if (n < 2.5) {
-          dz = min(2.0 * r * dz + grow, 1e30);
-          if (ship > 0.5) z = abs(z);
-          z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;
-        } else {
-          dz = min(n * pow(r, n - 1.0) * dz + grow, 1e30);
-          z = cpowi(z, n) + c;
-        }
+        dz = min(2.0 * sqrt(r2) * dz + grow, 1e30);
+        if (ship > 0.5) z = abs(z);
+        z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;
+        r2 = dot(z, z);
+        if (i > 0.5) gTrap = min(gTrap, min(abs(z.x), abs(z.y)));
+        i += 1.0;
+        if (r2 > 400.0) { gInside = 0.0; break; }
+      }
+      else for (int k = 0; k < 260; k++) {
+        if (i >= maxIter) break;
+        dz = min(n * pow(sqrt(r2), n - 1.0) * dz + grow, 1e30);
+        z = cpowi(z, n) + c;
         r2 = dot(z, z);
         if (i > 0.5) gTrap = min(gTrap, min(abs(z.x), abs(z.y)));
         i += 1.0;

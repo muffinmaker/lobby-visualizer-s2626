@@ -611,10 +611,44 @@ export const SHADERS = {
       uKaleidoDarkLines: { ...toggle(0), label: 'Dark lines', help: 'On swaps light and dark, so the pattern is drawn as dark lines on a bright color. Off = bright lines on dark.' },
     },
     vertex: /* glsl */ `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uScale;
+      uniform float uRingCount;
+      uniform float uLineSpacing;
+      uniform float uSpacingMode;
+      uniform float uNoise;
+      uniform float uWarp;
       varying vec2 vUv;
+      flat varying vec4 vRings[14];
+      // The rings are the same for every pixel, so they are worked out here, once:
+      // how big each is (x), and where its bead is (yz).
       void main() {
         vUv = uv;
         gl_Position = vec4(position, 1.0);
+        float tp = uTime * (1.0 + uSpeed * 2.0);
+        float spacingMode = floor(uSpacingMode + 0.5);
+        float gap = max(uLineSpacing, 0.01) * max(uScale, 0.15) * 1.35;
+        float ringTotal = max(uRingCount, 1.0);
+        for (int i = 0; i < 14; i++) {
+          float fi = float(i) + 1.0;
+          float along = fi / ringTotal;
+          float spread = fi;
+          if (spacingMode < 0.5) {
+            spread = fi;
+          } else if (spacingMode < 1.5) {
+            spread = (exp(along * 2.4) - 1.0) / (exp(2.4) - 1.0) * ringTotal;
+          } else if (spacingMode < 2.5) {
+            spread = log(1.0 + along * 9.0) / log(10.0) * ringTotal;
+          } else if (spacingMode < 3.5) {
+            spread = sqrt(along) * ringTotal;
+          } else {
+            spread = fi * (0.45 + 0.9 * (0.5 + 0.5 * sin(fi * 1.7 + tp * 0.6)));
+          }
+          float r = spread * gap * (1.0 + sin(fi * 4.7 + tp) * uNoise * 0.35);
+          float wobble = sin(tp * (0.9 + fi * 0.15) + fi) * uWarp * 0.12;
+          vRings[i] = vec4(r + wobble, vec2(cos(fi + tp), sin(fi * 1.3 - tp)) * r * 0.55, 0.0);
+        }
       }
     `,
     fragment: /* glsl */ `
@@ -657,6 +691,7 @@ export const SHADERS = {
       uniform float uKaleidoSparkle;
       uniform float uKaleidoDarkLines;
 
+      flat varying vec4 vRings[14]; // see the vertex shader above
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
       vec3 palette(float t) {
@@ -799,31 +834,12 @@ export const SHADERS = {
         float thick = max(uLineWidth * 18.0, 0.004);
 
         float rings = 0.0;
-        float spacingMode = floor(uSpacingMode + 0.5);
-        float gap = max(uLineSpacing, 0.01) * ringScale * 1.35;
-        float ringTotal = max(uRingCount, 1.0);
-        for (float i = 0.0; i < 14.0; i++) {
-          if (i >= uRingCount) break;
-          float fi = i + 1.0;
-          float along = fi / ringTotal;
-          float spread = fi;
-          if (spacingMode < 0.5) {
-            spread = fi;
-          } else if (spacingMode < 1.5) {
-            spread = (exp(along * 2.4) - 1.0) / (exp(2.4) - 1.0) * ringTotal;
-          } else if (spacingMode < 2.5) {
-            spread = log(1.0 + along * 9.0) / log(10.0) * ringTotal;
-          } else if (spacingMode < 3.5) {
-            spread = sqrt(along) * ringTotal;
-          } else {
-            spread = fi * (0.45 + 0.9 * (0.5 + 0.5 * sin(fi * 1.7 + tp * 0.6)));
-          }
-          float r = spread * gap * (1.0 + sin(fi * 4.7 + tp) * uNoise * 0.35);
-          float wobble = sin(tp * (0.9 + fi * 0.15) + fi) * uWarp * 0.12;
-          float ringDist = abs(length(p) - r - wobble);
-          rings += thick / max(ringDist, 0.004);
-          float bead = smoothstep(0.045, 0.0, length(p - vec2(cos(fi + tp), sin(fi * 1.3 - tp)) * r * 0.55));
-          rings += bead * (1.4 + uWarp);
+        for (int i = 0; i < 14; i++) {
+          if (float(i) >= uRingCount) break;
+          vec4 ring = vRings[i];
+          rings += thick / max(abs(origin - ring.x), 0.004);
+          vec2 bead = p - ring.yz;
+          rings += smoothstep(0.045, 0.0, sqrt(dot(bead, bead))) * (1.4 + uWarp);
         }
 
         float ang = atan(p.y, p.x);
@@ -1619,9 +1635,11 @@ export const SHADERS = {
         vec2 id = floor(gv);
         vec2 f = fract(gv);
         float md = 1.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
+        // Only the web's nearest 0.38 shows, so the cells on the far sides can't matter.
+        vec2 side = step(0.5, f) - 1.0;
+        for (int j = 0; j < 2; j++) {
+          for (int i = 0; i < 2; i++) {
+            vec2 g = side + vec2(float(i), float(j));
             vec2 o = vec2(cellRand(id + g), cellRand(id + g + 2.7));
             float d = length(g + o - f);
             md = min(md, d);
@@ -1635,8 +1653,10 @@ export const SHADERS = {
       float stampField(vec2 tdir, float z, float sid, float density) {
         vec2 gv = vec2(tdir.x * 4.0 + tdir.y * 2.5, z * density);
         float m = 0.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
+        // All shapes but the pixels stay inside their own cell.
+        int reach = sid > 5.5 && sid < 6.5 ? 1 : 0;
+        for (int j = -reach; j <= reach; j++) {
+          for (int i = -reach; i <= reach; i++) {
             vec2 g = vec2(float(i), float(j));
             vec2 id = floor(gv) + g;
             vec2 f = gv - id - 0.5;

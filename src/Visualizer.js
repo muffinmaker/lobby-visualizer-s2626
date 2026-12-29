@@ -721,6 +721,12 @@ float wxHalo(float d, vec2 off) {
   return uWxGlow * 0.9 * near * near;
 }
 
+// Nothing of this thing shows at distance d: past its own reach, and past its glow. Asked before the
+// costly part of drawing it, because most pixels are between the flakes and not on one.
+bool wxPast(float d, float reach, vec2 off) {
+  return d > reach && (uWxGlow < 0.001 || d > max(0.5 - max(abs(off.x), abs(off.y)), 0.05));
+}
+
 vec3 wxTint(vec3 own, float h, vec3 picture) {
   if (uWxColor < 0.5) return own;
   float r = fract(h * 31.7);
@@ -840,13 +846,15 @@ vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float
     r *= 1.65;
     vec2 f = fract(p) - 0.5 - o;
     d = length(f);
+    float e = px / r + blur * 0.45 + 0.35 * max(uWxSoft - 1.0, 0.0);
+    float reach = r * (1.45 + 1.6 * e);
+    if (wxPast(d, reach, o)) return color;
     f = wxTurn(WX_SNOW * (h * 71.0 - floor(h * 71.0) - 0.5) * 1.6 + h * 50.0) * f / r;
     float flip = cos(WX_SNOW * (0.7 + h) + h * 90.0);
     f.x /= kind < 1.5 ? 0.75 + 0.25 * abs(flip) : 0.35 + 0.65 * abs(flip); // tumbling
-    float e = px / r + blur * 0.45 + 0.35 * max(uWxSoft - 1.0, 0.0);
     float shape;
     if (kind < 1.5) {
-      shape = wxCrystal(f);
+      shape = d < reach ? wxCrystal(f) : 9.0;
       tint = mix(vec3(0.72, 0.87, 1.0), vec3(1.0), 0.6 + 0.4 * flip);
     } else if (kind < 3.5) {
       shape = wxPetal(f);
@@ -995,6 +1003,8 @@ vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, f
   if (kind > 3.5) o *= 0.35; // streamers need the room
   vec2 f = fract(p) - 0.5 - o;
   float d = length(f);
+  float edge = 0.02 * uWxSoft * uWxSoft * uWxSoft + 0.09 * blur;
+  if (wxPast(d, (kind > 3.5 ? 0.38 + 1.5 * edge : 0.18 + 2.5 * edge) * wxOwnSize(h), o)) return color;
   float a = WX_CONFETTI * (1.5 + h * 6.0) + h * 20.0;
   float flip = cos(WX_CONFETTI * (2.0 + h * 3.0) + h * 9.0);
   float shade = 1.0;
@@ -1016,7 +1026,7 @@ vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, f
     else shape = wxHeart(f / 0.12) * 0.12;
     shade = 0.75 + 0.25 * sign(flip);
   }
-  float m = smoothstep(0.02 * uWxSoft * uWxSoft * uWxSoft + 0.09 * blur, -0.05 * blur, shape);
+  float m = smoothstep(edge, -0.05 * blur, shape);
   vec3 paper = wxTint(0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67))), h, picture);
   // Light falls on the pieces only when something asks for it, so plain confetti stays flat.
   float lit = max(uConfShine, max(uWxDepth * 0.7, step(3.5, kind) * 0.8));
@@ -1033,12 +1043,14 @@ vec3 twinkleLayer(vec3 color, vec3 picture, vec2 at, float scale, float alpha, f
   vec2 id = floor(p);
   float h = hash12(id + seed);
   if (h >= wxFill(uFxSparkle * 0.7, id, uTwinkleCount)) return color;
+  float tw = sin(WX_TWINKLE * (1.2 + h * 2.5) + h * 60.0);
+  if (tw <= 0.0) return color; // out at the moment
+  tw = pow(tw, 6.0);
   vec2 o = (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6 * wxJitter();
   if (uTwinkleRays > 0.3201) o *= max((0.5 - uTwinkleRays) / 0.18, 0.0); // long rays need the room
   vec2 f = fract(p) - 0.5 - o;
   float glow = wxHalo(length(f), o);
   f /= wxOwnSize(h);
-  float tw = pow(max(0.0, sin(WX_TWINKLE * (1.2 + h * 2.5) + h * 60.0)), 6.0);
   float d = length(f);
   float w = 0.65 + 0.35 * uWxSoft * uWxSoft * uWxSoft;
   float star;
@@ -1069,6 +1081,7 @@ vec3 lightsLayer(vec3 color, vec3 picture, vec2 at, float scale, float rise, flo
   vec2 f = fract(p) - 0.5 - o;
   float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
   float d = length(f);
+  if (wxPast(d, r * (1.25 + 0.5 * max(uWxSoft - 1.0, 0.0)), o)) return color;
   vec3 tint = 0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67)));
   float e = d;
   if (uLightsShape > 0.5 && uLightsShape < 1.5) e = (wxHexagon(f / r) + 1.0) * r;
