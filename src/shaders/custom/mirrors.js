@@ -1,6 +1,9 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 
+const LAMPS = 9;
+const ROOM = [1.3, 0.95, 1.3]; // half the room
+
 /**
  * Mirror Room: hanging lights in a room whose walls, floor and ceiling are all mirrors.
  * The reflections are not traced: a mirrored room is the same as an endless grid of rooms with every
@@ -9,6 +12,29 @@ import { pct } from '../../uniformSpecs.js';
 export default {
   id: 'mirrors',
   label: 'Mirror Room',
+  // Where the lights hang, worked out once a frame and not for every pixel.
+  fed: ['uMirrorsLamps', 'uMirrorsSpots'],
+  frame(u) {
+    const lamps = (u.uMirrorsLamps.value ||= new Float32Array(LAMPS * 4));
+    const spots = (u.uMirrorsSpots.value ||= new Float32Array(LAMPS * 2));
+    const time = u.uTime.value;
+    const swing = u.uSwing.value;
+    const radius = Math.min(Math.max(u.uLampSize.value * (Math.max(u.uScale.value, 0.05) / 1.0678) ** 0.35, 0.02), 0.42);
+    // Around the middle, where the camera is, on a sunflower pattern.
+    for (let k = 0; k < LAMPS; k++) {
+      const a = k * 2.39996 + 0.6;
+      const r = 0.8 + 0.3 * ((k * 0.618) % 1);
+      const spot = [
+        Math.cos(a) * r + swing * 0.16 * Math.sin(time * 7 + k * 1.7),
+        0.62 * Math.sin(k * 2.1 + 0.4) + swing * 0.1 * Math.sin(time * 5 + k * 2.3),
+        Math.sin(a) * r + swing * 0.16 * Math.cos(time * 6 + k),
+      ];
+      spots.set([spot[0], spot[2]], k * 2);
+      const [x, y, z] = spot.map((at, axis) => Math.min(Math.max(at, radius - ROOM[axis]), ROOM[axis] - radius));
+      // The last number is for the quick test in nearLamp().
+      lamps.set([x, y, z, x * x + y * y + z * z - (radius + 0.5) ** 2], k * 4);
+    }
+  },
   uniforms: {
     uMirrorsWater: {
       ...pct(0, 0, 1), label: 'Water floor',
@@ -32,10 +58,31 @@ export default {
     },
   },
   vertex: /* glsl */ `
+    uniform float uTime;
+    uniform float uLampCount;
+    uniform float uPalette;
+    uniform float uMirrorsTwinkle;
+    uniform vec2 uMirrorsSpots[${LAMPS}];
+    ${PALETTE_UNIFORMS}
+    ${PALETTE_FN}
+    const int LAMPS = ${LAMPS};
+
     varying vec2 vUv;
+    flat varying uvec4 vInks[(LAMPS + 1) / 2];
+    // The colors are the same for every pixel, so they are worked out here, once.
     void main() {
       vUv = uv;
       gl_Position = vec4(position, 1.0);
+      for (int i = 0; i < (LAMPS + 1) / 2; i++) vInks[i] = uvec4(0u);
+      for (int j = 0; j < LAMPS; j++) {
+        if (float(j) >= uLampCount) break;
+        float k = float(j);
+        float on = 1.0 - uMirrorsTwinkle * (0.5 + 0.5 * sin(uTime * 14.0 + k * 2.4)) * 0.95;
+        float hue = colorLook(k * 0.21, uMirrorsSpots[j], uTime * 0.6, k * 0.137 + uTime * 0.35);
+        vec3 ink = namedPalette(hue, uPalette);
+        uvec2 packed = uvec2(packHalf2x16(ink.rg), packHalf2x16(vec2(ink.b, on)));
+        if (j % 2 == 0) vInks[j / 2].xy = packed; else vInks[j / 2].zw = packed;
+      }
     }
   `,
   fragment: /* glsl */ `
@@ -68,13 +115,33 @@ export default {
 
     varying vec2 vUv;
 
+    const int LAMPS = ${LAMPS};
+    const vec3 ROOM = vec3(${ROOM.map((side) => side.toFixed(2)).join(', ')}); // half the room
+    uniform vec4 uMirrorsLamps[LAMPS]; // where each light hangs (xyz), and a number for the quick test below (w)
+    flat varying uvec4 vInks[(LAMPS + 1) / 2]; // their colors and how bright they are, two in each
     const int ROOMS = 26;
-    const int LAMPS = 9;
-    const vec3 ROOM = vec3(1.3, 0.95, 1.3); // half the room
 
     mat2 rot(float a) {
       float c = cos(a), s = sin(a);
       return mat2(c, -s, s, c);
+    }
+
+    // The color of a light, and how bright it is.
+    vec4 lampInk(int j) {
+      uvec4 two = vInks[j / 2];
+      uvec2 packed = j % 2 == 0 ? two.xy : two.zw;
+      return vec4(unpackHalf2x16(packed.x), unpackHalf2x16(packed.y));
+    }
+
+    // Does the line of sight pass a light, or the string above it, near enough to see it?
+    // Written so that it takes as few steps as possible: it runs for every light in every mirror.
+    bool nearLamp(vec4 lamp, vec3 lo, vec3 ld, float along, float size, float dd) {
+      float t = dot(lamp.xyz, ld) - along;
+      if (size + lamp.w - 2.0 * dot(lamp.xyz, lo) < t * t + 1e-5) return true;
+      if (uMirrorsStrings < 0.001) return false;
+      vec2 oc = lo.xz - lamp.xz;
+      float side = oc.x * ld.z - oc.y * ld.x;
+      return side * side < 0.04 * dd;
     }
 
     void main() {
@@ -86,23 +153,7 @@ export default {
 
       float shape = floor(uLampShape + 0.5);
       float radius = clamp(uLampSize * pow(max(uScale, 0.05) / 1.0678, 0.35), 0.02, 0.42);
-      // Lights hang around the middle, where the camera is, on a sunflower pattern.
-      vec4 lamps[LAMPS];
-      vec3 inks[LAMPS];
-      for (int j = 0; j < LAMPS; j++) {
-        if (float(j) >= uLampCount) break;
-        float k = float(j);
-        float a = k * 2.39996 + 0.6;
-        float r = 0.8 + 0.3 * fract(k * 0.618);
-        vec3 c = vec3(cos(a) * r, 0.62 * sin(k * 2.1 + 0.4), sin(a) * r);
-        c += uSwing * vec3(0.16 * sin(uTime * 7.0 + k * 1.7), 0.1 * sin(uTime * 5.0 + k * 2.3), 0.16 * cos(uTime * 6.0 + k));
-        float on = 1.0 - uMirrorsTwinkle * (0.5 + 0.5 * sin(uTime * 14.0 + k * 2.4)) * 0.95;
-        lamps[j] = vec4(clamp(c, -ROOM + radius, ROOM - radius), on);
-        float hue = colorLook(k * 0.21, c.xz, uTime * 0.6, k * 0.137 + uTime * 0.35);
-        inks[j] = namedPalette(hue, uPalette);
-      }
-      vec3 average = vec3(0.0);
-      for (int j = 0; j < LAMPS; j++) if (float(j) < uLampCount) average += inks[j] * lamps[j].w / uLampCount;
+      int hanging = (1 << int(ceil(uLampCount))) - 1;
       vec3 frameInk = mix(namedPalette(uTime * 0.35 + 0.45, uPalette), vec3(1.0), 0.15);
 
       vec3 col = vec3(0.0);
@@ -114,6 +165,9 @@ export default {
       float deep = clamp(4.0 + uComplexity * 7.0, 5.0, float(ROOMS));
       float halo = uGlow * 0.5 + uBloom * 0.18;
       float tight = 5.0 / radius;
+      // How near a line must pass to see the glow of a light, and the light itself (both squared).
+      float reach = (radius + 0.5) * (radius + 0.5);
+      float body = radius * radius * (shape < 1.5 ? 1.0001 : 1.93);
 
       for (int i = 0; i < ROOMS; i++) {
         if (float(i) >= deep || fade < 0.012) break;
@@ -128,32 +182,48 @@ export default {
         float solid = 0.0;
         vec3 haze = vec3(0.0);
 
-        for (int j = 0; j < LAMPS; j++) {
-          if (float(j) >= uLampCount) break;
-          vec3 oc = lo - lamps[j].xyz;
-          float on = lamps[j].w;
-          vec3 ink = inks[j];
-          if (uMirrorsRainbow > 0.001 && i > 0) {
-            ink = mix(ink, namedPalette(float(j) * 0.137 + uTime * 0.35 + float(i) * 0.09, uPalette), uMirrorsRainbow);
-          }
-          float tc = clamp(-dot(oc, ld), 0.0, tOut);
+        float along = dot(lo, ld);
+        float dd = max(dot(ld.xz, ld.xz), 1e-4);
+        // Most lights are nowhere near the line of sight. These tests are written out one by one because
+        // looking a light up by its number is slow.
+        int close = 0;
+        float size = dot(lo, lo);
+        ${Array.from({ length: LAMPS }, (_, j) => `if (nearLamp(uMirrorsLamps[${j}], lo, ld, along, size, dd)) close |= ${1 << j};`).join('\n        ')}
+        close &= hanging;
+        while (close != 0) {
+          int j = (floatBitsToInt(float(close & -close)) >> 23) - 127; // the first one in the list
+          close &= close - 1; // and off the list
+          vec3 lamp = uMirrorsLamps[j].xyz;
+          vec3 oc = lo - lamp;
+          float tc = clamp(dot(lamp, ld) - along, 0.0, tOut);
           vec3 q = oc + ld * tc;
-          float miss = max(length(q) - radius, 0.0);
+          float qq = dot(q, q);
 
+          // Nearest point to the upright line above the light.
+          float string = 0.0;
           if (uMirrorsStrings > 0.001) {
-            // Nearest point to the upright line above the light.
-            float dd = max(dot(ld.xz, ld.xz), 1e-4);
             float ts = clamp(-dot(oc.xz, ld.xz) / dd, 0.0, tOut);
             vec3 qs = oc + ld * ts;
             float w = 0.0025 + 0.0016 * (ts + float(i) * 1.6);
-            haze += mix(ink, vec3(1.0), 0.3) * uMirrorsStrings * step(0.0, qs.y) * smoothstep(w * 2.0, w * 0.4, length(qs.xz)) * 0.45 / (1.0 + float(i) * 0.35);
+            float off = dot(qs.xz, qs.xz);
+            if (qs.y >= 0.0 && off < 4.0 * w * w) string = smoothstep(w * 2.0, w * 0.4, sqrt(off));
           }
+          if (qq > reach && string <= 0.0) continue; // nowhere near this light
 
-          if (miss > 0.5) continue; // nowhere near this light
+          vec4 own = lampInk(j);
+          float on = own.a;
+          vec3 ink = own.rgb;
+          if (uMirrorsRainbow > 0.001 && i > 0) {
+            ink = mix(ink, namedPalette(float(j) * 0.137 + uTime * 0.35 + float(i) * 0.09, uPalette), uMirrorsRainbow);
+          }
+          haze += mix(ink, vec3(1.0), 0.3) * uMirrorsStrings * string * 0.45 / (1.0 + float(i) * 0.35);
+          if (qq > reach) continue;
+          float miss = max(sqrt(qq) - radius, 0.0);
           float soft = 1.0 - miss * 2.0;
           float close = 1.0 / (1.0 + miss * tight);
           haze += ink * (on * halo * soft * soft * (0.1 + 0.35 * close * close));
 
+          if (shape < 2.5 && qq > body) continue; // past it, only its glow
           if (shape < 1.5) {
             // Globe, or a paper lantern: a flatter ball with ribs.
             vec3 sq = shape < 0.5 ? vec3(1.0) : vec3(1.0, 1.25, 1.0);
@@ -243,6 +313,8 @@ export default {
       }
 
       // Too far to tell the lights apart: a soft glow instead of a black hole.
+      vec3 average = vec3(0.0);
+      if (gone < 0.5) for (int j = 0; j < LAMPS; j++) if (float(j) < uLampCount) { vec4 own = lampInk(j); average += own.rgb * own.a / uLampCount; }
       if (gone < 0.5) col += average * fade * (0.12 + 0.3 * uGlow);
 
       col = col / (1.0 + 0.18 * max(col.r, max(col.g, col.b)));

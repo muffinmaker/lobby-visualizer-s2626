@@ -1,3 +1,4 @@
+import { LOOK_AHEAD_GLSL } from '../../lookAhead.js';
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
@@ -95,6 +96,8 @@ export default {
     ${PALETTE_FN}
 
     varying vec2 vUv;
+    #define AHEAD_FAR 14.0
+    ${LOOK_AHEAD_GLSL}
 
     mat2 rot(float a) {
       float c = cos(a), s = sin(a);
@@ -208,18 +211,10 @@ export default {
 
     vec3 normalAt(vec3 p) {
       float e = 0.003;
-      if (uTunnelOrganic > 0.001) {
-        // Two thirds of the work of the plain way below.
-        vec2 k = vec2(1.0, -1.0) * e;
-        return normalize(k.xyy * mapScene(p + k.xyy) + k.yyx * mapScene(p + k.yyx)
-          + k.yxy * mapScene(p + k.yxy) + k.xxx * mapScene(p + k.xxx));
-      }
-      vec2 h = vec2(e, 0.0);
-      return normalize(vec3(
-        mapScene(p + h.xyy) - mapScene(p - h.xyy),
-        mapScene(p + h.yxy) - mapScene(p - h.yxy),
-        mapScene(p + h.yyx) - mapScene(p - h.yyx)
-      ));
+      // Two thirds of the work of looking to both sides along x, y and z.
+      vec2 k = vec2(1.0, -1.0) * e;
+      return normalize(k.xyy * mapScene(p + k.xyy) + k.yyx * mapScene(p + k.yyx)
+        + k.yxy * mapScene(p + k.yxy) + k.xxx * mapScene(p + k.xxx));
     }
 
     // The living pattern (0 to about 0.4). Smooth (bicubic) read: the walls are close, and plain
@@ -375,20 +370,40 @@ export default {
       return col * fog + deep * (1.0 - fog) * 0.16;
     }
 
-    void main() {
-      surfStart();
-      vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
-      uv -= vec2(uPanX, uPanY) * 0.28;
-      float zoom = max(uZoom, 0.22);
-      vec3 ro = vec3(uv * 0.15, -0.2);
-      vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
-      float t = 0.0;
-      float hit = 0.0;
-      float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
+    // Where the eye is and which way this pixel looks.
+    void view(vec2 uv, out vec3 ro, out vec3 rd) {
+      uv = (uv - 0.5) * vec2(uAspect, 1.0) - vec2(uPanX, uPanY) * 0.28;
+      ro = vec3(uv * 0.15, -0.2);
+      rd = normalize(vec3(uv * (0.85 / max(uZoom, 0.22)), 1.0));
       if (uTunnelOrganic > 0.001) {
         gCamWind = windAt(travelled() - 0.2);
         gRibs = 0.0;
       }
+    }
+
+    #ifdef AHEAD
+    // How far a whole block of pixels sees before the first wall (src/lookAhead.js).
+    void main() {
+      vec3 ro, rd;
+      view(aheadUv(), ro, rd);
+      float spread = AHEAD_SPREAD / uAheadSize.y * (0.85 / max(uZoom, 0.22) + 0.15);
+      float t = 0.0;
+      for (int i = 0; i < 70; i++) {
+        float free = mapScene(ro + rd * t) - 0.01 - spread * (0.3 + t) * 2.0;
+        if (free < 0.01 || t > AHEAD_FAR) break;
+        t += free * 0.7;
+      }
+      gl_FragColor = aheadPack(t, 0.0);
+    }
+    #else
+    void main() {
+      surfStart();
+      float zoom = max(uZoom, 0.22);
+      vec3 ro, rd;
+      view(vUv, ro, rd);
+      float t = aheadStart();
+      float hit = 0.0;
+      float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
       for (int i = 0; i < 56; i++) {
@@ -474,5 +489,6 @@ export default {
       col *= uBrightness;
       gl_FragColor = vec4(col, 1.0);
     }
+    #endif
   `,
 };
