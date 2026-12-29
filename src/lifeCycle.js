@@ -255,7 +255,8 @@ export const STORIES = {
   layers: {
     is: 'One sheet after another spreads over the last, until they come off again.',
     stages: ['the first sheet', 'adding sheets', 'all sheets are there', 'coming off', 'the bare sheet'],
-    bloom: { uLayersLines: 25 },
+    // Three sheets of light together are bright already: more glow would wash them out to white.
+    bloom: { uLayersLines: 12, uBloom: -10, uBrightness: -10 },
     old: { uLayersSharp: 35 },
     genes: { uPatternA: 'any', uPatternB: 'any', uPatternC: 'any', uLayersBulge: 25 },
   },
