@@ -202,7 +202,7 @@ export class ReactionDiffusionSim {
   }
 
   /**
-   * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect, freshOnChange }
+   * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect }
    * frameId stops a shader shown twice in one frame (main + mixer layer) from stepping twice.
    */
   step(dt, params, frameId) {
@@ -212,8 +212,8 @@ export class ReactionDiffusionSim {
     this.time += dt;
 
     const idx = Math.max(0, Math.min(RD_PATTERNS.length - 1, Math.round(params.pattern ?? 0)));
-    // A pattern often dies out under another one's rules and leaves bald walls for half a minute, so start it fresh.
-    if (params.freshOnChange && this.lastPattern !== undefined && this.lastPattern !== idx) this.reseed();
+    // A pattern often dies out under another one's rules and leaves an empty screen (after Waves for good), so start it fresh.
+    if (this.lastPattern !== undefined && this.lastPattern !== idx) this.reseed();
     this.lastPattern = idx;
     const [f0, k0] = RD_PATTERNS[idx];
     const morph = Math.max(0, params.morph ?? 0);
@@ -239,7 +239,7 @@ export class ReactionDiffusionSim {
       this.stepCarry = Math.max(this.stepCarry, 4); // shows right away, also at Speed 0
     } else if (this.seedTimer >= 1) {
       this.seedTimer -= 1;
-      this.dropSeed(0.02 + Math.random() * 0.03);
+      this.dropSeed(0.03 + Math.random() * 0.03);
     } else if ((params.beat ?? 0) > 0.5 && this.beatCooldown <= 0) {
       this.beatCooldown = 0.3;
       this.dropSeed(0.03);

@@ -723,6 +723,31 @@ try {
   const colorRowErrors = takeErrors();
   check('Color rows, opening on a preset, and shows without edits', colorAndPreset.length === 0 && colorRowErrors.length === 0, `${colorAndPreset.join(', ')} ${colorRowErrors.slice(0, 2).join(' | ')}`);
 
+  // Reaction: a pattern that follows Waves starts fresh, or the screen stays empty for good.
+  const afterWaves = await qa(async () => {
+    const q = window.__lobbyQA;
+    const was = q.shader;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    q.openVisual('reaction');
+    const go = (name) => q.presetManager.goToByName(name, { shader: 'reaction', immediate: true, randomize: false });
+    go('Chemical Waves');
+    await wait(3000);
+    go('Coral Growth');
+    await wait(3000);
+    const contrast = await new Promise((done) => {
+      requestAnimationFrame(() => {
+        const g = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d');
+        g.drawImage(q.canvas, 0, 0, 64, 36);
+        const { data } = g.getImageData(0, 0, 64, 36);
+        const light = Array.from({ length: 2304 }, (_, i) => data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]);
+        done(Math.max(...light) - Math.min(...light));
+      });
+    });
+    q.openVisual(was);
+    return contrast;
+  });
+  check('Reaction grows again after Chemical Waves', afterWaves > 60, `contrast ${afterWaves}`);
+
   // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
   const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
   await oldContext.addInitScript(() => localStorage.setItem('lobby-visualizer-saved-presets', JSON.stringify([{ name: 'QA old stars', shader: 'starspin', values: { uOrbitCount: 30, uZoom: 44 } }])));

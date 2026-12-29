@@ -3205,7 +3205,6 @@ export class Visualizer {
       pointer: this.camera,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
       aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
-      freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
     if (sim.apply) {
       sim.apply(u);

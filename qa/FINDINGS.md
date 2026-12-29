@@ -61,3 +61,4 @@ on a real one (marked "speed: to be measured").
 - **Spiro Flow and Star Spin are round on wide screens.** Looks you saved keep their squeezed shapes; move the new **Round shapes** to 100 to round them.
 - **Flow Field's shapes are what their names say.** The heart was upside down, the star lay on its side, the triangle too, and Diamond was a square. Ink Field is a heart now and Neon Dust a star.
 - **Star Spin starts well.** All stars began in one clump in a corner; now they are spread out from the first second, further from the camera, and it opens on Hexagon Lights.
+- **Reaction stayed an empty screen** when a preset followed Chemical Waves, also in the slideshow and in Performance. Every new pattern starts fresh now.
