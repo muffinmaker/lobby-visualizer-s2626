@@ -1124,6 +1124,7 @@ async function start() {
       psycheDown: () => psyche.adjustVertical(-1),
       psycheLess: () => psyche.adjustHorizontal(-1),
       psycheMore: () => psyche.adjustHorizontal(1),
+      sticks: (left, right, seconds) => psyche.adjustSticks(left, right, seconds),
       presetNext: () => {
         flashTransport('presetNext');
         onPresetNext();

@@ -72,6 +72,8 @@ const MENU_BUTTONS = [
 const GAMEPAD = [
   ['L / R', 'Previous or next visual'],
   ['D-pad', 'Zoom (up and down), fewer or more elements (sideways)'],
+  ['Left stick', 'Move the picture (controllers with two sticks)'],
+  ['Right stick', 'Camera: up and down zoom, sideways turns'],
   ['Start / Select', 'Fullscreen / menu (same as F and Space)'],
   ['A / B / X / Y', 'Random motion / party burst / random colors / random preset'],
 ];
