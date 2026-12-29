@@ -2173,7 +2173,7 @@ try {
     const top = (selector) => document.querySelector(`.phone-bar ${selector}`).getBoundingClientRect().top;
     if (!window.__lobbyQA.smoothTransitions) problems.push('Smooth transitions starts off');
     if (window.__lobbyQA.controllers().some((c) => c._name === 'Smooth changes' && !c.getValue())) problems.push('Smooth changes starts off');
-    if (Math.abs(top('.phone-settings-btn') - top('.transport-preset-btn')) > 8) problems.push('Mix is not in the top row');
+    if (Math.abs(top('.phone-settings-btn') - top('.transport-preset-btn')) > 8) problems.push('Settings is not in the top row');
     if (document.querySelector('.phone-bar .play-pause-btn').nextElementSibling !== document.querySelector('.phone-hide-btn')) problems.push('Pause is not right before Hide');
     return problems;
   });

@@ -1528,7 +1528,7 @@ async function start() {
   // What a first-time visitor needs most: how to open the menu and get help. (M moves the
   // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
   const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
-  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Mix (or double-tap) for every option';
+  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Settings (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -2121,7 +2121,7 @@ async function start() {
     showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),
-      // Same path as the phone bar's Mix button, so phones get their settings sheet.
+      // Same path as the phone bar's Settings button, so phones get their settings sheet.
       menu: () => showMenu(),
       phone: isPhoneLayout(),
     });

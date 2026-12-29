@@ -69,10 +69,27 @@ async function openPage() {
     window.__hold = true;
     const { visualizer: viz, presetManager } = window.__lobbyQA;
     const { SHADERS, GLOBAL_UNIFORMS } = await import('/src/shaders/index.js');
+    const { POST_UNIFORMS, WEATHER_OWN_SECTIONS } = await import('/src/uniformSpecs.js');
+    const weatherOf = Object.fromEntries(WEATHER_OWN_SECTIONS.flatMap(({ effect, specs }) => Object.keys(specs).map((key) => [key, effect])));
     const gl = viz.renderer.getContext();
-    window.__specs = (shader) => Object.entries(shader ? SHADERS[shader].uniforms : GLOBAL_UNIFORMS)
+    window.__specs = (shader) => Object.entries(shader ? SHADERS[shader].uniforms : { ...GLOBAL_UNIFORMS, ...POST_UNIFORMS })
       .filter(([, spec]) => typeof spec.value === 'number')
-      .map(([key, { label, value, min, max, kind, extra }]) => ({ key, label, value, min, max, kind, extra: Boolean(extra) }));
+      .map(([key, { label, value, min, max, kind, extra }]) => ({
+        key, label, value, min, max, kind, extra: Boolean(extra), needs: shader ? {} : needs(key),
+      }));
+    // What has to be on before this setting can show anything.
+    const needs = (key) => {
+      if (key.startsWith('uPal')) return { uPalette: 25 };
+      if (key === 'uColorPhase') return { uColorMode: 2 };
+      if (key.startsWith('uMir')) return { uFxMirror: 4 };
+      if (key === 'uFxTileStyle') return { uFxTile: 3 };
+      if (key === 'uFx3dTravel' || key === 'uFx3dShade') return { uFx3dShape: 1 };
+      if (key === 'uFx3dHeight' || key === 'uFx3dBlock') return { uFx3dBuild: 1 };
+      if (key.startsWith('uSurf') && key !== 'uSurfTexture') return { uSurfTexture: 1 };
+      if (key === 'uFxBorder') return { uViewZoom: 20 };
+      if (key === 'uFxWind' || key.startsWith('uWx')) return { uFxSnow: 60, uFxConfetti: 60 };
+      return weatherOf[key] ? { [weatherOf[key]]: 70 } : {};
+    };
     const canvas = new OffscreenCanvas(W, H);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     window.__kept = {};
@@ -230,13 +247,13 @@ if (set === 'presets') {
     const preset = await firstPreset(id);
     let specs = await page.evaluate((s) => window.__specs(s), set === 'effects' ? null : id);
     if (set === 'effects') specs = specs.filter((_, i) => i % parts === part - 1);
-    for (const { key, label, value, min, max, kind, extra } of specs) {
+    for (const { key, label, value, min, max, kind, extra, needs } of specs) {
       const steps = max - min <= 12
         ? Array.from({ length: max - min + 1 }, (_, i) => min + i)
         : [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(min + (max - min) * t));
       const looks = [];
       try {
-        for (const step of steps) looks.push(await shoot(`${label ?? key} ${step}`, { shader: id, preset, values: { [key]: step } }));
+        for (const step of steps) looks.push(await shoot(`${label ?? key} ${step}`, { shader: id, preset, values: { ...needs, [key]: step } }));
       } catch (error) {
         console.log(`${id} ${label ?? key}: ERROR ${error.message.split('\n')[0]}`);
         continue;

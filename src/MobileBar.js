@@ -150,7 +150,7 @@ export function mountMobileBar(handlers) {
   help.setAttribute('aria-pressed', 'false');
   const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
   // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).
-  const settingsBtn = createBtn('Mix', 'Open all settings', 'transport-btn phone-settings-btn');
+  const settingsBtn = createBtn('Settings', 'Open all settings', 'transport-btn phone-settings-btn');
   settingsBtn.setAttribute('aria-pressed', 'false');
 
   driftAll.setAttribute('aria-pressed', 'false');

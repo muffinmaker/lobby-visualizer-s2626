@@ -13,6 +13,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 ## How the visualizer must behave
 
 **Presets**
+- Opening a visual starts on its first preset, or on the one it was on before (`openVisual` in `src/SettingsPanel.js`), so the name in the menu is always the look on screen. The first preset is what people judge a visual by: put its best one there.
 - Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
 - A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
@@ -34,6 +35,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Weather & Sparkle: a setting all effects share goes in `WEATHER_SHARED_UNIFORMS`, one for a single effect in its folder in `WEATHER_OWN_SECTIONS` (`src/uniformSpecs.js`). They are built into the shader only while that weather is on. Each effect counts its own time (`uWxTimes`), so a speed slider never makes it jump.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
+- A setting that can't do anything until another one is on gets a line in `src/idleRows.js`: its row is dimmed and says what it waits for.
+- `scripts/audit.mjs` measures whether every preset and slider does something. What it and people found is in `qa/FINDINGS.md`, ranked: move an item to Done there when it is fixed.
 - **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu, and is on until someone turns it off. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
 - **Smooth transitions** (on until turned off; always on in Performance and Calm): nothing may jump when a preset, visual or layer changes. Numbers glide; whatever has nothing in between changes at the start, under a still of the old picture that fades out (`visualizer.dissolve`). `npm run qa` measures this.
 - **Layers** (`src/mixerFaders.js`, `presentMix` in `src/Visualizer.js`): a new layer's blend is See-through, where the brighter a pixel is, the more it covers what is below. Things that are dark but really there need `ownAlpha: true` on the visual: its alpha is then how solid a pixel is, and its color must already be multiplied by it. A visual with `uniform sampler2D uBelow;` gets the picture under it (for reflections; black when it is the main visual). Each layer keeps its own settings in `slot.values`; colors, speed and position come from the main visual. The main visual's fader is not saved: a page always starts with it in full.

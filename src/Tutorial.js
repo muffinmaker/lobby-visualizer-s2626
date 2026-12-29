@@ -41,9 +41,9 @@ const SECTIONS = [
   {
     title: 'Phone',
     body: `
-      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Mix</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
+      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
       <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The Orb rolls the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
-      <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Mix → Movement → Camera &amp; Motion → Phone motion</strong>.</p>
+      <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Settings → Movement → Camera &amp; Motion → Phone motion</strong>.</p>
       <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
   },

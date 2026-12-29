@@ -80,10 +80,6 @@ import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
-/** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
-// Star Spin: the zoom left by another visual can put every star off the screen.
-const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'particles', 'landscape', 'city', 'water', 'rain', 'jelly', 'gears', 'coderain', 'smoke']);
-
 /** Left to right on the Quality slider, which stands at 0, 50 or 100. */
 const QUALITY_STEPS = ['lite', 'balanced', 'full'];
 const QUALITY_LABELS = ['Lite', 'Balanced', 'Full'];
@@ -2099,7 +2095,7 @@ export class SettingsPanel {
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',
       shader: 'Main shader. The ◀ ▶ beside it (or ← → while hovering) step the list.',
-      preset: 'Saved look for the current shader.',
+      preset: 'Saved look for the current visual.',
       textEnabled: 'Show or hide notepad text on the picture.',
       logoPack: 'Logo pack. None hides the pack.',
       fpsLock: 'Lower resolution when the frame rate drops.',
@@ -2647,17 +2643,16 @@ export class SettingsPanel {
   }
 
   /**
-   * Open a visual the way a person does: from the menu, the toolbar or ◀ ▶. Most visuals keep the
-   * sliders as they are. Those in OPENS_ON_PRESET start on their preset, or the one you were last on
-   * (a preset remembers slider changes until the page reloads, so it comes back as you left it).
+   * Open a visual the way a person does: from the menu, the toolbar or ◀ ▶. It starts on its first
+   * preset, or the one you were last on (a preset remembers slider changes until the page reloads, so
+   * it comes back as you left it). To carry colors or a zoom along to the next visual, lock (🔒) that section.
    */
   openVisual(shaderId) {
     const pm = this.presetManager;
     const from = pm.activeShader;
     if (!shaderId || shaderId === from) return shaderId;
-    if (OPENS_ON_PRESET.has(from)) this.leftPresets.set(from, pm.currentPreset);
+    this.leftPresets.set(from, pm.currentPreset);
     this.setShader(shaderId);
-    if (!OPENS_ON_PRESET.has(shaderId)) return shaderId;
     const left = pm.presets.indexOf(this.leftPresets.get(shaderId));
     pm.goTo(left >= 0 ? left : pm.currentIndex, { immediate: true, randomize: false });
     return shaderId;

@@ -34,6 +34,8 @@ const WAITING = {
   ...all(Object.keys(MOUSE_UNIFORMS).filter((key) => key !== 'uMousePath'), 'Pattern', (v) => v.uMousePath > 0),
   ...all(['uMouseChangeStyle', 'uMouseChangePace'], 'Pattern and Speed changes', (v) => v.uMousePath > 0 && v.uMouseChange > 0),
 
+  ...all(['uTunnelLiving'], 'Wormhole below 100', (v) => v.uTunnelWormhole < 100),
+  ...all(['uTunnelPattern'], 'Living walls, with Wormhole below 100', (v) => v.uTunnelLiving > 0 && v.uTunnelWormhole < 100),
   ...all(['uGrainForm'], 'What they do on Shapes', (v) => v.uDance === 4),
   ...all(['uPolygonSides'], 'Stamp shape on Polygon', (v) => v.uStampShape === 1),
   ...all(['uGravityAngle'], 'Gravity', (v) => v.uGravity > 0),
@@ -52,6 +54,6 @@ export function markIdle(controller, values) {
   const idle = !rule.works(values);
   if (row.classList.contains('is-idle') === idle) return;
   row.classList.toggle('is-idle', idle);
-  if (idle) row.title = `Does nothing yet. First turn on: ${rule.waitsFor}.`;
+  if (idle) row.title = `Does nothing yet. It waits for: ${rule.waitsFor}.`;
   else row.removeAttribute('title');
 }

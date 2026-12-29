@@ -1859,7 +1859,7 @@
         display: none;
       }
 
-      /* Row 1: ◀ shader ▶, the preset counter and Mix. Row 2: every other button, same size. */
+      /* Row 1: ◀ shader ▶, the preset counter and Settings. Row 2: every other button, same size. */
       .lil-gui.phone-bar .transport-cluster {
         flex-wrap: wrap;
         gap: 0.35rem;
@@ -1917,6 +1917,7 @@
 
       .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
         flex: 0 0 auto;
+        padding: 0 0.5rem;
         min-width: 3.4rem;
         font-size: 0.78rem;
       }
@@ -1939,13 +1940,26 @@
         --title-background-color: rgb(17 17 17 / var(--solid-alpha));
       }
 
-      /* The narrowest phones: saving and loading a preset are in the menu too. */
-      @media (max-width: 359px) {
+      /* Phones held upright: fewer buttons, each wide enough for a thumb. These four are in the
+         menu too (Visual & Presets). */
+      @media (max-width: 599px) {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.smooth-btn,
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.save-btn,
-        .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn,
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.info-btn {
           display: none;
         }
 
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn {
+          flex: 1.4 1 0;
+        }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-hide-btn {
+          flex: 1.2 1 0;
+        }
+      }
+
+      @media (max-width: 359px) {
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
           min-width: 2.4rem;
         }

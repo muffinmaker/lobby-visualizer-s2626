@@ -97,7 +97,10 @@ It refuses while another branch is still being tried. `done` frees the page once
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
 `node scripts/frame-time.mjs` compares two builds: how long one frame takes (fps stops at 60, so it can't show
 that something got lighter) and whether both draw the same picture. How to use it is at the top of the file.
-`npm run qa:gpu` does the same with the computer's own graphics chip instead of software drawing, so dots and lines look
+`node scripts/audit.mjs --set presets` (or `sliders`, `effects`) measures whether every preset and slider really does something, and which
+presets look alike. The list that came out of it is [qa/FINDINGS.md](qa/FINDINGS.md).
+
+`npm run qa:gpu` does the check of `npm run qa` with the computer's own graphics chip instead of software drawing, so dots and lines look
 as they do on a real screen. Its speeds have their own baseline, `qa/baseline-gpu.json`.
 
 `npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
@@ -160,6 +163,7 @@ flowchart TD
 | `src/textOverlay.js` | Your words on the picture. The looks and ready-made styles are in `src/textLooks.js`, the bent lines in `src/textShapes.js`. |
 | `src/logoFx.js` | Moves the logo: bounce, jiggle, glitch, shatter. The packs' drawings are in `src/logoPackArt.js`. |
 | `src/rhythm.js`, `src/pieceMoves.js` | What moving text and logos share: when the music hits, and how pieces fly and wobble. |
+| `src/idleRows.js` | Dims menu rows that wait for another setting, and says which one. |
 | `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
 | `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
 | `src/launchkey.js` | The ready-made Launchkey Mini MK3 layout: pads, knobs, strips, keys and pad lights. |
@@ -302,7 +306,7 @@ The mouse pointer hides by itself after 3 still seconds over the picture, in any
 
 **Saved presets** (Save as my own preset) show with a ★. When you run the project on your computer with `npm run dev`, they are written to `presets/saved-presets.json`, so they can be kept in git. On the live site they stay in that browser and you also get a file to keep.
 
-**Liquid looks:** Spiro Flow and Tunnel have extra sliders that make them glossy and alive. All of them are off at 0, and every built-in preset of the two visuals uses them. Picking one of these two visuals starts on its preset, and when you switch away and back it looks as you left it. (Other visuals keep the sliders as they are.)
+**Liquid looks:** Spiro Flow and Tunnel have extra sliders that make them glossy and alive. All of them are off at 0, and every built-in preset of the two visuals uses them. Like every visual, they open on a preset, and when you switch away and back they look as you left them. (To carry your colors or zoom along to the next visual, lock that section with 🔒.)
 
 - Spiro Flow: **Melt together** (trails run into each other like drops), **Wet shine** (glossy reflections) and **Flowing trails** (trails drift away like ink in water).
 - Tunnel: **Wormhole** (glossy streams of light and stars race past you towards a bright exit, like space travel in the movies; the built-in presets use it), **Living walls** (Reaction's growing pattern on the walls; **Living pattern** picks which one), **Wet shine** and **Organic shape** (the tunnel winds and swells softly).
@@ -369,9 +373,9 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Mix** opens every option, and the row below has Auto (every slider slowly wanders), smooth fades (∿), auto-play (⟳), Phone motion (the leaning phone), undo, save, load, tutorial (i), help (?), pause / play and **Hide**. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Mix. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Settings** opens every option, and the row below has Auto (every slider slowly wanders), auto-play (⟳), Phone motion (the leaning phone), undo, help (?), pause / play and **Hide**. Where the screen is wide enough it also has smooth fades (∿), save, load and the tutorial (i); on a narrow phone those four are in Settings → Visual & Presets, so every button is big enough for a thumb. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Settings. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
-**Phone motion** (the leaning-phone button, or Mix → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
+**Phone motion** (the leaning-phone button, or Settings → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
 
 - **Tilt moves** and **Tilt in 3D**: tilt the phone and you look around in the picture, like through a window. The Orb turns instead. However you hold the phone becomes the new middle after a few seconds.
 - **Swing**: move the phone quickly and the picture swings after it, as if it hung on a spring.
