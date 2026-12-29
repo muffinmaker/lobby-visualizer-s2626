@@ -216,9 +216,14 @@ export const MIRROR_UNIFORMS = {
 
 /** "3D Effects" section: bends or tilts the finished picture, on every visual. */
 export const DEPTH_UNIFORMS = {
-  uFx3dShape: choice(0, 'Wrap onto', ['Flat', 'Globe', 'Column', 'Tunnel', 'Floor & ceiling']),
+  uFx3dShape: choice(0, 'Wrap onto', ['Flat', 'Globe', 'Column', 'Tunnel', 'Floor & ceiling', 'Cube', 'Donut', 'Diamond', 'Inside a room']),
   uFx3dTravel: { ...center(60, -0.5, 0.5), label: 'Shape motion' },
   uFx3dShade: { ...pct(70, 0, 1), label: 'Depth shading' },
+  uFx3dBuild: choice(0, 'Stand out in 3D', ['Off', 'Blocks', 'Thick shapes', 'Paper layers']),
+  uFx3dHeight: { ...pct(50, 0.04, 0.6), label: 'Height' },
+  uFx3dBlock: { ...pct(40, 0.02, 0.14), label: 'Block size' },
+  uFx3dCloth: { ...pct(0, 0, 1), label: 'Waving cloth' },
+  uFx3dFloor: { ...pct(0, 0, 1), label: 'Shiny floor' },
   uFx3dTiltX: { ...center(50, -0.8, 0.8), label: 'Tilt back/forward' },
   uFx3dTiltY: { ...center(50, -0.8, 0.8), label: 'Turn left/right' },
   uFx3dSway: { ...pct(0, 0, 0.5), label: '3D sway' },
