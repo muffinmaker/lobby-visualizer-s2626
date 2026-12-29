@@ -18,7 +18,10 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
-| – | Nothing open. | |
+| 1 | **Trail strength** (Flow Field) does nothing any more; Trails stay for does its job. The row is dimmed and says so. | Drop it. Captain J chooses. |
+| 2 | **Keep trail color** (Spirograph) gives the same picture as Trails stay for at 100. | Merge the two. Captain J chooses. |
+| 3 | **Lights over the City** and **City under Northern Lights** (Aurora) are the same scene with nearly the same name; only the second one lives. | Keep one, or rename. Captain J chooses. |
+| 4 | **Nursery** and **Jelly Nursery** (Jellyfish) are easy to mix up by name. | Call the first one Tiny Jellyfish. Captain J chooses. |
 
 ## Done in this round
 
@@ -59,6 +62,15 @@ on a real one (marked "speed: to be measured").
 - **Mirror Donut is never black.** The donut has a hole where a young flower stands, so on a donut a life starts half grown.
 - **Metaballs' Edge glow** says in its help text that there is no rim to light up while the balls fill the whole screen. It draws the same, so saved looks don't change.
 - **As a DJ:** 545 random keys, pads, knobs, notes and clicks with music on gave no errors, and the menu always named the look on screen.
+
+### Purpose check: does everything do something, and can people find it?
+
+- **Search knows everyday words:** galaxies, alive, colour, slower, voice, dark and bigger find the right row, and a search without a result suggests other words.
+- **Eight presets looked like another one** and have colors of their own now: The Machine, Passing Storm, Jelly Nursery, Stardust, Life of a Galaxy, Silk Under Water, Underwater Pond, City under Northern Lights.
+- **Scale, Complexity, Background, Bloom and Color along** step aside on visuals that have no use for them (`scripts/audit.mjs --set shared` measured which).
+- **Reset** on Landscape, City and Water left a black screen. It keeps their own sky on now.
+- **More rows say what they wait for:** the trail settings, and Color speed and Round shapes on Flow Field. The tutorial explains Seed.
+- **Day show:** Spiro Flow in the morning and Spectrum in the afternoon turned large and white in the palettes of the hour; they keep their own colors. All its looks were checked for flashes, New Year's Eve included: at most 1.3 times a second (`scripts/flicker.mjs --day 12-31`).
 
 ## Looks broken, but isn't
 
