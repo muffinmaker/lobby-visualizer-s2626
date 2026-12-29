@@ -75,12 +75,13 @@ import { styleValues } from './textLooks.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
+import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
 // Star Spin: the zoom left by another visual can put every star off the screen.
-const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'particles', 'landscape', 'city', 'water', 'rain', 'jelly', 'gears']);
+const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'particles', 'landscape', 'city', 'water', 'rain', 'jelly', 'gears', 'coderain', 'smoke']);
 
 /** Left to right on the Quality slider, which stands at 0, 50 or 100. */
 const QUALITY_STEPS = ['lite', 'balanced', 'full'];
@@ -476,6 +477,7 @@ export class SettingsPanel {
       textCaps: initialTextCaps,
       autoCycle: presetManager.autoCycle,
       cycleInterval: presetManager.cycleInterval,
+      cycleOnBeat: loadCycleOnBeat(),
       transitionDuration: presetManager.transitionDuration,
       smoothTransitions: presetManager.smoothTransitions,
       randomizeOnCycle: presetManager.randomizeOnCycle,
@@ -899,6 +901,7 @@ export class SettingsPanel {
     cycle.add(this.state, 'cycleInterval', 10, 180, 1).name('Seconds per preset').onChange((v) => {
       pm.cycleInterval = v;
     });
+    cycle.add(this.state, 'cycleOnBeat').name('Change on the beat').onChange(saveCycleOnBeat);
     this.smoothTransitionsCtrl = cycle
       .add(this.state, 'smoothTransitions')
       .name('Smooth transitions')
@@ -2090,6 +2093,7 @@ export class SettingsPanel {
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',
       cycleInterval: 'Seconds between automatic preset changes.',
+      cycleOnBeat: 'With Music Reactive on, a change that is due waits up to 8 seconds for the start of the next 8 beats. Calm does not wait. Needs Auto-play or Performance.',
       smoothTransitions: 'Cross-fade between presets.',
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',

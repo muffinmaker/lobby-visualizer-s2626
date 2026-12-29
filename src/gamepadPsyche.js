@@ -38,7 +38,16 @@ const PSYCHE_PROFILES = {
   rain: { horizontal: { key: 'uDropCount', label: 'Drops' } },
   jelly: { horizontal: { key: 'uSwarm', label: 'Jellyfish' } },
   gears: { horizontal: { key: 'uGearLayers', label: 'Layers' } },
+  coderain: { horizontal: { key: 'uRainLayers', label: 'Layers' } },
+  smoke: { horizontal: { key: 'uThickness', label: 'Thickness' } },
 };
+
+/** A stick pushed all the way, per second: screens moved, and steps of the Camera zoom and Camera angle sliders. */
+const STICK_PAN = 0.6;
+const STICK_ZOOM = 28;
+const STICK_TURN = 14;
+
+const clampRange = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function getZoomEntry(shaderId) {
   const specs = getSpecMap(shaderId);
@@ -310,6 +319,29 @@ export function createGamepadPsyche({ settings, onToast }) {
     return [result];
   }
 
+  /** Gamepad sticks: the left one moves the picture, the right one zooms (up, down) and turns the camera. */
+  function adjustSticks([leftX, leftY], [rightX, rightY], seconds) {
+    const { state } = settings;
+    if (leftX || leftY) {
+      const pixels = STICK_PAN * Math.min(window.innerWidth, window.innerHeight) * seconds;
+      adjustPan(leftX * pixels, leftY * pixels, { hand: true });
+    }
+    settings.byHand = true; // Smooth changes would lag behind the stick
+    settings.visualizer.followClosely(['uViewZoom', 'uViewRotate']);
+    if (rightY) {
+      const zoom = clampRange((state.uViewZoom ?? 50) - rightY * STICK_ZOOM * seconds, 0, 100);
+      settings.uniformControllers.get('uViewZoom')?.setValue(zoom);
+    }
+    if (rightX) {
+      const angle = (state.uViewRotate ?? 50) + rightX * STICK_TURN * seconds;
+      // The two ends of the slider are the same angle, so go round from one to the other.
+      const rounds = Math.floor(angle / 100);
+      if (rounds) settings.visualizer.shiftAngle('uViewRotate', -rounds * Math.PI * 2);
+      settings.uniformControllers.get('uViewRotate')?.setValue(angle - rounds * 100);
+    }
+    settings.byHand = false;
+  }
+
   function resetGestureCarry() {
     dragCarryX.value = 0;
     dragCarryY.value = 0;
@@ -330,6 +362,7 @@ export function createGamepadPsyche({ settings, onToast }) {
     adjustSpin,
     settleSpin,
     adjustPinch,
+    adjustSticks,
     adjustRotate,
     resetGestureCarry,
     toastLastGesture,

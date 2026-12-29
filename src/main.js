@@ -24,6 +24,7 @@ import { createGamepadPsyche } from './gamepadPsyche.js';
 import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
 import { wheelRatio } from './mouseSensitivity.js';
 import { WHEEL_SECONDS } from './UniformSmoother.js';
+import { waitForBeat } from './beatWait.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -742,6 +743,8 @@ async function start() {
   document.addEventListener('lobby-smooth', () => {
     presetManager.setSmoothTransitions(!presetManager.smoothTransitions);
   });
+  presetManager.holdChange = (overdue) => settings.state.cycleOnBeat && musicMode.enabled && !visualizer.calm
+    && waitForBeat(overdue, musicMode);
   document.addEventListener('lobby-autocycle', () => presetManager.setAutoCycle(!presetManager.autoCycle));
 
   const performance = {
@@ -1144,6 +1147,7 @@ async function start() {
       psycheDown: () => psyche.adjustVertical(-1),
       psycheLess: () => psyche.adjustHorizontal(-1),
       psycheMore: () => psyche.adjustHorizontal(1),
+      sticks: (left, right, seconds) => psyche.adjustSticks(left, right, seconds),
       presetNext: () => {
         flashTransport('presetNext');
         onPresetNext();

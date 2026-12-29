@@ -236,6 +236,24 @@ function readDpad(gamepad) {
   return EMPTY_DPAD;
 }
 
+/** Below this a stick counts as let go: worn sticks never rest exactly in the middle. */
+const STICK_REST = 0.16;
+
+/** Both sticks as [right, down] from -1 to 1, or null for a pad without two sticks. */
+function readSticks(gamepad) {
+  // Only pads the browser knows: on SNES clones the axes are the D-pad or the shoulder buttons.
+  if (gamepad.mapping !== 'standard' || gamepad.axes.length < 4) return null;
+  const stick = (x, y) => {
+    const push = Math.hypot(x, y);
+    if (push < STICK_REST) return [0, 0];
+    // Starts from zero at the edge of the rest zone, and is finer near the middle.
+    const amount = Math.min(1, (push - STICK_REST) / (1 - STICK_REST)) ** 1.6;
+    return [(x / push) * amount, (y / push) * amount];
+  };
+  const [leftX, leftY, rightX, rightY] = gamepad.axes;
+  return [stick(leftX, leftY), stick(rightX, rightY)];
+}
+
 function readFaceXY(gamepad) {
   const on2 = isButtonPressed(gamepad, 2);
   const on3 = isButtonPressed(gamepad, 3);
@@ -309,6 +327,7 @@ export function createGamepadController(handlers = {}, { isMenuMode = () => fals
   let psycheAdjustHold = null;
   let selectStartIndices = { select: FACE_BUTTONS.select, start: FACE_BUTTONS.start };
   let suppressStartUntil = 0;
+  let lastPollAt = 0;
 
   function resetMenuAdjustHold() {
     menuAdjustHold = null;
@@ -482,6 +501,10 @@ export function createGamepadController(handlers = {}, { isMenuMode = () => fals
 
     const inputs = readInputs(gamepad, selectStartIndices);
     const now = performance.now();
+    const seconds = Math.min((now - lastPollAt) / 1000, 0.1); // no leap after a pause
+    lastPollAt = now;
+    const sticks = readSticks(gamepad);
+    if (sticks?.some(([x, y]) => x || y)) handlers.sticks?.(...sticks, seconds);
     const menuMode = isMenuMode();
     if (menuMode !== prevMenuMode) {
       Object.assign(prevPressed, createEmptyInputState());

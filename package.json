@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "qa": "node scripts/qa.mjs"
+    "qa": "node scripts/qa.mjs",
+    "qa:gpu": "node scripts/qa.mjs --gpu",
+    "changelog": "node scripts/changelog.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.20.0",

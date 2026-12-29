@@ -33,7 +33,9 @@ const FPS_WARN_DROP = 0.1; // 10% slower than baseline: warning
 const FPS_FAIL_DROP = 0.2; // 20% slower than baseline: failure
 const BLANK_CONTRAST = 3; // brightness spread below this counts as a blank screen
 const PORT = await freePort(Number(argValue('--port') ?? 4179));
-const BASELINE_PATH = join(ROOT, 'qa', 'baseline.json');
+/** `npm run qa:gpu`: draw with the computer's own graphics chip instead of software. Its speeds have their own baseline. */
+const REAL_GPU = process.argv.includes('--gpu');
+const BASELINE_PATH = join(ROOT, 'qa', REAL_GPU ? 'baseline-gpu.json' : 'baseline.json');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = join(ROOT, 'qa-output', stamp);
 const SHOTS = join(OUT, 'screenshots');
@@ -92,7 +94,11 @@ for (let i = 0; i < 60; i += 1) {
 function launchOptions() {
   const common = {
     headless: true,
-    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+    args: [
+      '--ignore-gpu-blocklist',
+      '--autoplay-policy=no-user-gesture-required',
+      ...(REAL_GPU ? ['--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--enable-unsafe-swiftshader']),
+    ],
   };
   if (process.env.QA_CHROME) return { ...common, executablePath: process.env.QA_CHROME };
   const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -2311,7 +2317,7 @@ try {
 finish();
 
 function machineId() {
-  return `${process.platform}-${process.arch}-${process.env.QA_MACHINE || ''}`;
+  return `${process.platform}-${process.arch}-${process.env.QA_MACHINE || ''}${REAL_GPU ? '-gpu' : ''}`;
 }
 
 function finish() {

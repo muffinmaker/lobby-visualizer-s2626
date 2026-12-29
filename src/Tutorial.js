@@ -125,6 +125,7 @@ const SECTIONS = [
         <li><strong>L / R</strong> (shoulder buttons) Previous / next shader</li>
         <li><strong>D-pad ▲ ▼</strong> Zoom in / out (hold to repeat)</li>
         <li><strong>D-pad ◀ ▶</strong> Spirograph: rotate · others: fewer / more elements (hold)</li>
+        <li><strong>Left stick</strong> Move the picture · <strong>right stick</strong> camera zoom (▲ ▼) and angle (◀ ▶), on controllers with two sticks</li>
         <li><strong>Start</strong> Toggle fullscreen (same as <kbd>F</kbd>)</li>
         <li><strong>Select</strong> Toolbar → options → hide (same as <kbd>Space</kbd>)</li>
         <li><strong>A</strong> Random <em>motion</em> — speed, bloom, trails (same preset)</li>

@@ -894,7 +894,12 @@ const PRESET_LIST = [
       uFieldScale: 48,
       uNoiseScale: 45,
       uTrailAlpha: 18,
-      uPointSize: 35,
+      uPointSize: 16,
+      uZoom: 40,
+      uFieldShape: 6,
+      uMotion: 6,
+      uShapeSize: 70,
+      uFlowSwirl: 40,
     },
   },
 {
@@ -911,7 +916,13 @@ const PRESET_LIST = [
       uFieldScale: 35,
       uNoiseScale: 25,
       uTrailAlpha: 32,
-      uPointSize: 22,
+      uPointSize: 12,
+      uZoom: 44,
+      uFieldShape: 1,
+      uMotion: 1,
+      uShapeSize: 75,
+      uFlowBreathe: 60,
+      uSizeSpread: 60,
     },
   },
 {
@@ -928,7 +939,13 @@ const PRESET_LIST = [
       uFieldScale: 52,
       uNoiseScale: 38,
       uTrailAlpha: 28,
-      uPointSize: 30,
+      uPointSize: 14,
+      uZoom: 40,
+      uFieldShape: 0,
+      uMotion: 0,
+      uFlowWave: 90,
+      uShapeSize: 90,
+      uTrailDecay: 70,
     },
   },
 {
@@ -945,7 +962,12 @@ const PRESET_LIST = [
       uFieldScale: 44,
       uNoiseScale: 42,
       uTrailAlpha: 22,
-      uPointSize: 32,
+      uPointSize: 14,
+      uZoom: 40,
+      uFieldShape: 3,
+      uMotion: 8,
+      uShapeSize: 75,
+      uTrailDecay: 75,
     },
   },
 {
@@ -1194,7 +1216,8 @@ const PRESET_LIST = [
     values: {
       uSpeed: 13, uScale: 16, uComplexity: 42, uBrightness: 48, uSaturation: 42, uBloom: 18,
       uParticleCount: 22, uFieldScale: 60, uNoiseScale: 18, uTrailAlpha: 36, uPointSize: 16,
-      uFieldShape: 7, uMotion: 1, uShapeSize: 40,
+      uFieldShape: 7, uMotion: 1, uShapeSize: 70,
+      uZoom: 42,
     },
   },
   {
@@ -1202,8 +1225,10 @@ const PRESET_LIST = [
     shader: 'flow',
     values: {
       uSpeed: 18, uScale: 14, uComplexity: 70, uBrightness: 70, uSaturation: 92, uBloom: 48,
-      uParticleCount: 40, uFieldScale: 30, uNoiseScale: 55, uTrailAlpha: 14, uPointSize: 22,
-      uFieldShape: 5, uMotion: 7, uShapeSize: 55,
+      uParticleCount: 40, uFieldScale: 30, uNoiseScale: 55, uTrailAlpha: 14, uPointSize: 14,
+      uFieldShape: 5, uMotion: 7, uShapeSize: 75,
+      uZoom: 42,
+      uFlowDotShape: 2,
     },
   },
   {
@@ -2493,6 +2518,254 @@ const PRESET_LIST = [
     shader: 'lace',
     values: { uSpeed: 12, uFx3dCloth: 65, uFx3dShade: 85 },
   },
+  {
+    name: 'Green Terminal',
+    shader: 'coderain',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 29, uLetterSize: 40, uStreams: 60, uStreamLength: 45, uStreamMix: 60, uLetterChange: 35, uRainLayers: 2, uHeadLight: 60, uGlow: 45, uZoom: 50,
+    },
+  },
+  {
+    name: 'Neon Downpour',
+    shader: 'coderain',
+    values: {
+      uSpeed: 30, uBrightness: 50, uSaturation: 80, uBloom: 45,
+      uPalette: 35, uLetterSize: 28, uStreams: 90, uStreamLength: 30, uStreamMix: 85, uLetterChange: 55, uRainLayers: 3, uHeadLight: 75, uGlow: 60, uZoom: 50, uCoderainColumns: 100,
+    },
+  },
+  {
+    name: 'Slow Archive',
+    shader: 'coderain',
+    values: {
+      uSpeed: 9, uBrightness: 48, uSaturation: 60, uBloom: 25,
+      uPalette: 36, uLetterSize: 72, uStreams: 55, uStreamLength: 80, uStreamMix: 35, uLetterChange: 12, uRainLayers: 1, uHeadLight: 30, uGlow: 35, uZoom: 50, uCoderainSparks: 50,
+    },
+  },
+  {
+    name: 'Silk Curtain Code',
+    shader: 'coderain',
+    values: {
+      uSpeed: 15, uBrightness: 50, uSaturation: 76, uBloom: 40,
+      uPalette: 28, uLetterSize: 34, uStreams: 80, uStreamLength: 70, uStreamMix: 40, uLetterChange: 25, uRainLayers: 2, uHeadLight: 45, uGlow: 70, uZoom: 50, uCoderainWave: 80,
+    },
+  },
+  {
+    name: 'Scanner',
+    shader: 'coderain',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 40, uLetterSize: 45, uStreams: 35, uStreamLength: 35, uStreamMix: 70, uLetterChange: 30, uRainLayers: 2, uHeadLight: 70, uGlow: 50, uZoom: 50, uCoderainRows: 90, uCoderainSparks: 25,
+    },
+  },
+  {
+    name: 'Dream Clouds',
+    shader: 'smoke',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 72, uBloom: 35,
+      uPalette: 33, uSmokeKind: 0, uPuffSize: 55, uThickness: 60, uCurl: 50, uWisps: 40, uRise: 35, uGlow: 50, uZoom: 50, uSmokeSecond: 60,
+    },
+  },
+  {
+    name: 'Incense',
+    shader: 'smoke',
+    values: {
+      uSpeed: 16, uBrightness: 56, uSaturation: 45, uBloom: 30,
+      uPalette: 28, uSmokeKind: 1, uPuffSize: 42, uThickness: 78, uCurl: 45, uWisps: 55, uRise: 55, uGlow: 60, uZoom: 50, uSmokeEdges: 60,
+    },
+  },
+  {
+    name: 'Moor at Night',
+    shader: 'smoke',
+    values: {
+      uSpeed: 14, uBrightness: 50, uSaturation: 55, uBloom: 25,
+      uPalette: 34, uSmokeKind: 2, uPuffSize: 60, uThickness: 62, uCurl: 35, uWisps: 50, uRise: 40, uGlow: 45, uZoom: 50, uSmokeBeams: 70,
+    },
+  },
+  {
+    name: 'Campfire Smoke',
+    shader: 'smoke',
+    values: {
+      uSpeed: 20, uBrightness: 54, uSaturation: 74, uBloom: 40,
+      uPalette: 36, uSmokeKind: 1, uPuffSize: 65, uThickness: 85, uCurl: 60, uWisps: 60, uRise: 70, uGlow: 65, uZoom: 44, uSmokeEmbers: 80,
+    },
+  },
+  {
+    name: 'Silk Smoke',
+    shader: 'smoke',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 74, uBloom: 35,
+      uPalette: 35, uSmokeKind: 0, uPuffSize: 80, uThickness: 45, uCurl: 85, uWisps: 15, uRise: 25, uGlow: 50, uZoom: 50, uSmokeEdges: 85, uSmokeSecond: 40,
+    },
+  },
+
+  // Showcase presets: each one shows off a filter from Filters, Mirroring & Pattern or 3D Effects,
+  // most of them with a gentle camera move. One per visual, last in its list. They use Sway and not
+  // Auto spin, because the angle of a spin stays on when the next preset opens.
+  {
+    name: 'Comic Mandala',
+    shader: 'mandala',
+    values: {
+      uSpeed: 14, uBrightness: 66, uSaturation: 84, uBloom: 40,
+      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 50, uWarp: 35, uLineWidth: 30, uZoom: 50, uPalette: 5,
+      uFxHalftone: 80, uViewSway: 25,
+    },
+  },
+  {
+    name: 'Arcade Bars',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 16, uBrightness: 68, uSaturation: 92, uBloom: 30,
+      uLayout: 1, uBarCount: 32, uGap: 30, uGain: 60, uGlow: 35, uRound: 0, uCaps: 1, uZoom: 50, uPalette: 3,
+      uFxPixelate: 70,
+    },
+  },
+  {
+    name: 'Neon Outline',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 24, uComplexity: 80, uBrightness: 45, uSaturation: 90, uBloom: 40,
+      uSpin: 40, uDetail: 45, uZoom: 58, uPalette: 3, uHueShift: 60,
+      uFxEdges: 100, uFxGlow: 20, uViewOrbit: 30,
+    },
+  },
+  {
+    name: 'Silk Kaleidoscope',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 38, uSaturation: 85, uBloom: 30,
+      uRibbonCount: 4, uThickness: 12, uTwistAmount: 28, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 45, uGlow: 35, uSpread: 20, uAngle: 30, uNoise: 10,
+      uShapeWaves: 45, uShapeSharp: 0, uShapeCurl: 62, uShapeTaper: 0, uShapeVariety: 30,
+      uPalette: 9, uHueShift: 40,
+      uFxMirror: 4, uMirSlices: 8, uViewSway: 35,
+    },
+  },
+  {
+    name: 'Lens Dive',
+    shader: 'wormhole',
+    values: {
+      uSpeed: 13, uScale: 12, uComplexity: 44, uBrightness: 58, uSaturation: 85, uBloom: 50,
+      uChevrons: 7, uRingSize: 58, uRingWidth: 42, uTunnelDepth: 62, uSwirl: 48, uHorizonGlow: 65,
+      uChevronGlow: 50, uTrailShape: 3, uZoom: 13, uPalette: 10, uHueShift: 20, uColorSpeed: 40, uColorSpread: 78,
+      uFxFisheye: 70, uViewPulse: 20, uViewSway: 20,
+    },
+  },
+  {
+    name: 'Underwater Pond',
+    shader: 'layers',
+    values: {
+      uSpeed: 11, uScale: 12, uComplexity: 40, uBrightness: 45, uSaturation: 80, uBloom: 36,
+      uLayerCount: 4, uMix: 55, uLayerScale: 40, uSpeedOffset: 35, uZoom: 13, uPalette: 11,
+      uFxWarp: 60, uFxGlow: 10, uViewSway: 30,
+    },
+  },
+  {
+    name: 'Lost Signal',
+    shader: 'tunnel',
+    values: {
+      uSpeed: 16, uScale: 18, uComplexity: 55, uBrightness: 68, uSaturation: 86, uBloom: 45,
+      uTwist: 58, uDetail: 70, uZoom: 52, uPalette: 20, uHueShift: 64,
+      uTunnelLiving: 100, uTunnelPattern: 0, uTunnelShine: 85, uTunnelOrganic: 70,
+      uFxGlitch: 35, uViewOrbit: 25,
+    },
+  },
+  {
+    name: 'Dream Fractal',
+    shader: 'fractals',
+    values: {
+      uSpeed: 13, uBrightness: 56, uSaturation: 78, uBloom: 36,
+      uFractal: 0, uArms: 2, uDive: 40, uMorph: 45, uBands: 40, uGlow: 40, uZoom: 50, uPalette: 16,
+      uFxGlow: 65, uViewOrbit: 40,
+    },
+  },
+
+  // One look for each way that trails can overlap (When trails overlap), which other presets leave on Normal.
+  {
+    name: 'Light Painting',
+    shader: 'spiro',
+    values: {
+      uSpeed: 18, uScale: 20, uComplexity: 70, uBrightness: 40, uSaturation: 85, uBloom: 30,
+      uMotion: 0, uPointSize: 46, uPointShape: 0, uTransparency: 60, uTrailDecay: 78, uOrbitCount: 10, uTwist: 30, uPulse: 10,
+      uZoom: 46, uPalette: 35, uHueShift: 30, uColorSpread: 80, uObjectScale: 34, uTrailBlend: 1,
+    },
+  },
+  {
+    name: 'Rainbow Thread',
+    shader: 'spocks',
+    values: {
+      uSpeed: 12, uScale: 12, uComplexity: 40, uBrightness: 55, uSaturation: 85, uBloom: 35,
+      uUp: 50, uDown: 50, uScaleY: 50, uScaleZ: 50, uWidth: 44, uHeight: 40, uRotate: 60, uMyTime: 45, uZoom: 50,
+      uLineWidth: 34, uIterations: 40, uWidthRand: 0, uHeightRand: 0, uPalette: 8, uTrailDecay: 80, uTrailBlend: 2,
+    },
+  },
+  {
+    name: 'Deep Velvet',
+    shader: 'spiro',
+    values: {
+      uSpeed: 14, uScale: 24, uComplexity: 66, uBrightness: 66, uSaturation: 80, uBloom: 24,
+      uMotion: 2, uPointSize: 56, uPointShape: 9, uTransparency: 40, uTrailDecay: 82, uOrbitCount: 8, uTwist: 24, uPulse: 8,
+      uZoom: 46, uPalette: 38, uHueShift: 20, uColorSpread: 60, uObjectScale: 60, uTrailBlend: 3,
+    },
+  },
+  {
+    name: 'Negative Threads',
+    shader: 'spiro',
+    values: {
+      uSpeed: 15, uScale: 22, uComplexity: 66, uBrightness: 62, uSaturation: 85, uBloom: 26,
+      uMotion: 0, uPointSize: 54, uPointShape: 4, uTransparency: 8, uTrailDecay: 80, uOrbitCount: 9, uTwist: 26, uPulse: 8,
+      uZoom: 46, uPalette: 40, uHueShift: 50, uColorSpread: 90, uObjectScale: 56, uTrailBlend: 4,
+    },
+  },
+  {
+    name: 'Hexagon Lights',
+    shader: 'starspin',
+    values: {
+      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 60, uSaturation: 85, uBloom: 34,
+      uPointShape: 5, uMotion: 5, uSpin: 40, uWobble: 25, uArms: 55, uOrbitCount: 26, uTwist: 35, uPulse: 20, uZoom: 42,
+      uTrailDecay: 80, uPointSize: 54, uObjectScale: 50, uPalette: 34, uTrailBlend: 5,
+    },
+  },
+  {
+    name: 'Printed Ink',
+    shader: 'spiro',
+    values: {
+      uSpeed: 13, uScale: 22, uComplexity: 60, uBrightness: 70, uSaturation: 80, uBloom: 14,
+      uMotion: 0, uPointSize: 52, uPointShape: 5, uTransparency: 30, uTrailDecay: 84, uOrbitCount: 7, uTwist: 18, uPulse: 6,
+      uZoom: 46, uPalette: 31, uHueShift: 40, uColorSpread: 90, uObjectScale: 50, uTrailBlend: 6,
+    },
+  },
+
+  // These show extra sliders that the normal zoom or brightness hides: the Orb's rings and moons, the Ribbons' shimmer.
+  {
+    name: 'Ringed Planet',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 12, uComplexity: 25, uBrightness: 58, uSaturation: 74, uBloom: 30,
+      uSpin: 30, uDetail: 10, uGlow: 45, uWarp: 8, uZoom: 30, uPalette: 38,
+      uOrbRings: 85, uOrbMoons: 3, uOrbPattern: 1, uOrbSparkles: 60, uOrbHalo: 30, uOrbTurnY: 50,
+    },
+  },
+  {
+    name: 'Lava World',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 14, uComplexity: 40, uBrightness: 60, uSaturation: 85, uBloom: 45,
+      uSpin: 25, uDetail: 40, uGlow: 70, uWarp: 20, uZoom: 34, uPalette: 5,
+      uOrbMoons: 2, uOrbPattern: 4, uOrbSparkles: 45, uOrbHalo: 75,
+    },
+  },
+  {
+    name: 'Moonlight Silk',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 34, uSaturation: 70, uBloom: 15,
+      uRibbonCount: 3, uThickness: 10, uTwistAmount: 25, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 50, uGlow: 14, uSpread: 28, uAngle: 30, uNoise: 5,
+      uShapeWaves: 40, uShapeSharp: 0, uShapeCurl: 55, uShapeTaper: 20, uShapeVariety: 35, uPalette: 33,
+      uRibbonsShimmer: 90, uRibbonsSparkle: 85,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -2720,6 +2993,8 @@ export class PresetManager {
     this.getLiveValues = null;
     this.autoCycle = false;
     this.cycleInterval = 45;
+    /** Set by main.js: true while a change that is due should wait for the beat. */
+    this.holdChange = null;
     this.transitionDuration = loadFadeLength();
     this.smoothTransitions = loadSmoothTransitionsPreference();
     this.randomizeOnCycle = true;
@@ -3351,7 +3626,8 @@ export class PresetManager {
   update(dt) {
     if (this.autoCycle) {
       this.elapsed += dt;
-      if (!this.isTransitioning && this.elapsed >= this.cycleInterval) {
+      if (!this.isTransitioning && this.elapsed >= this.cycleInterval
+        && !this.holdChange?.(this.elapsed - this.cycleInterval)) {
         this.next();
       }
     }

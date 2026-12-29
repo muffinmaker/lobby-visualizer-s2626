@@ -97,6 +97,8 @@ It refuses while another branch is still being tried. `done` frees the page once
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
 `node scripts/frame-time.mjs` compares two builds: how long one frame takes (fps stops at 60, so it can't show
 that something got lighter) and whether both draw the same picture. How to use it is at the top of the file.
+`npm run qa:gpu` does the same with the computer's own graphics chip instead of software drawing, so dots and lines look
+as they do on a real screen. Its speeds have their own baseline, `qa/baseline-gpu.json`.
 
 `npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
 same machine, so the baseline notes where it was recorded. First time on a computer: `npm install`.
@@ -152,7 +154,7 @@ flowchart TD
 | `src/trailOverlap.js` | The "When trails overlap" choices: how a new mark combines with an older one. |
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
-| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Particles, Landscape, City, Water, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
+| `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Particles, Landscape, City, Water, Rainy Window, Jellyfish, Clockwork, Code Rain, and Smoke. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/particleSim.js` | How the particles of Particles move, and how a push reaches them. |
 | `src/textOverlay.js` | Your words on the picture. The looks and ready-made styles are in `src/textLooks.js`, the bent lines in `src/textShapes.js`. |
@@ -186,7 +188,8 @@ flowchart TD
 | `src/taps.js` | What a click on the picture sets off inside a visual, and how to add that to another one. |
 | `src/lookAhead.js` | A tiny first picture that tells Crystal Cave how much empty air every part of the screen looks through, so the real picture can skip it. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
-| `src/GamepadController.js` | Gamepad menu and playback. |
+| `src/GamepadController.js` | Gamepad menu, playback and camera (the sticks). |
+| `src/beatWait.js` | **Change on the beat**: a preset change that is due waits for the next group of 8 beats. |
 
 ## Using it
 
@@ -196,7 +199,7 @@ The menu starts with every section closed except the first, so you see a short l
 
 | Section | What's in it |
 | --- | --- |
-| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer). |
+| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer; **Change on the beat** makes each change wait for the music). |
 | **Display & Quality** | Quality (Full, Balanced, Lite), **Auto quality**, FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: one fader for each visual in the picture. The first is the main visual, and **+** lays up to four more on top. Where a layer is dark and empty, the visuals below show through, so all of them can be at full strength (**Blend** also has Cover, Add and Multiply). Below the faders are the main visual's own sliders, then a section with each layer's own settings. |
 | **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual. *Colors*: 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
@@ -240,7 +243,7 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Spiro Lace**: rings of fine threads woven over and under each other, like the patterns on banknotes. **Petals**, **Rings** and **Threads** set the weave, **Swirl** winds it into a spiral. Extras: Shimmer, Beads, Flower shape, Cloth waves, Colored glass and Gold thread.
 - **Spiro Marble**: sticks run on spirograph loops through a screen full of wet paint and drag it into swirls. **Paint** picks how it was poured, **Stirring sticks**, **Stirring** and **Swirl size** how it is mixed. Extras: Gold lines, Comb, Bubbles, Pearl, Neon edges and Ragged edges.
 
-**Six scenes** are unlike anything else in the list. Each opens on its own preset:
+**Eight scenes** are unlike anything else in the list. Each opens on its own preset:
 
 - **Aurora** (called Northern Lights before): slow, soft curtains of light in an empty sky. **Direction** turns which way the light streams, **Drift** sets how fast the curtains glide and to which side, and **Blending** how much they melt into each other. A moon and shooting stars are extras.
 - **Fireworks**: rockets that climb and burst into real particles. **Shooting speed**, **Explosion speed**, **Gravity** and **Trail length** change how they fly. **Second explosions** and **Third explosions** let the sparks burst again, **Smoke** leaves puffs that catch the light, and **Wind** blows everything sideways.
@@ -248,6 +251,8 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Rainy Window**: drops that gather and run down the glass in front of blurred city lights.
 - **Jellyfish**: glowing jellyfish that pulse and drift in deep water, with long tentacles.
 - **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
+- **Code Rain**: streams of made-up letters running down the screen. **Streams**, **Stream length** and **Mixed speeds** shape the rain; Sway, Stray letters, Scan line and Color by column are extras.
+- **Smoke**: slow colored smoke as **Clouds**, a **Rising column** or **Low fog**. **Thickness**, **Curls** and **Fine wisps** shape it; Light beams, Embers, Second color and Silver edges are extras.
 
 **Scenery to put on top**: **Landscape** (quiet hills), **City** (a skyline with lit windows) and **Water** (mirrors the picture above it). They are see-through where there is nothing, so they are meant as layers: open Visual Settings & Layers, press **+ Add a layer** and pick one as its Visual. Put Water last, so it mirrors the other layers too. Performance and random picks leave them out.
 
