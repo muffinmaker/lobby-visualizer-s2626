@@ -137,7 +137,6 @@ uniform float uFxGlitch;
 uniform float uFxSnow;
 uniform float uFxRain;
 uniform float uFxConfetti;
-uniform float uFxWind;
 uniform float uFxSparkle;
 uniform float uFxBokeh;
 uniform float uFxLeak;
@@ -152,12 +151,14 @@ uniform float uWxGlow;
 uniform float uWxSwirl;
 uniform float uWxColor;
 uniform float uWxClock;
-uniform float uWxTimes[6];
+uniform vec2 uWxTimes[6];
+uniform float uWxWindNow;
 uniform float uWxDepth;
 uniform float uSnowSize;
 uniform float uSnowCount;
 uniform float uSnowShape;
 uniform float uSnowSway;
+uniform float uSnowGround;
 uniform float uRainSize;
 uniform float uRainCount;
 uniform float uRainLength;
@@ -730,13 +731,14 @@ vec3 wxTint(vec3 own, float h, vec3 picture) {
   return mix(c / max(max(c.r, max(c.g, c.b)), 0.12), vec3(1.0), 0.3);
 }
 
-// Weather clocks: every effect has its own, so its Speed never makes it jump.
-#define WX_SNOW uWxTimes[0]
-#define WX_RAIN uWxTimes[1]
-#define WX_CONFETTI uWxTimes[2]
-#define WX_TWINKLE uWxTimes[3]
-#define WX_LIGHTS uWxTimes[4]
-#define WX_LEAK uWxTimes[5]
+// Weather clocks: every effect has its own (x), and how far the wind has carried it (y). They are
+// counted up in updateCamera, so a moving Speed, Wind or Gusts slider never makes things jump.
+#define WX_SNOW uWxTimes[0].x
+#define WX_RAIN uWxTimes[1].x
+#define WX_CONFETTI uWxTimes[2].x
+#define WX_TWINKLE uWxTimes[3].x
+#define WX_LIGHTS uWxTimes[4].x
+#define WX_LEAK uWxTimes[5].x
 
 // An effect's own Size, on top of the shared one: scaled around the middle of the screen.
 vec2 wxZoom(vec2 at, float size) {
@@ -816,7 +818,7 @@ float wxHexagon(vec2 p) {
 vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float amount, float r, float alpha, float halo, float seed, float blur) {
   vec2 p = at * scale;
   p.y += WX_SNOW * fall;
-  p.x += WX_SNOW * fall * uFxWind * 0.8 - p.y * uFxWind * 0.25;
+  p.x += uWxTimes[0].y * fall * 0.3 + at.y * scale * uWxWindNow * 0.25;
   if (uSnowSway > 0.001) p.x += uSnowSway * 0.7 * sin(p.y * 0.8 + seed) * (0.6 + 0.4 * sin(WX_SNOW * 0.5 + seed));
   vec2 id = floor(p);
   float h = hash12(id + seed);
@@ -866,12 +868,27 @@ vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float
   return color;
 }
 
+// Snow lying along the bottom: two soft hills, the nearer one lighter.
+vec3 snowGround(vec3 color, vec3 picture, vec2 uv) {
+  float x = uv.x * uAspect;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float hill = sin(x * (2.1 + fi) + fi * 2.4) * 0.5 + sin(x * (4.7 - fi * 1.3) + 1.0 + fi) * 0.25;
+    float top = uSnowGround * (0.27 - fi * 0.11 + 0.07 * hill) - 0.02 * (1.0 - uSnowGround);
+    float deep = top - uv.y;
+    float cover = smoothstep(-0.002 - 0.006 * uWxSoft, 0.004, deep);
+    vec3 snow = mix(vec3(0.95, 0.97, 1.0), vec3(0.55, 0.66, 0.85), clamp(deep * 3.2 + 0.25 - fi * 0.22 - hill * 0.12, 0.0, 1.0));
+    color = mix(color, snow * wxTint(vec3(1.0), 0.02, picture), cover * uWxStrength);
+  }
+  return color;
+}
+
 // ---- Rain ----
 vec3 rainLayer(vec3 color, vec3 picture, vec2 at, vec2 scale, float speed, float amount, float alpha, float halo, float seed, float blur) {
   vec2 p = at * scale;
   if (abs(uRainLength) > 0.001) p.y *= exp2(-uRainLength);
   p.y += WX_RAIN * speed;
-  p.x += p.y * uFxWind * 3.0 / scale.y * 0.35;
+  p.x += at.y * scale.x * uWxWindNow * 0.35; // drops fall along the way they lean
   vec2 id = floor(p);
   float h = hash12(id + seed);
   if (h >= wxFill(amount, id, uRainCount)) return color;
@@ -880,8 +897,8 @@ vec3 rainLayer(vec3 color, vec3 picture, vec2 at, vec2 scale, float speed, float
   float side = abs(f.x - shift);
   float along = smoothstep(0.45 * wxOwnSize(h), 0.0, abs(f.y));
   vec3 tint = wxTint(vec3(0.75, 0.82, 0.95), h, picture);
-  float width = 0.16 * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0));
-  color = mix(color, tint, wxDisc(side, width, 1.0 + blur) * along * alpha * uWxStrength);
+  float width = 0.16 * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0)) * (1.0 + max(-blur, 0.0)); // below 0: wider, so thin far drops do not break up
+  color = mix(color, tint, wxDisc(side, width, 1.0 + max(blur, 0.0)) * along * alpha * uWxStrength);
   if (uWxGlow > 0.001) color += tint * wxHalo(side, vec2(shift, 0.0)) * along * halo * uWxStrength;
   return color;
 }
@@ -966,7 +983,7 @@ void glassDrops(vec2 uv) {
 vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float alpha, float seed, float blur) {
   vec2 p = at * scale;
   p.y += WX_CONFETTI * fall;
-  p.x += WX_CONFETTI * uFxWind * 0.6 - p.y * uFxWind * 0.2;
+  p.x += uWxTimes[2].y * (0.6 - 0.4 * fall) + at.y * scale * uWxWindNow * 0.2;
   vec2 id = floor(p);
   float h = hash12(id + seed);
   if (h >= wxFill(uFxConfetti * 0.45, id, uConfCount)) return color;
@@ -1114,13 +1131,13 @@ vec3 addWeather(vec3 color, vec2 uv) {
   if (uFxSnow > 0.001) {
     vec2 s = wxZoom(at, uSnowSize);
     if (deep) {
-      color = snowLayer(color, picture, s + slide * 0.1, 40.0, 0.5, uFxSnow * 0.75, 0.13, 0.5 * behind, 0.5 * behind, 83.0, 0.0);
-      color = snowLayer(color, picture, s + slide * 0.2, 27.0, 0.48, uFxSnow * 0.7, 0.12, 0.65 * behind, 0.65 * behind, 67.0, 0.0);
+      color = snowLayer(color, picture, s + slide * 0.15, 32.0, 0.5, uFxSnow * 0.95, 0.12, 0.65 * behind, 0.65 * behind, 67.0, 0.0);
     }
     for (int i = 0; i < 3; i++) {
       float fi = float(i);
       color = snowLayer(color, picture, s + slide * (0.6 - 0.15 * fi), 7.0 + fi * 6.0, 0.9 - fi * 0.22, uFxSnow * (0.35 + 0.2 * fi), 0.16 - fi * 0.035, 0.95 - fi * 0.2, 1.0, fi * 17.0, 0.0);
     }
+    if (uSnowGround > 0.001) color = snowGround(color, picture, uv);
     if (deep) {
       color = snowLayer(color, picture, s + slide * 1.0, 3.6, 0.95, uFxSnow * 0.35, 0.17, 0.5 * uWxDepth, 0.5 * uWxDepth, 101.0, 0.55);
       color = snowLayer(color, picture, s + slide * 1.6, 1.7, 0.75, uFxSnow * 0.3, 0.19, 0.26 * uWxDepth, 0.26 * uWxDepth, 131.0, 0.85);
@@ -1128,7 +1145,7 @@ vec3 addWeather(vec3 color, vec2 uv) {
   }
   if (uFxRain > 0.001) {
     vec2 s = wxZoom(at, uRainSize);
-    if (deep) color = rainLayer(color, picture, s + slide * 0.15, vec2(190.0, 6.0), 9.0, uFxRain * 0.75, 0.35 * behind, 0.35 * behind, 47.0, 0.0);
+    if (deep) color = rainLayer(color, picture, s + slide * 0.15, vec2(150.0, 6.0), 9.0, uFxRain * 0.75, 0.25 * behind, 0.35 * behind, 47.0, -1.0);
     for (int i = 0; i < 2; i++) {
       float fi = float(i);
       color = rainLayer(color, picture, s + slide * (0.6 - 0.25 * fi), vec2(70.0 + fi * 40.0, 2.5 + fi), 5.5 + fi * 2.0, uFxRain * 0.55, 0.55 - fi * 0.15, 1.0, fi * 9.0, 0.0);
@@ -1549,9 +1566,15 @@ const shaderDefaults = new WeakMap();
  * then trying out all of them rebuilds the shader once, and moving them with no weather costs
  * nothing. The same goes for each effect's own settings, while that effect is on.
  */
+// Speeds and gusts only move the clocks, so they need no rebuilt shader.
+const inShader = (specs) => Object.fromEntries(Object.entries(specs).filter(([key]) => !/(Speed|Gust)$/.test(key)));
+// Depth is a group of its own: it draws more layers, and they stay light while the other shared settings are fixed.
+const WEATHER_EFFECTS = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
+const { uWxDepth, ...WEATHER_SHARED_REST } = WEATHER_SHARED_UNIFORMS;
 const WEATHER_GROUPS = [
-  { effects: Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind'), specs: WEATHER_SHARED_UNIFORMS },
-  ...WEATHER_OWN_SECTIONS.map(({ effect, specs }) => ({ effects: [effect], specs })),
+  { effects: WEATHER_EFFECTS, specs: { uWxDepth } },
+  { effects: WEATHER_EFFECTS, specs: inShader(WEATHER_SHARED_REST) },
+  ...WEATHER_OWN_SECTIONS.map(({ effect, specs }) => ({ effects: [effect], specs: inShader(specs) })),
 ];
 const WEATHER_GROUP_OF = Object.fromEntries(WEATHER_GROUPS.flatMap(({ specs }, index) => Object.keys(specs).map((key) => [key, index])));
 
@@ -1820,7 +1843,8 @@ export class Visualizer {
         uTime: { value: 0 },
         uClock: { value: 0 },
         uWxClock: { value: 0 },
-        uWxTimes: { value: WEATHER_SPEEDS.map(() => 0) },
+        uWxTimes: { value: WEATHER_SPEEDS.map(() => new THREE.Vector2()) },
+        uWxWindNow: { value: 0 },
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
@@ -2600,6 +2624,7 @@ export class Visualizer {
       uniforms.uClock.value = cam.clock;
       uniforms.uWxClock.value = cam.weatherClock;
       uniforms.uWxTimes.value = cam.weatherTimes;
+      uniforms.uWxWindNow.value = cam.windNow;
     }
   }
 
@@ -2609,7 +2634,7 @@ export class Visualizer {
    */
   updateCamera(dt, smoothed) {
     const cam = (this.camera ??= {
-      clock: 0, weatherClock: 0, weatherTimes: WEATHER_SPEEDS.map(() => 0), spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
+      clock: 0, weatherClock: 0, windNow: 0, weatherTimes: WEATHER_SPEEDS.map(() => new THREE.Vector2()), spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
       pointerX: 0, pointerY: 0, followX: 0, followY: 0, tiltX: 0, tiltY: 0, travel: 0,
       rippleStyle: 0, rippleSize: 1, rippleGlow: 0, rippleRings: 1, rippleColor: 0, rippleLight: false,
       rippleDrag: 0, rippleLife: RIPPLE_SECONDS,
@@ -2621,8 +2646,15 @@ export class Visualizer {
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
     const weatherStep = dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585);
     cam.weatherClock = (cam.weatherClock + weatherStep) % 3600;
+    // Wind to the right is above 0. Gusts swell and drop, from both sides, in no steady beat.
+    const wt = cam.weatherClock;
+    cam.windNow = (smoothed.uFxWind ?? 0)
+      + (smoothed.uWxGust ?? 0) * (0.6 * Math.sin(wt * 0.37) + 0.5 * Math.sin(wt * 0.83 + 1) + 0.3 * Math.sin(wt * 1.71 + 2));
     WEATHER_SPEEDS.forEach((key, index) => {
-      cam.weatherTimes[index] = (cam.weatherTimes[index] + weatherStep * Math.pow(smoothed[key] ?? 1, 1.585)) % 3600;
+      const step = weatherStep * Math.pow(smoothed[key] ?? 1, 1.585);
+      const time = cam.weatherTimes[index];
+      // Minus, because the shader moves the pattern under the pixel, not the pixel over the pattern.
+      time.set((time.x + step) % 3600, (time.y - step * cam.windNow) % 3600);
     });
     cam.spinAngle = this.turnClock.step(
       'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,

@@ -1341,16 +1341,27 @@ try {
   }
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
-  await set('uFxSnow', 0);
+  // Wind right of the middle blows to the right, as its help text says: the wind's own clock runs down.
   await set('uWxSpeed', 50);
+  const blown = async (value) => {
+    await set('uFxWind', value);
+    await sleep(1200);
+    return page.evaluate(() => window.__lobbyQA.windCarried);
+  };
+  const still = await blown(50);
+  const right = await blown(100);
+  const left = await blown(0);
+  if (!(right < still - 0.1 && left > right)) weatherProblems.push(`wind blows the wrong way (${still}, ${right}, ${left})`);
+  await set('uFxWind', 50);
+  await set('uFxSnow', 0);
   await settled();
   const weatherErrors = takeErrors();
   check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
 
   // Each effect's own settings change that effect and nothing else.
   const own = {
-    uFxSnow: { uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100] },
-    uFxRain: { uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100] },
+    uFxSnow: { uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100], uSnowGround: [0, 60] },
+    uFxRain: { uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100], uFxWind: [50, 90] },
     uFxConfetti: { uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
     uFxSparkle: { uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
     uFxBokeh: { uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },

@@ -259,6 +259,7 @@ export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
   uWxSoft: { ...pct(50, 0.05, 1.95), label: 'Softness', help: 'The edges. 0 is sharp like cut paper, 50 is normal, 100 is blurry like far out of focus.' },
   uWxStrength: { ...pct(100, 0, 1), label: 'Visibility', help: 'How solid everything looks. 100 is fully visible, lower lets the picture show through, 0 hides it all.' },
   uWxGlow: { ...pct(0, 0, 1), label: 'Glow', help: 'A soft light around every flake, drop and star. 0 is off.' },
+  uWxGust: { ...pct(0, 0, 1), label: 'Gusts', help: 'The wind swells and drops, now from one side and then the other. Moves snow, rain and confetti. 0 is steady air.' },
   uWxSwirl: { ...pct(0, 0, 1), label: 'Swirl', help: 'Bends the paths, so things float along curves as if in moving air. 0 is straight.' },
   uWxColor: {
     ...choice(0, 'Color', ['Their own', 'White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture']),
@@ -285,6 +286,7 @@ export const WEATHER_OWN_SECTIONS = [
       help: 'What falls: soft dots (the normal look), six-armed ice crystals, a mix, or tumbling petals or leaves. Make them bigger to see the details.',
     },
     uSnowSway: { ...pct(0, 0, 1), label: 'Sway', help: 'The snow swings from side to side on its way down. 0 is the normal light wobble.' },
+    uSnowGround: { ...pct(0, 0, 1), label: 'Snowy ground', help: 'Soft hills of snow on the ground along the bottom of the screen. 0 is none.' },
   }],
   ['Rain settings', 'uFxRain', {
     uRainSize: ownSize('Drop size', 'How thick and long the rain streaks are.'),
