@@ -171,7 +171,7 @@ export default {
         col += (vec3(0.6, 0.75, 1.0) * 0.7) * bright * exp(-dot(d, d) * 2600.0 / uTapSize);
       }
       // Life cycle: a new star stays where somebody sent one.
-      for (int i = 0; i < uLifePlantCount; i++) {
+      for (int i = 0; uLifeOn > 0.5 && i < uLifePlantCount; i++) {
         vec4 plant = uLifePlants[i];
         vec2 d = p - (plant.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05);
         float far = dot(d, d);

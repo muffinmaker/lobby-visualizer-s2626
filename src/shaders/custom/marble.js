@@ -99,7 +99,7 @@ export default {
         p = mid + d * sqrt(1.0 - size * size / max(far, 1e-6));
       }
       // Life cycle: drops that clicks left behind stay until this picture sinks away.
-      for (int i = uLifePlantCount - 1; i >= 0; i--) {
+      for (int i = uLifePlantCount - 1; uLifeOn > 0.5 && i >= 0; i--) {
         vec4 plant = uLifePlants[i];
         float size = (0.07 + 0.09 * plant.w) * plant.z;
         vec2 mid = plant.xy / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;

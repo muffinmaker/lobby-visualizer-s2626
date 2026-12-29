@@ -117,7 +117,7 @@ export default {
       }
       vec4 lily = vec4(0.0);
       // Life cycle: a water lily grows where somebody clicked. It lies flat, like the rings.
-      for (int i = 0; i < uLifePlantCount; i++) {
+      for (int i = 0; uLifeOn > 0.5 && i < uLifePlantCount; i++) {
         vec4 plant = uLifePlants[i];
         vec2 spot = plant.xy / zoom - pan;
         float down = uShoreLevel - spot.y;

@@ -1406,7 +1406,7 @@ export const SHADERS = {
         }
 
         // Life cycle: balls that clicks brought to life stay, and swim around where they came.
-        for (int i = 0; i < uLifePlantCount; i++) {
+        for (int i = 0; uLifeOn > 0.5 && i < uLifePlantCount; i++) {
           vec4 plant = uLifePlants[i];
           vec2 center = plant.xy * clamp(2.0 / max(abs(uZoom), 0.22), 0.09, 6.5) - vec2(uPanX, uPanY);
           float slow = t * (0.6 + plant.w) + plant.w * 40.0;
