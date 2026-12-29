@@ -1519,7 +1519,7 @@ async function start() {
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
     updateAutoQuality();
-    launchkey.update(dt);
+    launchkey.update(Math.min(visualizer.frameSeconds, 0.2)); // real time: on a slow screen a pad's effect must not hang on
     perfFrames += 1;
     // The real time: dt stops at 0.05, which would show a very slow picture as 20 fps.
     perfAccum += visualizer.frameSeconds;
