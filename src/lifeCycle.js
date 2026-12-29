@@ -31,7 +31,7 @@ const FEED_STEP = 0.02; // the part of a life one click is worth
 const FEED_MOST = 0.07; // clicks in a row don't add up to more than this at once
 const FEED_SECONDS = 1.6; // it is taken up in about this time
 export const START_AGE = 0.16; // where a life starts that was just switched on, or in a visual that was just picked
-export const SHOW_LIFE_FROM = 0.04; // in a show, where every visual is there for one life
+export const SHOW_LIFE_FROM = 0.09; // in a show, where every visual is there for one life: past the first seconds with hardly anything on screen
 const HURRY = 0.12; // lives a second, for nextStage()
 const STRENGTH_SECONDS = 1.2;
 /** Old things can be brought back into bloom with clicks, but not for ever. */

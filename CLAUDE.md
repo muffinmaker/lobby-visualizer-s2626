@@ -52,6 +52,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Grow & change** (`src/lifeCycle.js`)
 - A visual that runs has a life: seed, growing, in bloom, old, resting, then a new one. A new visual needs a story in `STORIES` (with a reason for every stage, in plain words), and should also grow in its own shader with `lifePart()`.
 - It is off at its normal value (Life cycle 0): the shader parts are then built in as "fully grown", so looks and speed stay the same. Built-in presets keep it off, unless they are made for it.
+- A show gives every visual three presets for their full time and one life that lasts just as long, then the next visual. When a visual comes round again it goes on with its next presets (`nextPerformanceVisual` in `src/main.js`).
 - Shows (Performance, Kiosk, `?background`) turn it on for the time they run (`visualizer.lifeShow`), but never for a preset someone saved, and no slider moves.
 - A story moves settings on top of the sliders, never a setting that the shader multiplies by the time (the picture would swing round). What changes in jumps (counts, choices) goes in `genes`, which change only between two lives, under a still of the old picture.
 - The seed must not leave the screen empty for long, and nothing in it may flash.
@@ -59,7 +60,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
 
-**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
+**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change. With Calm on, a preset change is a plain fade and nothing glides (`goTo` in `src/PresetManager.js`). `scripts/flicker.mjs` counts how often each preset goes from dark to light.
 
 **Sound** (`src/sound/`) is what the visualizer plays itself; Music Mode is the picture listening to something else.
 - A page starts silent, always: the switch is not remembered. Until someone turns it on there is no AudioContext and no timer. `?background` never has sound.
