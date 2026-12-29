@@ -897,10 +897,10 @@ try {
     const needs = {
       textColor1: { textColor: 'custom' }, textColor2: { textColor: 'gradient' },
       textOutlineColor: { textStroke: 50 }, textGlowColor: { textGlow: 50 },
-      textBoxColor: { textBox: 50 }, textBoxRound: { textBox: 50 },
+      textBoxColor: { textBox: 50 }, textBoxRound: { textBox: 50 }, textShapeAmount: { textShape: 'arch' },
     };
     const values = { textColor1: '#00ff00', textColor2: '#0000ff', textOutlineColor: 'color2', textGlowColor: 'color2', textBoxColor: 'color2', textOpacity: 40, textSize: 70 };
-    const later = new Set(['textEnabled', 'textEffectAmount', 'textEffectSpeed', 'textDrift', 'textDriftSpeed', 'textDriftDirection', 'textBeat', 'textCycle', 'textCycleSeconds', 'textEffect', 'textAutoFit']);
+    const later = new Set(['textEnabled', 'textEffectAmount', 'textEffectSpeed', 'textDrift', 'textDriftSpeed', 'textDriftDirection', 'textBeat', 'textCycle', 'textCycleSeconds', 'textEffect', 'textAutoFit', 'textReact', 'textReactAmount', 'textMusicGlow', 'textMusicColor']);
     for (const [key, ctrl] of Object.entries(controls)) {
       if (later.has(key)) continue;
       for (const [need, value] of Object.entries(needs[key] ?? {})) controls[need].setValue(value);
@@ -921,6 +921,37 @@ try {
       }
       if (seen.size < 2) problems.push(`animation ${effect} stands still`);
     }
+    reset();
+    for (const key of ['textLook', 'textShape', 'textStyle']) {
+      const seen = new Set();
+      for (const value of controls[key]._values) {
+        controls[key].setValue(value);
+        await wait(30);
+        const r = el.getBoundingClientRect();
+        if (!Number.isFinite(r.width) || /NaN|undefined/.test(look())) problems.push(`${key} ${value} draws nonsense`);
+        seen.add(`${el.dataset.look}${el.style.cssText}${el.innerHTML}`);
+      }
+      if (seen.size < controls[key]._values.length) problems.push(`two choices of ${key} look the same`);
+      reset();
+      await wait(30);
+      if (look() !== plain) problems.push(`${key} did not reset`);
+    }
+    for (const key of ['textMusicGlow', 'textMusicColor']) {
+      controls[key].setValue(100);
+      const before = look();
+      await wait(300);
+      if (look() === before) problems.push(`${key} stands still`);
+      reset();
+    }
+    // Calm: the wild animations play as a gentle one, and come back afterwards.
+    controls.textEffect.setValue('shatter');
+    await wait(60);
+    window.__lobbyQA.setCalm(true);
+    await wait(150);
+    if (el.querySelector('.text-shard')) problems.push('Calm still shatters the text');
+    window.__lobbyQA.setCalm(false);
+    await wait(150);
+    if (!el.querySelector('.text-shard')) problems.push('Shatter did not come back after Calm');
     reset();
     for (const direction of controls.textDriftDirection._values) {
       controls.textDriftDirection.setValue(direction);
@@ -952,6 +983,80 @@ try {
     'Text overlay settings all work and reset',
     text.problems.length === 0 && textErrors.length === 0,
     `${text.count} settings ${text.problems.join(', ')} ${textErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Logos: every drawing of every pack loads, every movement and effect moves, and all of it resets.
+  const logos = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = window.__lobbyQA;
+    const controls = Object.fromEntries(q.controllers().map((c) => [c.property, c]));
+    const img = document.querySelector('.hero-logo-mark');
+    const problems = [];
+    const loads = [];
+    const row = (key) => q.controllers().find((c) => c.property === key); // the symbol row is rebuilt with each pack
+    for (const pack of controls.logoPack._values.filter((v) => v !== 'none')) {
+      controls.logoPack.setValue(pack);
+      for (const variant of controls.logoPackVariant._values) {
+        controls.logoPackVariant.setValue(variant);
+        for (const id of row('logoPackSymbol')._values) {
+          row('logoPackSymbol').setValue(id);
+          const test = new Image();
+          test.src = img.getAttribute('src');
+          loads.push(test.decode().catch(() => problems.push(`${pack} ${id} ${variant} does not load`)));
+        }
+      }
+    }
+    await Promise.all(loads);
+    controls.logoPack.setValue('party');
+    const small = document.createElement('canvas');
+    small.width = 96;
+    small.height = 54;
+    const pen = small.getContext('2d', { willReadFrequently: true });
+    const drawn = () => {
+      pen.clearRect(0, 0, 96, 54);
+      pen.drawImage(q.logoFx.state.canvas, 0, 0, 96, 54);
+      return pen.getImageData(0, 0, 96, 54).data.join();
+    };
+    const empty = new Array(96 * 54 * 4).fill(0).join();
+    controls.logoFxSpeed.setValue(100);
+    for (const key of ['logoMove', 'logoFx']) {
+      controls.logoMove.setValue('none');
+      controls.logoFx.setValue('none');
+      await wait(60);
+      if (q.logoFx.state.shown || img.style.visibility) problems.push('a still logo is not the plain image');
+      for (const value of controls[key]._values.filter((v) => v !== 'none' && v !== 'auto')) {
+        controls[key].setValue(value);
+        const seen = new Set();
+        for (let i = 0; i < 40 && seen.size < 3; i += 1) {
+          await wait(40);
+          if (q.logoFx.state.canvas && q.logoFx.state.shown) seen.add(drawn());
+        }
+        seen.delete(empty);
+        if (seen.size < 2) problems.push(`${key} ${value} stands still`);
+      }
+    }
+    controls.logoCopies.setValue(12);
+    controls.logoGlow.setValue(80);
+    controls.logoFx.setValue('shatter');
+    await wait(200);
+    q.setCalm(true);
+    await wait(100);
+    if (!q.logoFx.state.playing.includes('flag')) problems.push(`Calm plays ${q.logoFx.state.playing}`);
+    q.setCalm(false);
+    controls.logoMove.parent.$title.querySelector('.section-reset').click();
+    controls.logoPackVariant.setValue('white');
+    controls.logoPack.setValue('pride');
+    await wait(100);
+    if (q.logoFx.state.shown) problems.push('the Pride pack no longer stands still by itself');
+    controls.logoPack.setValue('none');
+    await wait(60);
+    return { problems, count: loads.length };
+  });
+  const logoErrors = takeErrors();
+  check(
+    'Logo packs all load, and every movement and effect moves',
+    logos.problems.length === 0 && logoErrors.length === 0,
+    `${logos.count} drawings ${logos.problems.join(', ')} ${logoErrors.slice(0, 2).join(' | ')}`,
   );
 
   // Click effects: every effect plays on every kind of control and leaves nothing behind.

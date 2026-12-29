@@ -849,6 +849,15 @@
         transform-origin: center center;
       }
 
+      /* The logo in motion (src/logoFx.js). Below the text, like the still one. */
+      .logo-fx {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
       .hero-logo-mark.is-hidden {
         display: none;
       }
@@ -911,6 +920,8 @@
 
       #hero-text .text-ink {
         display: inline-block;
+        position: relative;
+        z-index: 1;
         paint-order: stroke fill; /* the outline goes behind the letter, so thick ones stay readable */
         max-width: 100%;
       }
@@ -920,8 +931,56 @@
         white-space: nowrap;
       }
 
-      #hero-text .text-letter {
+      #hero-text .text-letter,
+      #hero-text .text-shard {
         display: inline-block;
+      }
+
+      /* Letter animations (src/textOverlay.js): splinters of one letter lie on top of each other. */
+      #hero-text .text-letter { position: relative; text-align: center; }
+      #hero-text .text-shard + .text-shard { position: absolute; left: 0; top: 0; }
+      #hero-text .is-whole .text-shard { clip-path: none !important; }
+      #hero-text .is-whole .text-shard + .text-shard { visibility: hidden; }
+
+      /* Glow and soft shadow (src/textHalo.js), under the letters but over the background box. */
+      #hero-text .text-halo { position: absolute; z-index: -1; visibility: visible; max-width: none; }
+
+      /* Copies of the words, for the echo and the digital glitch. */
+      #hero-text .text-ghost { position: absolute; z-index: 0; max-width: none; }
+      #hero-text .text-ghost.is-band { z-index: 2; }
+      #hero-text .is-red, #hero-text .is-red * { color: #ff2a5f !important; -webkit-text-fill-color: #ff2a5f !important; background: none !important; }
+      #hero-text .is-cyan, #hero-text .is-cyan * { color: #1fe5ff !important; -webkit-text-fill-color: #1fe5ff !important; background: none !important; }
+
+      /* Look: what the letters are made of (src/textLooks.js). --level is 0 to 100, for each letter. */
+      #hero-text[data-look]:not([data-look='none']) { mix-blend-mode: normal; }
+      #hero-text[data-look='neon'], #hero-text[data-look='hollow'] { -webkit-text-fill-color: transparent; }
+      #hero-text[data-paint] .text-leaf {
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        /* Room for letters that lean out of their own box. */
+        padding: 0.12em 0.22em;
+        margin: -0.12em -0.22em;
+      }
+      /* Chrome now and then leaves out a turning painted letter for a frame, unless it has its own layer. */
+      #hero-text[data-paint][data-layers] .text-letter { will-change: transform; }
+      #hero-text[data-look='chrome'] .text-leaf { background: linear-gradient(#f7fbff 22%, #9fc3e8 42%, #2c4666 51%, #6f5a4a 54%, #e9d9c4 68%, #ffffff 82%); }
+      #hero-text[data-look='gold'] .text-leaf { background: linear-gradient(168deg, #fff6c9 20%, #f0c04a 38%, #9a6412 52%, #ffe58a 60%, #c98a1c 78%, #fff0b0 88%); }
+      #hero-text[data-look='ice'] .text-leaf { background: linear-gradient(155deg, #ffffff 18%, #a9e6ff 36%, #3f9fe0 50%, #dff7ff 54%, #6fc6f5 74%, #ffffff 90%); }
+      #hero-text[data-look='fire'] .text-leaf { background: linear-gradient(0deg, #fff3a0 14%, #ffc02e 28%, #ff6a00 calc(var(--level, 50) * 1%), #c8140a calc(var(--level, 50) * 1% + 18%), #4a0505 calc(var(--level, 50) * 1% + 40%)); }
+      #hero-text[data-look='holo'] .text-leaf {
+        background: linear-gradient(115deg, hsl(calc(var(--level, 0) * 3.6deg) 95% 72%), hsl(calc(var(--level, 0) * 3.6deg + 70deg) 95% 70%) 45%, #fff 52%, hsl(calc(var(--level, 0) * 3.6deg + 150deg) 95% 70%) 60%, hsl(calc(var(--level, 0) * 3.6deg + 210deg) 95% 72%));
+      }
+      #hero-text[data-look='candy'] .text-leaf { background: repeating-linear-gradient(135deg, var(--text-c1) 0 0.13em, var(--text-c2) 0.13em 0.26em); }
+      #hero-text[data-look='sunset'] .text-leaf {
+        background:
+          linear-gradient(#ffe45c 20%, #ff8a3d 45%, #ff3f86 66%, #8a2be2 86%);
+        -webkit-mask-image: linear-gradient(#000 52%, transparent 52% 54%, #000 54% 60%, transparent 60% 63%, #000 63% 68%, transparent 68% 72%, #000 72% 76%, transparent 76% 81%, #000 81%);
+        mask-image: linear-gradient(#000 52%, transparent 52% 54%, #000 54% 60%, transparent 60% 63%, #000 63% 68%, transparent 68% 72%, #000 72% 76%, transparent 76% 81%, #000 81%);
+      }
+      #hero-text[data-look='meter'] .text-leaf {
+        background: linear-gradient(0deg, var(--text-c1) calc(18% + var(--level, 50) * 0.64%), #fff 0 calc(21% + var(--level, 50) * 0.64%), var(--text-c2) 0);
       }
 
       #hero-text.is-hidden {

@@ -39,6 +39,7 @@ import {
   colliderShapeId,
   computeLogoColliderHalfExtents,
 } from './logoCollider.js';
+import { createLogoFx } from './logoFx.js';
 import {
   createLogoPackController,
   loadStoredLogoPack,
@@ -141,6 +142,13 @@ async function start() {
   if (isBackgroundMode()) prepareBackgroundPage();
   const logoOverlay = createLogoOverlayController();
   const logoPack = createLogoPackController();
+  const logoFx = createLogoFx({
+    img: logoOverlay.getElement(),
+    getLook: () => (logoPack.isActive()
+      ? { urls: logoPack.getAllUrls(), play: logoPack.getPlay() }
+      : { urls: [logoOverlay.getElement().getAttribute('src')].filter(Boolean), play: null }),
+  });
+  logoPack.setColors(logoFx.getOptions().logoColor1, logoFx.getOptions().logoColor2);
   const textOverlay = createTextOverlayController();
   const logoOptions = [{ label: 'None', value: 'none' }, ...loadOverlayLogos()];
   const storedCustom = loadStoredCustomLogo();
@@ -377,6 +385,11 @@ async function start() {
     onLogoPackTextVisibleChange: (value) => {
       saveLogoPackTextVisible(value);
       syncPackTextOverlay();
+    },
+    initialLogoOptions: logoFx.getOptions(),
+    onLogoOptionChange: (key, value) => {
+      logoFx.setOption(key, value);
+      if (key.startsWith('logoColor')) logoPack.setColors(logoFx.getOptions().logoColor1, logoFx.getOptions().logoColor2);
     },
     onLogoPackCycle: (delta) => {
       cycleLogoPack(delta);
@@ -1427,6 +1440,8 @@ async function start() {
   const touchDevice = window.matchMedia('(pointer: coarse)').matches;
   const SHORTEST_FRAME = 10.5; // ms
   let lastTick = 0;
+  const overlayMusic = { on: false, values: {}, bands: null }; // what moving text and logos hear
+  const backgroundOnly = isBackgroundMode();
 
   function tick(now = window.performance.now()) {
     rafId = 0;
@@ -1473,6 +1488,15 @@ async function start() {
     }
 
     logoPack.update(dt);
+    if (!backgroundOnly) {
+      overlayMusic.on = musicMode.enabled;
+      Object.assign(overlayMusic.values, musicMode.smoothed, { beat: musicMode.beatEnv }); // the beat itself, not its smooth meter
+      overlayMusic.bands = visualizer.spectrum.bands;
+      textOverlay.setMusic(overlayMusic, visualizer.calm);
+      logoFx.update(visualizer.frameSeconds, {
+        music: overlayMusic, calmNow: visualizer.calm, scale: logoOverlay.getScale(), opacity: logoOverlay.getOpacity(),
+      });
+    }
 
     const transition = presetManager.update(dt);
 
@@ -1948,6 +1972,7 @@ async function start() {
         return Boolean(midi?.enabled);
       },
       history: settings.history,
+      logoFx,
       resetAll: () => settings.resetAll(),
       get columnsOn() {
         return Boolean(settings.beforeColumns);

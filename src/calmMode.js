@@ -62,6 +62,22 @@ const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6,
 /** Launchkey keys and pitch strip (src/launchkey.js): weaker, slower, and none of the sudden ones. */
 export const CALM_PLAY = { amount: 0.35, seconds: 1.5, spin: 0.1 };
 
+/**
+ * Text and logo on top of the picture: the sudden movements play as a gentle one, nothing follows
+ * the music, and amount and speed stay under these.
+ */
+export const CALM_OVERLAY = {
+  amount: 45,
+  speed: 35,
+  text: {
+    shake: 'float', glitch: 'float', flicker: 'float', bounce: 'float', digital: 'float', punch: 'float', scramble: 'none',
+    shatter: 'letterwave', jiggle: 'letterwave', equalizer: 'letterwave', dance: 'letterwave', flip: 'letterwave',
+    whirl: 'letterwave', fall: 'letterwave', ripple: 'letterwave', nervous: 'letterwave',
+  },
+  logoMove: { hop: 'float', jiggle: 'float', jump: 'float', punch: 'float', nod: 'swing' },
+  logoFx: { glitch: 'flag', shatter: 'flag', split: 'none', slices: 'flag', dance: 'flag', whirl: 'flag', jiggle: 'flag', nervous: 'flag', pixel: 'none', ripple: 'flag' },
+};
+
 export function calmValues(values) {
   const out = { ...values };
   for (const [key, cap] of Object.entries(CALM_CAPS)) {

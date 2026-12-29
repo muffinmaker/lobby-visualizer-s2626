@@ -39,6 +39,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - **Surface & Texture** (`src/surface.js`): visuals with real surfaces have `surface: true` and put the texture on their own shapes; on all others the final pass prints the finished picture on it, never both. A new visual with reflections or highlights multiplies them by `uSurfShine` (`surfShine` when it has `surface: true`). The materials (`src/surfaceMaps.js`) are painted once, when picked, so detail goes there and not in the shaders that run every frame. They should look used, not like a clean repeating pattern.
 - Extra sliders of one visual have `extra: true`: Randomize and Auto (`driftAll` in the code) leave them alone.
 
+**Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
+
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
 
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
