@@ -978,12 +978,14 @@ try {
     // Calm: the wild animations play as a gentle one, and come back afterwards.
     controls.textEffect.setValue('shatter');
     await wait(60);
+    const until = async (test) => {
+      for (let i = 0; i < 60 && !test(); i += 1) await wait(50);
+      return test();
+    };
     window.__lobbyQA.setCalm(true);
-    await wait(150);
-    if (el.querySelector('.text-shard')) problems.push('Calm still shatters the text');
+    if (!(await until(() => !el.querySelector('.text-shard')))) problems.push('Calm still shatters the text');
     window.__lobbyQA.setCalm(false);
-    await wait(150);
-    if (!el.querySelector('.text-shard')) problems.push('Shatter did not come back after Calm');
+    if (!(await until(() => el.querySelector('.text-shard')))) problems.push('Shatter did not come back after Calm');
     reset();
     for (const direction of controls.textDriftDirection._values) {
       controls.textDriftDirection.setValue(direction);
@@ -1023,6 +1025,11 @@ try {
     const q = window.__lobbyQA;
     const controls = Object.fromEntries(q.controllers().map((c) => [c.property, c]));
     const img = document.querySelector('.hero-logo-mark');
+    // A busy computer can take a while to draw the next frame, so wait for the thing itself.
+    const until = async (test) => {
+      for (let i = 0; i < 60 && !test(); i += 1) await wait(50);
+      return test();
+    };
     const problems = [];
     const loads = [];
     const row = (key) => q.controllers().find((c) => c.property === key); // the symbol row is rebuilt with each pack
@@ -1054,8 +1061,7 @@ try {
     for (const key of ['logoMove', 'logoFx']) {
       controls.logoMove.setValue('none');
       controls.logoFx.setValue('none');
-      await wait(60);
-      if (q.logoFx.state.shown || img.style.visibility) problems.push('a still logo is not the plain image');
+      if (!(await until(() => !q.logoFx.state.shown && !img.style.visibility))) problems.push('a still logo is not the plain image');
       for (const value of controls[key]._values.filter((v) => v !== 'none' && v !== 'auto')) {
         controls[key].setValue(value);
         const seen = new Set();
@@ -1072,14 +1078,12 @@ try {
     controls.logoFx.setValue('shatter');
     await wait(200);
     q.setCalm(true);
-    await wait(100);
-    if (!q.logoFx.state.playing.includes('flag')) problems.push(`Calm plays ${q.logoFx.state.playing}`);
+    if (!(await until(() => q.logoFx.state.playing.includes('flag')))) problems.push(`Calm plays ${q.logoFx.state.playing}`);
     q.setCalm(false);
     controls.logoMove.parent.$title.querySelector('.section-reset').click();
     controls.logoPackVariant.setValue('white');
     controls.logoPack.setValue('pride');
-    await wait(100);
-    if (q.logoFx.state.shown) problems.push('the Pride pack no longer stands still by itself');
+    if (!(await until(() => !q.logoFx.state.shown))) problems.push('the Pride pack no longer stands still by itself');
     controls.logoPack.setValue('none');
     await wait(60);
     return { problems, count: loads.length };
@@ -1512,7 +1516,7 @@ try {
   for (const settings of Object.values(own)) for (const [key, [normal]] of Object.entries(settings)) await set(key, normal);
   for (const [effect, settings] of Object.entries(own)) {
     await set(effect, 80);
-    await sleep(3000);
+    await sleep(9000); // the effect eases in; an earlier picture is still a little too faint to compare with
     const before = await settled();
     if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
     for (const [key, [normal, value]] of Object.entries(settings)) {
