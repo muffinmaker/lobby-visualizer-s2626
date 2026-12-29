@@ -1225,11 +1225,31 @@ try {
   }
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
+  // Each effect's own settings, and Depth, on that effect. Its own Speed too: with it at 0 the effect hangs still.
+  const ownLooks = {
+    uFxSnow: { uWxDepth: [0, 100], uWxSnowSize: [50, 90], uWxSnowCount: [50, 90], uWxSnowShape: [0, 1], uWxSnowPile: [0, 60] },
+    uFxRain: { uWxDepth: [0, 100], uFxWind: [50, 90], uWxRainSize: [50, 90], uWxRainCount: [50, 90], uWxRainSplash: [0, 100] },
+    uFxConfetti: { uWxDepth: [0, 100], uWxConfettiSize: [50, 90], uWxConfettiCount: [50, 90], uWxConfettiShape: [0, 3] },
+    uFxSparkle: { uWxDepth: [0, 100], uWxTwinkleSize: [50, 90], uWxTwinkleCount: [50, 90], uWxTwinkleShape: [0, 3] },
+    uFxBokeh: { uWxDepth: [0, 100], uWxLightsSize: [50, 90], uWxLightsCount: [50, 90], uWxLightsShape: [0, 2] },
+  };
+  for (const [effect, settings] of Object.entries(ownLooks)) {
+    await set('uFxSnow', 0);
+    await set(effect, 80);
+    const usual = await settled();
+    for (const [key, [normal, value]] of Object.entries(settings)) {
+      await set(key, value);
+      const changed = difference(usual, await settled());
+      if (changed < 0.03) weatherProblems.push(`${effect} with ${key} changed nothing (${changed.toFixed(3)})`);
+      await set(key, normal);
+    }
+    await set(effect, 0);
+  }
   await set('uFxSnow', 0);
   await set('uWxSpeed', 50);
   await settled();
   const weatherErrors = takeErrors();
-  check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
+  check('Weather settings each change their effect, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
 
   // Auto mouse: moves this still picture, and Off brings it back to where it was.
   const mouseProblems = [];

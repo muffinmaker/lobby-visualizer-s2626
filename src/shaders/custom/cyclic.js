@@ -196,7 +196,7 @@ export default {
         q = length(f);
         full = 0.45;
       }
-      float soft = max(0.04, cellsPerPixel); // about one screen pixel
+      float soft = max(0.004, cellsPerPixel); // about one screen pixel
       float reach = mix(-0.5 * soft, full + 0.5 * soft, size);
       float cover = clamp((reach - q) / soft + 0.5, 0.0, 1.0);
       return uCyclicNew > 3.5 ? cover * t : cover;
@@ -254,7 +254,8 @@ export default {
 
       if (uCyclicShape > 0.5) {
         float d = uCyclicShape < 1.5 ? length(f) - 0.42 : (abs(f.x) + abs(f.y)) * 0.7071 - 0.33;
-        col *= 1.0 - smoothstep(-0.04, 0.03, d);
+        float soft = clamp(cellsPerPixel * 1.5, 0.004, 0.04); // stays sharp on very big cells
+        col *= 1.0 - smoothstep(-soft, 0.75 * soft, d);
       }
       if (uCyclicSmooth > 0.001) {
         // Bilinear blend of the four nearest cell colours.

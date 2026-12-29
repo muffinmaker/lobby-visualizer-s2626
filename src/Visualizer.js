@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_TUNING_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
@@ -126,7 +126,6 @@ uniform float uFxGlitch;
 uniform float uFxSnow;
 uniform float uFxRain;
 uniform float uFxConfetti;
-uniform float uFxWind;
 uniform float uFxSparkle;
 uniform float uFxBokeh;
 uniform float uFxLeak;
@@ -140,7 +139,28 @@ uniform float uWxStrength;
 uniform float uWxGlow;
 uniform float uWxSwirl;
 uniform float uWxColor;
+uniform float uWxDepth;
+uniform float uWxFocus;
+uniform float uWxSnowSize;
+uniform float uWxSnowCount;
+uniform float uWxSnowShape;
+uniform float uWxSnowPile;
+uniform float uWxRainSize;
+uniform float uWxRainCount;
+uniform float uWxRainSplash;
+uniform float uWxBolts;
+uniform float uWxConfettiSize;
+uniform float uWxConfettiCount;
+uniform float uWxConfettiShape;
+uniform float uWxTwinkleSize;
+uniform float uWxTwinkleCount;
+uniform float uWxTwinkleShape;
+uniform float uWxLightsSize;
+uniform float uWxLightsCount;
+uniform float uWxLightsShape;
 uniform float uWxClock;
+uniform float uWxWindNow;
+uniform vec2 uWxTime[5];
 uniform float uFxRetroColors;
 uniform float uFxDither;
 uniform float uFxCrt;
@@ -384,13 +404,15 @@ vec3 sampleFold(sampler2D tex, vec2 uv) {
   return color;
 }
 
-// ---- Weather & Sparkle: drawn on top of the finished picture, on their own clock (uWxClock). ----
+// ---- Weather & Sparkle: drawn on top of the finished picture, on their own clocks. ----
 // Each layer cuts the screen into cells with at most one flake, drop, star or light per cell.
-// The uWx… settings are shared by every effect; at their normal values they change nothing.
+// The uWx… settings change nothing at their normal values. uWxTime holds each effect's own clock
+// (x) and how far the wind has carried it (y), counted up in updateCamera, so a moving Speed,
+// Wind or Gusts slider never makes things jump. 0 snow, 1 rain, 2 confetti, 3 twinkles, 4 lights.
 
 // Where a pixel sits in the weather, in screen heights: turned (Direction), bent (Swirl) and
-// scaled (Size) around the middle. "turn" is -1 for things that rise, so they go the same way.
-vec2 wxSpace(vec2 uv, float turn) {
+// scaled (Size, plus the effect's own) around the middle. "turn" is -1 for things that rise, so they go the same way.
+vec2 wxSpace(vec2 uv, float turn, float own) {
   vec2 middle = vec2(uAspect, 1.0) * 0.5;
   vec2 p = vec2(uv.x * uAspect, uv.y) - middle;
   float c = cos(uWxDirection);
@@ -401,12 +423,18 @@ vec2 wxSpace(vec2 uv, float turn) {
       0.2 * sin(p.y * 2.6 + uWxClock * 0.5) + 0.025 * sin(p.y * 7.0 - uWxClock * 0.8),
       0.12 * sin(p.x * 2.9 - uWxClock * 0.4));
   }
-  return p * exp2(-uWxSize) + middle;
+  return p * exp2(-uWxSize - own) + middle;
 }
 
-// The share of cells that hold something (Population), in this cell. High Randomness gathers them in groups.
-float wxFill(float amount, vec2 id) {
-  float k = exp2(uWxCount);
+// Depth: a slow look from side to side. The same shift in cells for every layer, so on the screen
+// near layers (big cells) move far and distant ones hardly, as when you walk past something.
+vec2 wxLook() {
+  return uWxDepth * vec2(1.1 * sin(uWxClock * 0.23), 0.3 * sin(uWxClock * 0.17 + 1.0));
+}
+
+// The share of cells that hold something (Population, plus the effect's own), in this cell. High Randomness gathers them in groups.
+float wxFill(float amount, vec2 id, float own) {
+  float k = exp2(uWxCount + own);
   if (uWxRandom > 1.001) {
     vec2 g = id / 4.0;
     vec2 i = floor(g);
@@ -429,8 +457,13 @@ float wxOwnSize(float h) {
 }
 
 // 1 inside radius r, 0 outside; "edge" is the normal width of the soft edge, as a share of r.
-float wxDisc(float d, float r, float edge) {
-  return smoothstep(r * (1.0 + 0.4 * max(uWxSoft - 1.0, 0.0)), r * max(1.0 - edge * uWxSoft * uWxSoft, -0.3), d);
+float wxDisc(float d, float r, float edge, float soft) {
+  return smoothstep(r * (1.0 + 0.4 * max(soft - 1.0, 0.0)), r * max(1.0 - edge * soft * soft, -0.3), d);
+}
+
+// Softness of a layer this far in front of or behind the sharp middle.
+float wxSoftAt(float away) {
+  return min(uWxSoft + away * uWxFocus * 0.9, 2.1);
 }
 
 // The round light around a thing. It ends at the nearest cell edge ("off" is how far the thing
@@ -439,6 +472,43 @@ float wxHalo(float d, vec2 off) {
   float room = max(0.5 - max(abs(off.x), abs(off.y)), 0.05);
   float near = max(1.0 - d / room, 0.0);
   return uWxGlow * 0.9 * near * near;
+}
+
+// Distance from the middle, measured so that the outline of the shape is at the same number all around.
+// 0 circle, 1 hexagon, 2 heart, 3 star, 4 petal, 5 leaf.
+float wxShape(vec2 f, float kind) {
+  float len = length(f);
+  if (kind < 0.5) return len;
+  if (kind < 1.5) {
+    vec2 a = abs(f);
+    return max(a.x * 0.866 + a.y * 0.5, a.y) * 1.05;
+  }
+  if (kind < 2.5) return length(vec2(f.x, f.y - 0.75 * abs(f.x)));
+  if (kind < 3.5) {
+    float tip = abs(fract(atan(f.x, f.y) * 0.7957747) - 0.5) * 2.0;
+    return len / mix(0.46, 1.15, tip * tip);
+  }
+  if (kind < 4.5) return length(vec2(f.x * (1.8 + 0.7 * f.y / max(len, 1e-4)), f.y));
+  float x = abs(f.x);
+  return 1.1 * x + sqrt(2.21 * x * x + f.y * f.y);
+}
+
+// A six-armed ice crystal of radius r. No two have the same side arms ("h").
+float wxCrystal(vec2 f, float r, float h, float soft, float pixel) {
+  float a = atan(f.y, f.x);
+  a = abs(mod(a + 0.5235988, 1.0471976) - 0.5235988);
+  vec2 q = length(f) * vec2(cos(a), sin(a)) / r;
+  float d = max(q.y, q.x - 1.0);
+  vec2 side = vec2(0.5, 0.866);
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 b = q - vec2(0.32 + 0.2 * h + fi * 0.27, 0.0);
+    float along = clamp(dot(b, side), 0.0, 0.4 - fi * 0.16 + 0.12 * fract(h * 13.0));
+    d = min(d, length(b - side * along));
+  }
+  float width = max(0.045, 0.6 * pixel / r);
+  float edge = max(pixel / r, 0.09 * soft * soft);
+  return (1.0 - smoothstep(width, width + edge, d)) * mix(1.0, 0.6, clamp(soft - 1.0, 0.0, 1.0));
 }
 
 vec3 wxTint(vec3 own, float h, vec3 picture) {
@@ -453,115 +523,295 @@ vec3 wxTint(vec3 own, float h, vec3 picture) {
   return mix(c / max(max(c.r, max(c.g, c.b)), 0.12), vec3(1.0), 0.3);
 }
 
-vec3 addWeather(vec3 color, vec2 uv) {
-  vec3 picture = color;
-  vec2 at = wxSpace(uv, 1.0);
-  if (uFxSnow > 0.001) {
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float fall = 0.9 - fi * 0.22;
-      vec2 p = at * (7.0 + fi * 6.0);
-      p.y += uWxClock * fall;
-      p.x += uWxClock * fall * uFxWind * 0.8 - p.y * uFxWind * 0.25;
-      vec2 id = floor(p);
-      float h = hash12(id + fi * 17.0);
-      if (h > wxFill(uFxSnow * (0.35 + 0.2 * fi), id)) continue;
-      vec2 cell = fract(p);
-      vec2 o = (vec2(hash12(id + fi * 17.0 + 3.1), hash12(id + fi * 17.0 + 7.7)) - 0.5) * 0.6;
-      o.x += sin(uWxClock * (0.6 + h) + h * 40.0) * 0.12;
-      o *= wxJitter();
-      float d = length(cell - 0.5 - o);
-      float r = (0.16 - fi * 0.035) * wxOwnSize(h);
-      vec3 tint = wxTint(vec3(0.97, 0.98, 1.0), h, picture);
-      color = mix(color, tint, wxDisc(d, r, 0.65) * (0.95 - fi * 0.2) * uWxStrength);
-      if (uWxGlow > 0.001) color += tint * wxHalo(d, o) * uWxStrength;
+// One layer of falling flakes. away: how far from the sharp middle.
+vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float r, float fill, float alpha, float away, float seed) {
+  vec2 p = at * scale + wxLook();
+  p.x -= at.y * scale * uWxWindNow * 0.25;
+  p += vec2(uWxTime[0].y * 0.55, uWxTime[0].x) * fall;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h > wxFill(uFxSnow * fill, id, uWxSnowCount)) return color;
+  float time = uWxTime[0].x;
+  vec2 o = (vec2(hash12(id + seed + 3.1), hash12(id + seed + 7.7)) - 0.5) * 0.6;
+  o.x += sin(time * (0.6 + h) + h * 40.0) * 0.12;
+  o *= wxJitter();
+  r *= wxOwnSize(h);
+  float soft = wxSoftAt(away);
+  vec3 own = vec3(0.97, 0.98, 1.0);
+  float cover;
+  float d;
+  if (uWxSnowShape < 0.5) {
+    d = length(fract(p) - 0.5 - o);
+    cover = wxDisc(d, r, 0.65, soft);
+  } else {
+    // Shapes are bigger than dots, turn as they fall, and sit nearer the middle of their cell.
+    o *= 0.75;
+    r *= 1.35;
+    vec2 f = fract(p) - 0.5 - o;
+    d = length(f);
+    float pick = fract(h * 91.7);
+    float a = pick * 6.2831853 + time * (pick - 0.5) * 1.6;
+    if (uWxSnowShape > 3.5) a = 0.5 * sin(time * (0.5 + pick) + pick * 40.0); // hearts and stars only rock
+    f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f;
+    float pixel = scale * exp2(-uWxSize - uWxSnowSize) / uResolution.y;
+    if (uWxSnowShape < 1.5) {
+      // Too small to see the arms: a dot.
+      float clear = smoothstep(4.0, 9.0, r / pixel);
+      cover = mix(wxDisc(d, r * 0.75, 0.65, soft), wxCrystal(f, r, pick, soft, pixel), clear);
+    } else {
+      float edge = max(0.12, pixel / r);
+      if (uWxSnowShape < 3.5) {
+        float flip = cos(time * (0.8 + pick * 1.4) + pick * 30.0);
+        f.x /= 0.3 + 0.7 * abs(flip);
+        own = uWxSnowShape < 2.5
+          ? mix(vec3(1.0, 0.66, 0.78), vec3(1.0, 0.9, 0.94), pick)
+          : mix(vec3(0.78, 0.2, 0.07), vec3(1.0, 0.72, 0.18), pick) * (1.0 - 0.35 * smoothstep(0.07 * r, 0.0, abs(f.x)));
+        own *= 0.8 + 0.2 * flip;
+      } else {
+        own = uWxSnowShape < 4.5 ? mix(vec3(0.95, 0.12, 0.25), vec3(1.0, 0.55, 0.68), pick) : mix(vec3(1.0, 0.72, 0.2), vec3(1.0, 0.95, 0.7), pick);
+      }
+      float kind = uWxSnowShape < 2.5 ? 4.0 : (uWxSnowShape < 3.5 ? 5.0 : (uWxSnowShape < 4.5 ? 2.0 : 3.0));
+      cover = wxDisc(wxShape(f, kind), r, edge, soft);
     }
   }
+  vec3 tint = wxTint(own, h, picture);
+  color = mix(color, tint, cover * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += tint * wxHalo(d, o) * uWxStrength * min(alpha * 1.1, 1.0);
+  return color;
+}
+
+// Snow lying along the bottom: two soft hills, the nearer one lighter.
+vec3 snowGround(vec3 color, vec3 picture, vec2 uv) {
+  float x = uv.x * uAspect;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float hill = sin(x * (2.1 + fi) + fi * 2.4) * 0.5 + sin(x * (4.7 - fi * 1.3) + 1.0 + fi) * 0.25;
+    float top = uWxSnowPile * (0.27 - fi * 0.11 + 0.07 * hill) - 0.02 * (1.0 - uWxSnowPile);
+    float depth = top - uv.y;
+    float cover = smoothstep(-0.002 - 0.006 * uWxSoft, 0.004, depth);
+    vec3 snow = mix(vec3(0.95, 0.97, 1.0), vec3(0.55, 0.66, 0.85), clamp(depth * 3.2 + 0.25 - fi * 0.22 - hill * 0.12, 0.0, 1.0));
+    color = mix(color, snow * wxTint(vec3(1.0), 0.02, picture), cover * uWxStrength);
+  }
+  return color;
+}
+
+vec3 rainLayer(vec3 color, vec3 picture, vec2 at, vec2 scale, float fall, float alpha, float away, float seed) {
+  vec2 p = at * scale + wxLook();
+  p.x -= at.y * uWxWindNow * 0.35 * scale.x; // drops fall along the way they lean
+  p.y += uWxTime[1].x * fall;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h >= wxFill(uFxRain * 0.55, id, uWxRainCount)) return color;
+  vec2 f = fract(p) - 0.5;
+  float soft = wxSoftAt(away);
+  float shift = (hash12(id + 2.0) - 0.5) * 0.6 * wxJitter();
+  float side = abs(f.x - shift);
+  float along = smoothstep(0.45 * wxOwnSize(h), 0.0, abs(f.y));
+  vec3 tint = wxTint(vec3(0.75, 0.82, 0.95), h, picture);
+  color = mix(color, tint, wxDisc(side, 0.16 * (1.0 + 0.5 * max(soft - 1.0, 0.0)), 1.0, soft) * along * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += tint * wxHalo(side, vec2(shift, 0.0)) * along * uWxStrength * min(alpha * 1.8, 1.0);
+  return color;
+}
+
+// Drops landing on a wet floor that runs away from you: rings that open and fade.
+vec3 rainSplashes(vec3 color, vec3 picture, vec2 uv) {
+  float below = 0.42 - uv.y;
+  if (below <= 0.0) return color;
+  float away = 1.0 / (below + 0.08);
+  float light = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec2 g = vec2((uv.x - 0.5) * uAspect * away, away) * (2.6 + fi * 0.7) * exp2(-0.5 * (uWxSize + uWxRainSize)) + fi * 17.3;
+    vec2 id = floor(g);
+    float h = hash12(id + 13.0);
+    float beat = uWxTime[1].x * (0.7 + 0.5 * h) + h * 50.0;
+    float t = fract(beat);
+    vec2 drop = id + mod(floor(beat), 61.0) * 3.7;
+    if (hash12(drop) > wxFill(uFxRain * 0.75, id, uWxRainCount)) continue;
+    vec2 off = (vec2(hash12(drop + 1.0), hash12(drop + 2.0)) - 0.5) * 0.3;
+    float d = length(fract(g) - 0.5 - off);
+    float r = 0.33 * sqrt(t);
+    float w = 0.035 + 0.03 * uWxSoft * t;
+    light += (smoothstep(w, 0.0, abs(d - r)) + 0.5 * smoothstep(w, 0.0, abs(d - r * 0.55))) * (1.0 - t) * (1.0 - t);
+  }
+  return color + wxTint(vec3(0.75, 0.85, 1.0), 0.02, picture) * light * smoothstep(0.0, 0.14, below) * uWxRainSplash * 0.8 * uWxStrength;
+}
+
+vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float alpha, float away, float seed) {
+  vec2 p = at * scale + wxLook();
+  p.x -= at.y * scale * uWxWindNow * 0.2;
+  p += vec2(uWxTime[2].y * (0.6 - 0.2 * fall), uWxTime[2].x * fall);
+  vec2 id = floor(p);
+  float h = hash12(id + 31.0 + seed);
+  if (h >= wxFill(uFxConfetti * 0.45, id, uWxConfettiCount)) return color;
+  float time = uWxTime[2].x;
+  float kind = uWxConfettiShape;
+  if (kind > 4.5) kind = floor(fract(h * 77.7) * 5.0);
+  vec2 o = (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5 * wxJitter();
+  if (kind > 0.5) o *= 0.6;
+  vec2 f = fract(p) - 0.5 - o;
+  float d = length(f);
+  float a = time * (1.5 + h * 6.0) * (kind > 1.5 ? 0.3 : 1.0) + h * 20.0;
+  float flip = cos(time * (2.0 + h * 3.0) + h * 9.0);
+  f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f / wxOwnSize(h);
+  float soft = wxSoftAt(away);
+  float m;
+  if (kind > 1.5 && kind < 2.5) {
+    // Streamers: long, thin, and curling.
+    f.x += 0.045 * sin(f.y * 24.0 + time * 4.0 + h * 50.0);
+    m = smoothstep(0.02 * soft * soft, 0.0, max(abs(f.x) - 0.022, abs(f.y) - 0.27));
+    flip = cos(f.y * 24.0 + time * 4.0 + h * 50.0);
+  } else {
+    f.y /= 0.25 + 0.75 * abs(flip);
+    if (kind < 0.5) m = smoothstep(0.02 * soft * soft * soft, 0.0, max(abs(f.x) - 0.1, abs(f.y) - 0.05));
+    else m = wxDisc(wxShape(f, kind < 1.5 ? 0.0 : kind - 1.0), kind < 1.5 ? 0.075 : 0.12, 0.15, soft);
+  }
+  vec3 paper = wxTint(0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67))), h, picture);
+  // Depth: paper turned away from the light is darker.
+  paper *= 1.0 - uWxDepth * 0.5 * (0.5 - 0.5 * flip);
+  color = mix(color, paper, m * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += paper * wxHalo(d, o) * alpha * uWxStrength;
+  return color;
+}
+
+vec3 twinkleLayer(vec3 color, vec3 picture, vec2 at, float scale, float alpha, float away, float seed) {
+  vec2 p = at * scale + wxLook();
+  vec2 id = floor(p);
+  float h = hash12(id + 51.0 + seed);
+  if (h >= wxFill(uFxSparkle * 0.7, id, uWxTwinkleCount)) return color;
+  vec2 o = (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6 * wxJitter();
+  vec2 f = fract(p) - 0.5 - o;
+  float glow = wxHalo(length(f), o);
+  f /= wxOwnSize(h);
+  float tw = pow(max(0.0, sin(uWxTime[3].x * (1.2 + h * 2.5) + h * 60.0)), 6.0);
+  float d = length(f);
+  float soft = wxSoftAt(away);
+  float w = 0.65 + 0.35 * soft * soft * soft;
+  float star = smoothstep(0.07 * w, 0.0, d);
+  if (uWxTwinkleShape < 0.5) {
+    star += (smoothstep(0.035 * w, 0.0, abs(f.x)) + smoothstep(0.035 * w, 0.0, abs(f.y))) * smoothstep(0.32, 0.0, d);
+  } else if (uWxTwinkleShape < 2.5) {
+    // Six or eight points: fold the picture so that one ray stands for all.
+    float turn = uWxTwinkleShape < 1.5 ? 1.0471976 : 0.7853982;
+    float a = abs(mod(atan(f.x, f.y) + turn * 0.5, turn) - turn * 0.5);
+    star += 1.2 * smoothstep(0.03 * w, 0.0, d * sin(a)) * smoothstep(0.32, 0.0, d);
+  } else if (uWxTwinkleShape < 3.5) {
+    star = wxDisc(abs(f.x) * 1.6 + abs(f.y), 0.17, 0.35, soft) * (0.65 + 0.35 * step(f.x, 0.0));
+  } else {
+    star = wxDisc(d, 0.09, 0.6, soft) * 1.2;
+  }
+  star += glow;
+  return color + wxTint(vec3(1.0, 0.97, 0.88), h, picture) * star * tw * 0.9 * alpha * uWxStrength;
+}
+
+vec3 lightLayer(vec3 color, vec3 picture, vec2 at, float scale, float rise, float alpha, float away, float seed) {
+  vec2 p = at * scale + wxLook() * vec2(1.0, -1.0);
+  p.y -= uWxTime[4].x * rise;
+  vec2 id = floor(p);
+  float h = hash12(id + 71.0 + seed);
+  if (h >= wxFill(uFxBokeh * 0.8, id, uWxLightsCount)) return color;
+  vec2 o = (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4 * wxJitter();
+  vec2 f = fract(p) - 0.5 - o;
+  float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
+  float d = length(f);
+  float soft = wxSoftAt(away);
+  float m = d;
+  if (uWxLightsShape > 0.5 && uWxLightsShape < 3.5) m = wxShape(f * (uWxLightsShape > 1.5 ? 1.12 : 1.0), uWxLightsShape);
+  float disc = wxDisc(m, r, 0.2, soft);
+  if (uWxLightsShape > 3.5) disc *= 0.15 + 1.5 * smoothstep(r * 0.55, r * 0.9, d);
+  disc += wxHalo(d, o) * 2.0;
+  disc *= 0.7 + 0.3 * sin(uWxTime[4].x * 0.7 + h * 30.0);
+  vec3 tint = wxTint(0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67))), h, picture);
+  return color + tint * disc * 0.22 * alpha * uWxStrength;
+}
+
+// A jagged line that wanders sideways on its way down, the same for as long as "seed" is.
+float boltPath(float y, float seed) {
+  float x = 0.0;
+  float size = 0.16;
+  float steps = 3.0;
+  for (int i = 0; i < 5; i++) {
+    float n = y * steps + float(i) * 7.0;
+    x += (mix(hash12(vec2(floor(n), seed)), hash12(vec2(floor(n) + 1.0, seed)), fract(n)) - 0.5) * size;
+    size *= 0.5;
+    steps *= 2.3;
+  }
+  return x;
+}
+
+vec3 addWeather(vec3 color, vec2 uv) {
+  vec3 picture = color;
+  // Depth adds layers of its own: small ones far away, drawn first, and big ones close by, drawn last.
+  if (uFxSnow > 0.001) {
+    vec2 at = wxSpace(uv, 1.0, uWxSnowSize);
+    if (uWxDepth > 0.001) {
+      color = snowLayer(color, picture, at, 52.0, 0.5, 0.12, 0.8, 0.4 * uWxDepth, 1.0, 83.0);
+      color = snowLayer(color, picture, at, 38.0, 0.5, 0.12, 0.8, 0.5 * uWxDepth, 0.8, 61.0);
+      color = snowLayer(color, picture, at, 27.0, 0.5, 0.11, 0.8, 0.6 * uWxDepth, 0.5, 47.0);
+    }
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      color = snowLayer(color, picture, at, 7.0 + fi * 6.0, 0.9 - fi * 0.22, 0.16 - fi * 0.035, 0.35 + 0.2 * fi, 0.95 - fi * 0.2, abs(fi - 1.0) * 0.35, fi * 17.0);
+    }
+    if (uWxDepth > 0.001) {
+      color = snowLayer(color, picture, at, 4.0, 1.0, 0.17, 0.3, 0.6 * uWxDepth, 0.8, 101.0);
+      color = snowLayer(color, picture, at, 2.2, 1.1, 0.18, 0.22, 0.4 * uWxDepth, 1.2, 127.0);
+    }
+    if (uWxSnowPile > 0.001) color = snowGround(color, picture, uv);
+  }
   if (uFxRain > 0.001) {
+    vec2 at = wxSpace(uv, 1.0, uWxRainSize);
+    if (uWxRainSplash > 0.001) color = rainSplashes(color, picture, uv);
+    if (uWxDepth > 0.001) {
+      color = rainLayer(color, picture, at, vec2(240.0, 7.0), 8.5, 0.22 * uWxDepth, 0.9, 41.0);
+      color = rainLayer(color, picture, at, vec2(160.0, 5.0), 8.0, 0.32 * uWxDepth, 0.5, 29.0);
+    }
     for (int i = 0; i < 2; i++) {
       float fi = float(i);
-      vec2 p = at * vec2(70.0 + fi * 40.0, 2.5 + fi);
-      p.y += uWxClock * (5.5 + fi * 2.0);
-      p.x += p.y * uFxWind * 3.0 / (2.5 + fi) * 0.35;
-      vec2 id = floor(p);
-      float h = hash12(id + fi * 9.0);
-      if (h < wxFill(uFxRain * 0.55, id)) {
-        vec2 f = fract(p) - 0.5;
-        float shift = (hash12(id + 2.0) - 0.5) * 0.6 * wxJitter();
-        float side = abs(f.x - shift);
-        float along = smoothstep(0.45 * wxOwnSize(h), 0.0, abs(f.y));
-        vec3 tint = wxTint(vec3(0.75, 0.82, 0.95), h, picture);
-        color = mix(color, tint, wxDisc(side, 0.16 * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0)), 1.0) * along * (0.55 - fi * 0.15) * uWxStrength);
-        if (uWxGlow > 0.001) color += tint * wxHalo(side, vec2(shift, 0.0)) * along * uWxStrength;
-      }
+      color = rainLayer(color, picture, at, vec2(70.0 + fi * 40.0, 2.5 + fi), 5.5 + fi * 2.0, 0.55 - fi * 0.15, 0.3 * (1.0 - fi), fi * 9.0);
     }
+    if (uWxDepth > 0.001) color = rainLayer(color, picture, at, vec2(26.0, 1.3), 4.2, 0.3 * uWxDepth, 1.0, 67.0);
     color *= 1.0 - uFxRain * 0.18 * uWxStrength;
   }
   if (uFxConfetti > 0.001) {
+    vec2 at = wxSpace(uv, 1.0, uWxConfettiSize);
+    if (uWxDepth > 0.001) {
+      color = confettiLayer(color, picture, at, 34.0, 0.5, 0.55 * uWxDepth, 0.9, 43.0);
+      color = confettiLayer(color, picture, at, 23.0, 0.55, 0.75 * uWxDepth, 0.5, 23.0);
+    }
     for (int i = 0; i < 2; i++) {
       float fi = float(i);
-      vec2 p = at * (9.0 + fi * 6.0);
-      p.y += uWxClock * (0.8 - fi * 0.2);
-      p.x += uWxClock * uFxWind * 0.6 - p.y * uFxWind * 0.2;
-      vec2 id = floor(p);
-      float h = hash12(id + 31.0 + fi * 5.0);
-      if (h < wxFill(uFxConfetti * 0.45, id)) {
-        vec2 o = (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5 * wxJitter();
-        vec2 f = fract(p) - 0.5 - o;
-        float d = length(f);
-        float a = uWxClock * (1.5 + h * 6.0) + h * 20.0;
-        f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f / wxOwnSize(h);
-        f.y /= 0.25 + 0.75 * abs(cos(uWxClock * (2.0 + h * 3.0) + h * 9.0));
-        float m = smoothstep(0.02 * uWxSoft * uWxSoft * uWxSoft, 0.0, max(abs(f.x) - 0.1, abs(f.y) - 0.05));
-        vec3 paper = wxTint(0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67))), h, picture);
-        color = mix(color, paper, m * uWxStrength);
-        if (uWxGlow > 0.001) color += paper * wxHalo(d, o) * uWxStrength;
-      }
+      color = confettiLayer(color, picture, at, 9.0 + fi * 6.0, 0.8 - fi * 0.2, 1.0, 0.3 * (1.0 - fi), fi * 5.0);
     }
+    if (uWxDepth > 0.001) color = confettiLayer(color, picture, at, 4.5, 0.95, 0.85 * uWxDepth, 1.0, 61.0);
   }
   if (uFxSparkle > 0.001) {
-    vec2 p = at * 16.0;
-    vec2 id = floor(p);
-    float h = hash12(id + 51.0);
-    if (h < wxFill(uFxSparkle * 0.7, id)) {
-      vec2 o = (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6 * wxJitter();
-      vec2 f = fract(p) - 0.5 - o;
-      float glow = wxHalo(length(f), o);
-      f /= wxOwnSize(h);
-      float tw = pow(max(0.0, sin(uWxClock * (1.2 + h * 2.5) + h * 60.0)), 6.0);
-      float d = length(f);
-      float w = 0.65 + 0.35 * uWxSoft * uWxSoft * uWxSoft;
-      float star = (smoothstep(0.035 * w, 0.0, abs(f.x)) + smoothstep(0.035 * w, 0.0, abs(f.y))) * smoothstep(0.32, 0.0, d) + smoothstep(0.07 * w, 0.0, d);
-      star += glow;
-      color += wxTint(vec3(1.0, 0.97, 0.88), h, picture) * star * tw * 0.9 * uWxStrength;
+    vec2 at = wxSpace(uv, 1.0, uWxTwinkleSize);
+    if (uWxDepth > 0.001) {
+      color = twinkleLayer(color, picture, at, 44.0, 0.6 * uWxDepth, 0.9, 19.0);
+      color = twinkleLayer(color, picture, at, 28.0, 0.8 * uWxDepth, 0.5, 37.0);
     }
+    color = twinkleLayer(color, picture, at, 16.0, 1.0, 0.0, 0.0);
+    if (uWxDepth > 0.001) color = twinkleLayer(color, picture, at, 7.0, 0.8 * uWxDepth, 0.6, 59.0);
   }
   if (uFxBokeh > 0.001) {
-    vec2 rising = wxSpace(uv, -1.0);
+    vec2 rising = wxSpace(uv, -1.0, uWxLightsSize);
+    if (uWxDepth > 0.001) {
+      color = lightLayer(color, picture, rising, 13.0, 0.13, 0.9 * uWxDepth, 0.2, 31.0);
+      color = lightLayer(color, picture, rising, 8.0, 0.11, 0.9 * uWxDepth, 0.0, 17.0);
+    }
     for (int i = 0; i < 2; i++) {
       float fi = float(i);
-      vec2 p = rising * (3.0 + fi * 2.0);
-      p.y -= uWxClock * (0.05 + fi * 0.04);
-      vec2 id = floor(p);
-      float h = hash12(id + 71.0 + fi * 3.0);
-      if (h < wxFill(uFxBokeh * 0.8, id)) {
-        vec2 o = (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4 * wxJitter();
-        vec2 f = fract(p) - 0.5 - o;
-        float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
-        float d = length(f);
-        float disc = wxDisc(d, r, 0.2) + wxHalo(d, o) * 2.0;
-        disc *= 0.7 + 0.3 * sin(uWxClock * 0.7 + h * 30.0);
-        vec3 tint = wxTint(0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67))), h, picture);
-        color += tint * disc * 0.22 * uWxStrength;
-      }
+      color = lightLayer(color, picture, rising, 3.0 + fi * 2.0, 0.05 + fi * 0.04, 1.0, 0.5 * (1.0 - fi), fi * 3.0);
     }
+    if (uWxDepth > 0.001) color = lightLayer(color, picture, rising, 1.5, 0.05, 0.7 * uWxDepth, 1.0, 53.0);
   }
   if (uFxLeak > 0.001) {
     vec2 k = vec2(uAspect, 1.0);
     vec2 a = vec2(0.05 + 0.25 * sin(uWxClock * 0.13), 0.85 + 0.15 * cos(uWxClock * 0.11)) * k;
     vec2 b = vec2(0.95 - 0.2 * sin(uWxClock * 0.09 + 1.0), 0.1 + 0.25 * sin(uWxClock * 0.07)) * k;
     // Turned and swirled like the rest, but sized in place, so big leaks stay at the edges.
-    vec2 q = (at - k * 0.5) * exp2(uWxSize) + k * 0.5;
+    vec2 q = (wxSpace(uv, 1.0, 0.0) - k * 0.5) * exp2(uWxSize) + k * 0.5;
     float tight = exp2(-2.0 * uWxSize) * (1.0 - 0.35 * uWxGlow) / (0.4 + 0.6 * uWxSoft * uWxSoft);
     float la = exp(-dot(q - a, q - a) * 3.5 * tight);
     float lb = exp(-dot(q - b, q - b) * 4.5 * tight);
@@ -577,6 +827,21 @@ vec3 addWeather(vec3 color, vec2 uv) {
     float strike = step(pow(1.0 - uFxLightning * 0.55, exp2(uWxCount)), hash12(vec2(slot, 7.0)));
     float flash = strike * smoothstep(0.0, 0.01, fr) * smoothstep(0.16, 0.02, fr) * (0.55 + 0.45 * step(0.5, fract(fr * 24.0)));
     color = mix(color, wxTint(vec3(0.85, 0.9, 1.0), 0.02, picture), flash * 0.75 * uWxStrength);
+    if (uWxBolts > 0.001 && strike > 0.5) {
+      // The bolt itself, with one side branch. It stays a moment longer than the flash.
+      float seed = mod(slot, 997.0);
+      float start = (0.15 + 0.7 * hash12(vec2(seed, 3.0))) * uAspect;
+      float x = uv.x * uAspect - start;
+      float end = 0.1 + 0.4 * hash12(vec2(seed, 5.0));
+      float d = abs(x - boltPath(uv.y, seed) + boltPath(1.0, seed)) + 4.0 * max(end - uv.y, 0.0);
+      float fork = mix(end, 1.0, 0.55);
+      float lean = hash12(vec2(seed, 9.0)) > 0.5 ? 0.7 : -0.7;
+      float down = fork - uv.y;
+      float d2 = abs(x - boltPath(fork, seed) + boltPath(1.0, seed) - lean * down - boltPath(uv.y, seed + 31.0) + boltPath(fork, seed + 31.0))
+        + 4.0 * max(down - 0.25, 0.0) + (down < 0.0 ? 9.0 : 0.0);
+      float light = smoothstep(0.0045, 0.0015, d) + 0.35 * exp(-d * 45.0) + 0.6 * smoothstep(0.0035, 0.001, d2) + 0.15 * exp(-d2 * 60.0);
+      color += wxTint(vec3(0.8, 0.86, 1.0), 0.02, picture) * light * smoothstep(0.0, 0.01, fr) * smoothstep(0.45, 0.05, fr) * uWxBolts * 1.4 * uWxStrength;
+    }
   }
   return color;
 }
@@ -881,15 +1146,17 @@ function isTrailBlended(shaderId, points) {
 // keeps built programs, so going back and forth later is quick).
 
 const POST_EXTRAS = { ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor };
+/** Each weather effect's own Speed, in the order the shader's uWxTime has them. */
+const WEATHER_SPEEDS = ['uWxSnowSpeed', 'uWxRainSpeed', 'uWxConfettiSpeed', 'uWxTwinkleSpeed', 'uWxLightsSpeed'];
 const shaderDefaults = new WeakMap();
 
 /**
- * The settings all weather effects share go live together, and only while some weather is on:
- * then trying out all ten rebuilds the shader once, and moving them with no weather costs nothing.
+ * The settings that tune the weather effects go live together, and only while some weather is on:
+ * then trying out all of them rebuilds the shader once, and moving them with no weather costs nothing.
  */
 function sharedWeatherLive(values) {
   return Object.keys(WEATHER_EFFECT_UNIFORMS).some((key) => key !== 'uFxWind' && values[key] > 0.001)
-    && Object.entries(WEATHER_SHARED_UNIFORMS).some(([key, spec]) => Math.abs((values[key] ?? shaderDefault(spec)) - shaderDefault(spec)) > 1e-7);
+    && Object.entries(WEATHER_TUNING_UNIFORMS).some(([key, spec]) => Math.abs((values[key] ?? shaderDefault(spec)) - shaderDefault(spec)) > 1e-7);
 }
 
 function shaderDefault(spec) {
@@ -1147,6 +1414,8 @@ export class Visualizer {
         uTime: { value: 0 },
         uClock: { value: 0 },
         uWxClock: { value: 0 },
+        uWxWindNow: { value: 0 },
+        uWxTime: { value: WEATHER_SPEEDS.map(() => new THREE.Vector2()) },
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
@@ -1318,7 +1587,7 @@ export class Visualizer {
 
   /** Remember a material's own shader text and which keys may be compiled out (see fixUniforms). */
   prepareFixing(material, sources, entries) {
-    material.userData.fixing = { sources, entries, mask: -1 };
+    material.userData.fixing = { sources, entries, fixed: null };
   }
 
   /**
@@ -1328,20 +1597,23 @@ export class Visualizer {
   fixDefaults(material, values) {
     const fixing = material?.userData?.fixing;
     if (!fixing || !fixing.entries.length) return;
-    let mask = 0;
-    const weatherLive = fixing.entries.some(([key]) => WEATHER_SHARED_UNIFORMS[key]) && sharedWeatherLive(values);
+    // One flag per key, not bits in a number: a number only has room for 32.
+    const first = !fixing.fixed;
+    fixing.fixed ??= new Uint8Array(fixing.entries.length);
+    let changed = first;
+    const weatherLive = fixing.entries.some(([key]) => WEATHER_TUNING_UNIFORMS[key]) && sharedWeatherLive(values);
     fixing.entries.forEach(([key, spec], index) => {
-      if (WEATHER_SHARED_UNIFORMS[key]) {
-        if (!weatherLive) mask |= 1 << index;
-        return;
-      }
       const value = values[key];
-      if (value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7) mask |= 1 << index;
+      const fix = WEATHER_TUNING_UNIFORMS[key]
+        ? !weatherLive
+        : value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7;
+      if (fixing.fixed[index] === (fix ? 1 : 0)) return;
+      fixing.fixed[index] = fix ? 1 : 0;
+      changed = true;
     });
-    if (mask === fixing.mask) return;
-    fixing.mask = mask;
+    if (!changed) return;
     const fixed = fixing.entries
-      .filter((_, index) => mask & (1 << index))
+      .filter((_, index) => fixing.fixed[index])
       .map(([key, spec]) => [key, shaderDefault(spec)]);
     material.vertexShader = fixUniforms(fixing.sources.vertex, fixed);
     material.fragmentShader = wrapFragment(fixUniforms(fixing.sources.fragment, fixed));
@@ -1849,6 +2121,8 @@ export class Visualizer {
       this.uploadRipples(uniforms);
       uniforms.uClock.value = cam.clock;
       uniforms.uWxClock.value = cam.weatherClock;
+      uniforms.uWxWindNow.value = cam.windNow;
+      uniforms.uWxTime.value = cam.weatherTimes;
     }
   }
 
@@ -1858,7 +2132,7 @@ export class Visualizer {
    */
   updateCamera(dt, smoothed) {
     const cam = (this.camera ??= {
-      clock: 0, weatherClock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
+      clock: 0, weatherClock: 0, windNow: 0, weatherTimes: WEATHER_SPEEDS.map(() => new THREE.Vector2()), spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
       pointerX: 0, pointerY: 0, followX: 0, followY: 0, tiltX: 0, tiltY: 0, travel: 0,
       rippleStyle: 0, rippleSize: 1, rippleGlow: 0, rippleRings: 1, rippleColor: 0, rippleLight: false,
       rippleDrag: 0, rippleLife: RIPPLE_SECONDS,
@@ -1868,7 +2142,18 @@ export class Visualizer {
     // The weather clock adds up its own speed, so moving that slider never makes the flakes jump.
     // It wraps every hour: a lobby screen runs for days, and a clock in the hundreds of thousands
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
-    cam.weatherClock = (cam.weatherClock + dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585)) % 3600;
+    const weatherStep = dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585);
+    cam.weatherClock = (cam.weatherClock + weatherStep) % 3600;
+    // Gusts: the wind swells and drops, from both sides, in no steady beat.
+    const wt = cam.weatherClock;
+    // Negative, because the shader moves the pattern under the pixel, not the pixel over the pattern.
+    cam.windNow = -(smoothed.uFxWind ?? 0)
+      - (smoothed.uWxGust ?? 0) * (0.6 * Math.sin(wt * 0.37) + 0.5 * Math.sin(wt * 0.83 + 1) + 0.3 * Math.sin(wt * 1.71 + 2));
+    WEATHER_SPEEDS.forEach((key, i) => {
+      const own = weatherStep * Math.pow(smoothed[key] ?? 1, 1.585);
+      const time = cam.weatherTimes[i];
+      time.set((time.x + own) % 3600, (time.y + own * cam.windNow) % 3600);
+    });
     cam.spinAngle = this.turnClock.step(
       'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,
     );

@@ -110,7 +110,9 @@ export default {
         float arm = hs * 0.36;
         d = min(boxDist(f, vec2(hs, arm), arm * 0.4), boxDist(f, vec2(arm, hs), arm * 0.4));
       }
-      float shape = 1.0 - smoothstep(-0.04, 0.04, d);
+      // Edges stay about a pixel or two wide, also when a few cells fill the screen.
+      float soft = clamp(fwidth(g.y) * 1.5, 0.004, 0.04);
+      float shape = 1.0 - smoothstep(-soft, soft, d);
       float halo = exp(-max(d, 0.0) * 7.0);
       if (uLifeHollow > 0.001) {
         shape = mix(shape, shape * smoothstep(-0.14, -0.09, d), uLifeHollow);

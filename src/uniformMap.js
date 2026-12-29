@@ -93,6 +93,8 @@ function applyFar(t, spec) {
   if (t <= knee) return spec.shaderMin + t * span;
   const atKnee = spec.shaderMin + knee * span;
   const u = (t - knee) / (1 - knee);
+  // farCurve 'zoom': every step gets closer by the same factor, for a far end many times the knee.
+  if (spec.farCurve === 'zoom') return atKnee * Math.pow(far / atKnee, u);
   return atKnee + Math.pow(u, 0.8) * (far - atKnee);
 }
 
@@ -103,6 +105,7 @@ function undoFar(shader, spec) {
   const span = spec.shaderMax - spec.shaderMin;
   const atKnee = spec.shaderMin + knee * span;
   if (shader <= atKnee) return span === 0 ? 0 : (shader - spec.shaderMin) / span;
+  if (spec.farCurve === 'zoom') return knee + clamp(Math.log(shader / atKnee) / Math.log(far / atKnee), 0, 1) * (1 - knee);
   const u = Math.max(0, Math.min(1, (shader - atKnee) / (far - atKnee || 1)));
   return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
 }

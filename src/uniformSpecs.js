@@ -119,6 +119,9 @@ const fullPalette = (value = 0) => ({
  */
 const POINT_ZOOM_ENDS = { low: [12, 6.15], high: [58, -4.71] };
 
+/** Game of Life and Cyclic: up to 62 as it always was, then on to 25 times, where a handful of cells fill the screen. */
+const cellZoom = () => ({ ...pct(50, 0.5, 2.5), shaderFar: 25, farCurve: 'zoom' });
+
 const objectScale = () => ({ ...pct(50, 0.25, 1.75), shaderFar: 16, label: 'Object scale' });
 
 export const BACKGROUND_UNIFORMS = {
@@ -240,7 +243,7 @@ export const WEATHER_EFFECT_UNIFORMS = {
 };
 
 /**
- * "Settings for all of them", inside Weather & Sparkle: ten settings that every weather effect
+ * "Settings for all of them", inside Weather & Sparkle: thirteen settings that every weather effect
  * shares. The normal values draw the effects as they always were. Tagged `extra`, because on
  * their own (with no weather on) they show nothing.
  */
@@ -258,10 +261,48 @@ export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
     ...choice(0, 'Color', ['Their own', 'White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture']),
     help: 'One color for all the weather effects. Their own keeps the normal colors. From the picture takes the color of whatever is behind.',
   },
+  uWxDepth: { ...pct(0, 0, 1), label: 'Depth', help: 'Adds small ones far away and big ones right in front of you, and slowly looks from side to side, so near ones pass by faster than far ones. 0 is off.' },
+  uWxFocus: { ...pct(0, 0, 1), label: 'Blur near and far', help: 'Like a camera: the middle distance stays sharp, and the nearest and farthest go blurry. Shows best with Depth up. 0 is off.' },
+  uWxGust: { ...pct(0, 0, 1), label: 'Gusts', help: 'The wind swells and drops, now from one side and then the other. Moves snow, rain and confetti. 0 is steady air.' },
 }).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
+/** The three sliders each weather effect has of its own, on top of the shared ones. */
+const ownWeather = (name, what, more = {}) => Object.fromEntries(Object.entries({
+  [`uWx${name}Size`]: { ...center(50, -1.6, 1.6), label: 'Size', help: `How big the ${what} are. 50 is normal, 0 is three times smaller, 100 three times bigger.` },
+  [`uWx${name}Count`]: { ...center(50, -3, 3), label: 'Population', help: `How many ${what} there are. 0 is only a few, 50 is normal, 100 fills the screen.` },
+  [`uWx${name}Speed`]: { ...pct(50, 0, 2), label: 'Speed', help: `How fast the ${what} move. 0 hangs still, 50 is normal, 100 is three times faster.` },
+  ...more,
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
+/** A small section for each weather effect, inside Weather & Sparkle: its own settings, normal at first. */
+export const WEATHER_OWN_SECTIONS = {
+  'Snow settings': ownWeather('Snow', 'flakes', {
+    uWxSnowShape: {
+      ...choice(0, 'What falls', ['Soft dots', 'Ice crystals', 'Petals', 'Leaves', 'Hearts', 'Stars']),
+      help: 'What the Snow slider lets fall. Soft dots is the normal snow. Ice crystals have six arms, each a little different; make them bigger with Size to see them well.',
+    },
+    uWxSnowPile: { ...pct(0, 0, 1), label: 'Snow on the ground', help: 'Soft hills of snow along the bottom of the screen. 0 is none. Shows only while Snow is on.' },
+  }),
+  'Rain & lightning settings': ownWeather('Rain', 'raindrops', {
+    uWxRainSplash: { ...pct(0, 0, 1), label: 'Splashes', help: 'Rings where the drops land, on a floor along the bottom of the screen. 0 is none. Shows only while Rain is on.' },
+    uWxBolts: { ...pct(0, 0, 1), label: 'Lightning bolts', help: 'Draws the jagged bolt with each flash. 0 is only the flash. Shows only while Lightning flashes is on, and Calm turns it off.' },
+  }),
+  'Confetti settings': ownWeather('Confetti', 'pieces', {
+    uWxConfettiShape: { ...choice(0, 'Pieces', ['Paper', 'Dots', 'Streamers', 'Hearts', 'Stars', 'All mixed']), help: 'The shape of the confetti. Paper is the normal look. Streamers are long curling ribbons.' },
+  }),
+  'Twinkle settings': ownWeather('Twinkle', 'twinkles', {
+    uWxTwinkleShape: { ...choice(0, 'Star shape', ['Four points', 'Six points', 'Eight points', 'Diamonds', 'Dots']), help: 'The shape of the twinkles. Four points is the normal look.' },
+  }),
+  'Floating light settings': ownWeather('Lights', 'lights', {
+    uWxLightsShape: { ...choice(0, 'Light shape', ['Circles', 'Hexagons', 'Hearts', 'Stars', 'Rings']), help: 'The shape of the floating lights. Circles is the normal look; hexagons look like a real camera lens.' },
+  }),
+};
+
+/** Every setting that only changes how the weather effects look. */
+export const WEATHER_TUNING_UNIFORMS = Object.assign({}, WEATHER_SHARED_UNIFORMS, ...Object.values(WEATHER_OWN_SECTIONS));
+
 /** Whole "Weather & Sparkle" section, on every visual. */
-export const WEATHER_UNIFORMS = { ...WEATHER_EFFECT_UNIFORMS, ...WEATHER_SHARED_UNIFORMS };
+export const WEATHER_UNIFORMS = { ...WEATHER_EFFECT_UNIFORMS, ...WEATHER_TUNING_UNIFORMS };
 
 /** "Retro & TV" section: old screens, tapes and film, on every visual. */
 export const RETRO_UNIFORMS = {
@@ -777,7 +818,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTrail: { ...pct(55, 0, 1), label: 'Trails' },
     uRound: { ...pct(60, 0, 1), label: 'Roundness' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
+    uZoom: cellZoom(),
   },
   cyclic: {
     uPalette: fullPalette(9),
@@ -787,7 +828,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uCellSize: { ...pct(55, 1, 0), label: 'Cell size' },
     uTrail: { ...pct(50, 0, 1), label: 'Trails' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
+    uZoom: cellZoom(),
   },
   illusions: {
     uPalette: fullPalette(6),
