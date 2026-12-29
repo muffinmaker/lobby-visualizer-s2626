@@ -2377,7 +2377,8 @@ export class Visualizer {
     this.showOnly(shaderId);
     this.renderer.autoClear = true;
     this.renderer.setRenderTarget(target);
-    this.renderer.setClearColor(background, 1);
+    // Empty means see-through: visuals drawn from particles only touch the pixels they are on.
+    this.renderer.setClearColor(background, background === NOTHING ? 0 : 1);
     this.renderer.clear();
     this.renderer.setClearColor(this.backgroundColor, 1);
     this.renderer.autoClear = false; // cleared just now, in the color this picture needs
