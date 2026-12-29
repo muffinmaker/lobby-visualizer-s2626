@@ -131,7 +131,7 @@ Each line is one small experiment: what to try, and how you know it worked. The 
 - [ ] **Simple / Everything switch** for the menu: Simple shows about 20 settings. Worked if a new user never has to open Everything in the first five minutes.
 - [ ] **Favorites**: a star on a row puts it in a short list at the top. Worked if you use it more than the search box.
 - [ ] **Small pictures of the presets** (#39). Worked if people pick by looking instead of trying each one.
-- [ ] **A key for the search box**, so the keyboard alone gets to any setting quickly. It takes about 30 presses to reach Effects now.
+- [x] **A key for the search box**, so the keyboard alone gets to any setting quickly. It took about 30 presses to reach Effects. Done 2026-12-29 on branch `nightly/2026-12-29-search-key`: G opens the menu with the cursor in the box, and after a search ← → change the row it found.
 
 **Smoother**
 

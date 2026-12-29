@@ -2377,6 +2377,7 @@ export class SettingsPanel {
     const show = (folder, el) => {
       this.openMidiSection(folder, el);
       lightUp(el ?? folder.$title);
+      this.pointKeysAt(folder, el);
     };
     const openVisual = (id) => {
       this.openVisual(id);
@@ -2418,6 +2419,24 @@ export class SettingsPanel {
       });
     }
     return items;
+  }
+
+  /** G: open the menu (also a hidden or folded one) with the cursor in the search box. */
+  openSearch() {
+    this.setVisible(true);
+    this.openPanel();
+    const { input } = this.search;
+    input.focus({ preventScroll: true });
+    input.select();
+    this.gui.$children.scrollTop = 0;
+  }
+
+  /** After a search the arrow keys go on from the row it found: ← → change it, ↑ ↓ go to the rows around it. */
+  pointKeysAt(folder, el) {
+    this.refreshNavigableItems();
+    const index = this.navigableItems.findIndex((item) =>
+      (el ? item.controller?.domElement === el : item.kind === 'folder' && item.folder === folder));
+    if (index >= 0) this.setGamepadFocusIndex(index, { scroll: false }); // openMidiSection is already on its way there
   }
 
   /**
@@ -4532,7 +4551,7 @@ export class SettingsPanel {
     return focusKey;
   }
 
-  setGamepadFocusIndex(index) {
+  setGamepadFocusIndex(index, { scroll = true } = {}) {
     this.clearGamepadFocusItem(this.navigableItems[this.gamepadFocusIndex]);
 
     if (!this.navigableItems.length) {
@@ -4544,16 +4563,16 @@ export class SettingsPanel {
     const item = this.navigableItems[this.gamepadFocusIndex];
     if (item.kind === 'folder') {
       item.folder.$title.classList.add('gamepad-menu-focus');
-      item.folder.$title.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (scroll) item.folder.$title.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
     if (item.kind === 'fader') {
       item.fader.el.classList.add('gamepad-menu-focus');
-      item.fader.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      if (scroll) item.fader.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
       return;
     }
     item.controller.domElement.classList.add('gamepad-menu-focus');
-    item.controller.domElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (scroll) item.controller.domElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   openGuiForGamepadMenu() {

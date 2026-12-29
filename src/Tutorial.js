@@ -95,6 +95,7 @@ const SECTIONS = [
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
         <li><kbd>H</kbd> Hide the menu and the fps line. H again brings them back with a <strong>history</strong> of your latest changes under the fps line; once more hides the history</li>
         <li><kbd>N</kbd> Show the whole menu in columns with every section open (N again puts it back)</li>
+        <li><kbd>G</kbd> Go to a setting: opens the menu with the cursor in the search box. Type a word such as snow, press Enter, and <kbd>←</kbd> <kbd>→</kbd> change what it found</li>
         <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change, random look, preset or visual</li>
         <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (toolbar, around visual name) Previous / next visual — changes which slider set is shown</li>

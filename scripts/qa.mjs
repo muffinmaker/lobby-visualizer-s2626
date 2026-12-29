@@ -2350,6 +2350,22 @@ try {
   await sleep(400);
   const afterBurst = changedFrom(lookBefore, await lookNow());
   if (afterBurst) searchProblems.push(`undo of B missed ${afterBurst}`);
+  // G reaches the box from a hidden menu, and the arrow keys then change the row that was found.
+  await page.evaluate(() => document.activeElement?.blur());
+  await qa(() => window.__lobbyQA.settings.setVisible(false));
+  await page.keyboard.press('KeyG');
+  const box = () => page.evaluate(() => ({ on: document.activeElement?.matches('.menu-search input'), text: document.querySelector('.menu-search input').value }));
+  const boxNow = await box();
+  if (!(await qa(() => window.__lobbyQA.menuVisible)) || !boxNow.on || boxNow.text) searchProblems.push(`G did not open an empty search box (${JSON.stringify(boxNow)})`);
+  const bloomWas = await qa(() => window.__lobbyQA.values().uBloom);
+  await page.keyboard.type('bloom gg');
+  if ((await box()).text !== 'bloom gg') searchProblems.push('g can not be typed in the search box');
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  const bloomNow = await qa(() => window.__lobbyQA.values().uBloom);
+  if (!(bloomNow > bloomWas)) searchProblems.push(`the arrow key after a search did not change Bloom (${bloomWas} -> ${bloomNow})`);
+  await page.keyboard.press('ArrowLeft');
   const searchErrors = takeErrors();
   check('Menu: 8 groups, families, search, and undo for presets and random looks', searchProblems.length === 0 && searchErrors.length === 0, `${searchProblems.join(', ')} ${searchErrors.slice(0, 2).join(' | ')}`);
 

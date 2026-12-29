@@ -97,7 +97,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
 **Keys**
-- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M N P R S V X Y Z. Check `src/main.js` before adding one.
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F G H I K M N P R S V X Y Z. Check `src/main.js` before adding one.
 - H has three steps: everything hidden, back with the history (`src/hudHistory.js`: what a person changed, never drift, music or shows), history hidden. N shows the menu in columns (`setColumns`) and puts back what was open.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
 - Keys do nothing while someone types in a text box.
