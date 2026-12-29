@@ -2397,7 +2397,8 @@ export class Visualizer {
     this.showOnly(shaderId);
     this.renderer.autoClear = true;
     this.renderer.setRenderTarget(target);
-    this.renderer.setClearColor(background, 1);
+    // Nothing is also not solid: Fireworks draws only its sparks, and its empty sky must not hide what is below.
+    this.renderer.setClearColor(background, background === NOTHING ? 0 : 1);
     this.renderer.clear();
     this.renderer.setClearColor(this.backgroundColor, 1);
     this.renderer.autoClear = false; // cleared just now, in the color this picture needs
