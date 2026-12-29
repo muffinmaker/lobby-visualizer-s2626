@@ -19,7 +19,7 @@ const NEW_YEAR = [[12, 31, 31], [1, 1, 1]];
  * sky:      Time of day of a sky of its own (Landscape, City, Water) at the start and the end of this part.
  * palettes: colors that belong to this time. Every look wears one of them, each time round another one.
  * plays:    [visual, presets, more]. The presets of one line are one life of that visual.
- *           more.keep: always its own colors. more.sky: outdoors, so it can have the weather of the season.
+ *           more.keep: always its own colors (also for looks that turn white in pale ones). more.sky: outdoors, so it can have the weather of the season.
  *           more.season / more.dates: only then ([month, first day, last day]).
  * No two lines after each other have the same visual, also from the last to the first (npm run qa checks).
  */
@@ -49,7 +49,7 @@ export const DAY_PARTS = [
       ['lace', ['Pearl Net', 'Rose Window']],
       ['layers', ['Sheet over Sheet', 'Pond Cross']],
       ['jelly', ['Lagoon Drift']],
-      ['spiro', ['Pen after Pen', 'Wide Petals', 'Calm Orbits']],
+      ['spiro', ['Pen after Pen', 'Wide Petals', 'Calm Orbits'], { keep: true }],
       ['gem', ['Emerald Columns', 'Fluorite Cubes']],
       ['mandala', ['Flower Sun at Sea'], { keep: true }],
       ['reaction', ['Coral Growth']],
@@ -76,7 +76,7 @@ export const DAY_PARTS = [
     id: 'afternoon', name: 'Afternoon', mood: 'lively', from: 14, winter: 0, summer: 1, pace: 0.85, speed: 1.1, sky: [96, 64],
     palettes: [44, 32, 31, 46, 40],
     plays: [
-      ['spectrum', ['The Concert', 'Sound Ring', 'Sound Wave']],
+      ['spectrum', ['The Concert', 'Sound Ring', 'Sound Wave'], { keep: true }],
       ['kaleido', ['Prism Drift', 'Crystal Swap', 'Ember Fold']],
       ['rain', ['Cafe Window'], { season: 'autumn', keep: true }],
       ['gears', ['Toy Factory', 'Neon Machine']],
