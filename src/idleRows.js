@@ -19,7 +19,28 @@ const FALLING = ['uFxSnow', 'uFxRain', 'uFxConfetti'];
 const mine = (prefix) => ['R', 'G', 'B'].map((part) => `${prefix}Mine${part}`);
 const WEATHER = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
 
+/**
+ * Sliders in Look & Colors that some visuals have no use for: they are dimmed and folded away there.
+ * Measured with `node scripts/audit.mjs --set shared`. A new visual starts with all of them.
+ */
+const SCENERY = ['landscape', 'city', 'water'];
+const NO_SCALE = ['aurora', 'coderain', 'cyclic', 'fireworks', 'frost', 'gears', 'gem', 'illusions', 'jelly', 'knot', 'lace', 'life',
+  'mandala', 'marble', 'orb', 'particles', 'rain', 'reaction', 'smoke', 'spectrum', 'tunnel', ...SCENERY];
+const NO_BACKGROUND = ['blocks', 'cave', 'flow', 'fractals', 'kaleido', 'layers', 'metaballs', 'mirrors', 'ribbons', 'wormhole',
+  ...NO_SCALE.filter((id) => id !== 'fireworks' && id !== 'particles')];
+/** The main visual and the layers over it. */
+const onScreen = (v) => [v.shader, ...(v.mixers ?? []).filter((slot) => slot.on).map((slot) => slot.shader)];
+const notOn = (keys, visuals, says) => Object.fromEntries(keys.map((key) => [key, {
+  says, works: (v) => onScreen(v).some((id) => id && !visuals.includes(id)),
+}]));
+
 const WAITING = {
+  ...notOn(['uScale'], NO_SCALE, 'This visual has no use for it. To make it bigger or smaller, use Zoom.'),
+  ...notOn(['uComplexity'], [...NO_SCALE, 'spocks', 'starspin'], 'This visual has no use for it. Its own sliders do this.'),
+  ...notOn(['uBgRed', 'uBgGreen', 'uBgBlue'], NO_BACKGROUND, 'This visual fills the whole screen, so no background is left to see.'),
+  ...notOn(['uBloom', 'uColorMode'], SCENERY, 'Landscape, City and Water have no use for it.'),
+  // Trails stay for took over its work. The row is still there for looks that were saved with it.
+  uTrailAlpha: { says: 'It does nothing any more: Trails stay for does this now.', works: () => false },
   ...all(['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'],
     'Colors (palette) on Custom', (v) => v.uPalette === SPIRO_PALETTE_OPTIONS.Custom),
   ...all(['uColorPhase'], 'Color along on anything but Along path', (v) => v.uColorMode > 0),
@@ -107,6 +128,6 @@ export function markIdle(controller, values) {
   const idle = !rule.works(values);
   if (row.classList.contains('is-idle') === idle) return;
   row.classList.toggle('is-idle', idle);
-  if (idle) row.title = `Does nothing yet. It waits for: ${rule.waitsFor}.`;
+  if (idle) row.title = rule.says ?? `Does nothing yet. It waits for: ${rule.waitsFor}.`;
   else row.removeAttribute('title');
 }

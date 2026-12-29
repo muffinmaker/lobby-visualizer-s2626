@@ -802,6 +802,20 @@ try {
     expect(!gone('textSize') && gone('textBoxColor'), 'text rows do not follow Show the text');
     await set('textBox', 40);
     expect(!gone('textBoxColor'), 'Box color does not follow Background box');
+    // A visual that has no use for Scale does not show it, one that does shows it.
+    const visualWas = s.state.shader;
+    s.openVisual('mandala');
+    await wait();
+    expect(gone('uScale') && gone('uComplexity'), 'Mandala shows sliders it has no use for');
+    s.resetToDefaults();
+    s.openVisual('landscape');
+    s.resetToDefaults();
+    expect(s.state.uOwnSky === 100, 'Reset leaves Landscape without a sky');
+    s.openVisual('kaleido');
+    await wait();
+    expect(!gone('uScale') && !gone('uComplexity'), 'Kaleidoscope hides sliders it uses');
+    s.openVisual(visualWas);
+    await wait();
     s.setColumns(true);
     expect(!gone('uSnowSize'), 'the columns menu leaves settings out');
     s.setColumns(false);
