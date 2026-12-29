@@ -4,25 +4,24 @@ const SECTIONS = [
     body: `
       <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
       <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
-      <p>Click or tap the picture to send a ripple through it. Drag to look around, scroll or pinch to zoom.</p>
+      <p>Click or tap the picture to send a ripple through it. Drag with the mouse to move it (the Orb and Optical Illusions turn instead). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
     `,
   },
   {
     title: 'The menu, section by section',
     body: `
       <ul class="tutorial-keys">
-        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI.</li>
-        <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position.</li>
-        <li><strong>Overall Look</strong> Speed, size, brightness, glow and panning for every visual.</li>
-        <li><strong>Camera &amp; Motion</strong> Zoom, turn, spin, pulse, orbit, sway, follow the pointer, tap ripples.</li>
-        <li><strong>Visual Settings &amp; Layers</strong> The sliders that belong to the current visual, and extra visuals mixed on top.</li>
-        <li><strong>Mirroring &amp; Pattern</strong> Mirror the picture, choose kaleidoscope slices, repeat it like wallpaper, and pick what shows past the edges.</li>
-        <li><strong>3D Effects</strong> Wrap the picture onto a globe, column, tunnel or floor, tilt it, or make it look raised.</li>
-        <li><strong>Post Effects</strong> Filters on the finished picture: glow, edges, pixelate, halftone, warp, glitch and more.</li>
-        <li><strong>Colors</strong> Palette and color tweaks. <strong>Music Reactive</strong> makes the picture follow sound.</li>
-        <li><strong>Drift Timing</strong>, <strong>Auto-play Presets</strong>, <strong>Logo Overlay</strong>, <strong>Text Overlay</strong> do what they say.</li>
+        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Auto-play Presets</em> changes presets on a timer.</li>
+        <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
+        <li><strong>Visual Settings &amp; Layers</strong> The mixer: the active visual is always first, extra visuals are mixed on top with faders. Below it are the active visual's own sliders.</li>
+        <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
+        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
+        <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, tunnel, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>
+        <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
+        <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
       </ul>
-      <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads).</p>
+      <p><strong>Can't find something?</strong> Type part of its name, such as snow or neon, in <strong>Find a setting</strong> at the top of the menu. It finds settings, visuals and presets.</p>
+      <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so nothing is left over from the look before.</p>
     `,
   },
   {
@@ -31,9 +30,9 @@ const SECTIONS = [
       <p>Open the full menu with <kbd>Space</kbd> (twice from hidden). Then:</p>
       <ul class="tutorial-keys">
         <li><kbd>↑</kbd> <kbd>↓</kbd> Move between rows and section headers</li>
-        <li><kbd>←</kbd> <kbd>→</kbd> Change the value. On a header: open or close the section. On a button: <kbd>→</kbd> presses it.</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> Change the value or a mixer fader. On a header: open or close the section. On a button: <kbd>→</kbd> presses it.</li>
         <li><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd> Bigger steps</li>
-        <li><kbd>Enter</kbd> Press a button, flip a switch, open a section</li>
+        <li><kbd>Enter</kbd> Press a button, flip a switch, turn a mixer layer on or off, open a section</li>
         <li><kbd>Home</kbd> <kbd>End</kbd> First / last row</li>
         <li><kbd>Esc</kbd> Fold the menu back to the toolbar (the arrows then move the picture again)</li>
       </ul>
@@ -42,15 +41,38 @@ const SECTIONS = [
   {
     title: 'Phone',
     body: `
-      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar away; tap <strong>Menu</strong> to bring it back.</p>
-      <p><strong>Drag</strong> on the picture to look around, <strong>pinch</strong> to zoom, <strong>tap</strong> for a ripple.</p>
+      <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Mix</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
+      <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The Orb rolls the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
+      <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Mix → Movement → Camera &amp; Motion → Phone motion</strong>.</p>
+      <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
   },
   {
-    title: 'Drift ↻',
+    title: 'Click effects',
     body: `
-      <p>The <strong>↻</strong> toggle beside a slider slowly drifts that value over time — pause, then blend to a new random target.</p>
-      <p><strong>↻ Drift all</strong> in a folder turns drift on for every parameter in that section. Use <strong>Drift Timing (slow change)</strong> to set how long it waits and how long each blend takes.</p>
+      <p>Whatever you press in the menu, the toolbar or the phone bar plays a short animation. Choose it in <strong>Display &amp; Quality → Click effects</strong>: glow, blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or <strong>Off</strong>.</p>
+      <p><strong>Try it</strong> shows the result. <strong>Strength</strong> is how far the effect reaches, <strong>Size</strong> how big the pieces are. Brightness, length, number of particles and color can be changed; <strong>↻</strong> puts them back. They belong to the menu, so presets and shared links don't change them. Calm, and a device set to reduce motion, only show gentle ones.</p>
+    `,
+  },
+  {
+    title: 'Drift',
+    body: `
+      <p>The small square to the left of a slider is its <strong>drift</strong> switch. Tick it and that value slowly wanders on its own: a pause, then a slow blend to a new value.</p>
+      <p><strong>Drift all in this section</strong> ticks every square in a section. <strong>Drift Timing (slow change)</strong> sets how long it waits and how long each blend takes.</p>
+    `,
+  },
+  {
+    title: 'Smooth changes',
+    body: `
+      <p>Tick <strong>Smooth changes</strong> at the top of a section and nothing in it jumps any more. Sliders move to a new value as if you dragged them there slowly, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend into each other.</p>
+      <p><strong>Change speed</strong> under it sets how fast: 0 is one step every 0.1 seconds, 100 is at once. Each section has its own, and this browser remembers them.</p>
+    `,
+  },
+  {
+    title: 'Choices and switches',
+    body: `
+      <p>Click a choice (a box with ↕ at its end) to move to the <strong>next choice</strong>. <strong>Double-click</strong> it to put it back to its normal setting. To pick from the whole list, click the <strong>↕</strong>. On/off switches work the same way: click for On or Off.</p>
+      <p>Each section header has <strong>↻</strong> to put the whole section back, and <strong>Ctrl+Z</strong> (<strong>⌘Z</strong> on a Mac) or the bent arrow in the toolbar undoes the last thing you did: a slider, Reset, a random look, a preset or another visual.</p>
     `,
   },
   {
@@ -59,7 +81,7 @@ const SECTIONS = [
       <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. Turn it off for instant preset switches.</p>
+      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> cross-fades slider values when changing presets. It is off to begin with, so presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
     `,
   },
   {
@@ -68,13 +90,17 @@ const SECTIONS = [
       <ul class="tutorial-keys">
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
-        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave)</li>
-        <li><kbd>H</kbd> Hide settings UI</li>
+        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
+        <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
+        <li><kbd>H</kbd> Hide the menu and the fps line (H again brings them back)</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change, random look, preset or visual</li>
+        <li><kbd>M</kbd> Move the menu to another side of the screen</li>
         <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
         <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
         <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
-        <li><strong>↻ Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
+        <li><strong>Pause / Play</strong> (transport bar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
+        <li><strong>Drift all</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
         <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
         <li><strong>⟳ Auto-cycle</strong> (transport bar, end) Toggle auto-cycling presets</li>
         <li><kbd>Z</kbd> Random <em>motion</em> on current preset (speed, bloom, trails…)</li>
@@ -83,7 +109,9 @@ const SECTIONS = [
         <li><kbd>B</kbd> <em>Party burst</em> — random motion, colors, and shapes together</li>
         <li><kbd>V</kbd> or <kbd>Y</kbd> or <kbd>R</kbd> Random <em>preset</em> — another saved look, same shader</li>
         <li><kbd>?</kbd> This tutorial</li>
-        <li><kbd>Esc</kbd> Close tutorial</li>
+        <li><kbd>/</kbd> A list of every key and button</li>
+        <li><kbd>I</kbd> Instrument mode: letters and numbers play presets (<kbd>I</kbd> or <kbd>Esc</kbd> stops it)</li>
+        <li><kbd>Esc</kbd> Close the tutorial, key list or notepad, or fold the menu</li>
       </ul>
     `,
   },
@@ -119,10 +147,10 @@ const SECTIONS = [
     body: `
       <p><strong>Lite mode (multi-screen)</strong> in Display caps resolution, turns off motion trails, and limits pens/particles/bloom for smoother framerate when running several fullscreen windows on one GPU. It syncs across browser tabs on the same machine.</p>
       <p><strong>Resolution %</strong> lowers render quality to save GPU power — try 50–75% on slower machines. Motion trails and high particle counts also use more resources; set Motion Trails to 0 if needed.</p>
-      <p><strong>Motion Trails</strong> (0–100) controls trail strength on shaders that support it (Spirograph, Spiro, Flow). Per-shader trail decay sliders in each shader folder fine-tune persistence at full strength. Enable <strong>Trails never decay</strong> to keep trails permanently (no fade between frames).</p>
+      <p><strong>Trails</strong> are the marks that Spirograph, Spiro Flow, Flow Field and Star Spin leave behind. In the settings of the visual, <strong>Trails stay for</strong> goes from gone in a moment (0) to forever (100), and <strong>When trails overlap</strong> picks what happens where a new mark crosses an older one: Glow, Color shift, Deepen, Invert, Lighten or Multiply. <strong>Faint leftovers</strong> keeps a faint shadow of faded marks. In Display, <strong>Motion trails</strong> at 0 turns all trails off and <strong>Trails always stay</strong> keeps them forever.</p>
       <p>For weak lobby GPUs running <strong>Spirograph</strong>, pick the built-in <strong>Lobby Safe</strong> preset: it lowers iterations, turns motion trails off, sets Resolution % to 75, and uses conservative speed and brightness.</p>
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
-      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear), and <strong>▲ ▼</strong> beside the <strong>preset number</strong> (e.g. <strong>3/11</strong>) to step through saved combinations for that shader. <strong>↻</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>↺ Reset preset</strong> in the settings panel restores built-in defaults for the current preset name.</p>
+      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Drift all</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
       <p><strong>Background Red / Green / Blue</strong> (Display) sets the canvas and trail fade color — independent of square, tint, or palette colors in each shader.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride symbols). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo.</p>
     `,
@@ -148,6 +176,7 @@ export function createTutorial() {
       <div class="tutorial-backdrop" data-tutorial-close></div>
       <div class="tutorial-panel">
         <button type="button" class="tutorial-close" aria-label="Close tutorial" data-tutorial-close>×</button>
+        <p class="tutorial-credit">Made by @jasonkakku<br />@jasoncake (tele)</p>
         <h2 id="tutorial-title">Help</h2>
         <p class="tutorial-lead">Visuals, presets, the menu, keyboard and phone controls.</p>
         ${renderSections()}

@@ -1,17 +1,19 @@
-import { SHADERS, SHADER_IDS } from './index.js';
-import { SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
+import { SHADERS, SHADER_IDS, sortShaderIds } from './index.js';
+import { SHADER_UNIFORM_TEMPLATES, tagModeExtras } from '../uniformSpecs.js';
 
 /**
  * Load additional shader modules from src/shaders/custom/*.js
  * Each module should export: { id, label, uniforms, vertex, fragment }
  */
 export async function loadCustomShaders() {
-  const modules = import.meta.glob('./custom/*.js');
+  // eager: the visuals ship inside the main file. Loading them one by one cost a network
+  // round trip each (12 in a row, about 0.8 s on Wi-Fi) before the first picture.
+  const modules = import.meta.glob('./custom/*.js', { eager: true });
   const loaded = [];
 
   for (const path of Object.keys(modules).sort()) {
     try {
-      const mod = await modules[path]();
+      const mod = modules[path];
       const shader = mod.default ?? mod.shader;
       if (!shader?.vertex || !shader?.fragment || !shader?.id) {
         console.warn(`Skipping ${path}: missing id, vertex, or fragment`);
@@ -23,10 +25,11 @@ export async function loadCustomShaders() {
         points: Boolean(shader.points),
         audio: Boolean(shader.audio),
         simulation: shader.simulation ?? null,
-        uniforms: {
+        fed: shader.fed ?? null,
+        uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),
-        },
+        }),
         vertex: shader.vertex,
         fragment: shader.fragment,
       };
@@ -41,5 +44,6 @@ export async function loadCustomShaders() {
     }
   }
 
+  sortShaderIds();
   return loaded;
 }

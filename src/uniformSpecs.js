@@ -1,6 +1,6 @@
 // UI specs: integers 0–100 unless noted. Mapped to shader ranges in uniformMap.js
 
-const pct = (value, shaderMin, shaderMax) => ({
+export const pct = (value, shaderMin, shaderMax) => ({
   value,
   min: 0,
   max: 100,
@@ -9,7 +9,7 @@ const pct = (value, shaderMin, shaderMax) => ({
   shaderMax,
 });
 
-const center = (value, shaderMin, shaderMax) => ({
+export const center = (value, shaderMin, shaderMax) => ({
   value,
   min: 0,
   max: 100,
@@ -19,8 +19,8 @@ const center = (value, shaderMin, shaderMax) => ({
 });
 
 const rgb = (value) => ({ value, min: 0, max: 255, step: 1, kind: 'rgb' });
-const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
-const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
+export const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
+export const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
 
 export const BASE_PALETTE_OPTIONS = {
   Classic: 0,
@@ -32,6 +32,51 @@ export const BASE_PALETTE_OPTIONS = {
   Ocean: 6,
   Mono: 7,
 };
+
+/**
+ * Three-color palettes that blend first → second → third → first, like Custom with the colors
+ * already picked. To add one, put it at the end: the number is its place in this list
+ * (FIRST_BLEND_PALETTE + index) and saved presets store that number, so never reorder them.
+ */
+export const FIRST_BLEND_PALETTE = 26;
+export const BLEND_PALETTES = [
+  ['Sunrise', '#ff5e62', '#ff9966', '#ffe29a'],
+  ['Cherry Blossom', '#ffb7c5', '#ff6f91', '#fff0f3'],
+  ['Lavender', '#b497ff', '#e6d6ff', '#7a5cff'],
+  ['Mint', '#3fe0b0', '#c8ffe9', '#1c9c86'],
+  ['Peach', '#ffb48a', '#ff7f6e', '#ffe3c9'],
+  ['Coral Reef', '#ff6b5e', '#12c2c2', '#ffd56b'],
+  ['Tropical', '#ff3d81', '#ffc400', '#00c9a7'],
+  ['Lagoon', '#004f9d', '#00b4d8', '#90f1e6'],
+  ['Northern Lights', '#2cff9a', '#5a4bff', '#0a5b7c'],
+  ['Deep Space', '#2a1a90', '#7b2ff7', '#ff5fa2'],
+  ['Autumn', '#b3261e', '#f28c28', '#f5c84c'],
+  ['Berry', '#7a1254', '#d6226f', '#ff8fb8'],
+  ['Wine & Gold', '#7b1220', '#d4a017', '#f7e3a1'],
+  ['Emerald & Gold', '#047b55', '#e0b13a', '#1fd18b'],
+  ['Blue & Orange', '#1e5bff', '#ff8a1f', '#ffe0bd'],
+  ['Red, White & Blue', '#ff2b3a', '#f4f6ff', '#2b4dff'],
+  ['Black & Gold', '#120c02', '#c8921a', '#ffe9a8'],
+  ['Silver', '#5b6670', '#f2f6fa', '#a7b4c0'],
+  ['Eighties', '#ff2fd0', '#2de2e6', '#6a1bff'],
+  ['Seventies', '#d9622b', '#e8b23a', '#3b7a78'],
+  ['Bubblegum', '#ff8ad8', '#8ad8ff', '#fff3a3'],
+  ['Midnight', '#0b1a4a', '#2f6bff', '#b8d4ff'],
+  ['Lava', '#2a0500', '#ff3b00', '#ffd23c'],
+  ['Toxic', '#0e2a05', '#8dff1a', '#eaff7a'],
+  ['Holiday', '#c4161c', '#0f8a3c', '#fff4d6'],
+];
+
+const STOP_KEYS = ['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'];
+const BLEND_STOPS = BLEND_PALETTES.map(([, ...colors]) => Object.fromEntries(
+  colors.flatMap((hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
+    .map((value, index) => [STOP_KEYS[index], value]),
+));
+
+/** The nine color-stop values (0–1) of a blend palette, or null for every other palette. */
+export function blendPaletteStops(paletteId) {
+  return BLEND_STOPS[Math.round(paletteId) - FIRST_BLEND_PALETTE] ?? null;
+}
 
 export const SPIRO_PALETTE_OPTIONS = {
   ...BASE_PALETTE_OPTIONS,
@@ -52,18 +97,27 @@ export const SPIRO_PALETTE_OPTIONS = {
   'Neon Lime': 22,
   'Neon Orange': 23,
   'Neon Violet': 24,
+  ...Object.fromEntries(BLEND_PALETTES.map(([name], index) => [name, FIRST_BLEND_PALETTE + index])),
+  // Last in the list, but 25 because saved presets already use that number.
   Custom: 25,
 };
 
 const fullPalette = (value = 0) => ({
   value,
   min: 0,
-  max: 25,
+  max: FIRST_BLEND_PALETTE + BLEND_PALETTES.length - 1,
   step: 1,
   kind: 'palette',
   paletteOptions: 'spiro',
   label: 'Colors (palette)',
 });
+
+/**
+ * Spiro and Star Spin zoom: past UI 58 the shader used to hit its closest zoom (11×) and below
+ * UI 12 its farthest, so those parts of the slider did nothing. Now 100 reaches 3× closer and
+ * 0 a bit farther; everything between 12 and 58 is unchanged. Exponents are log2 of uZoom.
+ */
+const POINT_ZOOM_ENDS = { low: [12, 6.15], high: [58, -4.71] };
 
 const objectScale = () => ({ ...pct(50, 0.25, 1.75), shaderFar: 16, label: 'Object scale' });
 
@@ -102,9 +156,47 @@ export const FILTER_UNIFORMS = {
   uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
 };
 
-const choice = (value, label, names) => ({
+/**
+ * Mark a visual's own extra looks (added Dec 2026, named u + ModeName + Something, e.g.
+ * uOrbRings) with `extra: true`. They start off, and Randomize, random presets and
+ * "Drift all" leave them alone, so a random look doesn't switch on every effect at once.
+ * Each one can still be moved or drifted by hand.
+ */
+export function tagModeExtras(modeId, uniforms) {
+  const prefix = `u${modeId.charAt(0).toUpperCase()}${modeId.slice(1)}`;
+  for (const [key, spec] of Object.entries(uniforms ?? {})) {
+    if (key.startsWith(prefix) && /^[A-Z]/.test(key.slice(prefix.length))) {
+      uniforms[key] = { ...spec, extra: true };
+    }
+  }
+  return uniforms;
+}
+
+export const choice = (value, label, names) => ({
   value, min: 0, max: names.length - 1, step: 1, kind: 'options', label,
   options: Object.fromEntries(names.map((name, index) => [name, index])),
+});
+
+/**
+ * How a new mark combines with an older one under it (src/trailOverlap.js; same order as there).
+ * Only the visuals that leave trails have it. `extra`, so Randomize never switches it on.
+ */
+export const TRAIL_OVERLAP_NAMES = ['Normal', 'Glow', 'Color shift', 'Deepen', 'Invert', 'Lighten', 'Multiply'];
+
+const trailControls = () => ({
+  uTrailDecay: {
+    value: 100, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trails stay for',
+    help: 'How long marks stay on screen. 100 is forever. 99 is about 5 minutes, 90 about a minute, 80 about 9 seconds, and 0 is gone in a moment. Needs Motion trails (in Display & Quality) above 0.',
+  },
+  uTrailGhost: {
+    ...toggle(0), label: 'Faint leftovers', extra: true,
+    help: 'On leaves a faint shadow of marks that have faded. Off lets them disappear completely. Does nothing while Trails stay for is at 100, because nothing fades then.',
+  },
+  uTrailBlend: {
+    ...choice(0, 'When trails overlap', TRAIL_OVERLAP_NAMES),
+    extra: true,
+    help: 'What happens where a new mark crosses an older one. Normal paints over it. Glow adds light. Color shift moves to the next color. Deepen gets darker and richer. Invert paints the new mark in its opposite color. Lighten keeps the brighter colors. Multiply mixes them like ink.',
+  },
 });
 
 /** "Mirroring & Pattern" section: folds and repeats the finished picture, on every visual. */
@@ -135,8 +227,62 @@ export const DEPTH_UNIFORMS = {
   uFx3dGlasses: { ...pct(0, 0, 0.02), label: 'Red/blue 3D glasses' },
 };
 
-/** Everything the final pass reads: filters, mirroring and 3D. Defaults leave the picture untouched. */
-export const POST_UNIFORMS = { ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS };
+/** The effects of the "Weather & Sparkle" section: things that fall, float or flash over the picture. */
+export const WEATHER_EFFECT_UNIFORMS = {
+  uFxSnow: { ...pct(0, 0, 1), label: 'Snow', help: 'Soft snowflakes drift down over the picture. 0 is off; higher means more and closer flakes.' },
+  uFxRain: { ...pct(0, 0, 1), label: 'Rain', help: 'Thin rain streaks fall over the picture. 0 is off.' },
+  uFxConfetti: { ...pct(0, 0, 1), label: 'Confetti', help: 'Colorful paper confetti tumbles down. 0 is off. Good for celebrations.' },
+  uFxWind: { ...center(50, -1, 1), label: 'Wind', help: 'Blows snow, rain and confetti sideways. 50 is still air; left of the middle blows left, right blows right.' },
+  uFxSparkle: { ...pct(0, 0, 1), label: 'Twinkles', help: 'Little four-point stars twinkle on and off across the picture. 0 is off.' },
+  uFxBokeh: { ...pct(0, 0, 1), label: 'Floating lights', help: 'Big soft out-of-focus circles of light float slowly upward. 0 is off.' },
+  uFxLeak: { ...pct(0, 0, 1), label: 'Light leaks', help: 'Warm orange and pink glows wander in from the edges, like an old camera. 0 is off.' },
+  uFxLightning: { ...pct(0, 0, 1), label: 'Lightning flashes', help: 'Now and then the whole picture flashes like lightning. 0 is off; higher means more often. Calm turns it off.' },
+};
+
+/**
+ * "Settings for all of them", inside Weather & Sparkle: ten settings that every weather effect
+ * shares. The normal values draw the effects as they always were. Tagged `extra`, because on
+ * their own (with no weather on) they show nothing.
+ */
+export const WEATHER_SHARED_UNIFORMS = Object.fromEntries(Object.entries({
+  uWxDirection: { ...center(50, -3.1416, 3.1416), label: 'Direction', help: 'Which way everything moves. 50 is the normal way (snow falls down). 75 goes right, 25 goes left, and 0 or 100 turns it upside down.' },
+  uWxSpeed: { ...pct(50, 0, 2), label: 'Speed', help: 'How fast everything moves and twinkles. 0 hangs still in the air, 50 is normal, 100 is three times faster. Lightning keeps its own pace.' },
+  uWxSize: { ...center(50, -1.6, 1.6), label: 'Size', help: 'How big each flake, drop, star or light is. 50 is normal, 100 is three times bigger. Bigger ones are also farther apart.' },
+  uWxCount: { ...center(50, -3, 3), label: 'Population', help: 'How many there are at once. 0 is only a few, 50 is normal, 100 fills the screen. Light leaks and lightning get weaker or stronger.' },
+  uWxRandom: { ...pct(50, 0, 2), label: 'Randomness', help: 'How messy it looks. 0 lines everything up in neat rows, 50 is normal, 100 mixes big and small and gathers them in groups.' },
+  uWxSoft: { ...pct(50, 0.05, 1.95), label: 'Softness', help: 'The edges. 0 is sharp like cut paper, 50 is normal, 100 is blurry like far out of focus.' },
+  uWxStrength: { ...pct(100, 0, 1), label: 'Visibility', help: 'How solid everything looks. 100 is fully visible, lower lets the picture show through, 0 hides it all.' },
+  uWxGlow: { ...pct(0, 0, 1), label: 'Glow', help: 'A soft light around every flake, drop and star. 0 is off.' },
+  uWxSwirl: { ...pct(0, 0, 1), label: 'Swirl', help: 'Bends the paths, so things float along curves as if in moving air. 0 is straight.' },
+  uWxColor: {
+    ...choice(0, 'Color', ['Their own', 'White', 'Gold', 'Ice blue', 'Pink', 'Rainbow', 'From the picture']),
+    help: 'One color for all the weather effects. Their own keeps the normal colors. From the picture takes the color of whatever is behind.',
+  },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
+/** Whole "Weather & Sparkle" section, on every visual. */
+export const WEATHER_UNIFORMS = { ...WEATHER_EFFECT_UNIFORMS, ...WEATHER_SHARED_UNIFORMS };
+
+/** "Retro & TV" section: old screens, tapes and film, on every visual. */
+export const RETRO_UNIFORMS = {
+  uFxRetroColors: {
+    ...choice(0, 'Retro colors', [
+      'Off', 'Game Boy', 'Green screen', 'Amber screen', 'Sepia photo', 'Heat camera', 'Night vision', 'Black & white',
+    ]),
+    help: 'Repaints the picture with the colors of an old device: a Game Boy, a green or amber computer screen, an old photo, a heat camera, night vision. Off keeps the real colors.',
+  },
+  uFxDither: { ...pct(0, 0, 1), label: 'Dither dots', help: 'Fewer colors, mixed with a fine checker pattern like old computer games. 0 is off.' },
+  uFxCrt: { ...pct(0, 0, 1), label: 'Old TV screen', help: 'Bends the picture like a curved tube TV, with rounded dark corners and a fine color grid. 0 is flat.' },
+  uFxVhs: { ...pct(0, 0, 1), label: 'Video tape wobble', help: 'Lines jitter sideways and colors bleed, like a worn VHS tape. 0 is off.' },
+  uFxRollBar: { ...pct(0, 0, 1), label: 'Rolling bar', help: 'A bright band slowly rolls up the screen, like an old TV. 0 is off.' },
+  uFxStatic: { ...pct(0, 0, 1), label: 'TV static', help: 'Mixes in black-and-white TV snow. 0 is off.' },
+  uFxOldFilm: { ...pct(0, 0, 1), label: 'Old film', help: 'Brown tint, flicker, scratches and dust, like a very old movie. 0 is off.' },
+};
+
+/** Everything the final pass reads. Defaults leave the picture untouched. */
+export const POST_UNIFORMS = {
+  ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS,
+};
 
 /**
  * Camera moves for the finished picture, on every visual (applied in the final pass).
@@ -151,7 +297,89 @@ export const CAMERA_UNIFORMS = {
   uViewSway: { ...pct(0, 0, 0.35), label: 'Sway' },
   uViewFollow: { ...pct(0, 0, 0.14), label: 'Follow pointer' },
   uViewRipple: { ...pct(35, 0, 1), label: 'Tap ripples' },
+  // Added Dec 2026. The defaults match the old single-ring ripple, so older presets look the same.
+  uViewRippleStyle: {
+    value: 0, min: 0, max: 5, step: 1, kind: 'options', label: 'Ripple style',
+    options: { Rings: 0, Splash: 1, Swirl: 2, Shockwave: 3, Jelly: 4, Bubble: 5 },
+  },
+  uViewRippleSize: { ...pct(50, 0.4, 1.6), label: 'Ripple size' },
+  uViewRippleGlow: { ...pct(0, 0, 1), label: 'Ripple glow' },
+  uViewRippleAuto: {
+    value: 0, min: 0, max: 3, step: 1, kind: 'options', label: 'Auto ripples',
+    options: { Off: 0, 'On the beat': 1, Rain: 2, 'Beat, from the middle': 3 },
+  },
+  // More ripple options. 50 on the first two and on Rain amount is ×1, so the defaults change nothing.
+  uViewRippleSpeed: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.6, shaderMax: 1.6, label: 'Ripple speed',
+    help: 'How fast ripples run. 50 is normal, left is slow motion, right is quick.',
+  },
+  uViewRippleLast: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.4, shaderMax: 1.4, label: 'Ripple length',
+    help: 'How long a ripple keeps going before it fades away. 50 is normal.',
+  },
+  uViewRippleRings: {
+    ...count(1, 1, 5), label: 'Ripples per click',
+    help: 'How many ripples follow each other out from the same spot. Works with every Ripple style, and with taps, beats and rain.',
+  },
+  uViewRippleColor: {
+    // Order must match RIPPLE_TINTS in src/Visualizer.js.
+    ...choice(0, 'Ripple color', [
+      'No color', 'Rainbow', 'New color each time', 'Gold', 'Blue', 'Pink', 'Green', 'Violet',
+    ]),
+    help: 'Colors the picture where a ripple passes. No color leaves the colors alone. Ripple glow adds light on top.',
+  },
+  uViewRippleLight: {
+    ...choice(0, 'Ripples do', ['Bend the picture', 'Only light it up']),
+    help: 'Bend the picture pushes it around. Only light it up leaves the shapes still and sends rings of light instead; Ripple glow sets how bright.',
+  },
+  uViewRippleDrag: {
+    ...pct(0, 0, 1), label: 'Ripples while dragging',
+    help: 'Leaves a trail of ripples behind the mouse or finger while you drag. 0 is off, higher puts them closer together.',
+  },
+  uViewRippleRain: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.5, shaderMax: 1.5, label: 'Rain amount',
+    help: 'How many ripples fall when Auto ripples is set to Rain. 50 is normal.',
+  },
 };
+
+/**
+ * "Auto mouse", inside Camera & Motion: an invisible hand that drags the picture along a
+ * pattern (src/autoMouse.js). Off by default. Tagged `extra`, so Randomize and "Drift all"
+ * never switch it on; the shaders don't read these keys.
+ */
+export const MOUSE_UNIFORMS = Object.fromEntries(Object.entries({
+  uMousePath: {
+    // Order must match PATHS in src/autoMouse.js.
+    ...choice(0, 'Pattern', [
+      'Off', 'Circle', 'Figure eight', 'Side to side', 'Spiral', 'Flower', 'Loops', 'Star',
+      'Straight sides', 'Heart', 'Bounce', 'Scribble',
+    ]),
+    help: 'Moves the picture by itself, as if someone dragged it with the mouse along this shape. On visuals with trails it draws the shape. Off stops it.',
+  },
+  uMouseAction: {
+    ...choice(0, 'What it moves', ['Drag the picture', 'Glide the camera']),
+    help: 'Drag the picture moves the visual itself, so trails draw the pattern. Glide the camera moves the whole finished picture, trails included.',
+  },
+  uMouseSpeed: { value: 35, min: 0, max: 100, step: 1, kind: 'speed', shaderMin: 0, shaderMax: 1.5, label: 'Move speed', help: 'How fast it goes around. 0 holds still.' },
+  uMouseSize: { ...pct(35, 0, 0.6), label: 'Pattern size', help: 'How far it moves from the middle. 100 goes past the top and bottom edges.' },
+  uMouseStretch: { ...center(50, -1, 1), label: 'Tall or wide', help: 'Squeezes the pattern. 50 is even; left is tall and thin, right is wide and flat.' },
+  uMouseDirection: {
+    ...choice(0, 'Direction', ['Clockwise', 'Other way', 'Back and forth']),
+    help: 'Which way it goes around. Back and forth turns around after every two rounds.',
+  },
+  uMousePoints: { ...count(5, 3, 12), label: 'Points or petals', help: 'How many petals, loops, star points or sides. Used by Flower, Loops, Star and Straight sides.' },
+  uMouseTurn: { ...center(50, -0.8, 0.8), label: 'Turn the pattern', help: 'Slowly rotates the whole pattern, so each round lands somewhere new. 50 is no turning.' },
+  uMouseChange: { ...pct(0, 0, 0.95), label: 'Speed changes', help: 'How much the speed goes up and down. 0 is a steady speed.' },
+  uMouseChangeStyle: {
+    ...choice(0, 'Change style', ['Smooth waves', 'Random', 'Stop and go']),
+    help: 'How the speed changes. Needs Speed changes above 0.',
+  },
+  uMouseChangePace: { ...pct(30, 0.03, 0.6), label: 'Change how often', help: 'How often the speed changes. Needs Speed changes above 0.' },
+  uMouseBreathe: { ...pct(0, 0, 0.9), label: 'Size changes', help: 'Slowly shrinks and grows the pattern while it runs. 0 keeps one size.' },
+  uMouseShake: { ...pct(0, 0, 1), label: 'Shaky hand', help: 'Adds small wobbles, like a real hand. 0 is perfectly smooth.' },
+  uMouseZoom: { ...pct(0, 0, 0.4), label: 'Zoom in and out', help: 'Zooms gently while it moves, like using the scroll wheel. 0 is off.' },
+  uMouseTaps: { ...pct(0, 0, 2), label: 'Taps', help: 'Taps along the way and sends out ripples. 0 is off. Needs Tap ripples above 0.' },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
 export const GLOBAL_UNIFORMS = {
   ...BACKGROUND_UNIFORMS,
@@ -161,7 +389,7 @@ export const GLOBAL_UNIFORMS = {
   uBrightness: pct(50, 0.2, 2.5),
   uSaturation: pct(67, 0, 1.5),
   uBloom: pct(40, 0, 2),
-  uColorMode: { value: 0, min: 0, max: 5, step: 1, kind: 'colorMode', label: 'Color along' },
+  uColorMode: { value: 0, min: 0, max: 11, step: 1, kind: 'colorMode', label: 'Color along' },
   uColorPhase: { ...pct(0, 0, 1), label: 'Color phase' },
   uWhiteness: { ...pct(0, 0, 1), label: 'Whiteness' },
   uBlackness: { ...pct(0, 0, 1), label: 'Blackness' },
@@ -197,7 +425,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uBlue: rgb(155),
     uLineWidth: { ...pct(36, 0.5, 5), label: 'Line thickness' },
     uIterations: count(80, 20, 180),
-    uTrailDecay: { value: 92, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uWidthRand: toggle(0),
     uHeightRand: toggle(0),
     uDepthPulse: toggle(1),
@@ -212,13 +440,15 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uPointShape: { value: 1, min: 0, max: 9, step: 1, kind: 'pointShape', label: 'Point shape' },
     uPointRotation: { ...center(50, -3.1416, 3.1416), label: 'Point rotation' },
     uTransparency: { ...pct(8, 1, 0.08), label: 'Transparency' },
-    uTrailDecay: { value: 96, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uGravity: { ...pct(0, 0, 1.6), label: 'Gravity' },
     uGravityAngle: { ...center(50, 0, 6.2831853), label: 'Gravity direction' },
     uOrbitCount: count(36, 1, 200),
     uTwist: pct(28, 0, 3),
     uPulse: pct(12, 0, 0.8),
-    uZoom: { value: 64, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    // Zoom: the shader stops zooming past 58 (in) and below 12 (out); zoomEnds keep going instead.
+    // Default was 64, which looked the same as 58.
+    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: POINT_ZOOM_ENDS },
     uPalette: fullPalette(0),
     uObjectScale: objectScale(),
     uHueShift: pct(50, 0, 1),
@@ -256,7 +486,8 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uFieldShape: { value: 0, min: 0, max: 8, step: 1, kind: 'fieldShape', label: 'Field shape' },
     uShapeSize: { value: 50, min: 0, max: 100, step: 1, shaderMin: 0.2, shaderMax: 1.8, label: 'Shape size' },
     uMotion: { value: 0, min: 0, max: 8, step: 1, kind: 'flowMotion', label: 'Motion' },
-    uZoom: { value: 64, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    // Zoom: the shader stopped zooming past 62 (in) and below 22 (out). Default was 64, same look as 62.
+    uZoom: { value: 62, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: { low: [22, 5.45], high: [62, -6.52] } },
     uParticleCount: {
       value: 35,
       min: 5,
@@ -270,7 +501,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uFieldScale: pct(40, 0.5, 6),
     uNoiseScale: pct(32, 0.3, 5),
     uTrailAlpha: pct(24, 0.02, 0.25),
-    uTrailDecay: { value: 96, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uHueShift: pct(22, 0, 1),
     uColorSpeed: pct(40, 0, 2),
     uLogoCollider: toggle(0),
@@ -310,15 +541,111 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTintGreen: rgb(175),
     uTintBlue: rgb(255),
   },
-  chamber: {
+  // Rooms you stand inside.
+  mirrors: {
     uPalette: fullPalette(9),
-    uForm: { value: 0, min: 0, max: 5, step: 1, kind: 'chamberForm', label: 'Form' },
-    uDetail: { ...pct(42, 0, 1), label: 'Pillars' },
-    uSpin: { ...pct(25, 0, 1.5), label: 'Drift' },
+    uLampShape: {
+      ...choice(0, 'Lights', ['Globes', 'Paper lanterns', 'Cubes', 'Rings']),
+      help: 'What hangs in the mirror room: round globes, ribbed paper lanterns, glowing cubes or tumbling rings.',
+    },
+    uLampCount: { ...count(6, 1, 9), label: 'How many lights', help: 'How many lights really hang in the room. The mirrors turn them into hundreds.' },
+    uLampSize: { ...pct(40, 0.03, 0.26), label: 'Light size', help: 'How big each light is.' },
+    uSwing: { ...pct(40, 0, 1.6), label: 'Swing', help: 'How far the lights swing around where they hang. 0 holds them still.' },
+    uFrames: { ...pct(35, 0, 1.4), label: 'Mirror frames', help: 'The glowing lines where two mirrors meet. 0 hides them, so the room has no visible walls.' },
+    uSpin: { ...pct(30, 0, 1.5), label: 'Look around', help: 'How far the view slowly turns and drifts through the room. 0 stands still.' },
     uGlow: { ...pct(48, 0, 1.4), label: 'Glow' },
-    uFog: { ...pct(36, 0, 1), label: 'Fog' },
-    uWarp: { ...pct(30, 0, 1), label: 'Wall warp' },
-    uZoom: { ...pct(52, 0.28, 1.8), shaderFar: 5.2 },
+    uFog: { ...pct(30, 0, 1), label: 'Mirror fade', help: 'How much light is lost in every mirror. 0 looks endless; high shows only the first reflections.' },
+    uZoom: { ...pct(42, 0.3, 1.8), shaderFar: 5.2 },
+  },
+  blocks: {
+    uPalette: fullPalette(6),
+    uBlockMove: {
+      ...choice(0, 'Movement', ['Swell', 'Pistons', 'Rings', 'Stairs', 'City']),
+      help: 'How the blocks slide in and out: soft waves, each on its own, spreading rings, moving stairs, or slow towers.',
+    },
+    uBlockPush: { ...pct(55, 0, 0.72), label: 'Push', help: 'How far the blocks come out of the walls. 0 makes the walls flat.' },
+    uBlockSize: { ...pct(35, 0.16, 0.95), label: 'Block size', help: 'How big each block is. Low is many small ones.' },
+    uHallWidth: { ...pct(45, 0.8, 3), label: 'Hall width', help: 'How far apart the left and right walls are.' },
+    uSpin: { ...pct(30, 0, 1.5), label: 'Drift', help: 'How far the view slowly glides along the hall. 0 stands still.' },
+    uGlow: { ...pct(48, 0, 1.4), label: 'Glow', help: 'The light that leaks out between the blocks.' },
+    uFog: { ...pct(30, 0, 1), label: 'Fog' },
+    uZoom: { ...pct(42, 0.3, 1.8), shaderFar: 5.2 },
+  },
+  cave: {
+    uPalette: fullPalette(9),
+    uCrystals: { ...pct(65, 0, 1), label: 'Crystals', help: 'How many groups of glowing crystals grow in the cave. 0 = none.' },
+    uCrystalSize: { ...pct(45, 0.4, 1.7), label: 'Crystal size', help: 'How tall and thick the crystals are.' },
+    uStone: { ...pct(60, 0, 1.2), label: 'Hanging stone', help: 'How far the stone spikes hang down from the roof. 0 = a smooth roof.' },
+    uRipple: { ...pct(35, 0, 2), label: 'Lake waves', help: 'How much the lake moves. 0 is a perfect mirror.' },
+    uShimmer: { ...pct(35, 0, 1.4), label: 'Water light', help: 'The dancing light the water throws onto the rock. 0 = off.' },
+    uSpin: { ...pct(30, 0, 1.5), label: 'Drift', help: 'How far the view slowly glides through the cave. 0 stands still.' },
+    uGlow: { ...pct(48, 0, 1.4), label: 'Glow' },
+    uFog: { ...pct(30, 0, 1), label: 'Fog' },
+    uZoom: { ...pct(42, 0.3, 1.8), shaderFar: 5.2 },
+  },
+  // Scenes: a landscape, a show, a window, the deep sea, a machine.
+  aurora: {
+    uPalette: fullPalette(34),
+    uCurtains: { ...count(3, 1, 6), label: 'Curtains', help: 'How many curtains of light hang in the sky.' },
+    uCurtainHeight: { ...pct(45, 0.05, 0.42), label: 'Curtain height', help: 'How far the light reaches up into the sky.' },
+    uCurtainRays: { ...pct(60, 0, 1), label: 'Rays', help: 'Splits the curtains into upright rays. 0 = soft even bands.' },
+    uSkyDance: { ...pct(50, 0, 1.6), label: 'Folds', help: 'How strongly the curtains wave and fold. 0 = straight bands.' },
+    uStarCount: { ...pct(45, 0, 1), label: 'Stars' },
+    uHills: { ...pct(55, 0, 1.2), label: 'Mountains', help: 'How high the mountains are. 0 = flat land.' },
+    uLakeWaves: { ...pct(35, 0, 1.5), label: 'Lake waves', help: 'How much the lake moves. 0 is a perfect mirror.' },
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  fireworks: {
+    uPalette: fullPalette(8),
+    uFireworkKind: {
+      ...choice(0, 'Kind', ['Mixed', 'Ball', 'Ring', 'Willow', 'Palm', 'Heart']),
+      help: 'The shape of the bursts: round balls, rings, hanging willows, thick palms or hearts. Mixed uses all but the hearts.',
+    },
+    uShells: { ...count(5, 1, 10), label: 'Rockets', help: 'How many rockets are in the air at the same time.' },
+    uBurstSize: { ...pct(50, 0.1, 0.5), label: 'Burst size' },
+    uSparkCount: { ...pct(45, 12, 70), label: 'Sparks', help: 'How many sparks fly out of each burst.' },
+    uSparkTail: { ...pct(45, 0, 1), label: 'Spark tails', help: 'How long a trail each spark leaves. 0 = only dots.' },
+    uSparkFall: { ...pct(40, 0, 1), label: 'Falling', help: 'How far the sparks sink before they go out. 0 = they float.' },
+    uSkyline: { ...pct(50, 0, 1), label: 'City', help: 'How tall the buildings are. 0 = no city.' },
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  rain: {
+    uPalette: fullPalette(40),
+    uDropCount: { ...pct(55, 0, 1), label: 'Drops', help: 'How many drops sit and run on the glass. 0 = a nearly dry window.' },
+    uDropSize: { ...pct(45, 0.5, 1.7), label: 'Drop size' },
+    uSlide: { ...pct(45, 0, 2), label: 'Running down', help: 'How fast the big drops run down the glass. 0 = they hang still.' },
+    uMist: { ...pct(35, 0, 1), label: 'Misty glass', help: 'How fogged up the window is. Running drops wipe it clear.' },
+    uLightSize: { ...pct(50, 0.12, 0.62), label: 'Blur circles', help: 'How big the out-of-focus lights are, as with a camera lens.' },
+    uLightCount: { ...pct(55, 0.05, 1), label: 'City lights', help: 'How many lights shine outside.' },
+    uTraffic: { ...pct(35, 0, 1.6), label: 'Moving lights', help: 'How fast the lights glide past. 0 = the city stands still.' },
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  jelly: {
+    uPalette: fullPalette(35),
+    uSwarm: { ...count(6, 1, 9), label: 'Jellyfish', help: 'How many jellyfish swim in the picture.' },
+    uBellSize: { ...pct(45, 0.05, 0.24), label: 'Size' },
+    uTentacleLength: { ...pct(50, 0.8, 5), label: 'Tentacles', help: 'How long the threads under the bell are.' },
+    uFrills: { ...pct(55, 0, 1), label: 'Frilly arms', help: 'The soft lace arms in the middle. 0 = only thin threads.' },
+    uSwimPulse: { ...pct(55, 0, 1.6), label: 'Swimming', help: 'How strongly the bells squeeze and push. 0 = they just float.' },
+    uCurrent: { ...pct(40, 0, 1.6), label: 'Current', help: 'How much the water sways them from side to side. 0 = still water.' },
+    uDeepWater: { ...pct(45, 0, 1), label: 'Depth', help: 'How deep down we are. Low is bright blue water, high is nearly black.' },
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  gears: {
+    uPalette: fullPalette(42),
+    uTeeth: { ...count(20, 8, 40), step: 4, label: 'Teeth', help: 'How many teeth each gear has. It goes in steps of 4, so all neighbors fit into each other.' },
+    uGearSize: { ...pct(50, 0.18, 0.75), label: 'Gear size' },
+    uGearLayers: { ...count(3, 1, 4), label: 'Layers', help: 'How many layers of gears lie behind each other.' },
+    uGearCount: { ...pct(65, 0.15, 1), label: 'How many gears', help: 'Low leaves gaps to look through, high fills every place.' },
+    uGearMetal: { ...pct(65, 0, 1), label: 'Real metal', help: 'High is brass, steel and copper. Low is painted in the colors of the palette.' },
+    uGearShine: { ...pct(55, 0, 1.5), label: 'Shine' },
+    uSpin: { ...pct(35, 0, 1.5), label: 'Turning', help: 'How fast the gears turn. 0 stops the machine.' },
+    uGlow: { ...pct(45, 0, 1.4), label: 'Glow', help: 'Warm light from behind the gears, and around the jewels.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
   },
   spectrum: {
     uPalette: fullPalette(21),
@@ -342,6 +669,61 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uLineWidth: { ...pct(30, 0, 1), label: 'Line width' },
     uZoom: { ...pct(50, 0.5, 2.2), shaderFar: 6 },
   },
+  // The three relatives of Spiro Flow: a 3D cord, woven threads, and stirred paint.
+  knot: {
+    uPalette: fullPalette(38),
+    uLoops: { ...count(3, 1, 12), label: 'Loops', help: 'How many strands lie side by side in the coil.' },
+    uWinds: { ...count(7, 1, 12), label: 'Windings', help: 'How often each strand winds around the ring before it comes back. Different numbers here and in Loops make different knots.' },
+    uCord: { ...pct(45, 0.025, 0.25), label: 'Cord thickness', help: 'How thick the cord is. High fills the knot up until the strands touch.' },
+    uPetalDepth: { ...pct(0, 0, 1), label: 'Petals', help: 'Bends the round ring into a flower with as many petals as there are Loops. 0 is round.' },
+    uGloss: { ...pct(65, 0, 1.4), label: 'Gloss', help: 'How strongly the surface mirrors the lamps. 0 is matte.' },
+    uGlow: { ...pct(40, 0, 1.4), label: 'Glow' },
+    uSpin: { ...pct(40, 0, 1.5), label: 'Spin' },
+    uWarp: { ...pct(30, 0, 1), label: 'Breathe', help: 'The coil slowly swells and shrinks. 0 keeps its size.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  lace: {
+    uPalette: fullPalette(34),
+    // Own names: with Mandala's uPetals and uRings, one visual would start with the other's numbers.
+    uWeavePetals: { ...count(7, 2, 24), label: 'Petals', help: 'How many loops go around the inner ring. The outer rings get a few more each.' },
+    uWeaveRings: { ...count(3, 1, 6), label: 'Rings' },
+    uThreads: { ...count(7, 1, 30), label: 'Threads', help: 'How many threads are woven in each ring.' },
+    uThreadWidth: { ...pct(40, 0, 1), label: 'Thread width' },
+    uSwirlTwist: { ...center(50, -1, 1), label: 'Swirl', help: 'Winds the rings into a spiral, one way or the other. 50 is straight.' },
+    uGlow: { ...pct(40, 0, 1.6), label: 'Glow' },
+    uSpin: { ...pct(35, 0, 1.5), label: 'Spin' },
+    uWarp: { ...pct(35, 0, 1), label: 'Breathe', help: 'The loops slowly reach farther and pull back. 0 keeps their size.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  marble: {
+    uPalette: fullPalette(31),
+    uPaint: {
+      ...choice(0, 'Paint', ['Rings', 'Stripes', 'Flower', 'Drops']),
+      help: 'How the paint was poured before the stirring starts.',
+    },
+    uStirrers: { ...count(6, 1, 12), label: 'Stirring sticks', help: 'How many sticks run through the paint on spirograph loops.' },
+    uStir: { ...pct(50, 0, 1), label: 'Stirring', help: 'How far each stick drags the paint around. 0 leaves the paint as it was poured.' },
+    uStirSize: { ...pct(45, 0, 1), label: 'Swirl size' },
+    uStripes: { ...pct(35, 3, 24), label: 'Color stripes', help: 'How many stripes of color there are. Higher is more and thinner.' },
+    uGloss: { ...pct(65, 0, 1.4), label: 'Gloss', help: 'How wet and thick the paint looks. 0 is flat color.' },
+    uSpin: { ...pct(40, 0, 1.5), label: 'Stick speed', help: 'How fast the sticks go around. 0 holds them still while the colors keep flowing.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  fractals: {
+    uPalette: fullPalette(6),
+    uFractal: {
+      ...choice(0, 'Fractal', [
+        'Julia', 'Mandelbrot', 'Burning Ship', 'Newton', 'Triangles', 'Snowflake', 'Bubbles', 'Crystal',
+      ]),
+      help: 'Which fractal is drawn. A fractal is a pattern that keeps repeating itself, smaller and smaller, however far you zoom in.',
+    },
+    uArms: { ...count(2, 2, 8), label: 'Arms', help: 'How many arms, corners or mirrored slices the fractal has. 2 is the classic shape.' },
+    uDive: { ...pct(45, 0, 1), label: 'Dive', help: 'How deep the picture zooms into the fractal before it comes back out. 0 stays at the surface.' },
+    uMorph: { ...pct(40, 0, 1), label: 'Morph', help: 'How much the shape bends and changes over time. 0 keeps one shape.' },
+    uBands: { ...pct(40, 0.25, 2.5), label: 'Color bands', help: 'How many color steps run through the pattern. Low is smooth, high is stripy.' },
+    uGlow: { ...pct(40, 0, 1), label: 'Edge glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   reaction: {
     uPalette: fullPalette(6),
     uPattern: { value: 0, min: 0, max: 5, step: 1, kind: 'rdPattern', label: 'Pattern' },
@@ -352,6 +734,40 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGlow: { ...pct(35, 0, 1.4), label: 'Glow' },
     uZoom: { ...pct(50, 0.5, 2.5) },
   },
+  // Crystal 2D and Crystal 3D: 15 settings each besides colors and zoom, counting the extras in custom/frost.js and gem.js.
+  frost: {
+    uPalette: fullPalette(15),
+    uIceArms: { ...count(6, 3, 10), label: 'Arms', help: 'In how many directions the ice likes to grow. Real snow always has 6. Changing it starts a new crystal.' },
+    uIceSeeds: { ...count(1, 1, 40), label: 'Crystals', help: 'How many crystals start growing. 1 is a single snowflake, many cover the screen like frost on a window. Changing it starts over.' },
+    uIceBranch: { ...pct(50, 0.85, 2.05), label: 'Branches', help: 'How much heat the freezing water gives off. Low grows broad solid plates, high grows thin feathery branches.' },
+    uIceSharp: { ...pct(55, 0.004, 0.055), label: 'Straight arms', help: 'How strictly the arms keep to their directions. Low is round and coral-like, high is straight and pointed.' },
+    uIceTwigs: { ...pct(15, 0, 1), label: 'Wildness', help: 'Tiny random pushes while the ice grows. They wake up extra side branches. 0 = neat and even.' },
+    uIceTurn: { ...pct(60, 0, 1), label: 'Mixed directions', help: 'Turns every crystal its own way. 0 = all point the same way. You see it best with many crystals.' },
+    uIceGrow: { ...pct(35, 30, 700), label: 'Growth speed', help: 'How fast the ice grows. Speed at the top changes it too.' },
+    uIceStay: { ...pct(30, 1, 40), label: 'Stay time', help: 'How long a finished crystal stays before it melts and a new one starts: from 1 to 40 seconds.' },
+    uIceRelief: { ...pct(60, 0, 1.4), label: 'Facets', help: 'How raised and cut the ice looks. 0 = flat.' },
+    uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  gem: {
+    uPalette: fullPalette(24),
+    uMineral: {
+      ...choice(0, 'Mineral', ['Quartz', 'Emerald', 'Topaz', 'Calcite', 'Fluorite', 'Diamond', 'Garnet']),
+      help: 'Which mineral grows. Each one has the flat faces and angles of the real stone.',
+    },
+    uStoneCount: { ...count(8, 1, 12), label: 'Crystals', help: 'How many crystals grow together. 1 is a single stone.' },
+    uLength: { ...pct(55, 0, 1), label: 'Length', help: 'How fast the ends grow compared to the sides. Low is short and wide, high is long and thin.' },
+    uCorners: { ...pct(35, 0, 1), label: 'Corner faces', help: 'How much the small faces at the corners and tips cut into the big ones.' },
+    uUneven: { ...pct(30, 0, 1), label: 'Uneven faces', help: 'Lets some faces grow faster than others, like in nature. 0 = perfectly even.' },
+    uVariety: { ...pct(55, 0, 1), label: 'Big and small', help: 'Mixes big and small crystals. 0 = all the same size.' },
+    uFan: { ...pct(70, 0, 1), label: 'Spread', help: 'Low stands the crystals side by side in a bundle, high lets them burst out in all directions.' },
+    uGrowTime: { ...pct(60, 60, 5), label: 'Growth speed', help: 'How fast the crystals grow: from a minute down to 5 seconds. Speed at the top changes it too.' },
+    uGrownStay: { ...pct(30, 1, 60), label: 'Stay time', help: 'How long the finished crystals stay before they melt and new ones start: from 1 to 60 seconds.' },
+    uClear: { ...pct(65, 0, 1), label: 'Clearness', help: 'Low is solid stone, high is clear glass that bends the light.' },
+    uSpin: { ...pct(30, 0, 0.8), label: 'Spin' },
+    uGlow: { ...pct(45, 0, 1.4), label: 'Inner light', help: 'Light that shines from the root of the crystals.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
   life: {
     uPalette: fullPalette(3),
     uRule: choice(0, 'Rule', ['Conway', 'HighLife', 'Day & Night', 'Maze', 'Coral', 'Amoeba']),
@@ -361,7 +777,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTrail: { ...pct(55, 0, 1), label: 'Trails' },
     uRound: { ...pct(60, 0, 1), label: 'Roundness' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5) },
+    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
   },
   cyclic: {
     uPalette: fullPalette(9),
@@ -371,7 +787,20 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uCellSize: { ...pct(55, 1, 0), label: 'Cell size' },
     uTrail: { ...pct(50, 0, 1), label: 'Trails' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5) },
+    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
+  },
+  illusions: {
+    uPalette: fullPalette(6),
+    uIllusion: choice(0, 'Illusion', [
+      'Rotating snakes', 'False spiral', 'Slanted wall', 'Checker bulge',
+      'Sparkle grid', 'Rolling dots', 'Moiré rings', 'Hypno spiral',
+    ]),
+    // randomMin: Randomize and drift stay above it, because a weak trick is no illusion.
+    uTrick: { ...pct(100, 0, 1), label: 'Illusion strength', randomMin: 70 },
+    uDensity: { ...pct(35, 0, 1), label: 'How much pattern' },
+    uTint: { ...pct(70, 0, 1), label: 'Color amount' },
+    uSway: { ...pct(20, 0, 1), label: 'Sway' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
   },
   tunnel: {
     uPalette: fullPalette(3),
@@ -401,11 +830,11 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uArms: { ...pct(60, 3, 9), label: 'Star arms' },
     uPointRotation: { ...center(50, -3.1416, 3.1416), label: 'Point rotation' },
     uTransparency: { ...pct(18, 1, 0.08), label: 'Transparency' },
-    uTrailDecay: { value: 100, min: 0, max: 100, step: 1, kind: 'trailDecay', label: 'Trail decay' },
+    ...trailControls(),
     uOrbitCount: count(48, 1, 200),
     uTwist: pct(36, 0, 3),
     uPulse: pct(28, 0, 0.8),
-    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true },
+    uZoom: { value: 58, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -5.2, shaderMax: 6.4, invert: true, zoomEnds: POINT_ZOOM_ENDS },
     uPalette: fullPalette(5),
     uObjectScale: objectScale(),
     uHueShift: pct(40, 0, 1),

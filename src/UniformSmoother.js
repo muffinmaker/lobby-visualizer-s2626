@@ -1,10 +1,33 @@
+import { SHADERS, SHADER_IDS } from './shaders/index.js';
+import { CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS } from './uniformSpecs.js';
+
 const SNAP_KEYS = new Set(['uResolution', 'uAspect', 'uTime']);
+
+// Choice lists (kind 'options') jump straight to the new choice: easing between two
+// list entries would show neither. Looked up once per key; the cache starts over when
+// more modes are registered (custom modes load after start-up).
+const optionKeys = new Map();
+let modeCount = 0;
+function isOptionKey(key) {
+  if (SHADER_IDS.length !== modeCount) {
+    optionKeys.clear();
+    modeCount = SHADER_IDS.length;
+  }
+  let hit = optionKeys.get(key);
+  if (hit === undefined) {
+    hit = POST_UNIFORMS[key]?.kind === 'options'
+      || CAMERA_UNIFORMS[key]?.kind === 'options'
+      || MOUSE_UNIFORMS[key]?.kind === 'options'
+      || Object.values(SHADERS).some((shader) => shader.uniforms?.[key]?.kind === 'options');
+    optionKeys.set(key, hit);
+  }
+  return hit;
+}
 
 const IMMEDIATE_KEYS = new Set([
   'uInvert',
   'uPalette',
   'uColorMode',
-  'uForm',
   'uMotion',
   'uFieldShape',
   'uFxMirror',
@@ -14,6 +37,7 @@ const IMMEDIATE_KEYS = new Set([
   'uFxTileStyle',
   'uFxBorder',
   'uFx3dShape',
+  'uMousePoints',
 ]);
 
 const DISCRETE_KEYS = new Set([
@@ -43,16 +67,41 @@ const DISCRETE_KEYS = new Set([
   'uChevrons',
 ]);
 
+// While fingers move the picture it stays this close behind them (seconds), instead of gliding
+// after them at the slider smoothing time.
+const FOLLOW_SECONDS = 0.035;
+const FOLLOW_HOLD = 0.3;
+
 export class UniformSmoother {
   constructor(smoothTime = 1.4) {
     this.smoothTime = smoothTime;
     this.current = {};
     this.targets = {};
+    this.following = new Map(); // key -> seconds left of following closely
+  }
+
+  /** Follow these values closely for a moment: a finger is moving them. */
+  follow(keys) {
+    for (const key of keys) this.following.set(key, FOLLOW_HOLD);
+  }
+
+  isFollowing(key) {
+    return this.following.has(key);
+  }
+
+  /** Be at the target now. */
+  jump(key) {
+    if (key in this.targets) this.current[key] = this.targets[key];
   }
 
   setEaseSeconds(seconds) {
     const next = Number(seconds);
     this.easeSeconds = Number.isFinite(next) ? Math.max(0, Math.min(10, next)) : 0.8;
+  }
+
+  /** Move where this value is now, without a glide: for angles that went all the way round. */
+  shift(key, delta) {
+    if (key in this.current) this.current[key] += delta;
   }
 
   smoothTimeFor() {
@@ -91,13 +140,19 @@ export class UniformSmoother {
   update(dt) {
     for (const key of Object.keys(this.targets)) {
       const target = this.targets[key];
-      if (DISCRETE_KEYS.has(key) || IMMEDIATE_KEYS.has(key)) {
+      if (DISCRETE_KEYS.has(key) || IMMEDIATE_KEYS.has(key) || isOptionKey(key)) {
         this.current[key] = target;
         continue;
       }
       const current = this.current[key] ?? target;
       const delta = target - current;
-      const smoothTime = this.smoothTimeFor();
+      let smoothTime = this.smoothTimeFor();
+      const left = this.following.get(key);
+      if (left !== undefined) {
+        smoothTime = Math.min(smoothTime, FOLLOW_SECONDS);
+        if (left > dt) this.following.set(key, left - dt);
+        else this.following.delete(key);
+      }
       if (smoothTime <= 0.02) {
         this.current[key] = target;
         continue;

@@ -1,6 +1,14 @@
-import { SAVE_ICON_SVG } from './saveIcon.js';
+import { SAVE_ICON_SVG, UNDO_ICON_SVG } from './saveIcon.js';
+import { showPlayPause } from './playPauseIcon.js';
+import { createVisualPicker } from './visualPicker.js';
 
 const FLASH_MS = 1000;
+
+// A phone leaning over, with a small arc on each side.
+const TILT_ICON_SVG = `<svg class="tilt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <rect x="8" y="4" width="8" height="16" rx="1.8" transform="rotate(18 12 12)"/>
+  <path d="M3.2 9.5a10 10 0 0 0 0 5M20.8 9.5a10 10 0 0 1 0 5"/>
+</svg>`;
 
 function flashButton(btn) {
   if (!btn) return;
@@ -39,7 +47,7 @@ function createNavGroup({
   nextTitle,
   onPrev,
   onNext,
-  labelClassName = '',
+  labelElement = null,
   size = 'secondary',
   labelPosition = 'before',
   orientation = 'horizontal',
@@ -50,9 +58,11 @@ function createNavGroup({
     group.classList.add('transport-group--vertical');
   }
 
-  const groupLabel = document.createElement('span');
-  groupLabel.className = ['transport-group-label', labelClassName].filter(Boolean).join(' ');
-  groupLabel.textContent = label;
+  const groupLabel = labelElement ?? document.createElement('span');
+  if (!labelElement) {
+    groupLabel.className = 'transport-group-label';
+    groupLabel.textContent = label;
+  }
 
   const btnClass =
     size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
@@ -88,13 +98,20 @@ export function mountMobileBar(handlers) {
   const transport = document.createElement('div');
   transport.className = 'transport-cluster';
 
+  const visualPicker = createVisualPicker({
+    choices: handlers.getShaderChoices?.(),
+    getId: handlers.getShaderId,
+    onNext: handlers.onShaderNext,
+    onPick: handlers.onShaderPick,
+  });
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
   const shaderNav = createNavGroup({
     label: handlers.getShaderLabel?.() ?? 'Shader',
     prevTitle: 'Previous shader',
     nextTitle: 'Next shader',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
-    labelClassName: 'transport-shader-label',
+    labelElement: visualPicker.element,
     size: 'primary',
     labelPosition: 'between',
   });
@@ -105,6 +122,10 @@ export function mountMobileBar(handlers) {
     'transport-btn transport-preset-btn',
   );
   bindBtn(presetBtn, handlers.onPresetNext);
+
+  const playPause = createBtn('', 'Pause', 'transport-btn play-pause-btn');
+  showPlayPause(playPause, false);
+  bindBtn(playPause, handlers.onPlayPauseToggle);
 
   const driftAll = createBtn(
     'Drift all',
@@ -121,6 +142,11 @@ export function mountMobileBar(handlers) {
     'Auto-cycle presets — toggle autoplay',
     'transport-btn autocycle-btn',
   );
+  const undo = createBtn(UNDO_ICON_SVG, 'Undo: the last change, random look, preset or visual', 'transport-btn undo-btn', { html: true });
+  // Only on devices with motion sensors.
+  const motion = handlers.onMotionToggle
+    ? createBtn(TILT_ICON_SVG, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
+    : null;
   const save = createBtn(SAVE_ICON_SVG, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn('↑', 'Upload preset JSON', 'transport-btn upload-btn');
   const info = createBtn('i', 'Tutorial', 'transport-btn info-btn');
@@ -128,7 +154,7 @@ export function mountMobileBar(handlers) {
   help.setAttribute('aria-pressed', 'false');
   const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
   // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).
-  const settingsBtn = createBtn('Settings', 'Open all settings', 'transport-btn phone-settings-btn');
+  const settingsBtn = createBtn('Mix', 'Open all settings', 'transport-btn phone-settings-btn');
   settingsBtn.setAttribute('aria-pressed', 'false');
 
   driftAll.setAttribute('aria-pressed', 'false');
@@ -138,24 +164,27 @@ export function mountMobileBar(handlers) {
   bindBtn(driftAll, handlers.onDriftAllToggle);
   bindBtn(smooth, handlers.onSmoothTransitionsToggle);
   bindBtn(autocycle, handlers.onAutoCycleToggle);
+  bindBtn(undo, handlers.onUndo);
   bindBtn(save, handlers.onSave);
   bindBtn(upload, handlers.onUpload);
   bindBtn(info, handlers.onInfo);
   help.addEventListener('click', () => handlers.onHelpToggle?.());
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
-  for (const btn of [driftAll, smooth, autocycle, save, upload, info, help, settingsBtn, hideBtn]) {
+  if (motion) bindBtn(motion, handlers.onMotionToggle);
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, undo, save, upload, info, help, playPause, hideBtn]) {
+    if (!btn) continue;
     btn.classList.add('phone-action');
   }
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';
-  actions.append(save, upload, info, help, settingsBtn, hideBtn);
+  actions.append(undo, save, upload, info, help, playPause, hideBtn);
 
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, rowBreak, driftAll, smooth, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, ...(motion ? [motion] : []), actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -179,14 +208,17 @@ export function mountMobileBar(handlers) {
   setPressed(driftAll, Boolean(handlers.getDriftAll?.()));
   setPressed(smooth, handlers.getSmoothTransitions?.() !== false);
   setPressed(autocycle, Boolean(handlers.getAutoCycle?.()));
+  if (motion) setPressed(motion, false);
 
   const controls = {
     shaderPrev: shaderNav.prev,
     shaderNext: shaderNav.next,
     presetNext: presetBtn,
+    playPause,
     driftAll,
     smoothTransitions: smooth,
     autocycle,
+    undo,
     save,
     upload,
     info,
@@ -215,9 +247,7 @@ export function mountMobileBar(handlers) {
     showButton: showBtn,
     ...controls,
     setShaderLabel(name) {
-      const text = name || 'Shader';
-      shaderNav.groupLabel.textContent = text;
-      shaderNav.groupLabel.setAttribute('title', text);
+      visualPicker.setLabel(name || 'Shader');
     },
     setPresetLabel(current, total) {
       const text = total > 0 ? `${current}/${total}` : '—';
@@ -236,6 +266,10 @@ export function mountMobileBar(handlers) {
     setAutocycleActive(active) {
       setPressed(autocycle, active);
     },
+    setMotionActive(active) {
+      if (motion) setPressed(motion, active);
+    },
+    setPaused: (paused) => showPlayPause(playPause, paused),
     setSettingsOpen,
     setBarVisible,
     flashControl(id) {

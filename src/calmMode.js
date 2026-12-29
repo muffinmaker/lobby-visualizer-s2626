@@ -1,8 +1,13 @@
 // "Calm" switch for lobbies where people stand still for a long time: caps speed, turns off
-// flashes (beat punch, glitch, zoom pulse) and slows camera motion. Your slider values stay as
+// flashes (beat punch, glitch, zoom pulse, lightning, TV static, ripple glow) and slows camera motion. Your slider values stay as
 // they are; Calm only changes what reaches the picture, so turning it off brings everything back.
 
+import { TRAIL_OVERLAP_NAMES } from './uniformSpecs.js';
+
 const STORAGE_KEY = 'lobby-visualizer-calm';
+
+const INVERT_TRAILS = TRAIL_OVERLAP_NAMES.indexOf('Invert');
+const COLOR_SHIFT_TRAILS = TRAIL_OVERLAP_NAMES.indexOf('Color shift');
 
 /** Highest value each menu slider (0–100) may reach while Calm is on. */
 export const CALM_CAPS = {
@@ -12,12 +17,39 @@ export const CALM_CAPS = {
   uViewPulse: 0,
   uViewOrbit: 30,
   uViewSway: 30,
+  uViewRippleGlow: 0,
+  uSway: 50,
+  uIllusionsWave: 50,
+  uViewRippleSpeed: 50,
+  uViewRippleRings: 2,
+  uViewRippleDrag: 30,
+  uViewRippleRain: 50,
   uFxWarp: 40,
   uFx3dSway: 30,
+  uFxLightning: 0,
+  uFxStatic: 0,
+  uFractalsWaves: 35,
+  uMirrorsTwinkle: 60,
+  uBlocksChase: 60,
+  uFrostSparkle: 40,
+  uAuroraMeteors: 30,
+  uShells: 3, // a count: fewer bursts at a time
+  uFireworksCrackle: 0,
+  uSwimPulse: 60,
+  uGearsTick: 0,
+  uWxSpeed: 50,
+  uMouseSpeed: 25,
+  uMouseChange: 30,
+  uMouseShake: 0,
+  uMouseZoom: 30,
+  uMouseTaps: 15,
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
-const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6 };
+const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uIllusionsSpin: 15 };
+
+/** Launchkey keys and pitch strip (src/launchkey.js): weaker, slower, and none of the sudden ones. */
+export const CALM_PLAY = { amount: 0.35, seconds: 1.5, spin: 0.1 };
 
 export function calmValues(values) {
   const out = { ...values };
@@ -27,6 +59,15 @@ export function calmValues(values) {
   for (const [key, reach] of Object.entries(CALM_CENTRED)) {
     if (typeof out[key] === 'number') out[key] = Math.max(50 - reach, Math.min(50 + reach, out[key]));
   }
+  // Ripples stay, but not the sudden kinds: no shockwaves (plain rings instead), none on the beat,
+  // no rings of light (they bend the picture instead).
+  if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
+  if (out.uViewRippleAuto === 1 || out.uViewRippleAuto === 3) out.uViewRippleAuto = 0;
+  if (out.uViewRippleLight === 1) out.uViewRippleLight = 0;
+  // Cyclic's new squares may grow or fade in, but not pop or bounce.
+  if (out.uCyclicNew === 1 || out.uCyclicNew === 2) out.uCyclicNew = 0;
+  // Overlapping trails may change color, but not flip to the opposite.
+  if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;
 }
 

@@ -67,6 +67,12 @@ export const COLOR_ALONG_OPTIONS = {
   Noise: 3,
   Bands: 4,
   'Gradient phase': 5,
+  Rings: 6,
+  Spiral: 7,
+  'Left to right': 8,
+  'Top to bottom': 9,
+  Checkers: 10,
+  Marble: 11,
 };
 
 export const STAR_MOTION_OPTIONS = {
@@ -107,15 +113,6 @@ export const RIBBON_SPIN_OPTIONS = {
   Spiral: 2,
   Breathe: 3,
   Fold: 4,
-};
-
-export const CHAMBER_FORM_OPTIONS = {
-  Hall: 0,
-  Cylinder: 1,
-  Dome: 2,
-  Torus: 3,
-  Crystal: 4,
-  Stack: 5,
 };
 
 export const FLOW_MOTION_OPTIONS = {

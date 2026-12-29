@@ -1,0 +1,60 @@
+# Lobby Visualizer: rules for working on it
+
+Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md explains the features and the files; this page is the short list of rules that every change must keep true. If a change makes a rule wrong, update the rule in the same commit.
+
+## Working together
+
+- Captain J is new to coding: explain in plain words. When they need to run something, give one copy-paste Terminal block that starts with `cd /Users/s21/lobby-visualizer-s2626`.
+- `main` is the live site: Netlify publishes every push to it. Never push to `main` without Captain J's OK. Other branches don't go live.
+- Start new work from `main`, on its own branch. Several threads share this folder, so commit named files only (never `git commit -a` or `git add -A`) and leave other people's uncommitted changes alone.
+- Before saying something is done: `npm run qa`. On this Mac it needs Edge: `QA_CHROME="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" npm run qa`.
+
+## How the visualizer must behave
+
+**Presets**
+- Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
+- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
+- Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
+
+**Settings**
+- The toolbar's Reset puts every look setting of the current visual to its normal value. It leaves alone what a preset leaves alone (locked sections, logo, text, display), and one Ctrl/⌘+Z brings everything back.
+- A new effect is off at its normal value, so older presets look the same. Declare its spec in `src/uniformSpecs.js` (or the visual's `uniforms`), so presets, reset, undo, share links, drift and MIDI pick it up by themselves.
+- Sliders run 0–100 and must do something visible over the whole range. Counts and colors keep their own units.
+- A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices have nothing in between, so they jump and never drift; with Smooth changes on, the palette mixes in the shader and other choices blend over from a still of the old picture.
+- Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them.
+- The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
+- Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
+- Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.
+- Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
+- Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
+- **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
+- Extra sliders of one visual have `extra: true`: Randomize and Drift all leave them alone.
+
+**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
+
+**Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
+
+**Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.
+
+**Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
+
+**Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
+- Mouse: click and drag moves the picture, and turns it on the Orb and Optical Illusions. The picture follows the hand on every visual.
+- Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
+- Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
+
+**Keys**
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M P R V X Y Z. Check `src/main.js` before adding one.
+- While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
+- Keys do nothing while someone types in a text box.
+- For signs such as `/` and `?` test `event.key`, not `event.code`: Captain J's keyboard is Finnish, where they sit on other keys.
+- Only one help screen is open at a time (the `/` list or the `?` tutorial).
+- A new or changed key goes in all four places: `src/keyboardHelp.js`, `src/Tutorial.js`, README.md and the list above.
+
+**Launchkey layout** (`src/launchkey.js`): keys and the pitch strip add on top of the menu's values (`playOnTop`, `playSpin`) and never change them. Knobs move a slider on from where it is, so nothing jumps. Pads may unfold the menu, but not show it when it is hidden. A changed button goes in `LAUNCHKEY` in `src/keyboardHelp.js` too, and a sudden effect gets `sudden: true` so Calm leaves it out.
+
+**MIDI**: a turned knob shows its setting and value in the fps line (top left, `#perf-readout`), and an open menu goes to that row and lights it up. It never opens a closed or hidden menu, and does not move the menu while MIDI controller setup is open.
+
+**Auto quality** (`src/autoQuality.js`) draws fewer pixels on a slow device. Less sharp must be the only difference: sizes in pixels (`gl_PointSize`, line widths) go by `uResolution`, the full size, and dots also by `uPixelScale`. It is off under `?qa`, so the speed check sees the real speed.
+
+**Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer.

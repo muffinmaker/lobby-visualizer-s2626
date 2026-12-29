@@ -5,7 +5,7 @@ export function randomBetween(min, max) {
 }
 
 export function randomValue(spec) {
-  return Math.round(randomBetween(spec.min, spec.max));
+  return Math.round(randomBetween(spec.randomMin ?? spec.min, spec.max));
 }
 
 const SPOCKS_DRIFT_UI_RANGES = {
@@ -24,7 +24,7 @@ const SPIRO_DRIFT_UI_RANGES = {
   uOrbitCount: [8, 80],
   uTwist: [12, 55],
   uPulse: [4, 45],
-  uZoom: [48, 78],
+  uZoom: [48, 62],
 };
 
 export function randomizeUniform(key, spec, { allowRebuild = false, shaderId = null } = {}) {
@@ -50,6 +50,9 @@ export function randomizeSpecs(specs, target = {}, keys = null, { allowRebuild =
     : Object.entries(specs);
 
   for (const [key, spec] of entries) {
+    // A visual's extra looks stay as they are (see tagModeExtras); drifting one by hand
+    // still rolls values through randomizeUniform.
+    if (spec.extra) continue;
     const value = randomizeUniform(key, spec, { allowRebuild });
     if (value !== null) result[key] = value;
   }

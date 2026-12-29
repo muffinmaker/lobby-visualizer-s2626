@@ -1,5 +1,5 @@
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { CAMERA_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
+import { CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -23,6 +23,40 @@ function flowPointToT(shader) {
   }
   const u = Math.sqrt((shader - FLOW_POINT_ANCHOR) / (FLOW_POINT_MAX - FLOW_POINT_ANCHOR));
   return FLOW_POINT_ANCHOR_T + u * (1 - FLOW_POINT_ANCHOR_T);
+}
+
+/**
+ * Trails stay for: the part of a mark that fades each frame (at 60 a second). Up to 80 the marks are
+ * gone within seconds; from 80 to 99 the time grows to about 5 minutes; 100 never fades.
+ */
+const TRAIL_LONG_T = 0.8;
+const TRAIL_LAST_T = 0.99;
+const TRAIL_LONG_FADE = 0.62 * (1 - TRAIL_LONG_T) ** 3;
+const TRAIL_LAST_FADE = 0.000118;
+
+function trailFade(t) {
+  if (t <= TRAIL_LONG_T) return 0.62 * (1 - t) ** 3;
+  if (t > TRAIL_LAST_T + 0.005) return 0;
+  const u = Math.min(1, (t - TRAIL_LONG_T) / (TRAIL_LAST_T - TRAIL_LONG_T));
+  return TRAIL_LONG_FADE * (TRAIL_LAST_FADE / TRAIL_LONG_FADE) ** u;
+}
+
+function trailFadeToT(fade) {
+  if (fade >= TRAIL_LONG_FADE) return 1 - Math.cbrt(fade / 0.62);
+  if (fade < TRAIL_LAST_FADE * 0.5) return 1;
+  const u = Math.log(fade / TRAIL_LONG_FADE) / Math.log(TRAIL_LAST_FADE / TRAIL_LONG_FADE);
+  return TRAIL_LONG_T + Math.min(1, u) * (TRAIL_LAST_T - TRAIL_LONG_T);
+}
+
+/**
+ * Looks saved before "When trails overlap" existed: Trail decay 80 and up all meant "forever" then,
+ * and only 100 does now; and faster fades always left a faint shadow, which is now a switch.
+ * A look without uTrailBlend is an old one, so it gets the settings that look the same as before.
+ */
+export function upgradeTrailValues(values) {
+  if (!values || values.uTrailDecay === undefined || values.uTrailBlend !== undefined) return values;
+  const forever = values.uTrailDecay >= 80;
+  return { ...values, uTrailBlend: 0, uTrailGhost: forever ? 0 : 1, uTrailDecay: forever ? 100 : values.uTrailDecay };
 }
 
 function uiToT(ui, spec) {
@@ -73,6 +107,48 @@ function undoFar(shader, spec) {
   return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
 }
 
+/** The zoom exponent from the plain slider mapping, before any zoomEnds. */
+function zoomExp(ui, spec) {
+  const t = stretchNegative(uiToT(ui, spec), spec);
+  return spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
+}
+
+/**
+ * zoomEnds: { low: [ui, exp], high: [ui, exp] }. Past that UI value the zoom used to hit the
+ * shader's limit and stop changing. Instead, ease on to the given exponent at the slider's end,
+ * so the whole slider does something. Values between the two stay exactly as before.
+ */
+function zoomExpWithEnds(ui, spec) {
+  const ends = spec.zoomEnds;
+  if (ends?.high && ui > ends.high[0]) {
+    const from = zoomExp(ends.high[0], spec);
+    const f = (ui - ends.high[0]) / (spec.max - ends.high[0] || 1);
+    return from + clamp(f, 0, 1) * (ends.high[1] - from);
+  }
+  if (ends?.low && ui < ends.low[0]) {
+    const from = zoomExp(ends.low[0], spec);
+    const f = (ends.low[0] - ui) / (ends.low[0] - spec.min || 1);
+    return from + clamp(f, 0, 1) * (ends.low[1] - from);
+  }
+  return zoomExp(ui, spec);
+}
+
+function zoomEndsToUi(exp, spec) {
+  const ends = spec.zoomEnds;
+  for (const side of ['high', 'low']) {
+    const end = ends?.[side];
+    if (!end) continue;
+    const from = zoomExp(end[0], spec);
+    const span = end[1] - from;
+    const f = span ? (exp - from) / span : 0;
+    if (f > 0) {
+      const edge = side === 'high' ? spec.max : spec.min;
+      return Math.round(end[0] + clamp(f, 0, 1) * (edge - end[0]));
+    }
+  }
+  return null;
+}
+
 function tToUi(t, spec) {
   t = clamp(t, 0, 1);
   if (spec.invert) t = 1 - t;
@@ -83,7 +159,7 @@ export function uiToShader(ui, spec) {
   if (spec.kind === 'rgb') return ui / 255;
   if (spec.kind === 'options') return Math.round(Number(ui));
   if (spec.kind === 'toggle') return ui > 0 ? 1 : 0;
-  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'chamberForm' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
     return Math.round(Number(ui));
   }
   if (spec.kind === 'speed') {
@@ -92,17 +168,13 @@ export function uiToShader(ui, spec) {
     return (spec.shaderMin ?? 0) + eased * ((spec.shaderMax ?? 1) - (spec.shaderMin ?? 0));
   }
   if (spec.kind === 'zoom') {
-    const t = stretchNegative(uiToT(ui, spec), spec);
-    const exp = spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
-    return Math.pow(2, exp);
+    return Math.pow(2, zoomExpWithEnds(ui, spec));
   }
   if (spec.kind === 'flowPoint') {
     return flowPointToShader(uiToT(ui, spec));
   }
   if (spec.kind === 'trailDecay') {
-    const t = uiToT(ui, spec);
-    const fade = (1 - t) * (1 - t) * (1 - t);
-    return 1 - fade * 0.62;
+    return 1 - trailFade(uiToT(ui, spec));
   }
   if (spec.kind === 'particles') {
     const t = (ui - spec.min) / (spec.max - spec.min || 1);
@@ -122,7 +194,7 @@ export function shaderToUi(shader, spec) {
   if (spec.kind === 'rgb') return Math.round(clamp(shader, 0, 1) * 255);
   if (spec.kind === 'options') return Math.round(clamp(shader, spec.min, spec.max));
   if (spec.kind === 'toggle') return shader > 0.5 ? 1 : 0;
-  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'chamberForm' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
     return Math.round(clamp(shader, spec.min, spec.max));
   }
   if (spec.kind === 'particles') {
@@ -137,6 +209,8 @@ export function shaderToUi(shader, spec) {
   }
   if (spec.kind === 'zoom') {
     const exp = Math.log2(Math.max(shader, 1e-6));
+    const end = zoomEndsToUi(exp, spec);
+    if (end != null) return end;
     const t = (exp - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
     return tToUi(unstretchNegative(t, spec), spec);
   }
@@ -144,9 +218,7 @@ export function shaderToUi(shader, spec) {
     return tToUi(flowPointToT(shader), spec);
   }
   if (spec.kind === 'trailDecay') {
-    const fade = Math.max(0, (1 - shader) / 0.62);
-    const t = 1 - Math.cbrt(fade);
-    return tToUi(t, spec);
+    return tToUi(trailFadeToT(Math.max(0, 1 - shader)), spec);
   }
 
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
@@ -177,6 +249,7 @@ function buildSpecMap(shaderId) {
     ...GLOBAL_UNIFORMS,
     ...POST_UNIFORMS,
     ...CAMERA_UNIFORMS,
+    ...MOUSE_UNIFORMS,
     ...(SHADERS[shaderId]?.uniforms ?? SHADER_UNIFORM_TEMPLATES[shaderId] ?? {}),
   };
   if (shaderId === 'spiro') specs.uComplexity = SPIRO_COMPLEXITY;

@@ -1,10 +1,36 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { choice, pct } from '../../uniformSpecs.js';
 
 // Layered, mirrored rings of petals that turn in alternating directions.
 export default {
   id: 'mandala',
   label: 'Mandala',
-  uniforms: {},
+  uniforms: {
+    uMandalaShape: {
+      ...choice(0, 'Petal shape', ['Arch', 'Slim', 'Diamond', 'Wavy', 'Flame']),
+      help: 'The outline of every petal. Arch is the normal look.',
+    },
+    uMandalaFlower: {
+      ...pct(0, 0, 1), label: 'Inner flower',
+      help: 'Grows a flower in the middle of the mandala. 0 = no flower.',
+    },
+    uMandalaDots: {
+      ...pct(0, 0, 1), label: 'Dots',
+      help: 'Strings of beads along the edges between rings. Higher = bigger, brighter dots. 0 = none.',
+    },
+    uMandalaCycle: {
+      ...pct(0, 0, 1), label: 'Color cycling',
+      help: 'Gives each ring its own color and makes the colors roll outward. 0 = normal colors.',
+    },
+    uMandalaRays: {
+      ...pct(0, 0, 1), label: 'Light rays',
+      help: 'Soft beams of light that shine out from behind the mandala. 0 = off.',
+    },
+    uMandalaLace: {
+      ...pct(0, 0, 1), label: 'Lace edge',
+      help: 'A scalloped lace border around the outside. 0 = no border.',
+    },
+  },
   vertex: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -29,6 +55,12 @@ export default {
     uniform float uWarp;
     uniform float uLineWidth;
     uniform float uAspect;
+    uniform float uMandalaShape;
+    uniform float uMandalaFlower;
+    uniform float uMandalaDots;
+    uniform float uMandalaCycle;
+    uniform float uMandalaRays;
+    uniform float uMandalaLace;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -59,6 +91,15 @@ export default {
 
       vec3 col = vec3(0.0);
       float ringW = 0.48 / rings;
+      float pShape = floor(uMandalaShape + 0.5);
+
+      // Light rays sit behind everything else.
+      if (uMandalaRays > 0.001) {
+        float beams = pow(0.5 + 0.5 * cos(a * petals + t * 0.15), 6.0);
+        beams += 0.5 * pow(0.5 + 0.5 * cos(a * petals * 2.0 - t * 0.1 + 1.0), 12.0);
+        float fall = exp(-rr * 1.6) * smoothstep(0.0, 0.08, rr);
+        col += namedPalette(0.6 + t * 0.02, uPalette) * beams * fall * uMandalaRays * 0.9;
+      }
 
       for (int i = 0; i < 10; i++) {
         float fi = float(i);
@@ -80,6 +121,13 @@ export default {
         // Petal outline: a pointed arch from the inner to the outer radius.
         float shapeK = 0.55 + 0.4 * sin(fi * 1.7 + t * 0.3 * uWarp);
         float edge = pow(sin(clamp(v, 0.0, 1.0) * 3.14159), shapeK);
+        if (pShape > 0.5) {
+          float cv = clamp(v, 0.0, 1.0);
+          if (pShape < 1.5) edge = pow(sin(cv * 3.14159), 1.6) * 0.55;
+          else if (pShape < 2.5) edge = 1.0 - abs(2.0 * cv - 1.0);
+          else if (pShape < 3.5) edge *= 0.75 + 0.25 * sin(cv * 12.0 + t * 0.5);
+          else edge = pow(sin(sqrt(cv) * 3.14159), 0.8) * (1.0 - cv * 0.35) * (0.85 + 0.15 * sin(cv * 9.0 - t));
+        }
         float petalD = u - edge;
         float petal = 1.0 - smoothstep(-0.02, 0.02, petalD);
         float outline = exp(-abs(petalD) * (90.0 / (1.0 + uLineWidth * 4.0)));
@@ -90,6 +138,7 @@ export default {
         float band = exp(-abs(rr - r0) / lw);
 
         float hue = colorLook(fi / rings, p, t * 0.06, fi * 0.13 + v * 0.15 + uTime * 0.015);
+        if (uMandalaCycle > 0.001) hue += uMandalaCycle * (fi * 0.21 - t * 0.12);
         vec3 ink = namedPalette(hue, uPalette);
         vec3 ink2 = namedPalette(hue + 0.33, uPalette);
         vec3 c = ink * petal * (0.18 + 0.35 * (1.0 - v));
@@ -97,6 +146,50 @@ export default {
         c += ink2 * (vein * 0.6 + dots * 0.9) * petal;
         c += ink2 * band * 0.8;
         col += c * inRing;
+      }
+
+      float outerR = 0.04 + rings * ringW;
+
+      if (uMandalaDots > 0.001) {
+        float k = clamp(floor((rr - 0.04) / ringW + 0.5), 0.0, rings);
+        float rb = 0.04 + k * ringW;
+        float w = TAU / (petals * 2.0);
+        float la = mod(a + t * uSpin * 0.1 + w * 0.5, w) - w * 0.5;
+        float dd = length(vec2(rr - rb, rb * la));
+        float dr = 0.009 + 0.014 * uMandalaDots;
+        float bead = smoothstep(dr, dr * 0.4, dd);
+        vec3 beadInk = mix(namedPalette(k * 0.19 + 0.6 + t * 0.03, uPalette), vec3(1.0), 0.35);
+        col = mix(col, beadInk * (1.0 + uGlow * 0.5), bead * clamp(uMandalaDots * 2.0, 0.0, 1.0));
+      }
+
+      if (uMandalaLace > 0.001) {
+        // Scalloped lace along the outside of every ring.
+        float kb = clamp(floor((rr - 0.04) / ringW + 0.5), 1.0, rings);
+        float rb = 0.04 + kb * ringW;
+        float sc = ringW * 0.28;
+        float scal = rb - sc + sc * abs(cos(a * petals));
+        float lace = exp(-abs(rr - scal) * 170.0);
+        float w2 = TAU / (petals * 2.0);
+        float la2 = mod(a + w2 * 0.5, w2) - w2 * 0.5;
+        float holeR = rb - sc * 0.55;
+        float hole = exp(-abs(length(vec2(rr - holeR, holeR * la2)) - sc * 0.22) * 260.0);
+        float picot = smoothstep(0.007, 0.003, length(vec2(rr - (rb + 0.012), (rb + 0.012) * la2)));
+        vec3 laceInk = namedPalette(t * 0.02 + 0.25, uPalette);
+        col += laceInk * (lace + hole * 0.8 + picot) * uMandalaLace * (1.0 + uGlow * 0.4);
+      }
+
+      if (uMandalaFlower > 0.001) {
+        float fr = 0.07 + 0.1 * uMandalaFlower;
+        float fa = a - t * uSpin * 0.2;
+        float rose = fr * (0.3 + 0.7 * abs(cos(fa * petals * 0.5)));
+        float fill = smoothstep(rose + 0.004, rose - 0.004, rr);
+        float rim = exp(-abs(rr - rose) * 220.0);
+        float vein = exp(-abs(rr * sin(fa * petals * 0.5)) * 300.0) * step(rr, rose);
+        vec3 fInk = namedPalette(t * 0.05 + 0.15, uPalette);
+        vec3 fInk2 = namedPalette(t * 0.05 + 0.5, uPalette);
+        vec3 flower = fInk * (0.35 + 0.65 * (1.0 - rr / fr)) + fInk2 * vein * 0.6;
+        float amt = clamp(uMandalaFlower * 3.0, 0.0, 1.0);
+        col = mix(col, flower, fill * amt) + fInk2 * rim * amt * (0.9 + uGlow * 0.5);
       }
 
       // Centre jewel and outer halo.

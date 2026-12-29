@@ -23,7 +23,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | 3 | `[x]` **Netlify ↔ GitHub continuous deploy** | Done 2026-12-15: Netlify builds `main` on every push. |
 | 4 | `[x]` **Refresh `gh` auth** | Checked 2026-12-15: `gh` is signed in as `muffinmaker` (keyring, scopes `repo`, `read:org`, `gist`), has admin on the repo, and `gh pr list` works. No refresh needed. |
 | 32 | `[x]` **Merge working branch into `main`** | Done 2026-12-17: all finished work is on `main` and live. |
-| 34 | `[?]` **Star Spin blank in the quality check** | `npm run qa` shows Star Spin as a black screen when it is reached after the other shaders, but it draws fine when opened on its own. Find out whether it is a real bug or a test artefact. |
+| 34 | `[x]` **Star Spin blank after other visuals** | Done 2026-12-28. It was real: Star Spin kept the zoom of the visual before it, which could put every star off the screen. It now opens on its own preset. |
 
 ---
 
@@ -32,7 +32,7 @@ When you ask *“what should we work on?”*, pick from **Up next**, or say *“
 | # | Item | Notes |
 |---|------|--------|
 | 7 | `[ ]` **Metaballs & Ribbons tuning** | Ribbons got shapes and angle spread in Nov; Metaballs untouched. Look for “dead” slider ranges. |
-| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Chamber, Star Spin. Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions) and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Merged into `claude/project-thread-lz3sot` on 2026-12-16. |
+| 8 | `[x]` **New shader ideas** | Added since June: Wormhole, Ripple Layers, Orb, Tunnel, Star Spin (and Chamber, removed Dec 2026 in favor of **Mirror Room**, **Block Hall** and **Crystal Cave**). Dec 2026: **Spectrum** (64 log bands from Music Mode, idle bars when no audio; Bars, Mirror, Radial and Wave layouts, peak caps), **Mandala** (mirrored petal rings turning in alternating directions), three relatives of Spiro Flow (**Spiro Knot**, **Spiro Lace**, **Spiro Marble**), and **Reaction** (Gray-Scott reaction-diffusion on a small half-float ping-pong grid, 300 rows or 180 in Lite, freed when not on screen; six patterns, seed drops and beat seeds). Each has presets and works as a mixer layer. Merged into `claude/project-thread-lz3sot` on 2026-12-16. |
 | 9 | `[x]` **Palette system** | Shared palettes in `paletteGlsl.js`, five neon palettes on every mode, per-preset colors. |
 
 ---
@@ -99,17 +99,58 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 
 | # | Item | Notes |
 |---|------|--------|
-| 35 | `[ ]` **Mixer faders by keyboard** | The layer faders and the Visual picker in "Visual Settings & Layers" can't be reached with the arrow keys yet; everything else can. |
-| 36 | `[ ]` **Presets that use the new effects** | The 8 new post effects (glow, edges, mirror, pixelate, halftone, warp, fisheye, glitch) and Camera & Motion are off in every built-in preset. Add a few showcase presets. |
+| 35 | `[x]` **Mixer faders by keyboard** | Done 2026-12-21 on branch `nightly/2026-12-21-mixer-keyboard`: ↑ ↓ stop at each layer fader, ← → move it (Shift = ten steps), Enter turns the layer on or off. The game controller's menu buttons work on them too. Opening a layer's section no longer jumps to another layer that shows the same visual. |
+| 36 | `[x]` **Presets that use the new effects** | Done 2026-12-24 on branch `nightly/2026-12-24-showcase-presets`: eight showcase presets, each last in its visual's list. Comic Mandala (Mandala, halftone; called Comic Dots until 2026-12-29, because the other set of showcase presets has one with that name), Arcade Bars (Spectrum, pixelate), Neon Outline (Orb, edge glow), Silk Kaleidoscope (Ribbons, mirror), Lens Dive (Wormhole, fisheye and zoom pulse), Underwater Pond (Ripple Layers, wave warp), Lost Signal (Tunnel, glitch), Dream Fractal (Fractals, soft glow). Most add a gentle camera Sway or Orbit drift. |
 | 37 | `[ ]` **Phone sheet polish** | The phone Settings sheet works but is long. Add a "jump to section" row at the top. |
 | 38 | `[ ]` **Tablet check** | Look at the full menu and the phone bar on an iPad, portrait and landscape. |
 | 39 | `[ ]` **Preview thumbnails** | Show a small picture of each preset in the preset dropdown so you can pick by look. |
 | 40 | `[ ]` **Look-alike presets** | Flow Field and Spiro Flow presets are still close to each other in shape (mostly color changes). Give each a different motion or field shape. |
 | 41 | `[ ]` **Gamepad / remote for camera** | Map a gamepad stick or MIDI knobs to Camera zoom and pan for live shows. |
 | 42 | `[x]` **"Calm" switch** | Done 2026-12-17: **Calm (slow, no flashes)** in Performance & kiosk options, or `?calm`. Caps Speed at 20, turns off Beat punch, Glitch and Zoom pulse, limits spin, sway, orbit and wave warp. Sliders keep their values. |
-| 43 | `[ ]` **Undo for menu changes** | Ctrl+Z / Cmd+Z for the last few slider changes. |
-| 44 | `[ ]` **Load time** | The JavaScript bundle is one large file; split rarely used parts (MIDI, tutorial, reaction shader) so the first picture shows sooner. |
+| 43 | `[x]` **Undo for menu changes** | Done 2026-12-20: Ctrl+Z / Cmd+Z. |
+| 44 | `[x]` **Load time** | Done 2026-12-23: the 12 extra visuals used to load one after another (12 network round trips); they now ship in the main file. three.js and lil-gui sit in their own cached `vendor` file. First picture on simulated Wi-Fi (60 ms, 20 Mbit/s): 1.2 s → 0.4 s, 14 → 3 downloads. Splitting MIDI or the tutorial would save under 10 KB, so it was left. |
 | 45 | `[ ]` **Quality check on a real GPU** | `npm run qa` runs on a software GPU, so point-based shaders (Flow Field, Spiro, Spirograph) look blurrier there than on a real screen. Add an optional run with the GPU on. |
+| 46 | `[~]` **Hide the frame-rate line by default** | The "49 fps · 20 ms · particle level…" line at the top left is technical text on a lobby screen. H hides it with the menu. See qa/FIRST-RUN-REVIEW.md. Since 2026-12-28 Kiosk hides it; outside Kiosk it still shows. |
+| 47 | `[x]` **Leave Kiosk without a keyboard** | The lobby show is left with K only; add a visible way out for mouse and touch screens (e.g. a long press or a corner button that appears on movement). Done 2026-12-28: move or touch, then hold the corner button. |
+| 48 | `[ ]` **Words on the toolbar icons** | ∿ ⟳ ↑ i ? have tooltips only, which never show on touch screens. |
+| 49 | `[~]` **New visuals people expect** | Fireworks, aurora, Matrix-style code rain, fluid/smoke (see the prediction table in qa/FIRST-RUN-REVIEW.md). Fireworks and aurora done 2026-12-28. Code rain and smoke are still open. |
+| 50 | `[ ]` **Star Spin point shapes** | The Point shape list offers 10 shapes but Star Spin draws only circle, square and star; the rest show as circles. |
+| 51 | `[ ]` **Show off the new controls** | Orb rings/moons sit outside the default zoom; Ribbons is so bright that Shimmer and Sparkles barely show. A few presets that use them would help. |
+| 52 | `[ ]` **Presets that use the trail overlaps** | Glow, Color shift, Deepen, Invert, Lighten and Multiply are off in every built-in preset. A few showcase presets would help people find them. |
+| 53 | `[ ]` **Auto spin leaves the picture tilted** | After a preset or slider uses Auto spin, the angle it reached stays on when the next preset opens (`spinAngle` in `src/Visualizer.js` is never set back). This breaks the "nothing is left over" rule in `CLAUDE.md`. The fix has to work with cross-fades, Calm (no sudden turn) and a locked Camera section. |
+
+## Ideas to test (from the 2026-12-28 beta test)
+
+Each line is one small experiment: what to try, and how you know it worked. The report is in `qa/BETA-TEST.md` (its ten users are made up, so try the top ones with real people first).
+
+**Easier to use**
+
+- [ ] **Try it with 3 real people.** Ask each to add snow, leave Kiosk and undo a random look, without help. Worked if all three finish each task in under 30 seconds.
+- [ ] **Words under the toolbar icons** (#48). Worked if someone new can say what ∿ and ⟳ do without pointing at them.
+- [ ] **Simple / Everything switch** for the menu: Simple shows about 20 settings. Worked if a new user never has to open Everything in the first five minutes.
+- [ ] **Favorites**: a star on a row puts it in a short list at the top. Worked if you use it more than the search box.
+- [ ] **Small pictures of the presets** (#39). Worked if people pick by looking instead of trying each one.
+- [ ] **A key for the search box**, so the keyboard alone gets to any setting quickly. It takes about 30 presses to reach Effects now.
+
+**Smoother**
+
+- [ ] **Get the next visual ready in advance.** The first opening can stutter for 0.1 to 0.2 seconds (Spirograph, Spiro Flow, Crystal 2D, Reaction). Worked if no frame takes longer than 50 ms.
+- [ ] **Blend from one visual to the next** instead of a cut. Worked if a show looks like one long film.
+- [ ] **Rainy Window on a 4K wall**: draws fewer pixels now, still the heaviest new one. Try it on the real screen.
+- [ ] **Leave the show on for a night** and compare fps and memory in the morning.
+
+**More fun**
+
+- [ ] **Surprise me**: one button for a random visual, preset and colors together.
+- [ ] **Fireworks on the beat**: one rocket per kick drum. Try it with real music.
+- [ ] **Draw on the wet window** with a finger in Rainy Window.
+- [ ] **Touch a jellyfish** and it swims away.
+- [ ] **Seasons**: the show picks snow in winter and fireworks on New Year's Eve by the date.
+- [ ] **Countdown clock** in Text Overlay for events, ending in fireworks.
+
+**More visuals to try**
+
+- [ ] Code rain, smoke or ink in water, origami that folds itself, a city at night seen from above, sand drawings, a flock of birds.
 
 ## Icebox (nice someday)
 
@@ -138,9 +179,17 @@ Found while testing every button, preset and screen size. Roughly most useful fi
 | — | Flow Field boot, Spiro Flow motion, BPM drive, ribbon shapes | 2026-11-06 – 11-08 |
 | — | Post FX category, Shader Mixer, header switches, section resets | 2026-11-11 – 11-16 |
 | 9, 12, 14, 20, 22, 23, 30 | Marked done in the Dec 2026 review | 2026-12-15 |
+| — | First-run review (10 users): welcome card, hint bar, plain labels, click-through choices with double-click reset, 6–7 new controls on every visual, Weather & Sparkle and Retro & TV sections (branch `claude/first-run-ux`) | 2026-12-21 |
+| — | Active visual always first in the mixer, mixer moved to third in the menu, toolbar buttons as big as menu buttons (branch `claude/mixer-toolbar`) | 2026-12 |
+| — | Auto mouse in Camera & Motion: 11 patterns that drag the picture or glide the camera at fixed or changing speed (branch `claude/auto-mouse`) | 2026-12 |
+| — | Mouse sensitivity slider in Camera & Motion; dragging and scrolling glide instead of jumping (branch `claude/project-thread-3m1aw3`) | 2026-12 |
+| — | Click effects in Display & Quality: 8 short animations plus Random on anything pressed in the menu, toolbar or phone bar, with strength, size, length, particles and color (branch `claude/click-effects`) | 2026-12-21 |
+| — | Merged everything since 2026-12-17 into one version: undo, Mirroring & Pattern, 3D Effects, bigger text overlay, Life and Cyclic, full-range Zoom, presets saved to a file and clean preset switching, pause button, ripple styles, key list, Instrument mode, first-run help, auto mouse, mixer and toolbar, click effects, mouse sensitivity. Behavior rules are in `CLAUDE.md` | 2026-12-21 |
+| — | Trail options: fade slider from a moment to forever, seven overlap choices, faint leftovers switch (branch `claude/trail-modes`) | 2026-12-21 |
+| — | More ripple options in Camera & Motion → Ripples: speed, length, 1–5 per click, colors and rainbow, light only, trail while dragging, rain amount, on the beat from the middle (branch `claude/ripple-options`) | 2026-12-21 |
 | 8, 15, 20, 24 | Merged new shaders, music mode, ribbons, pause when inactive, wake lock, kiosk into one branch | 2026-12-16 |
 | — | Overnight pass: phone bar fix, 8 post effects, Camera & Motion section, tap ripples, clearer menu names, arrow-key menu, distinct presets, QA checks every button and control | 2026-12-16 |
 
 ---
 
-*Last updated: 2026-12-16 (overnight review)*
+*Last updated: 2026-12-28 (menu groups, search, undo for whole looks, five new visuals)*

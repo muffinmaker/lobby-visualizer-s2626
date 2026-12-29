@@ -7,6 +7,7 @@ The scheduled task's prompt only says "follow qa/NIGHTLY.md", so change the rule
 
 - Never merge, push, deploy, delete branches, or run `push.sh` / `netlify`. Work stays on a local branch until Captain J approves it.
 - Exactly one item per run. If an item is unclear, needs a choice Captain J should make, or needs something outside this folder (Netlify, GitHub settings, the live site), stop and ask in the report instead of guessing.
+- Follow the behavior rules in `CLAUDE.md`.
 - Don't break existing features. A run is only "done" if `npm run qa` has no failures that weren't already failing on the starting commit.
 - Never touch the person's uncommitted work. If the main working copy has uncommitted changes, leave them alone (the task runs in its own worktree).
 - Routine commands (git, npm, npx, node, editing and deleting files in this folder) are pre-approved in `.claude/settings.json`. Pushes to `main`, force pushes, `push.sh`, `netlify ... --prod` and deleting outside the folder still ask. If a run hits one of those prompts, it is doing something it shouldn't: stop and say so in the report.
@@ -14,7 +15,7 @@ The scheduled task's prompt only says "follow qa/NIGHTLY.md", so change the rule
 
 ## Steps
 
-1. **Start point.** Base branch is `cursor/menu-gestures-7b1a` until Captain J says `main` is the working branch again. Create `nightly/YYYY-MM-DD-<short-slug>` from it.
+1. **Start point.** Base branch is the newest `origin/main` (`git fetch origin` first). Create `nightly/YYYY-MM-DD-<short-slug>` from it.
 2. **Setup.** `npm install` if `node_modules` is missing or lacks `playwright`. If no Chrome is found, run `npx playwright install chromium`.
 3. **Before.** Run `npm run qa -- --update-baseline` on the untouched branch. This records tonight's FPS on this machine and the list of checks that already fail. Commit `qa/baseline.json` as the first commit on the branch.
 4. **Pick the work.**

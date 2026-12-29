@@ -1,9 +1,35 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { pct } from '../../uniformSpecs.js';
 
 export default {
   id: 'ribbons',
   label: 'Ribbons',
-  uniforms: {},
+  uniforms: {
+    uRibbonsStripes: {
+      ...pct(0, 0, 1), label: 'Stripes',
+      help: 'Cuts each ribbon into moving stripes, like a candy cane. More = deeper gaps. 0 = smooth ribbons.',
+    },
+    uRibbonsShimmer: {
+      ...pct(0, 0, 1), label: 'Shimmer',
+      help: 'Bright flashes of light run along the ribbons, like light catching silk. 0 = off.',
+    },
+    uRibbonsSparkle: {
+      ...pct(0, 0, 1), label: 'Sparkles',
+      help: 'Little twinkling sparkles glitter along and around the ribbons. 0 = off.',
+    },
+    uRibbonsRainbow: {
+      ...pct(0, 0, 1), label: 'Rainbow along',
+      help: 'Each ribbon changes color along its length instead of being one color. 0 = off.',
+    },
+    uRibbonsRipple: {
+      ...pct(0, 0, 1), label: 'Ripples',
+      help: 'Adds ripples that run along each ribbon, like a flag in the wind. 0 = smooth.',
+    },
+    uRibbonsEcho: {
+      ...pct(0, 0, 1), label: 'Echo trail',
+      help: 'Adds a faint copy of each ribbon that follows a moment behind it. 0 = off. Uses a little more power.',
+    },
+  },
   vertex: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -39,6 +65,12 @@ export default {
     uniform float uShapeTaper;
     uniform float uShapeSharp;
     uniform float uShapeVariety;
+    uniform float uRibbonsStripes;
+    uniform float uRibbonsShimmer;
+    uniform float uRibbonsSparkle;
+    uniform float uRibbonsRainbow;
+    uniform float uRibbonsRipple;
+    uniform float uRibbonsEcho;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -137,6 +169,10 @@ export default {
       return max(s0, max(s1, s2));
     }
 
+    float hash21(vec2 q) {
+      return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
     void main() {
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * clamp(2.4 / max(uZoom, 0.04), 0.24, 32.5);
       uv -= vec2(uPanX, uPanY);
@@ -183,8 +219,35 @@ export default {
         }
         // Curl bends the ribbon into an arc.
         p.y -= curl * p.x * p.x * 0.6;
+        if (uRibbonsRipple > 0.001) p.y += sin(p.x * 7.0 - t * 1.4 + phase) * 0.4 * uRibbonsRipple;
         float r = ribbon(p, phase, t, uRibbonShape, freqMul, ampMul);
-        col += namedPalette(colorLook(fi / 10.0, p, t * 0.2, fi * 0.17 + t * 0.16), uPalette) * r;
+        float hue = colorLook(fi / 10.0, p, t * 0.2, fi * 0.17 + t * 0.16);
+        if (uRibbonsRainbow > 0.001) hue += uRibbonsRainbow * (p.x * 0.45 + t * 0.05);
+        vec3 ink = namedPalette(hue, uPalette);
+        if (uRibbonsEcho > 0.001) {
+          float e = ribbon(p, phase, t - 0.7, uRibbonShape, freqMul, ampMul);
+          col += ink * min(e, 6.0) * uRibbonsEcho * 0.35;
+        }
+        if (uRibbonsStripes > 0.001) {
+          float st = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin(p.x * 16.0 - t * 2.2 + phase));
+          r *= mix(1.0, 0.08 + 0.92 * st, uRibbonsStripes);
+        }
+        if (uRibbonsShimmer > 0.001) {
+          float sh = pow(0.5 + 0.5 * sin(p.x * 2.6 - t * 1.6 + phase * 2.0), 6.0);
+          r *= 1.0 + uRibbonsShimmer * 2.2 * sh;
+        }
+        col += ink * r;
+        if (uRibbonsSparkle > 0.001) {
+          // Twinkling four-point glints scattered in the glow around each ribbon.
+          vec2 g = p * 10.0 + fi * 3.7;
+          vec2 cell = floor(g);
+          float hs = hash21(cell);
+          float tw = pow(0.5 + 0.5 * sin(t * (2.5 + hs * 4.0) + hs * 40.0), 4.0);
+          vec2 f = fract(g) - 0.5 - (vec2(hash21(cell + 7.1), hash21(cell + 3.3)) - 0.5) * 0.4;
+          float glint = smoothstep(0.22, 0.0, length(f)) + smoothstep(0.03, 0.0, abs(f.x)) * smoothstep(0.4, 0.0, abs(f.y)) + smoothstep(0.03, 0.0, abs(f.y)) * smoothstep(0.4, 0.0, abs(f.x));
+          float near = smoothstep(0.15, 0.6, r) * (1.0 - smoothstep(4.0, 9.0, r));
+          col += mix(ink, vec3(1.0), 0.6) * step(0.55, hs) * glint * tw * near * uRibbonsSparkle * 3.0;
+        }
       }
 
       col *= uBrightness * 1.15;

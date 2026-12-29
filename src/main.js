@@ -1,23 +1,27 @@
+import { dissolveSeconds } from './smoothChanges.js';
 import { loadCustomShaders } from './shaders/loader.js';
 import { Visualizer } from './Visualizer.js';
 import { PresetManager, SHADER_IDS } from './PresetManager.js';
-import { downloadPresetFile, presetsFromImport } from './SavedPresetStore.js';
+import { downloadPresetFile, presetsFromImport, CAN_SAVE_TO_PROJECT } from './SavedPresetStore.js';
 import { buildShareUrl, copyText, readShareHash } from './shareLink.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { DriftManager } from './DriftManager.js';
 import { MusicMode } from './MusicMode.js';
 import { createTutorial } from './Tutorial.js';
+import { createKeyboardHelp } from './keyboardHelp.js';
+import { createInstrumentMode } from './instrumentMode.js';
 import { mountTransportBar } from './TransportBar.js';
 import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
 import { consumePinch, mountTouchGestures } from './touchGestures.js';
+import { createLaunchkey } from './launchkey.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
-import { getSpecMap } from './uniformMap.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
 import { createGamepadChaos } from './gamepadChaos.js';
+import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
-import { getShaderLabel } from './shaders/index.js';
+import { getShaderChoices, getShaderLabel } from './shaders/index.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -68,7 +72,12 @@ import {
 } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
+import { AutoQuality } from './autoQuality.js';
+import { PhoneMotion, canUsePhoneMotion, savePhoneMotion } from './phoneMotion.js';
+import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from './backgroundMode.js';
+import { createKioskExit } from './kioskExit.js';
 import { createIdleCursor } from './idleCursor.js';
+import { showWelcomeOnce } from './welcome.js';
 
 const hint = document.getElementById('hint');
 
@@ -127,6 +136,7 @@ function createLogoFileInput(onFile) {
 }
 
 async function start() {
+  if (isBackgroundMode()) prepareBackgroundPage();
   const logoOverlay = createLogoOverlayController();
   const logoPack = createLogoPackController();
   const textOverlay = createTextOverlayController();
@@ -287,6 +297,7 @@ async function start() {
   }
 
   const presetManager = new PresetManager();
+  presetManager.isCalm = () => Boolean(visualizer?.calm);
   const driftManager = new DriftManager();
   const musicMode = new MusicMode();
   visualizer = new Visualizer(document.body);
@@ -465,7 +476,15 @@ async function start() {
 
   const tutorial = createTutorial();
 
+  function onUndo() {
+    const undone = settings.undoLastChange();
+    showGamepadToast(undone ? `Undo: ${undone}` : 'Nothing to undo');
+    refreshShaderTransportLabel();
+    refreshPresetTransportLabel();
+  }
+
   function onPresetPrev() {
+    settings.rememberLook('preset');
     presetManager.setActiveShader(settings.state.shader);
     presetManager.syncCurrentIndexForShader(settings.state.preset);
     presetManager.prev({ randomize: false });
@@ -473,6 +492,7 @@ async function start() {
   }
 
   function onPresetNext() {
+    settings.rememberLook('preset');
     presetManager.setActiveShader(settings.state.shader);
     presetManager.syncCurrentIndexForShader(settings.state.preset);
     presetManager.next({ randomize: false });
@@ -480,11 +500,24 @@ async function start() {
   }
 
   function onShaderPrev() {
+    settings.rememberLook('visual');
     settings.cycleShader(-1);
     refreshShaderTransportLabel();
   }
 
+  function onShaderPick(id) {
+    settings.rememberLook('visual');
+    settings.openVisual(id);
+    refreshShaderTransportLabel();
+  }
+
+  function onResetDefaults() {
+    const changed = settings.resetToDefaults();
+    showGamepadToast(changed ? 'Settings reset to defaults' : 'Settings are already at their defaults');
+  }
+
   function onShaderNext() {
+    settings.rememberLook('visual');
     settings.cycleShader(1);
     refreshShaderTransportLabel();
   }
@@ -536,7 +569,15 @@ async function start() {
       values: result.values,
       presetName: result.name,
     });
-    downloadPresetFile(result);
+    if (CAN_SAVE_TO_PROJECT) {
+      // Running `npm run dev`: the preset went into presets/saved-presets.json.
+      presetManager.lastPersist?.then((ok) => {
+        if (ok) showGamepadToast(`Saved ${result.name} to the project's presets file`);
+        else downloadPresetFile(result);
+      });
+    } else {
+      downloadPresetFile(result);
+    }
     settings.refreshPresetDropdown?.();
     refreshPresetTransportLabel();
   }
@@ -617,6 +658,15 @@ async function start() {
       presetName: settings.state.preset,
       values: settings.getValues(),
     });
+    // Phones have their own share sheet: straight to a message, AirDrop and so on.
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: 'Lobby Visualizer', url });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return; // closed without sharing
+      }
+    }
     if (await copyText(url)) showGamepadToast('Link copied: open it anywhere to get this look');
   }
 
@@ -674,7 +724,7 @@ async function start() {
   const performance = {
     on: false,
     autoCycle: false,
-    smooth: true,
+    smooth: false,
     interval: 45,
     randomize: true,
     driftKeys: [],
@@ -705,6 +755,7 @@ async function start() {
     performance.on = on;
     settings.performanceLive = on;
     if (on) {
+      setUserPaused(false);
       performance.autoCycle = presetManager.autoCycle;
       performance.smooth = presetManager.smoothTransitions;
       performance.interval = presetManager.cycleInterval;
@@ -715,7 +766,7 @@ async function start() {
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
       if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
-      presetManager.setSmoothTransitions(true);
+      presetManager.setSmoothTransitions(true, { remember: false });
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
       showGamepadToast('Performance on');
@@ -729,7 +780,7 @@ async function start() {
       }
       settings.setPerformanceDrift(false, performance.driftKeys);
       performance.driftKeys = [];
-      presetManager.setSmoothTransitions(performance.smooth);
+      presetManager.setSmoothTransitions(performance.smooth, { remember: false });
       presetManager.setAutoCycle(performance.autoCycle);
       showGamepadToast('Performance off');
     }
@@ -738,11 +789,23 @@ async function start() {
   }
 
   let midi = null;
+  const launchkey = createLaunchkey({
+    settings,
+    visualizer,
+    actions: {
+      prevPreset: () => onPresetPrev(),
+      nextPreset: () => onPresetNext(),
+      prevVisual: () => onShaderPrev(),
+      nextVisual: () => onShaderNext(),
+      playPause: () => setUserPaused(!paused),
+    },
+  });
   let lastMidiNoteAt = 0;
 
   function setMidiEnabled(on) {
     if (!midi) {
       midi = createMidiInput({
+        launchkey,
         onNote(note, _velocity, down) {
           // While a mapping row is learning, the pad is assigned instead of acting.
           if (down && settings.noteIncomingMidi({ note })) return;
@@ -771,11 +834,18 @@ async function start() {
             if (down) settings.swapOverlayLayers();
             return;
           }
-          if (!down) return;
+          if (!down || action === 'none') return;
+          if (action === 'pause') {
+            setUserPaused(!paused);
+            return;
+          }
           const now = window.performance.now();
           if (now - lastMidiNoteAt < 120) return;
           lastMidiNoteAt = now;
-          onPresetNext();
+          if (action === 'prev') onPresetPrev();
+          else if (action === 'nextVisual') onShaderNext();
+          else if (action === 'prevVisual') onShaderPrev();
+          else onPresetNext();
         },
         onCc(cc, value) {
           if (settings.noteIncomingMidi({ cc })) return;
@@ -784,16 +854,11 @@ async function start() {
             // MIDI fader drives layer 1's opacity fader.
             const mix = Math.round((value / 127) * 100);
             settings.setFirstLayer({ mix, ...(mix > 0 ? { on: true } : {}) });
+            settings.showMidiChange(`Overlay mix: ${mix}`, settings.mixerFaders?.items()[0]?.el, settings.overlayFolder);
             return;
           }
-          if (!key) return;
-          const spec = getSpecMap(settings.state.shader)[key];
-          if (!spec) return;
-          const span = (spec.max ?? 100) - (spec.min ?? 0);
-          const next = Math.round((spec.min ?? 0) + (value / 127) * span);
-          settings.state[key] = next;
-          settings.uniformControllers.get(key)?.setValue(next);
-          settings.handleValueChange();
+          if (key) settings.setFromMidi(key, value / 127);
+          else settings.showMidiChange(`Knob CC ${cc}: not mapped`);
         },
         onStatus(message) {
           showGamepadToast(message);
@@ -808,11 +873,47 @@ async function start() {
   }
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
+  document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
+  document.addEventListener('lobby-midi-layout', () => midi?.refresh());
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
-  document.addEventListener('lobby-tutorial', () => tutorial.toggle());
+  document.addEventListener('lobby-tutorial', () => toggleTutorial());
   document.addEventListener('lobby-help', () => helpMode?.toggle());
+
+  // ---- Instrument mode (I) and the key list (/) ----
+  const instrument = createInstrumentMode({
+    getPresetNames: () => presetManager.getPresetNames(settings.state.shader),
+    playPreset: (name) => {
+      presetManager.setActiveShader(settings.state.shader);
+      presetManager.goToByName(name, { shader: settings.state.shader, immediate: true, randomize: false });
+      refreshPresetTransportLabel();
+    },
+    onRipple: (x, y) => visualizer.addRipple(x, y),
+    onToast: showGamepadToast,
+    onChange: (on) => {
+      settings.setControlActive(settings.instrumentCtrl, on);
+      keysHelp.refresh();
+    },
+  });
+  const keysHelp = createKeyboardHelp({
+    getInstrument: () => ({
+      on: instrument.on,
+      map: instrument.keyMap(),
+      visual: getShaderLabel(settings.state.shader),
+    }),
+  });
+  // One help screen at a time: opening the key list closes the tutorial, and the other way round.
+  function toggleKeysHelp() {
+    tutorial.close();
+    keysHelp.toggle();
+  }
+  function toggleTutorial() {
+    keysHelp.close();
+    tutorial.toggle();
+  }
+  document.addEventListener('lobby-keys-help', toggleKeysHelp);
+  document.addEventListener('lobby-instrument', () => instrument.toggle());
 
   function refreshPresetTransportLabel() {
     presetManager.setActiveShader(settings.state.shader);
@@ -826,6 +927,9 @@ async function start() {
 
   const transport = mountTransportBar(settings.gui.domElement, {
     getShaderLabel: () => getShaderLabel(settings.state.shader),
+    getShaderChoices,
+    getShaderId: () => settings.state.shader,
+    onShaderPick,
     getPresetLabel: () => {
       const { current, total } = presetManager.getPresetPosition(settings.state.shader);
       return total > 0 ? `${current}/${total}` : '—';
@@ -845,14 +949,79 @@ async function start() {
     onShaderNext,
     onPresetPrev,
     onPresetNext,
+    onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onResetDefaults,
+    onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
-    onInfo: () => tutorial.toggle(),
+    onInfo: () => toggleTutorial(),
     onHelpToggle: () => helpMode?.toggle(),
   });
 
+  // ---- Phone motion: tilt, move and shake (src/phoneMotion.js) ----
+  // Not behind another website: there it would ask that site's visitors for their sensors.
+  const phoneMotion = canUsePhoneMotion() && !isBackgroundMode()
+    ? new PhoneMotion(settings.state, { onShake })
+    : null;
+  visualizer.phoneMotion = phoneMotion;
+
+  function onShake(choice) {
+    if (visualizer.calm || choice === 'nothing' || document.hidden) return;
+    navigator.vibrate?.(30);
+    if (choice === 'preset') onPresetNext();
+    else if (choice === 'colors') chaos.color();
+    else for (let i = 0; i < 5; i += 1) visualizer.addRipple(0.1 + Math.random() * 0.8, 0.1 + Math.random() * 0.8);
+  }
+
+  function showPhoneMotion(on) {
+    settings.state.phoneMotion = on;
+    settings.phoneMotionCtrl?.updateDisplay();
+    phoneBar?.setMotionActive?.(on);
+  }
+
+  /** remembered: turned on at an earlier visit, so say nothing and, on an iPhone, wait for the first tap. */
+  async function setPhoneMotion(on, { remembered = false } = {}) {
+    if (!phoneMotion) return;
+    showPhoneMotion(on);
+    if (!remembered) savePhoneMotion(settings.state);
+    if (!on) {
+      phoneMotion.stop();
+      if (!remembered) showGamepadToast('Phone motion off');
+      return;
+    }
+    const answer = await phoneMotion.start();
+    if (!settings.state.phoneMotion) {
+      phoneMotion.stop(); // turned off again while the phone was asking
+      return;
+    }
+    if (answer === 'later' && remembered) {
+      document.addEventListener('click', () => {
+        if (settings.state.phoneMotion) setPhoneMotion(true, { remembered: true });
+      }, { once: true, capture: true });
+      return;
+    }
+    if (answer !== 'on') {
+      showPhoneMotion(false);
+      savePhoneMotion(settings.state);
+      showGamepadToast('No access to the motion sensors. Close this page, open it again and choose Allow');
+      return;
+    }
+    if (!remembered) showGamepadToast('Tilt the phone to look around, shake it for something new');
+    setTimeout(() => {
+      if (!phoneMotion.listening || phoneMotion.heard || document.hidden) return;
+      phoneMotion.stop();
+      showPhoneMotion(false);
+      if (!remembered) showGamepadToast('This device sends no motion to web pages');
+    }, 2500);
+  }
+  settings.onPhoneMotionChange = (on) => setPhoneMotion(on);
+
   phoneBar = mountMobileBar({
+    onMotionToggle: phoneMotion ? () => setPhoneMotion(!settings.state.phoneMotion) : null,
     getShaderLabel: () => getShaderLabel(settings.state.shader),
+    getShaderChoices,
+    getShaderId: () => settings.state.shader,
+    onShaderPick,
     getPresetLabel: () => {
       const { current, total } = presetManager.getPresetPosition(settings.state.shader);
       return total > 0 ? `${current}/${total}` : '—';
@@ -872,9 +1041,11 @@ async function start() {
     onShaderNext,
     onPresetPrev,
     onPresetNext,
+    onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
-    onInfo: () => tutorial.toggle(),
+    onInfo: () => toggleTutorial(),
     onHide: () => setUiHidden(true),
     onShow: () => setUiHidden(false),
     onSettingsToggle: () => {
@@ -914,6 +1085,9 @@ async function start() {
   function flashTransport(id) {
     transport?.flashControl?.(id);
     phoneBar?.flashControl?.(id);
+    // Whichever bar is on screen shows the click effect (a hidden button plays nothing).
+    settings.clickEffects.play(transport?.[id]);
+    settings.clickEffects.play(phoneBar?.[id]);
   }
 
   function refreshGamepadLabels() {
@@ -996,7 +1170,7 @@ async function start() {
         performance.steps += 1;
         if (performance.steps % 3 === 0) {
           performance.skipShaderStep = true;
-          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'chamber', 'starspin']);
+          const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
           const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
           const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
           const pool = SHADER_IDS.filter((id) => !(skipHeavy && heavy.has(id)));
@@ -1034,11 +1208,14 @@ async function start() {
     presetName,
     { updateGui = true, changeShader = false, syncSmooth = false, clearTrails = true } = {},
   ) {
-    values = settings.withoutLockedPresetValues({ ...values, uPanX: 50, uPanY: 50 });
+    // A preset starts in the middle; an undone look goes back to where it was dragged.
+    values = settings.withoutLockedPresetValues({ ...values, uPanX: 50, uPanY: 50, ...settings.takeUndoPan() });
     if (settings.isPresetFolderLocked('Global')) {
       values.uPanX = settings.state.uPanX;
       values.uPanY = settings.state.uPanY;
     }
+    visualizer.endSmoothChanges({ pictureToo: clearTrails });
+    visualizer.straighten();
     const trailSettings = {
       motionTrails: settings.state.motionTrails,
       trailsNeverDecay: settings.state.trailsNeverDecay,
@@ -1081,7 +1258,16 @@ async function start() {
   });
 
   presetManager.subscribe((event, detail) => {
+    if (event === 'transitionStart') {
+      // The colors mix during the whole change (unless the Colors section is locked).
+      const { uPalette } = settings.withoutLockedPresetValues(detail.toState.values);
+      if (uPalette !== undefined) visualizer.fadePalette(settings.state.uPalette, uPalette, presetManager.transitionDuration);
+    }
     if (event === 'transitionEnd') {
+      // Shapes and other choices change only now: blend them over instead of a jump.
+      if (settings.hasChoiceChange(settings.withoutLockedPresetValues(detail.values))) {
+        visualizer.dissolve(dissolveSeconds(presetManager.transitionDuration / 2));
+      }
       applyPresetState(
         { values: detail.values, display: detail.preset?.display },
         detail.preset.name,
@@ -1115,15 +1301,17 @@ async function start() {
   // e.g. you clicked into your code editor. Off = keeps running on a second screen.
   let rafId = 0;
   let paused = false;
-  const wakeLock = createWakeLock(); // keep the lobby screen from sleeping while it runs
+  let userPaused = false; // the pause button in the menu bar
+  // Keep the lobby screen from sleeping while it runs. A website's visitors keep their own sleep setting.
+  const wakeLock = isBackgroundMode() ? { held: false, setActive() {} } : createWakeLock();
   const pausedBadge = document.createElement('div');
   pausedBadge.id = 'paused-badge';
-  pausedBadge.textContent = 'Paused · click to resume';
+  pausedBadge.addEventListener('click', () => setUserPaused(false));
   pausedBadge.hidden = true;
   document.body.appendChild(pausedBadge);
 
   function shouldRun() {
-    if (document.hidden) return false;
+    if (userPaused || document.hidden) return false;
     if (settings.state.pauseWhenInactive && !document.hasFocus()) return false;
     return true;
   }
@@ -1132,20 +1320,54 @@ async function start() {
     const run = shouldRun();
     if (run && paused) {
       paused = false;
-      pausedBadge.hidden = true;
       musicMode.setPaused(false);
       wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
       if (!rafId) rafId = requestAnimationFrame(tick);
     } else if (!run && !paused) {
       paused = true;
-      pausedBadge.hidden = document.hidden;
       musicMode.setPaused(true);
       wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
+    pausedBadge.hidden = !paused || document.hidden;
+    pausedBadge.textContent = userPaused ? 'Paused · press here to play' : 'Paused · click to resume';
+    // At the bottom and clickable when you pressed pause, so it doesn't cover the frozen picture.
+    pausedBadge.classList.toggle('is-user', userPaused);
   }
+
+  // ---- Pause / play button ----
+  // Nothing is drawn while paused, so a change (slider, preset, visual, MIDI...) could not be
+  // seen. A light check a few times a second notices one and starts playing again.
+  let pauseWatch = 0;
+  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled()]);
+
+  function setUserPaused(on) {
+    if (on === userPaused) return;
+    userPaused = on;
+    clearInterval(pauseWatch);
+    if (on) {
+      const look = lookNow();
+      pauseWatch = setInterval(() => {
+        if (lookNow() !== look) setUserPaused(false);
+      }, 200);
+    }
+    transport?.setPaused(on);
+    phoneBar?.setPaused(on);
+    updateRunState();
+  }
+
+  // Presets that fade in, and auto-play, only change the settings once drawing restarts.
+  presetManager.subscribe((event, detail) => {
+    if (event === 'transitionStart' || event === 'preset' || (event === 'autoCycleChanged' && detail.enabled)) {
+      setUserPaused(false);
+    }
+  });
+  // Resizing the window wipes the canvas: draw the frozen picture once at the new size.
+  visualizer.onLateResize = () => {
+    if (userPaused && !document.hidden) visualizer.render();
+  };
 
   document.addEventListener('visibilitychange', updateRunState);
   window.addEventListener('blur', updateRunState);
@@ -1154,14 +1376,41 @@ async function start() {
 
   let perfFrames = 0;
   let perfAccum = 0;
+  const autoQuality = new AutoQuality();
+  // The quality check measures the plain speed, so there it is only on when a test asks for it.
+  let autoQualityAllowed = !new URLSearchParams(window.location.search).has('qa');
 
-  function tick() {
+  /** Draw as many pixels as this device can keep up with (src/autoQuality.js). */
+  function updateAutoQuality() {
+    autoQuality.enabled = autoQualityAllowed && settings.autoQualityOn;
+    const layers = visualizer.overlayLayers.filter((layer) => layer.enabled).map((layer) => layer.shaderId);
+    const scale = autoQuality.frame([visualizer.currentShaderId, ...layers].join('+'), visualizer.frameSeconds);
+    if (scale === visualizer.autoScale) return;
+    visualizer.setAutoScale(scale);
+    document.body.classList.toggle('save-power', scale < 1); // see index.html
+  }
+
+  // Phones with a 120 Hz screen would draw 120 pictures a second: twice the heat and battery for
+  // a difference nobody sees here. Every other one is enough. (90 Hz screens draw them all.)
+  const touchDevice = window.matchMedia('(pointer: coarse)').matches;
+  const SHORTEST_FRAME = 10.5; // ms
+  let lastTick = 0;
+
+  function tick(now = window.performance.now()) {
     rafId = 0;
     if (paused) return;
+    if (touchDevice && now - lastTick < SHORTEST_FRAME) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    lastTick = now;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
+    updateAutoQuality();
+    launchkey.update(dt);
     perfFrames += 1;
-    perfAccum += dt;
+    // The real time: dt stops at 0.05, which would show a very slow picture as 20 fps.
+    perfAccum += visualizer.frameSeconds;
     if (perfAccum >= 0.5) {
       const fps = perfFrames / perfAccum;
       settings.notePerf(fps, 1000 / Math.max(fps, 0.01));
@@ -1184,7 +1433,7 @@ async function start() {
     }
     visualizer.updateSpectrum(dt, musicMode.enabled ? musicMode : null);
 
-    const driftValues = !presetManager.isTransitioning
+    const driftValues = !presetManager.isTransitioning && driftManager.active
       ? driftManager.update(dt, settings.getValues())
       : null;
     if (driftValues) {
@@ -1193,17 +1442,15 @@ async function start() {
 
     logoPack.update(dt);
 
-    const transition = presetManager.update(dt, () => settings.getValues());
+    const transition = presetManager.update(dt);
 
-    let values = presetManager.isTransitioning
-      ? transition.values
-      : settings.getValues();
-
+    // Collecting every setting takes a while on a slow phone, so only when something needs them.
     if (shaderChanged) {
+      const values = presetManager.isTransitioning ? transition.values : settings.getValues();
       visualizer.setShader(shader, values);
       visualizer.applyValues(values);
     } else if (presetManager.isTransitioning) {
-      visualizer.applyValues(settings.withoutLockedPresetValues(values), { deferRebuild: true });
+      visualizer.applyValues(settings.withoutLockedPresetValues(transition.values), { deferRebuild: true });
     }
 
     if (presetManager.isTransitioning) {
@@ -1218,8 +1465,10 @@ async function start() {
     rafId = requestAnimationFrame(tick);
   }
 
-  const desktopHint = 'P · performance  |  M · MIDI  |  pinch · zoom  |  H · fps';
-  const phoneHint = 'Drag to look  ·  pinch to zoom  ·  tap Settings (or double-tap) for every option';
+  // What a first-time visitor needs most: how to open the menu and get help. (M moves the
+  // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
+  const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
+  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Mix (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -1228,8 +1477,9 @@ async function start() {
     const mouseDesktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     // Mouse / trackpad browsers keep the lobby menu unless the window is phone-narrow.
     if (mouseDesktop && !veryNarrow) return false;
-    // Phones and touch tablets get the phone bar on typical mobile widths.
-    if (touchPrimary && window.matchMedia('(max-width: 1100px)').matches) return true;
+    // Phones and tablets get the phone bar, also a big tablet held sideways (1376 px wide):
+    // the computer toolbar's buttons are too small for fingers.
+    if (touchPrimary && window.matchMedia('(max-width: 1400px)').matches) return true;
     return narrow;
   }
 
@@ -1301,6 +1551,7 @@ async function start() {
   }
 
   function showMenu() {
+    if (kiosk.on) return; // a double-click on a lobby screen shows the way out, not the menu
     if (uiHidden) setUiHidden(false);
     settings.setVisible(true);
     settings.openPanel();
@@ -1315,25 +1566,52 @@ async function start() {
   }
 
   let pinchZoomLabel = '';
-  mountTouchGestures({
+
+  // Phones report finger moves more often than the screen draws, so add them up and move the
+  // picture once per frame.
+  // One finger sets how the picture keeps turning (swipeX, swipeY), two fingers move it (dx, dy).
+  const finger = { dx: 0, dy: 0, swipeX: 0, swipeY: 0, ratio: 1, frame: 0 };
+  function moveByFinger() {
+    cancelAnimationFrame(finger.frame);
+    const { dx, dy, swipeX, swipeY, ratio } = finger;
+    Object.assign(finger, { dx: 0, dy: 0, swipeX: 0, swipeY: 0, ratio: 1, frame: 0 });
+    if (ratio !== 1) pinchZoomLabel = `Zoom ${psyche.adjustPinch(ratio)}`;
+    if (dx || dy) psyche.adjustPan(dx, dy, { hand: true });
+    if (swipeX || swipeY) psyche.adjustSpin(swipeX, swipeY);
+  }
+  function onFinger({ dx = 0, dy = 0, swipeX = 0, swipeY = 0, ratio = 1 }) {
+    finger.dx += dx;
+    finger.dy += dy;
+    finger.swipeX += swipeX;
+    finger.swipeY += swipeY;
+    finger.ratio *= ratio;
+    finger.frame ||= requestAnimationFrame(moveByFinger);
+  }
+
+  const touch = mountTouchGestures({
     onDoubleTap() {
       showMenu();
     },
-    onDrag(dx, dy) {
-      psyche.adjustPan(dx, dy);
+    onDrag(dx, dy, pointerType) {
+      if (pointerType && pointerType !== 'mouse') onFinger({ swipeX: dx, swipeY: dy });
+      // The mouse turns the Orb and the illusions, and moves every other picture.
+      else if (!psyche.adjustTurn(dx, dy)) psyche.adjustPan(dx, dy, { hand: true });
     },
     onPan(dx, dy) {
-      psyche.adjustPan(dx, dy);
+      onFinger({ dx, dy });
     },
     onRotate(degrees) {
       psyche.adjustRotate(degrees);
     },
-    onPinch(steps) {
-      psyche.adjustVertical(steps, { silent: true });
-      const zoom = settings.state.uZoom ?? settings.state.uScale;
-      if (zoom != null) pinchZoomLabel = `Zoom ${Math.round(zoom)}`;
+    onPinch(ratio) {
+      onFinger({ ratio });
     },
-    onGestureEnd(kind) {
+    onFrame() {
+      if (finger.frame) moveByFinger();
+    },
+    onGestureEnd(kind, pointerType) {
+      if (finger.frame) moveByFinger();
+      if (kind === 'drag' && pointerType && pointerType !== 'mouse') psyche.settleSpin();
       psyche.resetGestureCarry();
       if (kind === 'duo') {
         if (pinchZoomLabel) showGamepadToast(pinchZoomLabel);
@@ -1378,6 +1656,8 @@ async function start() {
   window.addEventListener('gesturechange', (event) => {
     if (!isMenuGestureTarget(event.target)) return;
     event.preventDefault();
+    // iPhones send this next to the finger moves that already zoom. It is for Mac trackpads.
+    if (touch.isDown()) return;
     const next = event.scale || 1;
     const ratio = next / (gestureScale || 1);
     gestureScale = next;
@@ -1385,8 +1665,10 @@ async function start() {
   }, { passive: false });
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.();
+    if (!canGoFullscreen()) {
+      showFullscreenHelp();
+    } else if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
     } else {
       document.exitFullscreen?.();
     }
@@ -1409,6 +1691,7 @@ async function start() {
   // Off: puts each of those back the way it was before.
   const idleCursor = createIdleCursor({ isUiTarget: (target) => !isMenuGestureTarget(target) });
   const kiosk = { on: false, performanceWas: false, pauseWas: false };
+  createKioskExit(() => setKioskMode(false));
 
   // Browsers only allow fullscreen right after a click or key press. If the first
   // try is refused (e.g. the page was opened with ?kiosk), try again on the next one.
@@ -1438,13 +1721,18 @@ async function start() {
     if (on) {
       kiosk.performanceWas = performance.on;
       kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
+      setUserPaused(false);
       setPauseWhenInactiveLive(false);
       setPerformanceMode(true);
+      if (instrument.on) instrument.setOn(false); // its badge and keys don't belong on a lobby screen
+      tutorial.close();
+      keysHelp.close();
       setUiHidden(true);
       hintHidden = true;
       hint.classList.add('hidden');
       enterFullscreenSoon();
-      showGamepadToast('Kiosk on · K to leave');
+      if (canGoFullscreen() || isHomeScreenApp()) showGamepadToast('Kiosk on · to leave, press K or hold the button at the top right');
+      else showFullscreenHelp();
     } else {
       setPauseWhenInactiveLive(kiosk.pauseWas);
       if (!kiosk.performanceWas) setPerformanceMode(false);
@@ -1463,10 +1751,18 @@ async function start() {
   let rippleDown = null;
   window.addEventListener('pointermove', (event) => {
     visualizer.setPointer(event.clientX / window.innerWidth - 0.5, 0.5 - event.clientY / window.innerHeight);
+    // Ripples while dragging, once the mouse or finger has really moved. A second finger means
+    // zooming or turning, so that leaves no trail.
+    if (!rippleDown?.first || event.pointerId !== rippleDown.id || !event.buttons) return;
+    rippleDown.moved ||= Math.hypot(event.clientX - rippleDown.x, event.clientY - rippleDown.y) > 12;
+    if (rippleDown.moved) visualizer.dragRipple(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
   }, { passive: true });
   window.addEventListener('pointerdown', (event) => {
-    rippleDown = isMenuGestureTarget(event.target) ? { x: event.clientX, y: event.clientY, t: event.timeStamp } : null;
+    rippleDown = isMenuGestureTarget(event.target)
+      ? { x: event.clientX, y: event.clientY, t: event.timeStamp, id: event.pointerId, first: event.isPrimary } : null;
+    visualizer.endDragRipples();
   }, { passive: true });
+  window.addEventListener('pointercancel', () => { rippleDown = null; }, { passive: true });
   window.addEventListener('pointerup', (event) => {
     const down = rippleDown;
     rippleDown = null;
@@ -1499,13 +1795,26 @@ async function start() {
     if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       e.preventDefault();
-      const undone = settings.undoLastChange();
-      showGamepadToast(undone ? `Undo: ${undone}` : 'Nothing to undo');
+      onUndo();
       return;
     }
-    if (e.code === 'Slash' && e.shiftKey) {
+    if (e.code === 'Escape' && keysHelp.isOpen()) {
+      keysHelp.close();
+      return;
+    }
+    // / opens the list of every key and button. / and ? go by the character typed, not the key's
+    // place, because they sit on other keys outside US keyboards (Finnish: Shift+7 and Shift++).
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       e.preventDefault();
-      tutorial.toggle();
+      toggleKeysHelp();
+      return;
+    }
+    // Instrument mode: I turns it on and off; while on, letters and numbers play presets.
+    if (instrument.handleKey(e)) return;
+    if (e.key === '?' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault();
+      toggleTutorial();
       return;
     }
     // With the full menu open, the arrow keys, Enter and Esc drive the menu.
@@ -1573,6 +1882,22 @@ async function start() {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
       setShader: (id) => settings.setShader(id),
+      openVisual: (id) => settings.openVisual(id),
+      label: (id) => getShaderLabel(id),
+      mixerSnapshot: () => settings.getMixerSnapshot(),
+      restoreMixer: (layers) => settings.restoreMixerSnapshot(layers),
+      values: () => settings.getValues(),
+      setValue: (key, value) => {
+        settings.state[key] = value;
+        settings.handleValueChange();
+      },
+      nextPreset: () => presetManager.next({ immediate: true, randomize: false }),
+      savedPresetNames: () => presetManager.presets.filter((p) => p.saved).map((p) => p.name),
+      get presetName() {
+        return presetManager.currentPreset?.name;
+      },
+      savePreset: (name) =>
+        presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues() }),
       get shader() {
         return settings.state.shader;
       },
@@ -1592,7 +1917,28 @@ async function start() {
         return visualizer.calm;
       },
       setCalm: (on) => settings.setCalm(on),
+      // What reaches the picture for one setting, after Calm.
+      sent: (key) => visualizer.uniformSmoother?.targets?.[key],
+      straighten: () => visualizer.straighten(),
       calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,
+      get paused() {
+        return paused;
+      },
+      autoQuality,
+      phoneMotion,
+      set autoQualityAllowed(on) {
+        autoQualityAllowed = on;
+      },
+      get camera() {
+        return visualizer.camera;
+      },
+      get autoScale() {
+        return visualizer.autoScale;
+      },
+      canvas: visualizer.renderer.domElement,
+      get framesDrawn() {
+        return visualizer.frameId;
+      },
       get kioskOn() {
         return kiosk.on;
       },
@@ -1604,6 +1950,7 @@ async function start() {
       },
       state: settings.state,
       presetNames: (shader) => presetManager.getPresetNames(shader),
+      defaultValues: () => presetManager.defaultValues(),
       // Set one menu value the way a slider or dropdown would.
       setValue: (key, value) => {
         const ctrl = settings.uniformControllers.get(key);
@@ -1624,18 +1971,30 @@ async function start() {
       get smoothTransitions() {
         return presetManager.smoothTransitions;
       },
+      // What is on its way to the picture, for the Smooth changes check.
+      get smoothNow() {
+        const { glides, paletteFade, pictureDissolve } = visualizer;
+        return { gliding: [...glides.glides.keys()], palette: Boolean(paletteFade), blending: pictureDissolve.active };
+      },
       get driftAll() {
         return settings.isDriftAllEnabled();
       },
       get mixerCount() {
         return settings.state.mixers?.length ?? 0;
       },
+      clickEffects: settings.clickEffects,
       get openFolderCount() {
         return settings.gui.foldersRecursive().filter((folder) => !folder._closed).length;
       },
       shareUrl: () =>
         buildShareUrl({ shader: settings.state.shader, presetName: settings.state.preset, values: settings.getValues() }),
       goToPreset: (name) => presetManager.goToByName(name, { immediate: true, randomize: false }),
+      get instrumentOn() {
+        return instrument.on;
+      },
+      get keysHelpOpen() {
+        return keysHelp.isOpen();
+      },
     };
   }
 
@@ -1653,14 +2012,36 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
 
   // A shared link (…/#look=…) opens straight on that look.
-  applySharedLook(readShareHash());
+  const openedShared = applySharedLook(readShareHash());
+
+  // …/?background is the picture alone, for behind another website. It plays the hands-free show,
+  // or stays on one look when the address also has a shared look.
+  if (isBackgroundMode()) {
+    setPauseWhenInactiveLive(false); // the website on top has the focus, not this page
+    settings.state.resolutionScale = BACKGROUND_RESOLUTION;
+    visualizer.setResolutionScale(BACKGROUND_RESOLUTION);
+    if (!openedShared) setPerformanceMode(true);
+  }
+
+  if (settings.state.phoneMotion) setPhoneMotion(true, { remembered: true });
+
+  // First visit only: a small card with the three things most people came to do.
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('kiosk') && !params.has('qa') && !isBackgroundMode()) {
+    showWelcomeOnce({
+      kiosk: () => setKioskMode(true),
+      tour: () => tutorial.open(),
+      // Same path as the phone bar's Mix button, so phones get their settings sheet.
+      menu: () => showMenu(),
+    });
+  }
 
   console.info(
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
-    '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: slide for rotate/speed, pinch to zoom, two-finger drag to look around',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide fps | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }
 
