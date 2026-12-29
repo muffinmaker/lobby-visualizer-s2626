@@ -90,7 +90,7 @@ const TIPS = {
   uColorMode: 'Where the colors change across the picture: along the lines, in rings, in a spiral, from side to side, in checkers, like marble, and more.',
   uColorPhase: 'Moves all the colors along the palette. Needs Color along on anything but Along path.',
   uObjectScale: 'Scales the drawn objects.',
-  uFieldShape: 'Outline of the particle cloud.',
+  uFieldShape: 'Outline of the particle cloud. When the cloud is bigger than the screen you only see the middle of it: make it smaller with Shape size.',
   uShapeSize: 'Size of that outline.',
   uSizeSpread: 'Mixes small and large particles.',
   uMotion: 'How the particles travel.',

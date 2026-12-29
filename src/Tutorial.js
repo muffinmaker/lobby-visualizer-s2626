@@ -14,13 +14,13 @@ const SECTIONS = [
         <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Slideshow</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
-        <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
+        <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and place, and <strong>Seed</strong>: every number is another version of the same look, in the same colors. <em>Colors</em>: palettes and color tweaks.</li>
         <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Clicks &amp; ripples</strong> (what a click does) and <strong>Invisible hand</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Grow &amp; change</em>: the visual grows, blooms, gets old and starts again as a new one. Clicks help it along. Presets with a 🌱 in front of their name do this. <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
         <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, cube, donut, blocks, shiny floor, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles, falling down or towards you, with Depth and a folder of colors and settings for each), <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film) and <em>Surface &amp; Texture</em> (less shine, or stone, leather, wood and more).</li>
         <li><strong>Music &amp; Sound</strong> <em>Own sound &amp; voices</em>: music, click sounds and a voice that the visualizer makes itself. <em>Listen to music</em>: the picture follows your music.</li>
         <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
       </ul>
-      <p><strong>Can't find something?</strong> Type part of its name, such as snow or neon, in <strong>Find a setting</strong> at the top of the menu. It finds settings, visuals and presets.</p>
+      <p><strong>Can't find something?</strong> Type a word, such as snow, galaxy or darker, in <strong>Find a setting</strong> at the top of the menu. It finds settings, visuals and presets.</p>
       <p>Each section header has <strong>↻</strong> (reset the section) and <strong>🔒</strong> (keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so nothing is left over from the look before.</p>
     `,
   },

@@ -2891,7 +2891,7 @@ const PRESET_LIST = [
     shader: 'layers',
     values: {
       uSpeed: 11, uScale: 12, uComplexity: 40, uBrightness: 45, uSaturation: 80, uBloom: 36,
-      uLayerCount: 4, uMix: 55, uLayerScale: 40, uSpeedOffset: 35, uZoom: 13, uPalette: 11,
+      uLayerCount: 4, uMix: 55, uLayerScale: 40, uSpeedOffset: 35, uZoom: 13, uPalette: 33,
       uFxWarp: 60, uFxGlow: 10, uViewSway: 30,
     },
   },
@@ -2986,7 +2986,7 @@ const PRESET_LIST = [
   {
     name: 'Jelly Nursery',
     shader: 'jelly',
-    values: { uSpeed: 13, uSwarm: 6, uBellSize: 48, uFrills: 65, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70 },
+    values: { uSpeed: 13, uPalette: 31, uSwarm: 6, uBellSize: 48, uFrills: 65, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70 },
   },
   {
     name: 'Crystal Season',
@@ -3001,12 +3001,12 @@ const PRESET_LIST = [
   {
     name: 'The Machine',
     shader: 'gears',
-    values: { uSpeed: 13, uGearCount: 75, uGearMetal: 75, uLifeAmount: 100, uLifeLength: 46 },
+    values: { uSpeed: 13, uPalette: 47, uTeeth: 34, uGearSize: 64, uGearCount: 75, uGearMetal: 35, uLifeAmount: 100, uLifeLength: 46 },
   },
   {
     name: 'Passing Storm',
     shader: 'rain',
-    values: { uSpeed: 13, uDropCount: 65, uLifeAmount: 100, uLifeLength: 48 },
+    values: { uSpeed: 13, uPalette: 47, uDropCount: 65, uLifeAmount: 100, uLifeLength: 48 },
   },
   {
     name: 'Fireworks Evening',
@@ -3211,7 +3211,7 @@ const PRESET_LIST = [
     name: 'Stardust',
     shader: 'particles',
     values: {
-      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGrains: 62, uGrainSize: 18, uGrainMix: 60, uGrainTail: 25, uGrainForce: 50, uGrainHold: 55, uGlow: 44, uPalette: 35,
+      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGrains: 62, uGrainSize: 18, uGrainMix: 60, uGrainTail: 25, uGrainForce: 50, uGrainHold: 55, uGlow: 44, uPalette: 26,
       uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
     },
   },
@@ -3219,7 +3219,7 @@ const PRESET_LIST = [
     name: 'Life of a Galaxy',
     shader: 'particles',
     values: {
-      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGalaxy: 2, uGrains: 84, uGrainSize: 13, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainSwirl: 4, uGrainHold: 60, uGlow: 44, uPalette: 35,
+      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGalaxy: 2, uGrains: 84, uGrainSize: 13, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainSwirl: 4, uGrainHold: 60, uGlow: 44, uPalette: 44,
       uParticlesArms: 2, uParticlesNatural: 45, uParticlesClouds: 55, uParticlesDust: 45, uParticlesFar: 45, uParticlesTwinkle: 25,
       uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 75,
     },
@@ -3317,7 +3317,7 @@ const PRESET_LIST = [
     name: 'City under Northern Lights',
     shader: 'aurora',
     values: {
-      uSpeed: 14, uPalette: 34, uGlow: 55, uCurtains: 3, uCurtainHeight: 62, uCurtainRays: 60, uStarCount: 45, uZoom: 50,
+      uSpeed: 14, uPalette: 53, uGlow: 55, uCurtains: 3, uCurtainHeight: 62, uCurtainRays: 60, uStarCount: 45, uZoom: 50,
       uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 60,
     },
     layers: [
@@ -3571,7 +3571,7 @@ const PRESET_COLOR_PROFILES = {
   'Comic Dots': { uPalette: 48 },
   'Pixel Arcade': { uPalette: 44 },
   'Mandala Globe': { uPalette: 9 },
-  'Silk Under Water': { uPalette: 33 },
+  'Silk Under Water': { uPalette: 29 },
   'Fisheye Mosaic': { uPalette: 11 },
   'Orb Choir': { uPalette: 9 },
   'Gear Canyon': { uPalette: 48 },

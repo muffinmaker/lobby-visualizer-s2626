@@ -57,6 +57,13 @@ const WAITING = {
   ...all(['uGalaxy', 'uParticlesView', 'uParticlesNatural', 'uParticlesClouds'], 'What they do on Galaxy', (v) => v.uDance === 1),
   ...all(['uParticlesDust'], 'What they do on Galaxy, not a Star ball', (v) => v.uDance === 1 && v.uGalaxy !== 8),
   ...all(['uParticlesArms', 'uParticlesWind'], 'What they do on Galaxy, with arms', (v) => v.uDance === 1 && v.uGalaxy !== 8 && v.uGalaxy !== 11),
+  ...all(['uCyclicDrop'], 'Seed drops', (v) => v.uSeeds > 0),
+  ...all(['uTrailDecay', 'uTrailBlend'], 'Motion trails, in Display & Quality', (v) => v.motionTrails > 0),
+  ...all(['uTrailGhost', 'uTrailPersist'], 'Trails stay for below 100, with Motion trails above 0', (v) => v.motionTrails > 0 && v.uTrailDecay < 100),
+  // Flow Field's colors only move by themselves in the choices that travel.
+  ...all(['uColorSpeed'], 'Color along on By speed, Rings, Spiral, Left to right, Top to bottom or Marble',
+    (v) => v.shader !== 'flow' || [1, 6, 7, 8, 9, 11].includes(v.uColorMode)),
+  ...all(['uRoundShapes'], 'Field shape on anything but the first one', (v) => v.shader !== 'flow' || v.uFieldShape > 0),
   ...all(['uPolygonSides'], 'Stamp shape on Polygon', (v) => v.uStampShape === 1),
   ...all(['uGravityAngle'], 'Gravity', (v) => v.uGravity > 0),
   ...all(['uShapeCount'], 'Shape Morph', (v) => v.uShapeMorph > 0),

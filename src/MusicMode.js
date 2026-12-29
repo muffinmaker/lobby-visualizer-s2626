@@ -85,7 +85,7 @@ const SIGNED_SPIN_KEYS = new Set(['uRotate', 'uTwistAmount']);
 const SHADER_MODS = {
   spiro: ['uPulse', 'uTwist', 'uZoom'],
   starspin: ['uSpin', 'uWobble', 'uNoise', 'uPulse', 'uZoom'],
-  flow: ['uFieldScale', 'uNoiseScale', 'uTrailAlpha'],
+  flow: ['uFieldScale', 'uNoiseScale', 'uPointSize'],
   spocks: ['uRotate', 'uMyTime', 'uZoom'],
   kaleido: ['uWarp', 'uLineWidth', 'uShapeMorph', 'uCenterStrength'],
   metaballs: ['uEdgeGlow', 'uSoftness', 'uDrift', 'uWarp', 'uNoise'],

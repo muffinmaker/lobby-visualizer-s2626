@@ -671,7 +671,10 @@ export class SettingsPanel {
    * One Ctrl+Z brings everything back. Returns how many settings changed.
    */
   resetToDefaults() {
-    const defaults = this.withoutLockedPresetValues(this.presetManager.defaultValues());
+    const normal = this.presetManager.defaultValues();
+    // Landscape, City and Water have no sky at their normal values, for when they are a layer. As the main visual that is a black screen.
+    if (normal.uOwnSky !== undefined) normal.uOwnSky = 100;
+    const defaults = this.withoutLockedPresetValues(normal);
     const before = {};
     for (const [key, value] of Object.entries(defaults)) {
       if (this.state[key] !== undefined && this.state[key] !== value) before[key] = this.state[key];

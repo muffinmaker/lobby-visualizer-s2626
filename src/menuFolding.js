@@ -14,7 +14,7 @@ const SHOW_KEY = 'lobby-waiting-rows';
 
 /** What is inside, in the words of the rows. Shown while the section is closed. */
 const HINTS = {
-  'Overall Look': 'speed, brightness, place',
+  'Overall Look': 'speed, brightness, seed',
   Colors: 'palette, hue, background',
   'Camera & Motion': 'zoom, turn, sway, clicks',
   'Grow & change': 'a life, from seed to old age',
