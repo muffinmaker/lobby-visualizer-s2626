@@ -164,7 +164,10 @@ export default {
       if (sh < 1.5) return max(a.x, a.y);
       if (sh < 2.5) return max(a.x * 0.866 + a.y * 0.5, a.y);
       if (sh < 3.5) return max(a.x * 0.866 + q.y * 0.5, -q.y) * 1.25;
-      return length(q) * (1.0 + 0.24 * cos(atan(q.y, q.x) * 4.0));
+      // Flower: the cosine of four times the angle, without asking for the angle.
+      float l2 = max(dot(q, q), 1e-8);
+      float c2 = (q.x * q.x - q.y * q.y) / l2;
+      return sqrt(l2) * (0.76 + 0.48 * c2 * c2);
     }
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -202,8 +205,15 @@ export default {
       float ribCount = 6.0 + uDetail * 6.0;
       // A whole number of ribs closes the ring without a crack.
       if (uTunnelOrganic + uTunnelShine + uTunnelLiving > 0.001) ribCount = floor(ribCount + 0.5);
-      float ribs = 0.045 * calm * sin(atan(p.y, p.x) * ribCount + p.z * 3.0);
-      return radius - shapeRadius(p.xy) + ribs;
+      float wall = radius - shapeRadius(p.xy);
+      return wall + 0.045 * calm * sin(atan(p.y, p.x) * ribCount + p.z * 3.0);
+    }
+
+    // The straight tunnel without its ribs: never further than the real wall. The first steps of a ray use it.
+    float mapBare(vec3 p) {
+      p = tunnelSpace(p);
+      float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
+      return 1.05 + calm * (0.16 * sin(p.z * (1.2 + uDetail * 2.0)) - 0.045) - shapeRadius(p.xy);
     }
 
     vec3 normalAt(vec3 p) {
@@ -383,6 +393,18 @@ export default {
       }
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
+      if (uTunnelOrganic <= 0.001) {
+        // The same for a straight one: how much its bulges, twist and waves can come closer, per step ahead.
+        float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
+        float closing = calm * (0.16 * (1.2 + uDetail * 2.0) + 0.135) + uWarp * 0.18 * (1.5 + uWarp * 4.0)
+          + (uTunnelShape > 0.5 ? 0.5 * abs(uTwist) : 0.0);
+        stride = clamp(1.0 / (1.25 * length(rd.xy) + closing), 1.0, 1.7);
+        for (int i = 0; i < 40; i++) {
+          float d = mapBare(ro + rd * t);
+          if (d < 0.04 || t > 14.0) break;
+          t += d * stride;
+        }
+      }
       for (int i = 0; i < 56; i++) {
         vec3 p = ro + rd * t;
         float d = mapScene(p);

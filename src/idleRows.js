@@ -38,6 +38,7 @@ const WAITING = {
 
   ...all(['uTunnelLiving'], 'Wormhole below 100', (v) => v.uTunnelWormhole < 100),
   ...all(['uTunnelPattern'], 'Living walls, with Wormhole below 100', (v) => v.uTunnelLiving > 0 && v.uTunnelWormhole < 100),
+  ...all(['uKaleidoHeavyInk'], 'Dark lines', (v) => v.uKaleidoDarkLines > 0),
   ...all(['uGrainForm'], 'What they do on Shapes', (v) => v.uDance === 4),
   ...all(['uPolygonSides'], 'Stamp shape on Polygon', (v) => v.uStampShape === 1),
   ...all(['uGravityAngle'], 'Gravity', (v) => v.uGravity > 0),

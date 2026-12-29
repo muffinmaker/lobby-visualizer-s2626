@@ -619,6 +619,7 @@ export const SHADERS = {
       uKaleidoColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Rolls the colors through the palette over time. 0 = colors stay put.' },
       uKaleidoSparkle: { ...pct(0, 0, 1), label: 'Sparkle', help: 'Twinkling glints of light, mirrored like bits of glass in a real kaleidoscope. 0 = no sparkles.' },
       uKaleidoDarkLines: { ...toggle(0), label: 'Dark lines', help: 'On swaps light and dark, so the pattern is drawn as dark lines on a bright color. Off = bright lines on dark.' },
+      uKaleidoHeavyInk: { ...toggle(0), label: 'Heavy ink', extra: true, help: 'On makes the dark lines thick and solid, with only a little paper showing. Off = fine lines on bright paper. Older looks have it on. Needs Dark lines.' },
     },
     vertex: /* glsl */ `
       uniform float uTime;
@@ -700,6 +701,7 @@ export const SHADERS = {
       uniform float uKaleidoColorCycle;
       uniform float uKaleidoSparkle;
       uniform float uKaleidoDarkLines;
+      uniform float uKaleidoHeavyInk;
 
       flat varying vec4 vRings[14]; // see the vertex shader above
       ${PALETTE_UNIFORMS}
@@ -916,7 +918,8 @@ export const SHADERS = {
 
         if (uKaleidoDarkLines > 0.5) {
           vec3 paper = palette(hue * 0.35 + 0.5) * 0.85 + 0.15;
-          float ink = smoothstep(0.3, 1.9, dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2));
+          float ink = dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2);
+          ink = uKaleidoHeavyInk > 0.5 ? clamp(ink, 0.0, 1.0) : smoothstep(0.3, 1.9, ink);
           col = paper * (1.0 - ink) * max(uBrightness, 0.2) * 1.2;
         }
 
@@ -949,6 +952,7 @@ export const SHADERS = {
       uFlowWave: { ...pct(0, 0, 1), label: 'Wave', help: 'Makes the whole cloud ripple up and down in waves. 0 = flat.' },
       uFlowBreathe: { ...pct(0, 0, 1), label: 'Breathing', help: 'The cloud slowly grows and shrinks, like it is breathing. 0 = still.' },
       uFlowTwinkle: { ...pct(0, 0, 1), label: 'Twinkle', help: 'Particles flicker and some flash bright white, like glitter. 0 = steady.' },
+      uRoundShapes: { ...roundShapes(), help: 'Keeps the field shape as it should be on a wide screen: at 100 a circle is a circle, at 0 it is squeezed sideways, as in older looks. Rectangle has no use for it.' },
       uFlowRainbow: { ...pct(0, 0, 1), label: 'Rainbow mix', help: 'Gives each particle its own color from the palette. 0 = colors follow the normal flow.' },
       uFlowDotShape: { ...choice(0, 'Dot shape', ['Soft dot', 'Ring', 'Sparkle', 'Square']), help: 'The shape drawn for each particle. Soft dot is the normal look.' },
     },
@@ -966,6 +970,7 @@ export const SHADERS = {
       uniform float uPointSize;
       uniform float uSizeSpread;
       uniform float uFieldShape;
+      uniform float uRoundShapes;
       uniform float uShapeSize;
       uniform float uMotion;
       uniform float uParticleCount;
@@ -1197,7 +1202,7 @@ export const SHADERS = {
         }
         // The camera already allows for the width of the screen. Only Fill keeps the narrower cloud it always had:
         // the other outlines have to stay round, square or heart-shaped. On a phone held upright they fit the width.
-        pos *= uFieldShape < 0.5 ? vec2(1.0 / aspect, 1.0) : vec2(clamp(uAspect * 1.1, 0.5, 1.0));
+        pos *= uFieldShape < 0.5 ? vec2(1.0 / aspect, 1.0) : mix(vec2(1.0 / aspect, 1.0), vec2(clamp(uAspect * 1.1, 0.5, 1.0)), uRoundShapes);
         float zoom = clamp(pow(max(abs(uZoom), 0.005), 0.55), 0.08, 8.0);
         pos /= zoom;
         pos -= vec2(uPanX, uPanY);
@@ -1319,6 +1324,7 @@ export const SHADERS = {
       uMetaballsOutline: { ...toggle(0), label: 'Outline only', help: 'On draws only thin outline lines around and inside the blobs, like neon tubes. Off = filled blobs.' },
       uMetaballsColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Slowly rolls the blob colors through the palette. 0 = colors stay put.' },
       uMetaballsStripes: { ...center(50, 0.2, 1.8), label: 'Stripe amount', help: 'Fewer or more color stripes inside the blobs. Middle = normal.' },
+      uMetaballsFine: { ...toggle(0), label: 'Fine stripes', extra: true, help: 'On crowds the stripes together towards the middle of each blob, until they turn into a fine grain. Off = clean rings. Older looks have it on.' },
     },
     vertex: /* glsl */ `
       varying vec2 vUv;
@@ -1357,6 +1363,7 @@ export const SHADERS = {
       uniform float uMetaballsOutline;
       uniform float uMetaballsColorCycle;
       uniform float uMetaballsStripes;
+      uniform float uMetaballsFine;
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
@@ -1444,7 +1451,7 @@ export const SHADERS = {
 
         // Near the middle of a ball the field shoots up. Past 6 the colors follow its logarithm, or the
         // rings get thinner than a pixel and turn into noise.
-        float rings = field < 6.0 ? field : 6.0 + 6.0 * log(field / 6.0);
+        float rings = field < 6.0 || uMetaballsFine > 0.5 ? field : 6.0 + 6.0 * log(field / 6.0);
         float huePhase = rings * 0.22 * uMetaballsStripes + t * 0.18 + length(uv) * 0.8;
         if (uMetaballsColorCycle > 0.001) {
           huePhase += t * uMetaballsColorCycle * 0.3;

@@ -95,6 +95,7 @@ It refuses while another branch is still being tried. `done` frees the page once
 - every menu button and control works, and picking a preset leaves nothing over from the look before.
 
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
+`node scripts/saved-looks.mjs` draws the looks of an older version in both versions and lists the ones that changed.
 `node scripts/frame-time.mjs` compares two builds: how long one frame takes (fps stops at 60, so it can't show
 that something got lighter) and whether both draw the same picture. How to use it is at the top of the file.
 `node scripts/audit.mjs --set presets` (or `sliders`, `effects`) measures whether every preset and slider really does something, and which

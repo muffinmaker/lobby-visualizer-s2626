@@ -133,7 +133,7 @@ const fullPalette = (value = 0) => ({
  */
 const POINT_ZOOM_ENDS = { low: [12, 6.15], high: [58, -4.71] };
 
-/** Spiro Flow and Star Spin. Older saved looks get 0 (upgradeSavedLook in src/uniformMap.js). */
+/** Spiro Flow, Star Spin and Flow Field. Older saved looks get 0 (upgradeSavedLook in src/uniformMap.js). */
 export const roundShapes = () => ({
   ...pct(100, 0, 1), label: 'Round shapes', extra: true,
   help: 'How round the paths are on a wide screen. At 100 a circle is a circle; at 0 the drawing is squeezed sideways, as it was in older looks.',

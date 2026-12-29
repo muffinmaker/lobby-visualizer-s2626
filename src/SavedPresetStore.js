@@ -98,7 +98,7 @@ export function presetsFromImport(data) {
     .map((entry) => ({
       name: typeof entry.name === 'string' ? entry.name.trim() : '',
       shader: typeof entry.shader === 'string' ? entry.shader : '',
-      values: entry.values && typeof entry.values === 'object' ? upgradeSavedLook({ ...entry.values }) : null,
+      values: entry.values && typeof entry.values === 'object' ? upgradeSavedLook({ ...entry.values }, entry.shader) : null,
       scene: cleanScene(entry),
     }))
     .filter((entry) => entry.name && entry.shader && entry.values);

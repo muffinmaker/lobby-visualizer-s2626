@@ -1469,7 +1469,7 @@ export class SettingsPanel {
 
   /** Give a layer every setting of its visual, keeping the ones it has. */
   fillLayerValues(slot) {
-    slot.values = { ...this.layerStartValues(slot.shader), ...upgradeSavedLook(slot.values) };
+    slot.values = { ...this.layerStartValues(slot.shader), ...upgradeSavedLook(slot.values, slot.shader) };
   }
 
   /** The layer's own sliders, under its Visual and Blend rows. */

@@ -751,18 +751,26 @@ try {
 
   // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
   const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
-  await oldContext.addInitScript(() => localStorage.setItem('lobby-visualizer-saved-presets', JSON.stringify([{ name: 'QA old stars', shader: 'starspin', values: { uOrbitCount: 30, uZoom: 44 } }])));
+  await oldContext.addInitScript(() => localStorage.setItem('lobby-visualizer-saved-presets', JSON.stringify([
+    { name: 'QA old stars', shader: 'starspin', values: { uOrbitCount: 30, uZoom: 44, uPointShape: 4 } },
+    { name: 'QA old balls', shader: 'metaballs', values: { uBallCount: 6 } },
+    { name: 'QA old mirrors', shader: 'kaleido', values: { uSegments: 8, uCenterStrength: 20 } },
+  ])));
   const oldPage = await oldContext.newPage();
   await oldPage.goto(`${base}/?qa`, { waitUntil: 'load' });
   await oldPage.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
-  const roundness = await oldPage.evaluate(() => ['QA old stars', 'Star Garden'].map((name) => {
+  const roundness = await oldPage.evaluate(() => [
+    ['starspin', 'QA old stars', 'uRoundShapes', 'uPointShape'], ['starspin', 'Star Garden', 'uRoundShapes', 'uPointShape'],
+    ['metaballs', 'QA old balls', 'uMetaballsFine'], ['metaballs', 'Mercury Pool', 'uMetaballsFine'],
+    ['kaleido', 'QA old mirrors', 'uKaleidoHeavyInk', 'uCenterStrength'],
+  ].map(([shader, name, ...keys]) => {
     const q = window.__lobbyQA;
-    q.openVisual('starspin');
-    q.presetManager.goToByName(name, { shader: 'starspin', immediate: true, randomize: false });
-    return q.values().uRoundShapes;
-  }).join());
+    q.openVisual(shader);
+    q.presetManager.goToByName(name, { shader, immediate: true, randomize: false });
+    return keys.map((key) => q.values()[key]).join();
+  }).join(' '));
   await oldContext.close();
-  check('Older saved looks open as they were saved', roundness === '0,100', `Round shapes ${roundness}`);
+  check('Older saved looks open as they were saved', roundness === '0,10 100,4 1 0 1,65', roundness);
 
   // The menu stays short: only music links that exist, and extra looks behind a button.
   const shortMenu = await qa(async () => {

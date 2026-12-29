@@ -3194,7 +3194,7 @@ export class PresetManager {
         id: entry.id ?? `saved-${entry.name}`,
         name: entry.name,
         shader: entry.shader,
-        values: upgradeSavedLook({ ...entry.values }),
+        values: upgradeSavedLook({ ...entry.values }, entry.shader),
         ...cleanScene(entry),
         custom: true,
         saved: true,

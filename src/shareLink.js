@@ -49,7 +49,7 @@ export function readShareHash(hash = window.location.hash) {
   try {
     const data = JSON.parse(fromBase64Url(packed));
     if (!data || typeof data.s !== 'string' || !data.v || typeof data.v !== 'object') return null;
-    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: upgradeSavedLook(compactValues(data.v)), scene: cleanScene({ layers: data.l, main: data.m }) };
+    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: upgradeSavedLook(compactValues(data.v), data.s), scene: cleanScene({ layers: data.l, main: data.m }) };
   } catch {
     return null;
   }

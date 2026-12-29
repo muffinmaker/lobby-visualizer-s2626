@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { pct, roundShapes, toggle } from '../../uniformSpecs.js';
+import { choice, pct, roundShapes, toggle } from '../../uniformSpecs.js';
+import { POINT_SHAPE_OPTIONS } from '../../shapeOptions.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
@@ -8,6 +9,10 @@ export default {
   points: true,
   uniforms: {
     uRoundShapes: roundShapes(),
+    uPointShape: {
+      ...choice(4, 'Point shape', [...Object.keys(POINT_SHAPE_OPTIONS), 'Splash']),
+      help: 'The shape every star is drawn as. Splash is a drop with five dashes flying off it.',
+    },
     uStarspinTwinkle: {
       ...pct(0, 0, 1), label: 'Twinkle',
       help: 'Makes each star flicker brighter and dimmer on its own, like real stars. 0 = steady.',
@@ -175,6 +180,11 @@ export default {
     }
 
     float shapeD(vec2 uv, float id) {
+      if (id > 9.5) { // Splash
+        float bn = mod(atan(uv.y, uv.x), 1.256636) - 0.628318;
+        vec2 q = length(uv) * vec2(cos(bn), abs(sin(bn)));
+        return length(q - vec2(0.28, 0.0)) * sign(q.x - 0.12);
+      }
       float d = id > 3.5 && id < 4.5 ? sdStar(uv, 0.46) : length(uv) - 0.32;
       if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
       else if (id > 1.5 && id < 2.5) d = max(abs(uv.x) * 0.866 + uv.y * 0.5, -uv.y) - 0.19;

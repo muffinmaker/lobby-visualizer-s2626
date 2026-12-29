@@ -60,13 +60,27 @@ export function upgradeTrailValues(values) {
 }
 
 /**
- * Spiro Flow and Star Spin used to squeeze their shapes sideways on wide screens. A look that was saved
- * then doesn't know Round shapes, and keeps the squeezed shapes that its maker saw.
+ * Looks saved before a visual was drawn differently keep what their maker saw. Each visual has one setting
+ * that such a look doesn't know yet; without it, the look gets the settings that draw the old picture.
+ * `scripts/saved-looks.mjs` compares old looks in two versions.
  */
-export function upgradeSavedLook(values) {
+const OLD_LOOKS = {
+  // Shapes were squeezed sideways on wide screens, Color Spread did nothing, and Spiro Flow's third motion was the first one again.
+  spiro: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: 0, uColorSpread: 72, ...(v.uMotion === 2 ? { uMotion: 0 } : {}) }) },
+  // Star was a splash, and seven of the ten shapes were circles.
+  starspin: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: 0, uColorSpread: 70, uPointShape: { 0: 0, 1: 1, 4: 10 }[v.uPointShape ?? 4] ?? 0 }) },
+  // The field shape was squeezed sideways. The triangle, diamond, star and heart were drawn wrong as well: those are new.
+  flow: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: [2, 3, 5, 7].includes(v.uFieldShape) ? 100 : 0 }) },
+  metaballs: { without: 'uMetaballsFine', now: () => ({ uMetaballsFine: 1 }) },
+  // Center Strength did nothing.
+  kaleido: { without: 'uKaleidoHeavyInk', now: () => ({ uKaleidoHeavyInk: 1, uCenterStrength: 65 }) },
+};
+
+export function upgradeSavedLook(values, shaderId) {
   const upgraded = upgradeTrailValues(values);
-  if (!upgraded || upgraded.uOrbitCount === undefined || upgraded.uRoundShapes !== undefined) return upgraded;
-  return { ...upgraded, uRoundShapes: 0 };
+  const old = OLD_LOOKS[shaderId];
+  if (!old || !upgraded || !Object.keys(upgraded).length || upgraded[old.without] !== undefined) return upgraded;
+  return { ...upgraded, ...old.now(upgraded) };
 }
 
 function uiToT(ui, spec) {
