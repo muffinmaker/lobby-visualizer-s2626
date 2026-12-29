@@ -224,10 +224,10 @@ vec2 shinyFloor(vec2 p) {
   float room = 0.5 - top;
   vec2 q = vec2(p.x, p.y - 0.5 * (top + 0.5)) / room;
   if (p.y < top) {
-    float down = -0.5 - q.y;
+    float down = 2.1 * (-0.5 - q.y); // seen at a flat angle, so the mirror image is squeezed
     q.y = -0.5 + down;
     q.x += 0.012 * sin(down * 60.0 / (0.4 + down) + uSwing * 5.0) * smoothstep(0.0, 0.1, down);
-    gShade *= mix(0.62, 0.12, smoothstep(0.0, 0.75, down)) * smoothstep(0.0, 0.008, down);
+    gShade *= mix(0.62, 0.12, smoothstep(0.0, 1.1, down)) * smoothstep(0.0, 0.016, down);
   }
   return q;
 }
