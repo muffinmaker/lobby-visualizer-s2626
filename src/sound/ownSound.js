@@ -349,7 +349,8 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     },
     /** The same visual in another look. */
     changed() {
-      if (api.playing && heard().scape) engine.changed();
+      // A visual that was just opened comes with its preset: notice() plays the longer sound for that.
+      if (api.playing && heard().scape && getWorld().visual === seen?.visual) engine.changed();
     },
     /** Text or a logo does something (momentSounds.js). When the picture listens to this sound, it would drive itself. */
     moved(kind, count) {
