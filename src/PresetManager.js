@@ -2395,7 +2395,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
-      uMineral: 0, uStoneCount: 11, uLength: 42, uCorners: 35, uUneven: 30, uVariety: 55, uFan: 80, uGrowTime: 60, uGrownStay: 25, uClear: 70, uSpin: 30, uGlow: 55, uZoom: 50,
+      uMineral: 0, uStoneCount: 11, uLength: 42, uCorners: 35, uUneven: 30, uVariety: 55, uFan: 80, uGrowTime: 60, uGrownStay: 25, uClear: 70, uSpin: 30, uGlow: 55, uZoom: 60,
     },
   },
   {
