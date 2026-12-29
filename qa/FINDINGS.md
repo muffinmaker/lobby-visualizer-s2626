@@ -60,7 +60,7 @@ on a real one (marked "speed: to be measured").
 - **The toolbar has words** under its signs: Undo, Sound, Slides, Smooth, Save, Load, Tutorial, Help.
 - **Looks you saved keep their old picture.** Every preset of the version from before this round, and 100 other looks, were drawn in both versions. Metaballs, Star Spin, Spiro Flow, Flow Field and Kaleidoscope drew some of them differently. Older looks now open with the old drawing, and it is a choice for new ones too: **Fine stripes** (Metaballs), **Splash** as a point shape (Star Spin), **Heavy ink** (Kaleidoscope), **Round shapes** (Flow Field). Only shapes that were plainly wrong stay corrected, such as stars that were lumps.
 - **Launchkey pads let go in time on a slow computer.** Below about 10 pictures a second an effect hung on for longer than it should.
-- **Tunnel is lighter, with every shape.** A ray skips the ribs until it is near the wall, and takes longer steps down the middle. On a 4K screen Tunnel draws 6.2 million pixels instead of 8.3.
+- **Tunnel is lighter, with every shape.** A ray skips the ribs until it is near the wall, and takes longer steps down the middle. On a 4K screen Tunnel draws 5 million pixels instead of 8.3.
 - **Spiro Flow and Star Spin are round on wide screens.** Looks you saved keep their squeezed shapes; move the new **Round shapes** to 100 to round them.
 - **Flow Field's shapes are what their names say.** The heart was upside down, the star lay on its side, the triangle too, and Diamond was a square. Ink Field is a heart now and Neon Dust a star.
 - **Star Spin starts well.** All stars began in one clump in a corner; now they are spread out from the first second, further from the camera, and it opens on Hexagon Lights.

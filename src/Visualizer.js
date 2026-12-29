@@ -1747,7 +1747,7 @@ const PIXEL_BUDGET = {
   mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
   landscape: 3.7e6, city: 3.7e6, water: 3.7e6,
   particles: 3.7e6, smoke: 2.1e6, coderain: 3.7e6,
-  tunnel: 6.2e6,
+  tunnel: 5e6,
   spocks: 5e6,
 };
 

@@ -8,7 +8,10 @@
  *   (cd /tmp/old && npx vite --port 4821 --strictPort) &   npx vite --port 4822 --strictPort &
  *   node scripts/saved-looks.mjs --old 4821 --new 4822
  *
+ * Don't change a file of either version while it runs: the page would load again.
+ *
  *   --only spiro,kaleido   only these visuals        --more 8         looks with other settings per visual (3)
+ *   --extremes             instead: each of a visual's own sliders at both ends, and the pairs in PAIRS
  *   --part 1/4             a quarter of the looks    --pictures DIR   save the ones that differ
  *
  * Star Spin starts 40 seconds further on since Dec 2026, so what goes by the clock there (Twinkle, Rainbow,
@@ -26,6 +29,14 @@ const R = Number(option('more', 3));
 const only = option('only')?.split(',');
 const dir = option('pictures');
 if (dir) mkdirSync(dir, { recursive: true });
+const extremes = args.includes('--extremes');
+/** Settings that only show a difference together. On top of the first preset, like the single ones. */
+const PAIRS = {
+  tunnel: [
+    { uWarp: 100, uDetail: 100 }, { uWarp: 100, uTwist: 100 }, { uTunnelShape: 4, uWarp: 100 }, { uTunnelShape: 3, uZoom: 95 },
+    { uTunnelLights: 100, uTunnelEnd: 100 }, { uTunnelShine: 60, uZoom: 95 }, { uTunnelWormhole: 80, uZoom: 80 },
+  ],
+};
 
 const browser = await chromium.launch({ executablePath: process.env.QA_CHROME || undefined, args: ['--ignore-gpu-blocklist'] });
 const pages = [];
@@ -86,7 +97,7 @@ for (const port of ports) {
 }
 
 /** The old version's presets, and some of them with half of the visual's own settings changed. */
-const looks = (await pages[0].evaluate((more) => {
+const looks = (await pages[0].evaluate(({ more, extremes, pairs }) => {
   const { shaderIds, presetManager } = window.__lobbyQA;
   const maps = Object.fromEntries(shaderIds.map((id) => [id, window.maps.getSpecMap(id)]));
   let seed = 5;
@@ -98,6 +109,14 @@ const looks = (await pages[0].evaluate((more) => {
       .map((each) => ({ name: `${shader}: ${each.name}`, shader, values: { ...presetManager.mergePresetValues(each.values, normal) } }));
     const own = Object.keys(maps[shader]).filter((key) => shaderIds.filter((id) => maps[id][key]).length < shaderIds.length * 0.6
       && !/^u(Zoom|PanX|PanY|ObjectScale|OrbitCount|Scale)$/.test(key));
+    if (extremes) {
+      const single = [...own, 'uZoom'].filter((key) => maps[shader][key]?.max > 1 && maps[shader][key].kind !== 'palette')
+        .flatMap((key) => [maps[shader][key].min, maps[shader][key].max].map((end) => ({ [key]: end })));
+      return [...single, ...(pairs[shader] ?? [])].map((changes) => ({
+        name: `${shader}: ${Object.entries(changes).map(([key, value]) => `${key.slice(1)} ${value}`).join(', ')}`,
+        shader, values: { ...presets[0].values, ...changes },
+      }));
+    }
     const changed = Array.from({ length: more }, (_, n) => {
       const values = { ...presets[n % presets.length].values };
       const changes = {};
@@ -110,7 +129,7 @@ const looks = (await pages[0].evaluate((more) => {
     });
     return [...presets, ...changed];
   });
-}, R)).filter((look) => !only || only.includes(look.shader)).filter((_, i) => i % ps === p - 1);
+}, { more: R, extremes, pairs: PAIRS })).filter((look) => !only || only.includes(look.shader)).filter((_, i) => i % ps === p - 1);
 
 async function save({ w, h, data }, name) {
   const url = await pages[0].evaluate(({ w, h, data }) => {

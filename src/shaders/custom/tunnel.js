@@ -393,7 +393,10 @@ export default {
       }
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
-      if (uTunnelOrganic <= 0.001) {
+      // With a strong Bend (above 50), or zoomed in on the far end (Zoom above 60), what you see depends on
+      // where exactly a ray stops, so it takes the same steps there as it always did.
+      bool quick = uTunnelOrganic <= 0.001 && uWarp < 0.71 && uZoom < 1.53;
+      if (quick) {
         // The same for a straight one: how much its bulges, twist and waves can come closer, per step ahead.
         float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
         float closing = calm * (0.16 * (1.2 + uDetail * 2.0) + 0.135) + uWarp * 0.18 * (1.5 + uWarp * 4.0)
@@ -404,6 +407,7 @@ export default {
           if (d < 0.04 || t > 14.0) break;
           t += d * stride;
         }
+        stride = 1.0;
       }
       for (int i = 0; i < 56; i++) {
         vec3 p = ro + rd * t;
@@ -421,6 +425,8 @@ export default {
         for (int i = 0; i < 4; i++) t += mapScene(ro + rd * t) * stride;
         gRibs = uTunnelWormhole > 0.5 ? 0.0 : 1.0; // too fine to see under the streams
       }
+      // After quick steps some rays stop a hair earlier than others, and lights and lines on the wall show it.
+      else if (quick && hit > 0.5 && uTunnelLights + uTunnelGrid > 0.001) t += mapScene(ro + rd * t) - 0.002;
       vec3 col = vec3(0.012, 0.01, 0.02);
       if (hit > 0.5) {
         vec3 p = ro + rd * t;
