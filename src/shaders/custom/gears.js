@@ -92,7 +92,7 @@ export default {
       d = fract(g) - 0.5;
       float odd = mod(cell.x + cell.y, 2.0);
       rot = odd < 0.5 ? gearTurn : -gearTurn + 3.14159 / teeth;
-      rnd = hash2(cell + layer * 37.0);
+      rnd = hash2(cell + layer * 37.0 + uLifeKind * 3.0);
       there = step(rnd.x, uGearCount);
     }
 

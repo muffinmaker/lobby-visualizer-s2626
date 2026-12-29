@@ -1259,6 +1259,39 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Silk Whirl',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 17, uScale: 16, uComplexity: 34, uBrightness: 40, uSaturation: 80, uBloom: 18,
+      uRibbonCount: 5, uThickness: 10, uTwistAmount: 14, uZoom: 54, uRibbonShape: 10, uSpinPattern: 0,
+      uWave: 36, uGlow: 14, uSpread: 34, uAngle: 24, uNoise: 0,
+      uShapeWaves: 34, uShapeSharp: 0, uShapeCurl: 55, uShapeTaper: 0, uShapeVariety: 30, uPalette: 44,
+      uRibbonsSwirl: 62, uRibbonsSoft: 45, uRibbonsRandom: 45, uRibbonsRainbow: 18,
+    },
+  },
+  {
+    name: 'Drifting Veils',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 15, uScale: 18, uComplexity: 30, uBrightness: 36, uSaturation: 74, uBloom: 14,
+      uRibbonCount: 4, uThickness: 8, uTwistAmount: 8, uZoom: 58, uRibbonShape: 10, uSpinPattern: 1,
+      uWave: 44, uGlow: 10, uSpread: 46, uAngle: 12, uNoise: 0,
+      uShapeWaves: 30, uShapeSharp: 0, uShapeCurl: 46, uShapeTaper: 0, uShapeVariety: 40, uPalette: 28,
+      uRibbonsSwirl: 34, uRibbonsSoft: 75, uRibbonsRandom: 60,
+    },
+  },
+  {
+    name: 'Ink Curls',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 18, uScale: 14, uComplexity: 40, uBrightness: 24, uSaturation: 80, uBloom: 10,
+      uRibbonCount: 6, uThickness: 6, uTwistAmount: 16, uZoom: 50, uRibbonShape: 0, uSpinPattern: 0,
+      uWave: 40, uGlow: 8, uSpread: 40, uAngle: 40, uNoise: 0,
+      uShapeWaves: 36, uShapeSharp: 0, uShapeCurl: 50, uShapeTaper: 60, uShapeVariety: 50, uPalette: 47,
+      uRibbonsSwirl: 85, uRibbonsSoft: 38, uRibbonsRandom: 85, uRibbonsShimmer: 30,
+    },
+  },
+  {
     name: 'Moonlight Silk',
     shader: 'ribbons',
     values: {
@@ -2975,7 +3008,7 @@ const PRESET_LIST = [
     name: 'Ribbons Unrolled',
     shader: 'ribbons',
     values: {
-      uSpeed: 13, uScale: 16, uBrightness: 32, uSaturation: 78, uBloom: 8, uRibbonCount: 5, uRibbonShape: 8, uThickness: 12, uTwistAmount: 30, uGlow: 8, uSpread: 26, uShapeVariety: 50, uShapeTaper: 20, uZoom: 54, uPalette: 32,
+      uSpeed: 13, uScale: 16, uBrightness: 32, uSaturation: 78, uBloom: 8, uRibbonCount: 5, uRibbonShape: 8, uThickness: 12, uTwistAmount: 30, uGlow: 8, uSpread: 26, uShapeVariety: 50, uShapeTaper: 20, uZoom: 54, uPalette: 32, uRibbonsSwirl: 35, uRibbonsSoft: 30,
       uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
     },
   },

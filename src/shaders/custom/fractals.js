@@ -258,6 +258,12 @@ export default {
       float m1 = uMorph * (0.65 * sin(t * 1.3) + 0.35 * sin(t * 0.83 + 1.0));
       float m2 = uMorph * (0.65 * cos(t * 1.07) + 0.35 * sin(t * 0.59 + 2.0));
 
+      if (uLifeKind > 0.5) {
+        // Another seed or life: the whole shape is bent another way.
+        m1 += 0.5 * sin(uLifeKind * 2.4);
+        m2 += 0.5 * cos(uLifeKind * 3.7);
+      }
+
       float size = 2.6;
       float octaves = 6.0;
       vec2 home = vec2(0.0);

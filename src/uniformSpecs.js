@@ -547,6 +547,11 @@ export const GLOBAL_UNIFORMS = {
   uBrightness: pct(50, 0.2, 2.5),
   uSaturation: pct(67, 0, 1.5),
   uBloom: pct(40, 0, 2),
+  // src/seed.js. `extra`, so Randomize and Auto leave it alone: they move the sliders themselves.
+  uVariant: {
+    value: 0, min: 0, max: 100, step: 1, kind: 'seed', label: 'Seed', extra: true,
+    help: 'Every number is another version of this look: other shapes and places, the same colors. The same number always gives the same version. 0 is the look as it was made.',
+  },
   uColorMode: { value: 0, min: 0, max: 11, step: 1, kind: 'colorMode', label: 'Color along' },
   uColorPhase: { ...pct(0, 0, 1), label: 'Color phase' },
   uWhiteness: { ...pct(0, 0, 1), label: 'Whiteness' },
@@ -1084,7 +1089,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
   ribbons: {
     uPalette: fullPalette(0),
     uRibbonCount: count(5, 2, 10),
-    uRibbonShape: { value: 0, min: 0, max: 9, step: 1, kind: 'ribbonShape', label: 'Shape' },
+    uRibbonShape: { value: 0, min: 0, max: 10, step: 1, kind: 'ribbonShape', label: 'Shape' },
     uSpinPattern: { value: 0, min: 0, max: 4, step: 1, kind: 'ribbonSpin', label: 'Spin pattern' },
     uThickness: pct(30, 0.01, 0.12),
     uTwistAmount: pct(38, 0, 4),

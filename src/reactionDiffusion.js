@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 
 /**
  * Gray-Scott reaction-diffusion on a small ping-pong pair of render targets.
@@ -101,6 +102,7 @@ export class ReactionDiffusionSim {
     this.beatCooldown = 0;
     this.lastStep = -1;
     this.taps = [];
+    this.random = Math.random;
     this.type = rdSupported(renderer) ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
     this.scene = new THREE.Scene();
@@ -168,7 +170,8 @@ export class ReactionDiffusionSim {
 
   reseed() {
     if (!this.targets.length) return;
-    this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
+    this.random = seededRandom(this.seed, this.round);
+    this.initMaterial.uniforms.uSeed.value = this.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(this.targets[0]);
@@ -179,13 +182,23 @@ export class ReactionDiffusionSim {
 
   /** The life cycle starts a new life (src/lifeCycle.js). */
   rebirth() {
+    this.round = (this.round ?? 0) + 1;
+    this.reseed();
+  }
+
+  /** The Seed slider (src/seed.js): start over from this number. */
+  plant(seed) {
+    this.seed = seed;
+    this.round = 0;
+    this.seedTimer = 0;
+    this.time = 0;
     this.reseed();
   }
 
   dropSeed(radius = 0.035) {
     const u = this.simMaterial.uniforms;
     u.uSeedOn.value = 1;
-    u.uSeedPos.value.set(Math.random(), Math.random());
+    u.uSeedPos.value.set(this.random(), this.random());
     u.uSeedRadius.value = radius;
   }
 
@@ -239,7 +252,7 @@ export class ReactionDiffusionSim {
       this.stepCarry = Math.max(this.stepCarry, 4); // shows right away, also at Speed 0
     } else if (this.seedTimer >= 1) {
       this.seedTimer -= 1;
-      this.dropSeed(0.03 + Math.random() * 0.03);
+      this.dropSeed(0.03 + this.random() * 0.03);
     } else if ((params.beat ?? 0) > 0.5 && this.beatCooldown <= 0) {
       this.beatCooldown = 0.3;
       this.dropSeed(0.03);

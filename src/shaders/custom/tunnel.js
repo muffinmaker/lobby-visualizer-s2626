@@ -185,7 +185,7 @@ export default {
       float len = length(q.xy);
       vec2 c = q.xy / max(len, 0.2);
       float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
-      float swell = 0.15 * sin(q.z * 1.1 + 1.2 * c.y + uTime * 0.1)
+      float swell = 0.15 * sin(q.z * 1.1 + 1.2 * c.y + uTime * 0.1 + uLifeKind * 2.4)
         + 0.22 * c.x * c.y * sin(q.z * 0.8 - uTime * 0.21);
       float wall = mix(1.05 + 0.16 * calm * sin(q.z * (1.2 + uDetail * 2.0)), 1.08 + swell * mix(1.0, calm, 0.6), uTunnelOrganic);
       if (uTunnelShape > 0.5 || gRibs > 0.5) {

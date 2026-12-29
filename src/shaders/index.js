@@ -435,14 +435,14 @@ export const SHADERS = {
 
         float omega = 1.35 + orbit * 0.12;
         float a = t * omega;
-        float b = -t * k * twist + orbit * 1.5707963;
+        float b = -t * k * twist + orbit * 1.5707963 + uLifeKind * (1.3 + orbit * 0.77);
         float motion = floor(uMotion + 0.5);
 
         vec2 pos;
         if (motion > 0.5 && motion < 1.5) {
           pos = vec2(sin(a) * R, sin(b * 0.73) * R * 0.72);
         } else if (motion < 0.5) {
-          float petals = 3.0 + mod(orbit, 5.0);
+          float petals = 3.0 + mod(orbit + uLifeKind, 5.0);
           float ang = a + lane * 6.2831853;
           pos = vec2(cos(ang), sin(ang)) * (R * abs(cos(petals * ang)));
         } else if (motion < 2.5) {
@@ -1022,8 +1022,8 @@ export const SHADERS = {
       }
 
       vec2 flow(vec2 p, float t) {
-        float n1 = noise(p * uNoiseScale + t * 0.15);
-        float n2 = noise(p * uNoiseScale * 1.7 - t * 0.12);
+        float n1 = noise(p * uNoiseScale + t * 0.15 + uLifeKind * 5.7);
+        float n2 = noise(p * uNoiseScale * 1.7 - t * 0.12 + uLifeKind * 3.1);
         float angle = (n1 + n2) * 6.28318 * uComplexity;
         return vec2(cos(angle), sin(angle));
       }
@@ -1813,7 +1813,7 @@ export const SHADERS = {
 
         float rings = (sin(depth * (2.8 + ribs * 0.15) - t * 0.4) * 0.5 + 0.5) * 0.1 * uRingWidth * stroke;
 
-        vec2 np = vec2(tdir.x * (1.8 + uComplexity * 0.35), depth * (1.6 + uRingWidth * 0.4));
+        vec2 np = vec2(tdir.x * (1.8 + uComplexity * 0.35), depth * (1.6 + uRingWidth * 0.4)) + uLifeKind * vec2(7.3, 3.9);
         float surface = fbm(np);
         float structure = mix(surface, rib, clamp(uChevronGlow * 0.6, 0.0, 1.0));
         structure = structure * flow + rings;
@@ -1997,6 +1997,11 @@ export const SHADERS = {
           float fi = i;
           float lt = t * (1.0 + (0.15 + uSpeedOffset) * fi);
           vec2 lp = uv * (1.0 + uLayerScale * fi);
+          if (uLifeKind > 0.5) {
+            // Another seed or life: the sheets lie at other angles, and a little apart.
+            float ka = uLifeKind * 2.4 + fi * uLifeKind * 1.1;
+            lp = mat2(cos(ka), sin(ka), -sin(ka), cos(ka)) * lp + 0.22 * vec2(sin(ka * 1.7 + fi), cos(ka * 2.3 + fi * 2.0));
+          }
           if (uLayersSpin > 0.001) {
             float la = uLayersSpin * 2.5 * sin(t * 0.15 * (fi + 1.0) + fi * 1.7);
             float lc = cos(la), ls = sin(la);

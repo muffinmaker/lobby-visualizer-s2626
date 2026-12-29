@@ -1,3 +1,5 @@
+import { seededRandom } from './seed.js';
+
 /**
  * Turns Music Mode's analyser data into a small set of log-spaced bands for
  * the Spectrum shader. When there is no live audio it makes a gentle idle
@@ -23,6 +25,21 @@ export class SpectrumBands {
     this.binStart = null;
     this.binEnd = null;
     this.binKey = '';
+    this.plant(0);
+  }
+
+  /**
+   * The Seed slider (src/seed.js): which bands stand tall and which stay low, and how the bars roll
+   * without music. 0 is all bands alike.
+   */
+  plant(seed) {
+    const random = seededRandom(seed);
+    const waves = seed ? [2, 3.7, 6.3].map((n) => ({ n: n * (0.7 + 0.6 * random()), at: random() * 6.28 })) : [];
+    this.voice = Float32Array.from({ length: SPECTRUM_BANDS }, (_, i) => {
+      const x = (i / SPECTRUM_BANDS) * 6.28;
+      return 1 + waves.reduce((sum, { n, at }) => sum + 0.17 * Math.sin(x * n * 0.5 + at), 0);
+    });
+    this.idleAt = seed ? random() * 60 : 0;
   }
 
   buildBins(binCount, sampleRate) {
@@ -72,7 +89,7 @@ export class SpectrumBands {
 
   idleValue(i, beat) {
     const x = i / SPECTRUM_BANDS;
-    const t = this.time;
+    const t = this.time + this.idleAt;
     const slope = 0.62 - x * 0.38;
     const wave = 0.5 + 0.5 * Math.sin(t * 1.3 + x * 9.0) * Math.sin(t * 0.47 - x * 4.0 + 1.7);
     const ripple = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 0.9);
@@ -96,7 +113,7 @@ export class SpectrumBands {
     const peakFall = dt * 0.55;
     for (let i = 0; i < SPECTRUM_BANDS; i++) {
       const idle = this.idleValue(i, beat);
-      const want = live > 0.001 ? idle * (1 - live) * 0.45 + this.raw[i] * live : idle;
+      const want = clamp01((live > 0.001 ? idle * (1 - live) * 0.45 + this.raw[i] * live : idle) * this.voice[i]);
       const cur = this.bands[i];
       // Fast attack, slow release, like a hardware meter.
       this.bands[i] = want > cur ? cur + (want - cur) * 0.65 : want + (cur - want) * release;

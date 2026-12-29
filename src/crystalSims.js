@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 import { rdSupported } from './reactionDiffusion.js';
 
 /**
@@ -127,6 +128,8 @@ const HEAD_START = 260 * TICK;
 
 export class FrostSim {
   constructor(renderer) {
+    /** Fresh starts since the Seed slider moved. */
+    this.starts = 0;
     this.renderer = renderer;
     this.targets = [];
     this.texel = new THREE.Vector2(1, 1);
@@ -193,6 +196,7 @@ export class FrostSim {
     this.stalled = 0;
     this.lookTimer = 0;
     this.round = (this.round ?? 0) + 1;
+    this.random = seededRandom(this.seed, this.starts);
     this.grown = settings;
     const aspect = this.width / this.height;
     this.tapped = false;
@@ -204,7 +208,7 @@ export class FrostSim {
       let best = null;
       let bestGap = -1;
       for (let n = 0; n < 14; n += 1) {
-        const spot = [Math.random(), Math.random()];
+        const spot = [this.random(), this.random()];
         const gap = Math.min(9, ...seeds.map(([x, y]) => {
           const ax = Math.abs(spot[0] - x);
           const ay = Math.abs(spot[1] - y);
@@ -215,12 +219,20 @@ export class FrostSim {
       seeds.push(best);
     }
     // Most start together, the rest a little later, so they end up in different sizes.
-    this.seeds = seeds.map((spot, i) => ({ spot, id: (i + 0.5) / 64, at: i < seeds.length * 0.6 ? 0 : Math.random() * 500 * TICK }));
+    this.seeds = seeds.map((spot, i) => ({ spot, id: (i + 0.5) / 64, at: i < seeds.length * 0.6 ? 0 : this.random() * 500 * TICK }));
   }
 
   /** The life cycle starts a new life (src/lifeCycle.js). */
   rebirth() {
+    this.starts += 1;
     if (this.targets.length && this.grown) this.restart(this.grown);
+  }
+
+  /** The Seed slider (src/seed.js): start over from this number. */
+  plant(seed) {
+    this.seed = seed;
+    this.starts = -1;
+    this.rebirth();
   }
 
   /** Someone clicked (src/taps.js): a crystal starts there, or the next one does if there is no water left. */
@@ -336,7 +348,7 @@ export class FrostSim {
         s.uPrev.value = this.targets[0].texture;
         s.uClock.value = this.clock;
         // Each push lasts a dozen steps: shorter ones cancel each other out.
-        if ((this.ticks = (this.ticks ?? 0) + 1) % 12 === 1) s.uRand.value = Math.floor(Math.random() * 500);
+        if ((this.ticks = (this.ticks ?? 0) + 1) % 12 === 1) s.uRand.value = Math.floor(this.random() * 500);
         this.draw(this.simMaterial, this.targets[1]);
         this.targets.reverse();
       }
@@ -355,7 +367,10 @@ export class FrostSim {
     }
     // Melting: what froze last goes first, back to the seed.
     this.shown -= dt * pace * this.clock * 0.22;
-    if (this.shown < -0.02) this.restart(settings);
+    if (this.shown < -0.02) {
+      this.starts += 1;
+      this.restart(settings);
+    }
   }
 
   apply(u) {
@@ -492,6 +507,11 @@ export class GemSim {
     this.grown = 0;
     this.phase = 'grow';
     this.seed = (this.seed + 1) % 1000;
+  }
+
+  /** The Seed slider (src/seed.js): the cluster of this number, as big as the one before. */
+  plant(seed) {
+    this.seed = Math.floor(seededRandom(seed)() * 1000);
   }
 
   /** Work out where every face of every crystal is now. */

@@ -39,6 +39,7 @@ const IMMEDIATE_KEYS = new Set([
   'uFx3dShape',
   'uFx3dBuild',
   'uMousePoints',
+  'uVariant',
 ]);
 
 const DISCRETE_KEYS = new Set([

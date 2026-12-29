@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 
 /**
  * The moving part of the visual Particles. Every particle has one pixel in two small pictures that
@@ -249,8 +250,9 @@ export class ParticleSim {
   constructor(renderer) {
     this.renderer = renderer;
     this.lastStep = -1;
-    this.clock = Math.random() * 200;
-    this.turned = Math.random() * 200;
+    this.random = Math.random;
+    this.clock = this.random() * 200;
+    this.turned = this.random() * 200;
     this.tick = 0;
     this.pokes = [];
     this.yaw = 0;
@@ -306,6 +308,15 @@ export class ParticleSim {
     this.uniforms.uFresh.value = 1;
   }
 
+  /** The Seed slider (src/seed.js): start over in the currents of this number. */
+  plant(seed) {
+    this.random = seededRandom(seed);
+    this.clock = this.random() * 200;
+    this.turned = this.random() * 200;
+    this.tick = 0;
+    this.rebirth();
+  }
+
   /** Shapes: which form they make now, and which one they are on their way to. */
   updateForm(dt, wanted) {
     const form = this.form;
@@ -350,8 +361,8 @@ export class ParticleSim {
     if (bursts > 0.001) {
       this.burstWait -= time * (0.25 + bursts);
       if (this.burstWait <= 0) {
-        this.burstWait = 0.8 + Math.random() * 1.2;
-        this.poke(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6, 0.35 + 0.65 * bursts, 0.14 + 0.16 * bursts);
+        this.burstWait = 0.8 + this.random() * 1.2;
+        this.poke(0.2 + this.random() * 0.6, 0.2 + this.random() * 0.6, 0.35 + 0.65 * bursts, 0.14 + 0.16 * bursts);
       }
     }
     const high = beat > 0.6;
