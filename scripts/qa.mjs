@@ -1299,6 +1299,20 @@ try {
   await soundIs('Pause is silent', (s) => s.on && !s.playing);
   await page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn').click();
   await soundIs('Play brings it back', (s) => s.playing);
+  // A visual that blooms (its life cycle) is heard, and the clicks that feed it don't set that off.
+  const bloom = await qa(() => {
+    const { engine } = window.__lobbyQA.ownSound;
+    const scape = engine.current;
+    let notes = 0;
+    scape.note = (...note) => { notes += 1; return Object.getPrototypeOf(scape).note.apply(scape, note); };
+    scape.born = engine.ctx.currentTime - 60;
+    engine.lived({ type: 'fed', stage: 'blooming' });
+    const fed = notes;
+    engine.lived({ type: 'stage', stage: 'blooming' });
+    delete scape.note;
+    return { fed, notes };
+  });
+  if (bloom.fed || !bloom.notes) soundProblems.push(`blooming: ${JSON.stringify(bloom)}`);
   const calmLife = await qa(() => {
     const { engine } = window.__lobbyQA.ownSound;
     return engine.current.life(engine.ctx.currentTime + 9999, { full: 1, calm: true });

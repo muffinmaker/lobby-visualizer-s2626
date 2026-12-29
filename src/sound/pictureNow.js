@@ -1,7 +1,8 @@
 // What the picture does at this moment, in the few words the sound needs (STILL_WORLD in SoundEngine.js).
 import { calmValues } from '../calmMode.js';
 
-const share = (percent, normal = 0) => Math.max(0, Math.min(1, (percent ?? normal) / 100));
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const share = (percent, normal = 0) => clamp01((percent ?? normal) / 100);
 
 /** state: the menu's settings. label: the visual's name. words: the text on the picture. */
 export function pictureNow({ state, visualizer, label, words }) {
@@ -17,7 +18,11 @@ export function pictureNow({ state, visualizer, label, words }) {
   const main = state.mainLayer;
   // With its fader down the main visual is not on the screen: the layer that is seems to be the picture.
   const hidden = main && (!main.on || main.mix < 5) && layers.length;
+  // When the visual grows and gets old (src/lifeCycle.js), the music does too.
+  const living = visualizer.life?.running ? visualizer.life.numbers() : null;
+  const grown = living && clamp01(living.uLifeGrow * (1 - 0.75 * living.uLifeOld) + 0.2 * living.uLifeBloom);
   return {
+    grown,
     visual: hidden ? layers[0].visual : state.shader,
     layers,
     weather: { rain, snow, wind: falling ? blows : 0 },

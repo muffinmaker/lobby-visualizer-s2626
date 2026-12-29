@@ -323,10 +323,11 @@ export class Soundscape {
   }
 
   /** How much is going on, 0 to 1: grows in the first minutes, then comes and goes, and more when people play. */
-  life(now, { full = 0.5, calm = false } = {}) {
+  life(now, { full = 0.5, calm = false, grown: size = null } = {}) {
     const age = now - this.born;
-    const grown = 0.22 + 0.45 * smooth(clamp01(age / FULL_GROWN));
-    const tide = clamp01(age / FULL_GROWN) * (0.14 * Math.sin((age + this.wave) / 33) + 0.08 * Math.sin((age + this.wave) / 13.7));
+    const part = size ?? clamp01(age / FULL_GROWN); // a picture that lives a life sets the pace itself
+    const grown = 0.22 + 0.45 * smooth(part);
+    const tide = part * (0.14 * Math.sin((age + this.wave) / 33) + 0.08 * Math.sin((age + this.wave) / 13.7));
     const life = clamp01((grown + tide + 0.35 * this.memory.touched) * (0.35 + 1.3 * full));
     return calm ? Math.min(life, CALM_SOUND.life) : life;
   }
@@ -359,6 +360,25 @@ export class Soundscape {
     [0, 2, 4].forEach((up, i) => this.note(this.recipe.tune, {
       freq: noteToFreq(28 + this.home + up), at: now + 0.12 + i * 0.22, level: 0.05, pan: (i - 1) * 0.4, light, soft: calm,
     }));
+  }
+
+  /** Its visual was born again, blooms or gets old: a new tune, a run up, or a slow one down. */
+  lived(news, now, { calm, light: shine }) {
+    if (now - this.born < 6) return; // the arrival is playing already
+    const light = clamp01(this.recipe.light * (0.5 + shine));
+    const at = now + 0.1;
+    if (news === 'born') {
+      this.motif = this.newMotif();
+      this.road = 0; // home again
+      this.nextChordAt = Math.min(this.nextChordAt, now + 0.8);
+      this.arrive(now, light, calm);
+    } else if (news === 'blooming' || news === 'old') {
+      const up = news === 'blooming';
+      const steps = up ? [25, 27, 28, 30, 32, 35] : [32, 30, 28, 25];
+      steps.forEach((index, i) => this.note(this.recipe.tune, {
+        freq: noteToFreq(safeStep(index)), at: at + i * (up ? 0.17 : 0.55), level: up ? 0.03 + 0.005 * i : 0.045 - 0.007 * i, pan: (i / steps.length - 0.4) * (up ? 1 : -1), light, soft: calm,
+      }));
+    }
   }
 
   playChord(at, { life, pace, light, choir }) {

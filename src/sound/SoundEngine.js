@@ -21,6 +21,7 @@ export const STILL_WORLD = {
   weather: { rain: 0, snow: 0, wind: 0 },
   speed: 0.5,
   light: 0.5,
+  grown: null, // 0–1 while the visual lives a life (src/lifeCycle.js); null: it grows by the clock
   full: 0.5, // the Liveliness slider
   choir: 0.4,
   calm: false,
@@ -135,6 +136,12 @@ export class SoundEngine {
     this.lastClick = now;
     const step = playClick(this.clicks, { look: this.world.visual, light: this.world.light, ...about });
     this.memory.add(step, now);
+  }
+
+  /** The life of the visual has news: 'born', or a 'stage' such as blooming (src/lifeCycle.js). */
+  lived({ type, stage }) {
+    // The clicks that feed it ('fed', 'planted') are heard already.
+    if (type === 'born' || type === 'stage') this.current?.lived(type === 'born' ? 'born' : stage, this.ctx.currentTime, this.world);
   }
 
   thunder(about) {

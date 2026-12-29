@@ -290,6 +290,10 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       // With another mood picked, the clicks still sound like what they do.
       engine.click({ x, y, visual, size, calm: world.calm, choice: settings.soundClickKind });
     },
+    /** The visual on the screen grows, blooms or is born again (src/lifeCycle.js). */
+    lived(event) {
+      if (api.playing && heard().scape && event.visual === getWorld().visual) engine.lived(event);
+    },
     /** Say something now, to try the voice. */
     sayNow() {
       const world = getWorld();

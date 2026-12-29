@@ -297,7 +297,7 @@ More ripple options, all at today's normal look until you move them:
 
 <a id="sound"></a>**Sound** (the S key, the loudspeaker button, or Music & Sound → Own sound & voices) lets the visualizer make its own sound. A page always starts silent, whatever was on last time. Open the site with `?sound` (or `?kiosk&sound`) to start with sound; most browsers then wait for the first click or key.
 
-- **Soundscape**: each visual has its own mood, chords, instruments and place: waves at the lake, crickets under the fireworks, drops in the cave. Nothing is a recording or a loop: it is made up while it plays. It starts with a few notes and grows for the first minutes. **Mood** keeps one soundscape whatever is on the screen, **Liveliness** sets how much goes on, and **Singing** how much a choir joins in.
+- **Soundscape**: each visual has its own mood, chords, instruments and place: waves at the lake, crickets under the fireworks, drops in the cave. Nothing is a recording or a loop: it is made up while it plays. It starts with a few notes and grows for the first minutes, or together with the visual when that grows, blooms and gets old. **Mood** keeps one soundscape whatever is on the screen, **Liveliness** sets how much goes on, and **Singing** how much a choir joins in.
 - **Clicks**: higher on the screen is a higher note, left and right are left and right, and all notes fit together. Where a click does something in the visual it sounds like it: a rocket, a stone in the water, cracking ice. The soundscape remembers what people play and uses it in its tunes.
 - **Weather**: rain, wind and thunder when Weather & Sparkle shows them. Thunder follows the flash.
 - **Spoken voice** (off until you pick what it says): a welcome and invitations for visitors, the name of the visual, your own text, or the time every hour. It uses the voices of the device itself, so no words go over the internet.
@@ -407,10 +407,11 @@ For a screen that runs on its own for hours:
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
 3. Pick a mode and preset. **Auto quality** keeps a weaker machine smooth by itself; if that is not enough, set **Quality** to Balanced or Lite.
 4. Add the logo in the menu and set its size and opacity.
-5. If you want music: open Music & Sound, turn on Listen to music, allow the microphone, and check that the picture reacts.
-6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
-7. To leave the show without a keyboard, touch the screen or move the mouse and hold the button at the top right.
-8. Watch it for a few minutes to make sure it stays smooth, then leave it running.
+5. If you want the screen to make its own [sound](#sound): press S and set the volume in the room. For a screen that starts by itself, open it with `?kiosk&sound` and click once, because browsers keep a page silent until someone touches it.
+6. If you want it to react to music: open Music & Sound, turn on Listen to music, allow the microphone, and check that the picture reacts.
+7. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
+8. To leave the show without a keyboard, touch the screen or move the mouse and hold the button at the top right.
+9. Watch it for a few minutes to make sure it stays smooth, then leave it running.
 
 ## Roadmap
 

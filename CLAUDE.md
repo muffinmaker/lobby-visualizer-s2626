@@ -14,7 +14,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Presets**
 - Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
-- A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
+- A locked section (🔒) keeps its values. Logo, text overlay, click effects, its own sound, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
 **Settings**
@@ -49,6 +49,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Its settings live outside `settings.state` (like click effects), so presets, share links, Randomize, drift and Pause never see them.
 - Everything plays from the seven white piano keys, and tunes and clicks from five of them (`src/sound/notes.js`), so no two sounds clash. A new sound takes its pitch from there.
 - A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and a line in `src/sound/spokenLines.js`.
+- When a visual lives a life (`visualizer.life`), its growth sets how full the music is, and being born, blooming and getting old are heard (`lived` in `src/sound/soundscapes.js`). Without it, a soundscape grows by the clock.
 - While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
 - Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.

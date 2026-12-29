@@ -339,6 +339,7 @@ async function start() {
     },
   });
   musicMode.openEar = () => ownSound?.openEar();
+  visualizer.life?.on((event) => ownSound?.lived(event));
   visualizer.onTap = (x, y, answered) => ownSound?.click({ x, y, ...answered });
 
   /** S and the loudspeaker button. */
