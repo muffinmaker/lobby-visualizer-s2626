@@ -107,9 +107,294 @@ export const LIFE_OFF = { uLifeOn: 0, uLifeGrow: 1, uLifeOld: 0, uLifeBloom: 0, 
  * What a life looks like in each visual. `is` is one sentence for the menu; `stages` names the five
  * stages of STAGES there. small / bloom / old: slider steps added while it is small (as a seed and
  * again at the end), in bloom and old; grown: the more it has grown. genes: settings that are a bit different in every life, by at
- * most this many steps ('any' picks from the whole list); they change between two lives.
+ * most this many steps ('any' picks from the whole list); they change between two lives. A
+ * setting that changes the layout in jumps (a number of petals, of bars) belongs there.
  */
-export const STORIES = {};
+export const STORIES = {
+  mandala: {
+    is: 'A flower opens ring by ring. In the end its petals fall.',
+    stages: ['a bud', 'opening ring by ring', 'in full bloom', 'dropping its petals', 'gone to seed'],
+    grown: { uMandalaDots: 26, uMandalaLace: 18 },
+    bloom: { uGlow: 14, uMandalaRays: 26 },
+    old: { uGlow: -16, uMandalaDots: -26 },
+    genes: { uPetals: 7, uRings: 3, uMandalaShape: 'any', uDetail: 30 },
+  },
+  jelly: {
+    is: 'Jellies hatch from eggs and grow up. A click lays another egg.',
+    stages: ['eggs', 'growing up', 'swarming', 'getting pale', 'only drifting specks'],
+    grown: { uTentacleLength: 6, uFrills: 8, uJellyDots: 45 },
+    bloom: { uGlow: 14, uJellyPlankton: 55 },
+    old: { uGlow: -18, uJellyBubbles: 45, uDeepWater: 14 },
+    genes: { uSwarm: 3, uFrills: 35, uTentacleLength: 25, uBellSize: 14 },
+  },
+  lace: {
+    is: 'A glowing needle weaves it thread by thread. In the end it is unravelled.',
+    stages: ['the first thread', 'being woven', 'finished, with pearls', 'unravelling', 'only loose ends'],
+    grown: { uLaceBeads: 30 },
+    bloom: { uLaceShimmer: 45, uLaceGold: 35, uGlow: 10 },
+    old: { uLaceBeads: -30, uThreadWidth: -10 },
+    genes: { uWeavePetals: 8, uWeaveRings: 2, uThreads: 8, uLaceFlower: 50 },
+  },
+  knot: {
+    is: 'A cord is laid out, closes into a knot and lets go again.',
+    stages: ['a loose end', 'being tied', 'tied and shining', 'coming loose', 'untied'],
+    grown: { uKnotBeads: 20 },
+    bloom: { uKnotPulse: 50, uKnotDust: 45, uGloss: 15 },
+    old: { uGloss: -35, uKnotBeads: -20, uKnotRope: 40 },
+    genes: { uLoops: 3, uWinds: 4, uPetalDepth: 45, uCord: 15 },
+  },
+  ribbons: {
+    is: 'Ribbons unroll from the middle, shine, wear thin and roll up.',
+    stages: ['a knot of ribbon', 'unrolling', 'flying', 'wearing thin', 'rolled up'],
+    small: { uThickness: -10 },
+    bloom: { uRibbonsShimmer: 45, uRibbonsSparkle: 35, uGlow: 8 },
+    old: { uRibbonsStripes: 45, uGlow: -12, uThickness: -12 },
+    genes: { uRibbonCount: 3, uRibbonShape: 'any', uShapeCurl: 30, uShapeWaves: 30 },
+  },
+  gears: {
+    is: 'A machine is put together wheel by wheel, runs, rusts and is taken apart.',
+    stages: ['the first wheel', 'being put together', 'running at its best', 'rusting', 'taken apart'],
+    grown: { uGearsEngrave: 40 },
+    bloom: { uGearsJewels: 60, uGearShine: 15, uGlow: 12 },
+    old: { uGearShine: -35, uGearsSteam: 55 },
+    genes: { uTeeth: 9, uGearSize: 25, uGearLayers: 1 },
+  },
+  marble: {
+    is: 'Drops of paint fall on water and spread. In the end the colors sink. A click adds a drop.',
+    stages: ['the first drop', 'spreading', 'a full sheet of colors', 'sinking', 'clear water'],
+    bloom: { uMarbleGold: 45, uGloss: 12 },
+    old: { uMarbleBubbles: 35, uGloss: -20 },
+    genes: { uStirrers: 4, uPaint: 'any', uStirSize: 25, uStripes: 25 },
+  },
+  landscape: {
+    is: 'A bare hill turns into a wood with a few lit cabins, from dawn till dusk.',
+    stages: ['bare hills at dawn', 'the wood is growing', 'a full wood in daylight', 'evening', 'night'],
+    grown: { uLandscapeTrees: 62, uLandscapeCabins: 34 },
+    small: { uRidgeMist: 16 },
+    bloom: { uRidgeMist: -12 },
+    old: { uRidgeTint: 12, uRidgeMist: 14, uSaturation: 0, uBrightness: 0 },
+    genes: { uRidgeRough: 18, uRidgeHeight: 12 },
+  },
+  city: {
+    is: 'A city is built house by house, lights up and goes to sleep.',
+    stages: ['a building site', 'being built', 'the whole city is awake', 'the lights go out', 'asleep'],
+    small: { uSkylineWindows: -22, uSkylineHaze: 10 },
+    grown: { uCityTowers: 35 },
+    bloom: { uSkylineWindows: 24, uSkylineTint: 12 },
+    old: { uSkylineWindows: -28, uSkylineHaze: 22, uSaturation: 0, uBrightness: 0 },
+    genes: { uSkylineWidth: 18, uSkylineHeight: 12 },
+  },
+  water: {
+    is: 'The wind comes and goes over the water. A click plants a water lily.',
+    stages: ['flat calm', 'the wind is rising', 'glittering waves', 'the wind drops', 'flat calm again'],
+    small: { uShoreWaves: -20, uShoreBlur: -14 },
+    bloom: { uShoreWaves: 16, uWaterSparkle: 60 },
+    old: { uShoreBlur: 14, uShoreTint: 10, uBrightness: 0 },
+    genes: { uShoreWaveSize: 20 },
+  },
+  aurora: {
+    is: 'The northern lights come up curtain by curtain and fade. A click leaves a star.',
+    stages: ['a glow in the north', 'rising', 'dancing', 'fading', 'only stars'],
+    small: { uStarCount: 14 },
+    bloom: { uGlow: 14, uCurtainHeight: 14, uCurtainRays: 14, uAuroraMeteors: 45 },
+    old: { uStarCount: 16, uCurtainRays: -14 },
+    genes: { uCurtains: 2, uSkyBlend: 35, uCurtainRays: 25 },
+  },
+  spocks: {
+    is: 'It grows layer by layer from the inside out, and is worn away from the outside in.',
+    stages: ['its core', 'adding layers', 'complete', 'wearing away', 'its core again'],
+    small: { uLineWidth: -8 },
+    bloom: { uSpocksGlow: 32, uSpocksSparkle: 26 },
+    old: { uSpocksFade: 45, uLineWidth: -12 },
+    genes: { uPolygonSides: 3, uStampShape: 'any', uSpocksRainbow: 40 },
+  },
+  spiro: {
+    is: 'The pens join in one by one until the drawing is full, then stop one by one.',
+    stages: ['the first pen', 'more pens join in', 'all pens are drawing', 'pens run dry', 'the last pen'],
+    bloom: { uSpiroHalo: 26, uSpiroSparkle: 26 },
+    old: { uTrailDecay: -14, uTransparency: 16, uSpiroSizePulse: 25 },
+    genes: { uPointShape: 'any', uMotion: 'any', uSpiroShine: 45, uSpiroMelt: 35 },
+  },
+  starspin: {
+    is: 'Stars join the dance one by one, shine together and leave.',
+    stages: ['the first star', 'more stars join in', 'all of them dance', 'stars go out', 'the last star'],
+    bloom: { uStarspinHalo: 26, uStarspinTwinkle: 35 },
+    old: { uTrailDecay: -14, uTransparency: 16 },
+    genes: { uPointShape: 'any', uMotion: 'any', uArms: 30, uStarspinSpiral: 40 },
+  },
+  flow: {
+    is: 'A swarm hatches in the middle, spreads out and lets go one by one.',
+    stages: ['hatching', 'spreading out', 'the whole swarm', 'letting go', 'the last few'],
+    small: { uParticleCount: -10 },
+    bloom: { uFlowTwinkle: 45, uTrailAlpha: 8 },
+    old: { uTrailAlpha: -8 },
+    genes: { uFieldShape: 'any', uMotion: 'any', uFlowDotShape: 'any', uSizeSpread: 45 },
+  },
+  metaballs: {
+    is: 'One drop splits into many, and they flow back into one. A click adds a drop that stays.',
+    stages: ['one drop', 'splitting', 'all drops are out', 'flowing together', 'one drop again'],
+    bloom: { uMetaballsShine: 40, uEdgeGlow: 12 },
+    old: { uMetaballsRings: 40, uEdgeGlow: -14 },
+    genes: { uBallCount: 4, uMetaballsCores: 45 },
+  },
+  kaleido: {
+    is: 'A crystal picture grows out of the middle along its own pattern, and melts back.',
+    stages: ['a seed crystal', 'growing', 'complete', 'melting', 'a drop'],
+    bloom: { uKaleidoSparkle: 45, uCenterStrength: 14 },
+    old: { uNoise: 16, uKaleidoRipple: 25 },
+    genes: { uSegments: 6, uRingCount: 3, uCenterShape: 'any', uShape2: 'any', uSymmetry: 'any' },
+  },
+  wormhole: {
+    is: 'A star lights up, a tunnel opens around it, and at last it falls in on itself.',
+    stages: ['a star', 'the tunnel opens', 'wide open', 'falling in', 'a black hole'],
+    small: { uChevronGlow: -20 },
+    bloom: { uWormholeStars: 50, uHorizonGlow: 10 },
+    old: { uWormholeHole: 60, uWormholeRings: 40 },
+    genes: { uChevrons: 5, uTrailShape: 'any', uWormholeShape: 'any' },
+  },
+  layers: {
+    is: 'One sheet after another spreads over the last, until they come off again.',
+    stages: ['the first sheet', 'adding sheets', 'all sheets are there', 'coming off', 'the bare sheet'],
+    bloom: { uLayersLines: 25 },
+    old: { uLayersSharp: 35 },
+    genes: { uPatternA: 'any', uPatternB: 'any', uPatternC: 'any', uLayersBulge: 25 },
+  },
+  blocks: {
+    is: 'A flat wall wakes up block by block, moves, and settles again.',
+    stages: ['a flat wall', 'waking up', 'every block is moving', 'settling', 'a flat wall again'],
+    grown: { uBlocksEdges: 25 },
+    bloom: { uBlocksLit: 45, uGlow: 10 },
+    old: { uBlocksEdges: -25, uFog: 22, uGlow: -16 },
+    genes: { uBlockMove: 'any', uBlocksUneven: 60, uBlocksGloss: 50 },
+  },
+  cave: {
+    is: 'Crystals grow in a dark cave until it is full of their light, and crumble again.',
+    stages: ['a dark cave', 'crystals are growing', 'full of light', 'crumbling', 'dark again'],
+    small: { uShimmer: -10, uCaveDrips: 40 },
+    bloom: { uCaveFireflies: 60, uCaveVeins: 35, uGlow: 10 },
+    old: { uCaveMist: 50, uGlow: -10 },
+    genes: { uCrystals: 15, uCaveShafts: 45 },
+  },
+  mirrors: {
+    is: 'The lanterns of a festival are lit one by one, and go out again.',
+    stages: ['one lantern', 'lighting them', 'the festival', 'going out', 'the last lantern'],
+    small: { uGlow: -12 },
+    bloom: { uMirrorsRainbow: 30, uGlow: 12 },
+    old: { uFog: 18, uGlow: -10 },
+    genes: { uLampShape: 'any', uLampCount: 3, uLampSize: 18, uMirrorsWater: 50 },
+  },
+  orb: {
+    is: 'A glowing lump becomes a world with rings and moons, then goes cold.',
+    stages: ['a glowing lump', 'cooling and growing', 'a world with rings and moons', 'going cold', 'dust'],
+    small: { uOrbHalo: 30 },
+    grown: { uOrbRings: 60, uOrbMoons: 2, uOrbHalo: 25 },
+    bloom: { uOrbSparkles: 45, uGlow: 10 },
+    old: { uGlow: -35, uOrbHalo: -25 },
+    genes: { uOrbPattern: 'any', uDetail: 25, uWarp: 20, uOrbMoons: 2 },
+  },
+  fireworks: {
+    is: 'A whole fireworks evening: a few rockets, more and more, the finale, and smoke.',
+    stages: ['the first rocket', 'more and more', 'the finale', 'the last ones', 'smoke in the dark'],
+    small: { uShells: -4, uBurstSize: -16, uSparkCount: -14 },
+    bloom: { uShells: 4, uBurstSize: 12, uFireworksSecond: 60, uFireworksThird: 35, uFireworksCrackle: 45 },
+    old: { uFireworksSmoke: 65, uSparkFall: 14, uSaturation: -10 },
+    genes: { uFireworkKind: 'any', uFireworksHeart: 45 },
+  },
+  fractals: {
+    is: 'A simple shape gets richer the longer it grows, and dries out in the end.',
+    stages: ['a simple shape', 'getting richer', 'full of threads and light', 'drying out', 'bare lines'],
+    small: { uGlow: -18, uBands: -16 },
+    grown: { uFractalsRelief: 35 },
+    bloom: { uGlow: 22, uFractalsThreads: 45 },
+    old: { uGlow: -22, uFractalsLines: 50, uFractalsRelief: -20 },
+    genes: { uFractal: 'any', uArms: 3, uBands: 20 },
+  },
+  illusions: {
+    is: 'The trick comes slowly, gets as strong as it can, and lets you see through it.',
+    stages: ['a plain drawing', 'the trick begins', 'you can not trust your eyes', 'the trick wears off', 'plain again'],
+    small: { uTrick: -75, uTint: -25 },
+    bloom: { uIllusionsRainbow: 45, uIllusionsWave: 20 },
+    old: { uIllusionsReveal: 45 },
+    genes: { uIllusion: 'any', uDensity: 25 },
+  },
+  particles: {
+    is: 'A pinch of dust becomes a great swarm that dances, scatters and settles.',
+    stages: ['a pinch of dust', 'more and more', 'the great dance', 'scattering', 'settling'],
+    small: { uGrains: -44, uGrainHold: 25 },
+    bloom: { uGlow: 14, uParticlesHeat: 50, uGrainTail: 20, uGrainSwirl: 18 },
+    old: { uGrainHold: -35, uGrainSize: -10, uParticlesTwinkle: 45, uGlow: -12 },
+    genes: { uDance: 'any', uGrainForm: 'any', uGrainMix: 35, uGrainLook: 'any' },
+  },
+  rain: {
+    is: 'Drizzle becomes a downpour in a busy street, and then the glass clears.',
+    stages: ['the first drops', 'raining harder', 'a downpour', 'clearing up', 'a clear window'],
+    small: { uDropCount: -38, uMist: -14, uRainStreaks: 0 },
+    grown: { uRainNeon: 32, uRainCars: 40 },
+    bloom: { uDropCount: 24, uRainStreaks: 50, uMist: 12, uDropSize: 8 },
+    old: { uMist: 24, uRainBeads: 50, uDropCount: -12 },
+    genes: { uLightSize: 22, uLightCount: 22 },
+  },
+  spectrum: {
+    is: 'It warms up like a concert: small and quiet first, everything on in the middle.',
+    stages: ['tuning up', 'warming up', 'the best part of the concert', 'the last song', 'lights off'],
+    small: { uGain: -28, uGlow: -14 },
+    grown: { uSpectrumFloor: 35 },
+    bloom: { uGain: 10, uSpectrumSparks: 60, uSpectrumBackdrop: 45, uGlow: 12 },
+    old: { uGain: -12, uGlow: -14, uSpectrumWave: 25 },
+    genes: { uLayout: 'any', uSpectrumStyle: 'any', uBarCount: 22, uSpectrumHeightColor: 50 },
+  },
+  tunnel: {
+    is: 'A bare tunnel comes to life, lights up, and grows over.',
+    stages: ['a bare tunnel', 'coming to life', 'full of light', 'growing over', 'dark'],
+    small: { uFog: 24, uGlow: -16 },
+    grown: { uTunnelGrid: 22, uTunnelShine: 30 },
+    bloom: { uTunnelLights: 60, uTunnelStreaks: 35, uGlow: 10 },
+    old: { uTunnelOrganic: 60, uTunnelGrid: -22, uFog: 14 },
+    genes: { uTunnelShape: 'any', uTunnelPattern: 'any', uDetail: 25 },
+  },
+  frost: {
+    is: 'Ice flowers grow on the window, sparkle in the cold, and thaw.',
+    stages: ['one ice crystal', 'freezing', 'the window is covered', 'thawing', 'the last ice'],
+    small: { uGlow: -10 },
+    grown: { uFrostTips: 30, uIceRelief: 12 },
+    bloom: { uFrostSparkle: 60, uFrostRings: 25, uGlow: 12 },
+    old: { uFrostClear: 60, uFrostHeat: 30, uIceRelief: -18, uFrostSparkle: 0 },
+    genes: { uIceArms: 2, uIceBranch: 25, uIceTwigs: 25, uIceSeeds: 3 },
+  },
+  gem: {
+    is: 'A bare stone lights up from inside while its crystals grow, and turns dull with time.',
+    stages: ['raw stone', 'crystals are growing', 'clear and burning with color', 'going dull', 'raw stone again'],
+    small: { uClear: -30, uGlow: -16 },
+    grown: { uGemLayers: 25 },
+    bloom: { uGemFire: 60, uClear: 14, uGlow: 14 },
+    old: { uClear: -26, uGemLines: 45, uGlow: -12 },
+    genes: { uMineral: 'any', uVariety: 25, uFan: 20, uCorners: 25 },
+  },
+  life: {
+    is: 'A few cells become a crowd, get old together and make room for new ones.',
+    stages: ['a few cells', 'spreading', 'a crowd', 'growing old', 'the last cells'],
+    small: { uTrail: -20, uGlow: -12 },
+    bloom: { uGlow: 16, uLifeFlash: 40, uTrail: 12 },
+    old: { uLifeAgeHue: 60, uLifeHollow: 40, uGlow: -12 },
+    genes: { uRule: 'any', uLifeShape: 'any', uCellSize: 14, uPopulation: 15 },
+  },
+  cyclic: {
+    is: 'Small waves meet, become great spirals, and turn to stone.',
+    stages: ['little ripples', 'waves are meeting', 'great spirals', 'turning to stone', 'still'],
+    small: { uGlow: -14 },
+    bloom: { uGlow: 18, uTrail: 18 },
+    old: { uCyclicBevel: 50, uCyclicBorders: 35, uGlow: -14 },
+    genes: { uStyle: 'any', uCyclicShape: 'any', uCellSize: 14, uCyclicSmoother: 40 },
+  },
+  reaction: {
+    is: 'Spots divide like living cells, become a coral, and turn into bone.',
+    stages: ['a few spots', 'dividing', 'a living coral', 'turning into bone', 'bone'],
+    small: { uGlow: -12, uRelief: -15 },
+    bloom: { uGlow: 18, uReactionMetal: 40, uReactionWobble: 20 },
+    old: { uReactionHollow: 40, uReactionContours: 35, uGlow: -14, uSaturation: -45 },
+    genes: { uPattern: 'any', uMorph: 25, uReactionTint: 45 },
+  },
+};
 
 /** Colors that go round: past the end of the slider they start again at the other side. */
 export const GO_ROUND = new Set(['uGlobalHue', 'uColorPhase', 'uHueShift']);
@@ -337,9 +622,12 @@ export class LifeCycle {
       if (specs[key] && steps) out[key] = (out[key] ?? 0) + steps;
     };
     const story = STORIES[visual] ?? {};
-    for (const [amount, part, shared] of [[small, story.small, SHARED.small], [1 - small, story.grown], [bloom, story.bloom, SHARED.bloom], [tired, story.old, SHARED.old]]) {
+    for (const [amount, part, shared, whole] of [[small, story.small, SHARED.small], [1 - small, story.grown, {}, true], [bloom, story.bloom, SHARED.bloom], [tired, story.old, SHARED.old]]) {
       if (amount <= 0) continue;
-      for (const [key, steps] of Object.entries({ ...shared, ...part })) add(key, steps * amount * s);
+      for (const [key, steps] of Object.entries({ ...shared, ...part })) {
+        // Things that are counted are there from the start: the shader lets them grow (moons).
+        add(key, whole && specs[key]?.kind === 'count' ? steps : steps * amount * s);
+      }
     }
     for (const [key, reach] of Object.entries({ ...SHARED.genes, ...story.genes })) {
       const spec = specs[key];

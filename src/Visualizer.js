@@ -3116,8 +3116,13 @@ export class Visualizer {
       }
       const from = calm(key, Number(ui[key] ?? spec.value));
       const to = calm(key, Math.max(spec.min, Math.min(spec.max, from + steps)));
-      if (isChoice(spec) || spec.kind === 'count') {
+      if (isChoice(spec)) {
         out[key] = uiToShader(Math.round(to), spec);
+        continue;
+      }
+      if (spec.kind === 'count') {
+        // Not rounded: the shaders let the last one of a number come and go gently.
+        out[key] = Math.max(spec.min, Math.min(spec.max, (values[key] ?? from) + to - from));
         continue;
       }
       const ends = [uiToShader(spec.min, spec), uiToShader(spec.max, spec)];

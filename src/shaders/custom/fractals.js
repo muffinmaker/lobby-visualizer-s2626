@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Eight fractals in one visual. Each type turns a point into the same few numbers (a color
 // position, a distance to the pattern's edge, a "thread" distance), and one shared part colors them.
@@ -58,6 +59,7 @@ export default {
     uniform float uFractalsWaves;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -377,6 +379,13 @@ export default {
       if (uFractalsThreads > 0.001) {
         float thread = exp(-gTrap * 26.0) + 0.35 * exp(-gTrap * 6.0);
         col += namedPalette(hue * 0.5 + gTrap * 1.5 + 0.2, uPalette) * thread * uFractalsThreads;
+      }
+
+      if (uLifeOn > 0.5) {
+        // Life cycle: the color floods out from the edge of the shape, and dries up again.
+        float reach = 0.004 + 1.6 * pow(uLifeGrow * (1.0 - uLifeOld), 2.5);
+        float wet = smoothstep(reach, reach * 0.4, gDist);
+        col *= mix(0.04 + 0.96 * wet, 0.25 + 0.75 * uLifeGrow * (1.0 - uLifeOld), gInside);
       }
 
       col += col * uBloom * 0.25;
