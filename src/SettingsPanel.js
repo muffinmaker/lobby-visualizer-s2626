@@ -403,6 +403,7 @@ export class SettingsPanel {
     onTextShadowChange,
     onTextCapsChange,
     onOpenNotepad,
+    hasText,
   }) {
     this.presetManager = presetManager;
     this.spareShown = localStorage.getItem(MORE_LOOKS_KEY) === 'true';
@@ -446,6 +447,7 @@ export class SettingsPanel {
     this.onTextShadowChange = onTextShadowChange;
     this.onTextCapsChange = onTextCapsChange;
     this.onOpenNotepad = onOpenNotepad;
+    this.hasText = hasText;
     this.visible = true;
     this.gamepadMenuActive = false;
     this.navigableItems = [];
@@ -952,6 +954,19 @@ export class SettingsPanel {
     this.startFolding();
     this.showCutTextOnHover();
     this.gui.close();
+    // A section that someone opens at the bottom of the menu moves up, or what is inside stays out of sight.
+    this.gui.$children.addEventListener('click', (event) => {
+      const title = event.target.closest('.section-title');
+      const section = title?.parentElement;
+      if (!title) return;
+      setTimeout(() => {
+        if (section.classList.contains('closed') || this.beforeColumns) return;
+        const list = this.gui.$children.scrollHeight > this.gui.$children.clientHeight + 1 ? this.gui.$children : this.gui.domElement;
+        const room = list.getBoundingClientRect();
+        const box = section.getBoundingClientRect();
+        if (box.bottom > room.bottom && box.top > room.top + room.height * 0.25) title.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }, 320); // after it has unfolded
+    });
     this.gui.onOpenClose((changed) => {
       if (changed !== this.gui) return;
       if (changed._closed) this.setColumns(false, { menuToo: false });
@@ -1249,6 +1264,10 @@ export class SettingsPanel {
     this.textEnabledCtrl = text.add(this.state, 'textEnabled').name('Show the text').onChange((value) => {
       this.onTextEnabledChange?.(value);
     });
+    // Without any words nothing would appear: a person who switches the text on gets the place to type them.
+    this.textEnabledCtrl.domElement.addEventListener('change', () => {
+      if (this.state.textEnabled && !this.hasText?.()) this.onOpenNotepad?.();
+    });
     text.add({ openNotepad: () => this.onOpenNotepad?.() }, 'openNotepad').name('Open notepad (type here)');
 
     const groups = { main: text, top: text };
@@ -1308,7 +1327,7 @@ export class SettingsPanel {
 
     addOptions('messages');
 
-    // ↻ puts the look back to the start; your words and the Enabled switch are kept.
+    // ↻ puts the look back to the start; your words and Show the text are kept.
     this.attachResetButton(text, () => {
       this.resettingText = true;
       for (const ctrl of text.controllersRecursive()) {

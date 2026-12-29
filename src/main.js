@@ -490,6 +490,7 @@ async function start() {
     onTextCapsChange: (value) => textOverlay.setCaps(value),
     initialTextOptions: textOverlay.getOptions(),
     onTextOptionChange: (key, value) => textOverlay.setOption(key, value),
+    hasText: () => Boolean(textOverlay.getContent()?.trim()),
     onOpenNotepad: () => {
       textOverlay.openNotepad();
     },

@@ -1080,7 +1080,7 @@
 
       #notepad-input {
         flex: 1 1 auto;
-        min-height: 14rem;
+        min-height: min(14rem, 30vh);
         resize: vertical;
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 0.45rem;
@@ -1976,6 +1976,20 @@
 
       .lil-gui.phone-bar { --icon-size: 1.25rem; }
 
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word] {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+      }
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word]::before {
+        content: attr(data-word);
+        order: 1;
+        font: 500 0.6rem / 1.2 var(--font-family);
+      }
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word] svg { width: 1.05rem; height: 1.05rem; }
+
       /* Blurring the moving picture behind the menu is work for every frame. Phones, and computers
          where Auto quality had to step in, get a plain, more solid background instead. */
       body.phone-ui .lil-gui.root,
@@ -2445,6 +2459,16 @@
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       }
 
+      /* On a touch screen: at the top, where no finger is. */
+      .help-tip.is-touch {
+        top: calc(0.6rem + env(safe-area-inset-top)) !important;
+        left: 0.75rem !important;
+        right: 0.75rem;
+        max-width: none;
+        padding: 0.7rem 0.8rem;
+        font-size: 15px;
+      }
+
       .lil-gui.help-mode .controller:hover {
         outline: 1px solid rgba(140, 190, 255, 0.45);
       }
@@ -2491,7 +2515,7 @@
           placeholder="Type overlay text… line breaks are kept."
           spellcheck="true"
         ></textarea>
-        <p class="notepad-hint">Saved automatically. Turn on Text Overlay → Enabled to show it. {time}, {day} and {date} fill themselves in. For several messages, put --- on its own line between them and turn on Rotate messages.</p>
+        <p class="notepad-hint">Saved automatically. Turn on Text Overlay → Show the text to see it. {time}, {day} and {date} fill themselves in. For several messages, put --- on its own line between them and turn on Rotate messages.</p>
       </div>
     </div>
     <div id="perf-readout" aria-live="polite">Measuring…</div>
