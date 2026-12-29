@@ -1174,7 +1174,9 @@ export const SHADERS = {
         if (uFlowBreathe > 0.001) {
           pos *= 1.0 + uFlowBreathe * 0.35 * sin(t * 1.3);
         }
-        pos.x /= aspect;
+        // The camera already allows for the width of the screen. Only Fill keeps the narrower cloud it always had:
+        // the other outlines have to stay round, square or heart-shaped. On a phone held upright they fit the width.
+        pos *= uFieldShape < 0.5 ? vec2(1.0 / aspect, 1.0) : vec2(clamp(uAspect * 1.1, 0.5, 1.0));
         float zoom = clamp(pow(max(abs(uZoom), 0.005), 0.55), 0.08, 8.0);
         pos /= zoom;
         pos -= vec2(uPanX, uPanY);
@@ -1390,13 +1392,16 @@ export const SHADERS = {
         }
         float glow = exp(-abs(field - 1.0) * 3.0) * uEdgeGlow;
 
-        float huePhase = field * 0.22 * uMetaballsStripes + t * 0.18 + length(uv) * 0.8;
+        // Near the middle of a ball the field shoots up. Past 6 the colors follow its logarithm, or the
+        // rings get thinner than a pixel and turn into noise.
+        float rings = field < 6.0 ? field : 6.0 + 6.0 * log(field / 6.0);
+        float huePhase = rings * 0.22 * uMetaballsStripes + t * 0.18 + length(uv) * 0.8;
         if (uMetaballsColorCycle > 0.001) {
           huePhase += t * uMetaballsColorCycle * 0.3;
         }
         vec3 col = palette(colorLook(length(uv), uv, t * 0.2, huePhase));
         col *= edge * uBrightness * 1.3 + glow * uBloom * 1.4;
-        col += palette(field * 0.1 + 0.35) * glow * 0.45;
+        col += palette(rings * 0.1 + 0.35) * glow * 0.45;
 
         if (uMetaballsRings > 0.001) {
           float ringDist = abs(fract(log(max(field, 1e-3)) * 2.5 - t * 0.25) - 0.5);

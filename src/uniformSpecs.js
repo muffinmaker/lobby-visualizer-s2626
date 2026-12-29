@@ -28,14 +28,16 @@ const rgb = (value) => ({ value, min: 0, max: 255, step: 1, kind: 'rgb' });
 export const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
 export const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
 
+// The names say what you see. Until Dec 2026 many of the first 25 were called after a color that was hardly
+// in them (Gold was pink to green). Their colors never changed, because saved looks store the number.
 export const BASE_PALETTE_OPTIONS = {
   Classic: 0,
-  Warm: 1,
-  Cool: 2,
+  'Sky & Amber': 1,
+  Daybreak: 2,
   Neon: 3,
-  Pastel: 4,
-  Fire: 5,
-  Ocean: 6,
+  Dusk: 4,
+  'Fire & Sky': 5,
+  'Sea & Sand': 6,
   Mono: 7,
 };
 
@@ -71,6 +73,12 @@ export const BLEND_PALETTES = [
   ['Lava', '#2a0500', '#ff3b00', '#ffd23c'],
   ['Toxic', '#0e2a05', '#8dff1a', '#eaff7a'],
   ['Holiday', '#c4161c', '#0f8a3c', '#fff4d6'],
+  // One color each. Older palettes had these names but ran through half the rainbow.
+  ['Gold', '#8a5a00', '#f5b301', '#ffe08a'],
+  ['Copper', '#5a2410', '#c8683a', '#ffc49a'],
+  ['Violet', '#3a0f8a', '#8b3dff', '#dcb8ff'],
+  ['Forest', '#0c3b1e', '#3f9142', '#c3d66b'],
+  ['Ice', '#0f4c81', '#7fd8ff', '#f2fbff'],
 ];
 
 const STOP_KEYS = ['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'];
@@ -87,22 +95,22 @@ export function blendPaletteStops(paletteId) {
 export const SPIRO_PALETTE_OPTIONS = {
   ...BASE_PALETTE_OPTIONS,
   Prism: 8,
-  Aurora: 9,
-  Sunset: 10,
+  Opal: 9,
+  'Sunset & Sky': 10,
   Vivid: 11,
-  Magenta: 12,
-  Lime: 13,
-  Gold: 14,
-  Ice: 15,
+  'Soft Rainbow': 12,
+  'Lime & Magenta': 13,
+  'Magenta to Lime': 14,
+  'Ice & Fire': 15,
   Candy: 16,
-  Forest: 17,
-  Copper: 18,
-  Violet: 19,
-  'Neon Pink': 20,
+  'Orchid & Leaf': 17,
+  'Rainbow Slide': 18,
+  'Color Wheel': 19,
+  'Neon Lemonade': 20,
   'Neon Cyan': 21,
-  'Neon Lime': 22,
-  'Neon Orange': 23,
-  'Neon Violet': 24,
+  'Neon Mint': 22,
+  'Neon Magenta': 23,
+  'Neon Lemon': 24,
   ...Object.fromEntries(BLEND_PALETTES.map(([name], index) => [name, FIRST_BLEND_PALETTE + index])),
   // Last in the list, but 25 because saved presets already use that number.
   Custom: 25,
