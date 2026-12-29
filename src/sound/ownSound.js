@@ -221,7 +221,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       return `${greeting(new Date().getHours())} ${invitationFor(world.visual)}`;
     }
     turn += 1;
-    return turn % 4 === 0 ? greeting(new Date().getHours()) : invitationFor(world.visual);
+    return turn % 4 === 0 ? greeting(new Date().getHours()) : invitationFor(world.visual, turn);
   }
 
   function speakNow(world) {

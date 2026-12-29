@@ -53,7 +53,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A page starts silent, always: the switch is not remembered. Until someone turns it on there is no AudioContext and no timer. `?background` never has sound.
 - Its settings live outside `settings.state` (like click effects), so presets, share links, Randomize, drift and Pause never see them.
 - Everything plays from the seven white piano keys, and tunes and clicks from five of them (`src/sound/notes.js`), so no two sounds clash. A new sound takes its pitch from there.
-- A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and a line in `src/sound/spokenLines.js`.
+- A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and two lines in `src/sound/spokenLines.js`.
+- No two soundscapes may sound alike, and all are equally loud: give a new one its own register (`high`, `under`), instruments and `roll`, then set its line in `LOUDER` from what `sound-check.mjs` measures.
 - When a visual lives a life (`visualizer.life`), its growth sets how full the music is, and being born, blooming and getting old are heard (`lived` in `src/sound/soundscapes.js`). Without it, a soundscape grows by the clock.
 - While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
 - Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).

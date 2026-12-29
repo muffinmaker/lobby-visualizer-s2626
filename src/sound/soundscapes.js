@@ -15,61 +15,90 @@ import { HOMES, nextChord, noteToFreq, safeIndex, safeStep } from './notes.js';
  * home     the home note, which sets the mood (src/sound/notes.js)
  * roads    the chords it may go to from there, as note names
  * chord    seconds per chord
- * pad      what holds the chords: pad, glass or sing
- * tune     what plays the tunes and answers clicks: bell, harp, wood, glass, drop or sing
+ * pad      what holds the chords: pad, strings, organ, glass or sing
+ * high     how many notes higher (or lower) the chords lie. 7 is an octave
+ * under    the deep note under it all, 0 to 1. Small and light things have none
+ * carpet   how loud the chords are next to the rest, 1 is normal
+ * tune     what plays the tunes and answers clicks: bell, harp, wood, glass, drop, sing, flute, reed, thumb, keys or pluck
  * light    0 dark to 1 bright
  * busy     how often tunes come, 1 is normal
+ * roll     a pattern that keeps turning while the picture does: { what, shape (SHAPES), step: seconds
+ *          per note, level, high }. With a beat it plays on every step-th sixteenth instead
  * air      the sounds of the place that are always there (AIRS), each with its loudness
  * now      sounds that come by now and then: { what, every: [seconds, seconds] } (SOUNDS_BY)
  * beat     a quiet steady pattern, for the visuals that run like a machine or a dance
+ *
+ * Two visuals should never sound like each other: scripts/sound-check.mjs compares them.
  */
-const PLAIN = { mood: 'Open sky', home: 'C', roads: ['C', 'A', 'F', 'G'], chord: 14, pad: 'pad', tune: 'bell', light: 0.5, busy: 1, air: {} };
+const PLAIN = { mood: 'Open sky', home: 'C', roads: ['C', 'A', 'F', 'G'], chord: 14, pad: 'pad', high: 0, under: 0.6, carpet: 1, tune: 'bell', light: 0.5, busy: 1, air: {} };
 
 export const SOUNDSCAPES = {
   // Lines & threads
-  spocks: { mood: 'Slow spirals', home: 'A', roads: ['A', 'F', 'C', 'G'], pad: 'pad', tune: 'harp', light: 0.5, air: { space: 0.4 } },
-  spiro: { mood: 'Music box', home: 'C', roads: ['C', 'F', 'A', 'G'], chord: 12, pad: 'glass', tune: 'bell', light: 0.65, busy: 1.3, air: {} },
-  knot: { mood: 'Endless knot', home: 'D', roads: ['D', 'A', 'C', 'G'], pad: 'pad', tune: 'harp', light: 0.45, air: { space: 0.3 } },
-  lace: { mood: 'Fine threads', home: 'F', roads: ['F', 'C', 'A', 'G'], pad: 'glass', tune: 'harp', light: 0.7, busy: 1.2, air: {} },
-  ribbons: { mood: 'Silk in the wind', home: 'F', roads: ['F', 'G', 'A', 'C'], pad: 'sing', tune: 'harp', light: 0.6, air: { wind: 0.35 } },
-  starspin: { mood: 'Star dance', home: 'G', roads: ['G', 'F', 'C', 'D'], chord: 10, pad: 'pad', tune: 'bell', light: 0.7, busy: 1.4, air: { space: 0.35 }, now: [{ what: 'star', every: [14, 40] }] },
-  flow: { mood: 'Slow current', home: 'D', roads: ['D', 'G', 'A', 'C'], chord: 16, pad: 'pad', tune: 'wood', light: 0.45, air: { wind: 0.4 }, now: [{ what: 'gust', every: [12, 30] }] },
+  spocks: { mood: 'Slow spirals', home: 'A', roads: ['A', 'F', 'C', 'G'], pad: 'strings', carpet: 0.7, tune: 'glass', light: 0.5, roll: { what: 'harp', shape: 'circle', step: 0.36, level: 1, high: 0 }, air: {} },
+  spiro: { mood: 'Music box', home: 'C', roads: ['C', 'F', 'A', 'G'], chord: 12, pad: 'glass', high: 7, under: 0, carpet: 0.5, tune: 'bell', light: 0.7, busy: 1.3, roll: { what: 'bell', shape: 'skip', step: 0.3, level: 0.9, high: 14 }, air: {} },
+  knot: { mood: 'Endless knot', home: 'D', roads: ['D', 'A', 'C', 'G'], pad: 'strings', high: -3, under: 1, tune: 'reed', light: 0.35, busy: 1.8, air: {} },
+  lace: { mood: 'Fine threads', home: 'F', roads: ['F', 'C', 'A', 'G'], pad: 'glass', high: 7, under: 0, carpet: 0.5, tune: 'flute', light: 0.7, busy: 0.8, roll: { what: 'harp', shape: 'wave', step: 0.17, level: 0.8, high: 9 }, air: {} },
+  ribbons: { mood: 'Silk in the wind', home: 'F', roads: ['F', 'G', 'A', 'C'], pad: 'strings', high: 5, under: 0.3, tune: 'flute', light: 0.6, air: { wind: 0.6 }, now: [{ what: 'gust', every: [9, 22] }] },
+  starspin: { mood: 'Star dance', home: 'G', roads: ['G', 'F', 'C', 'D'], chord: 10, pad: 'organ', carpet: 0.6, under: 0.3, tune: 'bell', light: 0.7, busy: 1.4, roll: { what: 'pluck', shape: 'skip', step: 0.24, level: 0.7, high: 5 }, air: {}, now: [{ what: 'star', every: [10, 28] }] },
+  flow: { mood: 'Slow current', home: 'D', roads: ['D', 'G', 'A', 'C'], chord: 16, pad: 'organ', high: 2, tune: 'flute', light: 0.4, busy: 0.8, air: { stream: 0.5, wind: 0.35 }, now: [{ what: 'gust', every: [12, 30] }] },
   // Patterns
-  kaleido: { mood: 'Glass garden', home: 'C', roads: ['C', 'A', 'F', 'D'], chord: 11, pad: 'glass', tune: 'bell', light: 0.8, busy: 1.4, air: {}, now: [{ what: 'glint', every: [6, 16] }] },
-  mandala: { mood: 'Temple', home: 'D', roads: ['D', 'C', 'D', 'A'], chord: 20, pad: 'sing', tune: 'bell', light: 0.35, busy: 0.7, air: {}, now: [{ what: 'gong', every: [28, 60] }] },
-  layers: { mood: 'Rings on water', home: 'A', roads: ['A', 'C', 'F', 'G'], pad: 'glass', tune: 'drop', light: 0.5, air: { stream: 0.25 } },
-  fractals: { mood: 'Endless stairs', home: 'E', roads: ['E', 'A', 'C', 'F'], chord: 18, pad: 'pad', tune: 'bell', light: 0.4, air: { space: 0.4 }, now: [{ what: 'climb', every: [20, 45] }] },
-  illusions: { mood: 'Strange clock', home: 'E', roads: ['E', 'F', 'E', 'A'], chord: 12, pad: 'glass', tune: 'wood', light: 0.4, air: {}, beat: { bpm: 60, wood: '1...1...1...1.2.', level: 0.35 } },
+  kaleido: { mood: 'Glass garden', home: 'C', roads: ['C', 'A', 'F', 'D'], chord: 11, pad: 'glass', high: 9, under: 0, carpet: 0.6, tune: 'bell', light: 0.9, busy: 1, roll: { what: 'thumb', shape: 'circle', step: 0.22, level: 0.8, high: 9 }, air: {}, now: [{ what: 'glint', every: [4, 11] }] },
+  mandala: { mood: 'Temple', home: 'D', roads: ['D', 'C', 'D', 'A'], chord: 20, pad: 'sing', high: -5, under: 1.2, tune: 'bell', light: 0.25, busy: 0.6, air: {}, now: [{ what: 'gong', every: [20, 44] }] },
+  layers: { mood: 'Rings on water', home: 'A', roads: ['A', 'C', 'F', 'G'], pad: 'glass', high: 4, under: 0.2, tune: 'drop', light: 0.6, roll: { what: 'drop', shape: 'wave', step: 0.5, level: 0.9, high: 3 }, air: { stream: 0.45 } },
+  fractals: { mood: 'Endless stairs', home: 'E', roads: ['E', 'A', 'C', 'F'], chord: 18, pad: 'strings', high: 5, under: 0.7, tune: 'glass', light: 0.45, roll: { what: 'thumb', shape: 'up', step: 0.42, level: 0.8, high: 2 }, air: { space: 0.4 }, now: [{ what: 'climb', every: [16, 36] }] },
+  illusions: { mood: 'Strange clock', home: 'E', roads: ['E', 'F', 'E', 'A'], chord: 12, pad: 'organ', high: 5, under: 0, carpet: 0.6, tune: 'reed', light: 0.5, air: {}, beat: { bpm: 60, wood: '1...1...1...1.2.', tick: '1...2...1...2...', level: 0.8 } },
+  coderain: { mood: 'Inside the machine', home: 'E', roads: ['E', 'C', 'E', 'D'], chord: 14, pad: 'glass', high: -2, under: 0.35, carpet: 0.7, tune: 'pluck', light: 0.55, busy: 0.6, roll: { what: 'pluck', shape: 'down', step: 0.13, level: 0.45, high: 12 }, air: { machine: 0.8 }, now: [{ what: 'data', every: [3, 9] }] },
   // Places to travel through
-  wormhole: { mood: 'Between the stars', home: 'A', roads: ['A', 'F', 'D', 'C'], chord: 18, pad: 'pad', tune: 'glass', light: 0.35, busy: 0.7, air: { space: 0.9 }, now: [{ what: 'pass', every: [9, 24] }] },
-  tunnel: { mood: 'Night drive', home: 'A', roads: ['A', 'F', 'C', 'G'], chord: 9.6, pad: 'pad', tune: 'bell', light: 0.5, air: { machine: 0.4 }, now: [{ what: 'pass', every: [7, 18] }], beat: { bpm: 100, thump: '1.......1.......', tick: '..1...1...1...12', level: 0.45 } },
-  mirrors: { mood: 'Hall of mirrors', home: 'F', roads: ['F', 'E', 'A', 'C'], chord: 17, pad: 'glass', tune: 'glass', light: 0.6, busy: 0.8, air: {}, now: [{ what: 'glint', every: [8, 20] }] },
-  blocks: { mood: 'Moving stone', home: 'D', roads: ['D', 'F', 'C', 'A'], chord: 9.6, pad: 'pad', tune: 'wood', light: 0.4, busy: 1.2, air: { machine: 0.35 }, beat: { bpm: 75, thump: '1.....1...1.....', wood: '..1..1....1..1.2', level: 0.55 } },
-  cave: { mood: 'Under the mountain', home: 'E', roads: ['E', 'C', 'A', 'D'], chord: 22, pad: 'sing', tune: 'drop', light: 0.25, busy: 0.7, air: { cave: 0.9 }, now: [{ what: 'drip', every: [2, 9] }] },
+  wormhole: { mood: 'Between the stars', home: 'A', roads: ['A', 'F', 'D', 'C'], chord: 18, pad: 'pad', high: -5, under: 1.4, tune: 'glass', light: 0.3, busy: 0.6, air: { space: 1 }, now: [{ what: 'pass', every: [6, 16] }] },
+  tunnel: { mood: 'Night drive', home: 'A', roads: ['A', 'F', 'C', 'G'], chord: 9.6, pad: 'pad', under: 0.8, carpet: 0.7, tune: 'keys', light: 0.6, roll: { what: 'pluck', shape: 'pulse', step: 2, level: 1, high: -5 }, air: { machine: 0.4 }, now: [{ what: 'pass', every: [7, 18] }], beat: { bpm: 100, thump: '1.......1.......', tick: '..1...1...1...12', level: 0.9 } },
+  mirrors: { mood: 'Hall of mirrors', home: 'F', roads: ['F', 'E', 'A', 'C'], chord: 17, pad: 'glass', high: 9, under: 0.3, tune: 'thumb', light: 0.7, busy: 1.2, air: { space: 0.4 }, now: [{ what: 'twins', every: [4, 12] }] },
+  blocks: { mood: 'Moving stone', home: 'D', roads: ['D', 'F', 'C', 'A'], chord: 9.6, pad: 'strings', high: -4, under: 0.7, carpet: 0.7, tune: 'wood', light: 0.35, busy: 1.2, roll: { what: 'wood', shape: 'skip', step: 2, level: 0.8, high: -4 }, air: { machine: 0.35 }, beat: { bpm: 75, thump: '1.....1...1.....', wood: '..1..1....1..1.2', level: 1 }, now: [{ what: 'grind', every: [7, 18] }] },
+  cave: { mood: 'Under the mountain', home: 'E', roads: ['E', 'C', 'A', 'D'], chord: 22, pad: 'sing', high: -3, under: 1, carpet: 0.8, tune: 'drop', light: 0.25, busy: 0.7, air: { cave: 1 }, now: [{ what: 'drip', every: [1.5, 6] }] },
   // Nature & scenes
-  aurora: { mood: 'Northern night', home: 'F', roads: ['F', 'C', 'G', 'A'], chord: 20, pad: 'sing', tune: 'glass', light: 0.55, busy: 0.6, air: { wind: 0.55 }, now: [{ what: 'star', every: [18, 50] }] },
-  fireworks: { mood: 'Festival night', home: 'G', roads: ['G', 'C', 'F', 'D'], chord: 12, pad: 'pad', tune: 'bell', light: 0.65, busy: 1.1, air: { crickets: 0.4 }, now: [{ what: 'farBurst', every: [5, 16] }] },
-  particles: { mood: 'Dust in the light', home: 'D', roads: ['D', 'A', 'F', 'C'], pad: 'glass', tune: 'wood', light: 0.6, busy: 1.4, air: { embers: 0.25 }, now: [{ what: 'gust', every: [12, 30] }] },
-  rain: { mood: 'Warm inside', home: 'A', roads: ['A', 'F', 'C', 'E'], chord: 16, pad: 'pad', tune: 'harp', light: 0.4, busy: 0.8, air: { rain: 0.9 }, now: [{ what: 'drip', every: [3, 10] }] },
-  jelly: { mood: 'Under the sea', home: 'F', roads: ['F', 'A', 'C', 'D'], chord: 19, pad: 'sing', tune: 'glass', light: 0.35, busy: 0.8, air: { deepSea: 0.8 }, now: [{ what: 'bubbles', every: [5, 16] }, { what: 'whale', every: [35, 80] }] },
+  aurora: { mood: 'Northern night', home: 'F', roads: ['F', 'C', 'G', 'A'], chord: 20, pad: 'sing', high: 7, under: 0.4, tune: 'glass', light: 0.65, busy: 0.6, air: { wind: 0.7 }, now: [{ what: 'star', every: [14, 40] }] },
+  fireworks: { mood: 'Festival night', home: 'G', roads: ['G', 'C', 'F', 'D'], chord: 12, pad: 'organ', carpet: 0.6, under: 0.3, tune: 'reed', light: 0.6, busy: 1.8, air: { crickets: 1 }, now: [{ what: 'farBurst', every: [4, 13] }] },
+  particles: { mood: 'Dust in the light', home: 'D', roads: ['D', 'A', 'F', 'C'], pad: 'glass', high: 4, under: 0.2, carpet: 0.6, tune: 'harp', light: 0.6, busy: 1, roll: { what: 'thumb', shape: 'wave', step: 0.16, level: 0.7, high: 5 }, air: { embers: 0.6 }, now: [{ what: 'gust', every: [9, 22] }] },
+  rain: { mood: 'Warm inside', home: 'A', roads: ['A', 'F', 'C', 'E'], chord: 16, pad: 'pad', under: 0.5, carpet: 0.7, tune: 'keys', light: 0.4, busy: 1.3, air: { rain: 1 }, now: [{ what: 'drip', every: [3, 10] }] },
+  jelly: { mood: 'Under the sea', home: 'F', roads: ['F', 'A', 'C', 'D'], chord: 19, pad: 'sing', under: 0.7, tune: 'glass', light: 0.35, busy: 0.7, roll: { what: 'glass', shape: 'wave', step: 0.9, level: 0.7, high: 6 }, air: { deepSea: 1 }, now: [{ what: 'bubbles', every: [4, 11] }, { what: 'whale', every: [30, 70] }] },
+  smoke: { mood: 'Smoky room', home: 'A', roads: ['A', 'D', 'F', 'E'], chord: 17, pad: 'pad', high: -3, under: 0.8, tune: 'reed', light: 0.2, busy: 0.8, air: { embers: 0.5, wind: 0.2 }, now: [{ what: 'gust', every: [8, 20] }] },
   // Scenery to put on top
-  landscape: { mood: 'Morning hills', home: 'C', roads: ['C', 'G', 'F', 'A'], chord: 18, pad: 'pad', tune: 'harp', light: 0.6, busy: 0.8, air: { wind: 0.5 }, now: [{ what: 'bird', every: [7, 22] }] },
-  city: { mood: 'City at night', home: 'D', roads: ['D', 'G', 'C', 'A'], chord: 13, pad: 'pad', tune: 'bell', light: 0.45, air: { city: 0.8 }, now: [{ what: 'pass', every: [8, 22] }] },
-  water: { mood: 'By the lake', home: 'C', roads: ['C', 'F', 'A', 'G'], chord: 18, pad: 'pad', tune: 'harp', light: 0.5, busy: 0.8, air: { sea: 0.8 }, now: [{ what: 'bird', every: [16, 45] }] },
+  landscape: { mood: 'Morning hills', home: 'C', roads: ['C', 'G', 'F', 'A'], chord: 18, pad: 'strings', high: 2, under: 0.4, tune: 'flute', light: 0.6, busy: 1, air: { wind: 0.4 }, now: [{ what: 'bird', every: [3, 11] }] },
+  city: { mood: 'City at night', home: 'D', roads: ['D', 'G', 'C', 'A'], chord: 12.8, pad: 'pad', high: 4, under: 0.4, carpet: 0.7, tune: 'keys', light: 0.5, busy: 1.6, air: { city: 0.8 }, now: [{ what: 'pass', every: [8, 22] }], beat: { bpm: 75, thump: '1.........1.....', tick: '1.2.1.2.1.2.1.22', level: 0.5 } },
+  water: { mood: 'By the lake', home: 'C', roads: ['C', 'F', 'A', 'G'], chord: 18, pad: 'pad', under: 0.3, carpet: 0.8, tune: 'harp', light: 0.5, busy: 0.7, roll: { what: 'harp', shape: 'wave', step: 0.6, level: 0.7, high: -3 }, air: { sea: 0.5 }, now: [{ what: 'bird', every: [12, 34] }] },
   // Liquid & living
-  metaballs: { mood: 'Lava lamp', home: 'C', roads: ['C', 'D', 'F', 'A'], chord: 13, pad: 'pad', tune: 'drop', light: 0.4, busy: 1.2, air: {}, now: [{ what: 'bloop', every: [4, 12] }] },
-  marble: { mood: 'Ink in water', home: 'D', roads: ['D', 'F', 'A', 'G'], chord: 17, pad: 'glass', tune: 'harp', light: 0.5, air: { stream: 0.45 } },
-  reaction: { mood: 'Growing coral', home: 'F', roads: ['F', 'D', 'C', 'A'], chord: 18, pad: 'glass', tune: 'wood', light: 0.45, air: { deepSea: 0.4 }, now: [{ what: 'climb', every: [18, 40] }] },
-  life: { mood: 'Tiny city', home: 'C', roads: ['C', 'D', 'G', 'A'], chord: 11, pad: 'pad', tune: 'wood', light: 0.6, busy: 1.8, air: {}, now: [{ what: 'chatter', every: [4, 11] }] },
-  cyclic: { mood: 'Color waves', home: 'G', roads: ['G', 'A', 'C', 'F'], chord: 10, pad: 'pad', tune: 'bell', light: 0.65, busy: 1.4, air: {}, now: [{ what: 'climb', every: [10, 24] }] },
+  metaballs: { mood: 'Lava lamp', home: 'C', roads: ['C', 'D', 'F', 'A'], chord: 13, pad: 'organ', high: -3, under: 0.8, tune: 'keys', light: 0.35, busy: 1, air: {}, now: [{ what: 'bloop', every: [2, 6] }] },
+  marble: { mood: 'Ink in water', home: 'D', roads: ['D', 'F', 'A', 'G'], chord: 17, pad: 'strings', high: 4, under: 0.2, carpet: 0.8, tune: 'harp', light: 0.5, air: { stream: 0.9 }, now: [{ what: 'drip', every: [4, 12] }] },
+  reaction: { mood: 'Growing coral', home: 'F', roads: ['F', 'D', 'C', 'A'], chord: 18, pad: 'glass', high: 5, under: 0.2, tune: 'wood', light: 0.45, roll: { what: 'wood', shape: 'up', step: 0.28, level: 0.7, high: 2 }, air: { deepSea: 0.35, stream: 0.25 }, now: [{ what: 'bubbles', every: [9, 24] }] },
+  life: { mood: 'Tiny city', home: 'C', roads: ['C', 'D', 'G', 'A'], chord: 11, pad: 'organ', high: 9, under: 0, carpet: 0.45, tune: 'wood', light: 0.7, busy: 1.8, air: {}, now: [{ what: 'chatter', every: [2, 6] }] },
+  cyclic: { mood: 'Color waves', home: 'G', roads: ['G', 'A', 'C', 'F'], chord: 10, pad: 'pad', high: 5, under: 0.4, carpet: 0.6, tune: 'bell', light: 0.8, busy: 1, roll: { what: 'pluck', shape: 'up', step: 0.18, level: 0.9, high: 7 }, air: {}, now: [{ what: 'climb', every: [10, 24] }] },
   // Objects & crystals
-  orb: { mood: 'Lonely planet', home: 'A', roads: ['A', 'E', 'F', 'C'], chord: 20, pad: 'pad', tune: 'glass', light: 0.4, busy: 0.8, air: { space: 0.7 }, now: [{ what: 'star', every: [20, 50] }] },
-  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'pad', tune: 'bell', light: 0.5, busy: 1.2, air: { machine: 0.5 }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 0.6 } },
-  frost: { mood: 'First ice', home: 'E', roads: ['E', 'A', 'C', 'G'], chord: 18, pad: 'glass', tune: 'bell', light: 0.85, busy: 0.8, air: { wind: 0.3 }, now: [{ what: 'glint', every: [6, 18] }] },
-  gem: { mood: 'Inside a crystal', home: 'F', roads: ['F', 'G', 'A', 'C'], chord: 17, pad: 'glass', tune: 'bell', light: 0.8, air: {}, now: [{ what: 'glint', every: [5, 14] }] },
+  orb: { mood: 'Lonely planet', home: 'A', roads: ['A', 'E', 'F', 'C'], chord: 20, pad: 'pad', under: 1, carpet: 0.6, tune: 'sing', light: 0.4, busy: 1.1, air: { space: 0.7 }, now: [{ what: 'star', every: [20, 50] }] },
+  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'organ', high: 2, under: 0.4, carpet: 0.5, tune: 'bell', light: 0.5, busy: 1.2, roll: { what: 'thumb', shape: 'skip', step: 2, level: 0.7, high: 0 }, air: { machine: 0.6 }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 1.4 }, now: [{ what: 'ratchet', every: [8, 20] }] },
+  frost: { mood: 'First ice', home: 'E', roads: ['E', 'A', 'C', 'G'], chord: 18, pad: 'glass', high: 12, under: 0, tune: 'bell', light: 0.95, busy: 0.7, air: { wind: 0.5 }, now: [{ what: 'glint', every: [6, 18] }, { what: 'crack', every: [5, 16] }] },
+  gem: { mood: 'Inside a crystal', home: 'F', roads: ['F', 'G', 'A', 'C'], chord: 17, pad: 'strings', high: 9, under: 0.3, tune: 'glass', light: 0.8, busy: 1.2, air: {}, now: [{ what: 'glint', every: [4, 12] }] },
   // Music
-  spectrum: { mood: 'Quiet club', home: 'A', roads: ['A', 'F', 'G', 'C'], chord: 9.6, pad: 'pad', tune: 'harp', light: 0.55, busy: 1.4, air: {}, beat: { bpm: 100, thump: '1...1...1...1...', tick: '..1...1...1...1.', wood: '...1..1....1..1.', level: 0.6 } },
+  spectrum: { mood: 'Quiet club', home: 'A', roads: ['A', 'F', 'G', 'C'], chord: 9.6, pad: 'pad', under: 1, carpet: 0.6, tune: 'keys', light: 0.6, busy: 1.2, roll: { what: 'pluck', shape: 'pulse', step: 1, level: 0.7, high: 2 }, air: {}, beat: { bpm: 100, thump: '1...1...1...1...', tick: '..1...1...1...1.', wood: '...1..1....1..1.', level: 1.4 } },
 };
+
+/** Decibels that make every soundscape seem as loud as the others (measured by scripts/sound-check.mjs). */
+const LOUDER = {
+  spocks: 0.9, spiro: 1.1, knot: 5.3, ribbons: 0.7, starspin: 4.4, mandala: 3.4, layers: -1.3, fractals: -1.8,
+  illusions: 4.4, coderain: 1.6, wormhole: -4.1, tunnel: 2.2, mirrors: -1.1, blocks: 3.5, cave: 3.1, aurora: -3,
+  fireworks: 4, particles: 2.7, rain: 2.2, jelly: -3.8, smoke: 5.7, city: -0.9, water: -3.5, metaballs: 3.6,
+  marble: -6, reaction: -1.1, life: 4.9, cyclic: 1.6, gears: 2.7, frost: -1.4, gem: -1.7, spectrum: 1.4,
+};
+
+/** The orders in which a roll walks over the notes of the chord, counted from the lowest. */
+const SHAPES = {
+  up: [0, 1, 2, 3, 4, 5, 6, 7],
+  down: [7, 6, 4, 5, 3, 2, 1, 0],
+  circle: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+  wave: [0, 2, 1, 3, 2, 4, 3, 5, 4, 2, 3, 1],
+  skip: [0, 3, 1, 4, 2, 5, 3, 1],
+  pulse: [0, 0, 3, 0, 2, 0, 4, 2],
+};
+/** The chord as a ladder: its three notes, again and again, an octave higher each time. */
+const rung = (n) => 7 * Math.floor(n / 3) + [0, 2, 4][n % 3];
 
 export const recipeFor = (visual) => ({ ...PLAIN, ...SOUNDSCAPES[visual] });
 
@@ -247,6 +276,39 @@ const SOUNDS_BY = {
       song.forEach(([a, b], i) => kit.slide({ at: at + again * 0.95 + i * 0.17, from: base * a, to: base * b, length: 0.11, level: 0.014, pan, echo: 0.8, peak: 0.4 }));
     }
   },
+  // The same sparkle left and right, one after the other, each time a little softer.
+  twins: (kit, at, { light, random }) => {
+    const top = 33 + Math.floor(random() * 6);
+    const notes = [0, 2, 3].map((up) => top + up + Math.floor(random() * 2));
+    for (let i = 0; i < 4; i += 1) {
+      notes.forEach((step, k) => kit.bell({ at: at + i * 0.62 + k * 0.1, freq: noteToFreq(safeStep(step)), level: 0.036 * 0.6 ** i, pan: i % 2 ? 0.85 : -0.85, light, ring: 1.4, echo: 1 }));
+    }
+  },
+  // One big stone pushes past another.
+  grind: (kit, at, { pan, random }) => {
+    const length = 1.2 + random();
+    kit.whoosh({ at, length, from: 190, to: 110, level: 0.16, pan, narrow: 2.2, echo: 0.8, peak: 0.6 });
+    kit.boom({ at: at + length, level: 0.11, pan, freq: 62, dull: 300, length: 0.7, echo: 0.8 });
+  },
+  ratchet: (kit, at, { pan, random }) => {
+    const count = 7 + Math.floor(random() * 6);
+    for (let i = 0; i < count; i += 1) kit.tick({ at: at + i * 0.075 + i * i * 0.004, level: 0.035, freq: 1700 + i * 60, pan, echo: 0.4 });
+    kit.wood({ at: at + count * 0.075 + count * count * 0.004 + 0.06, freq: 147, level: 0.05, pan, ring: 0.4 });
+  },
+  // Ice that settles.
+  crack: (kit, at, { pan, random }) => {
+    for (let i = 0, t = 0; i < 2 + random() * 4; i += 1) {
+      kit.tick({ at: at + t, level: 0.03 + random() * 0.03, freq: 2800 + random() * 3200, pan, echo: 1 });
+      t += 0.03 + random() * 0.12;
+    }
+  },
+  // Numbers that run by.
+  data: (kit, at, { pan, random }) => {
+    for (let i = 0; i < 10 + random() * 14; i += 1) {
+      if (random() < 0.3) continue;
+      kit.tick({ at: at + i * 0.055, level: 0.022, freq: [1300, 1950, 2600, 3900][Math.floor(random() * 4)], pan: pan * (1 - i / 14), echo: 0.5 });
+    }
+  },
   chatter: (kit, at, { tune, light, random }) => {
     for (let i = 0, t = 0; i < 6 + random() * 8; i += 1) {
       kit[tune]({ at: at + t, freq: noteToFreq(safeStep(28 + Math.floor(random() * 9))), level: 0.012 + random() * 0.014, pan: random() * 1.6 - 0.8, light, ring: 0.4 });
@@ -256,7 +318,7 @@ const SOUNDS_BY = {
 };
 
 /** The only ones that would startle somebody. Calm leaves them out. */
-const SUDDEN = new Set(['farBurst', 'pass']);
+const SUDDEN = new Set(['farBurst', 'pass', 'grind', 'ratchet', 'crack']);
 
 // ---------- the composer ----------
 
@@ -311,13 +373,15 @@ export class Soundscape {
     this.nextChordAt = now + 0.1;
     this.nextTuneAt = now + 5 + kit.random() * 3;
     this.nextBeatAt = now + 4;
+    this.nextRollAt = now + 3;
+    this.rolled = 0;
     this.beat = 0;
     this.motif = null;
     this.comeBy = (this.recipe.now ?? []).map(({ what, every }) => ({ what, every, at: now + between(kit.random, every) * 0.6 }));
     this.wave = kit.random() * 100;
     for (const { gain } of [kit.out, kit.room]) {
       gain.setValueAtTime(0, now);
-      gain.linearRampToValueAtTime(1, now + 1.2);
+      gain.linearRampToValueAtTime(10 ** ((LOUDER[visual] ?? 0) / 20), now + 1.2);
     }
     this.greet = true;
   }
@@ -336,7 +400,7 @@ export class Soundscape {
     const life = this.life(now, world);
     const horizon = now + 0.35;
     // A page that was asleep must not play everything it missed at once.
-    for (const key of ['nextChordAt', 'nextTuneAt', 'nextBeatAt']) if (this[key] < now) this[key] = now + 0.05;
+    for (const key of ['nextChordAt', 'nextTuneAt', 'nextBeatAt', 'nextRollAt']) if (this[key] < now) this[key] = now + 0.05;
     const pace = 0.7 + 0.6 * world.speed; // a faster picture plays faster
     const light = clamp01(this.recipe.light * (0.5 + world.light));
     if (this.nextChordAt < horizon) this.playChord(this.nextChordAt, { life, pace, light, choir: world.choir });
@@ -348,9 +412,15 @@ export class Soundscape {
       if (!(world.calm && SUDDEN.has(by.what))) SOUNDS_BY[by.what](this.kit, Math.max(by.at, now + 0.05), { ...about, pan: this.kit.random() * 1.6 - 0.8 });
       by.at = now + between(this.kit.random, by.every) * (1.6 - 0.9 * life);
     }
-    const { beat } = this.recipe;
-    if (beat && !world.calm && life > 0.3) {
-      while (this.nextBeatAt < horizon) this.playBeat(beat, this.nextBeatAt, clamp01((life - 0.3) * 3), light);
+    const { beat, roll } = this.recipe;
+    if (beat && !world.calm) {
+      if (life > 0.3) while (this.nextBeatAt < horizon) this.playBeat(beat, this.nextBeatAt, clamp01((life - 0.3) * 3), { light, life });
+    } else if (roll) {
+      const step = beat ? (roll.step * 15) / beat.bpm : roll.step;
+      while (this.nextRollAt < horizon) {
+        this.playRoll(this.nextRollAt, { life, light, calm: world.calm });
+        this.nextRollAt += (step / pace) * (world.calm ? 1.7 : 1) * (0.97 + 0.06 * this.kit.random());
+      }
     }
   }
 
@@ -381,6 +451,24 @@ export class Soundscape {
     }
   }
 
+  /** One note of the pattern that keeps turning. It comes and goes, so there is room for the tunes. */
+  playRoll(at, { life, light, calm }) {
+    const { kit } = this;
+    const { what, shape, level, high } = this.recipe.roll;
+    const order = SHAPES[shape];
+    const n = this.rolled;
+    this.rolled += 1;
+    const here = clamp01((life - 0.24) * 4) * (0.6 + 0.4 * Math.sin((at + this.wave) / 11));
+    // When much is going on, clicks and tunes need the room more.
+    if (here < 0.05 || kit.store.voices > 30 || kit.random() < 0.1) return;
+    const place = order[n % order.length];
+    const accent = n % order.length === 0 ? 1 : 0.62 + 0.2 * kit.random();
+    const loud = { bell: 0.05, harp: 0.06, wood: 0.08, glass: 0.06, drop: 0.055, thumb: 0.065, pluck: 0.055 }[what];
+    this.note(what, {
+      freq: noteToFreq(28 + this.root + high + rung(place)), at, level: loud * level * here * accent * (calm ? 0.7 : 1), pan: 0.7 * Math.sin(n * 0.37), light, soft: calm,
+    });
+  }
+
   playChord(at, { life, pace, light, choir }) {
     const { kit, recipe } = this;
     const { random } = kit;
@@ -389,13 +477,13 @@ export class Soundscape {
     // Mostly along its roads, always coming home again.
     this.root = HOMES[recipe.roads[this.road % recipe.roads.length]];
     this.road += random() < 0.2 ? 2 : 1;
-    this.voices = nextChord(this.root, this.voices, { count: 4, low: 24, high: 40 });
-    kit.drone({ freq: noteToFreq(14 + this.root - (this.root > 4 ? 7 : 0) + 7), at, length: length * 1.1, level: 0.08, light });
+    this.voices = nextChord(this.root, this.voices, { count: 4, low: 24 + recipe.high, high: 40 + recipe.high });
+    if (recipe.under) kit.drone({ freq: noteToFreq(14 + this.root - (this.root > 4 ? 7 : 0) + 7), at, length: length * 1.1, level: 0.075 * recipe.under, light });
     // The upper voices come in one after the other as the piece grows.
     const count = 1 + Math.round(3 * clamp01(life * 1.9));
     this.voices.slice(0, count).forEach((step, i) => {
       const instrument = recipe.pad === 'sing' && choir < 0.02 ? 'pad' : recipe.pad;
-      const level = { pad: 0.085, glass: 0.07, sing: 0.13 }[instrument] * (0.6 + 0.5 * life);
+      const level = recipe.carpet * { pad: 0.065, strings: 0.065, organ: 0.05, glass: 0.055, sing: 0.13 }[instrument] * (0.6 + 0.5 * life);
       kit[instrument]({
         freq: noteToFreq(step), at: at + i * 0.35 + random() * 0.3, length: length * 0.95, level, light, pan: (i - 1.5) * 0.4, vowel: pick(random, ['ua', 'ou', 'oa']),
       });
@@ -422,7 +510,7 @@ export class Soundscape {
     }
     let t = at;
     const pan = random() * 1.2 - 0.6;
-    const level = { bell: 0.055, harp: 0.055, wood: 0.08, glass: 0.055, drop: 0.045, sing: 0.08 }[recipe.tune] * (0.6 + 0.6 * life);
+    const level = { bell: 0.08, harp: 0.09, wood: 0.12, glass: 0.085, drop: 0.075, sing: 0.12, flute: 0.075, reed: 0.06, thumb: 0.1, keys: 0.09, pluck: 0.085 }[recipe.tune] * (0.6 + 0.6 * life);
     tune.forEach(([index, wait], i) => {
       const loud = level * (0.7 + 0.3 * random()) * (i === 0 ? 1.1 : 1);
       this.note(recipe.tune, { freq: noteToFreq(safeStep(index)), at: t, level: loud, pan, light, soft: calm });
@@ -436,7 +524,7 @@ export class Soundscape {
 
   note(instrument, { soft, ...note }) {
     if (instrument === 'glass') this.kit.glass({ ...note, length: 1.6 });
-    else if (instrument === 'sing') this.kit.sing({ ...note, length: 1.4 });
+    else if (instrument === 'sing') this.kit.sing({ ...note, length: 1.4, singers: 2, slide: 70 });
     else this.kit[instrument]({ ...note, ...(soft ? { attack: 0.08 } : {}) });
   }
 
@@ -469,8 +557,10 @@ export class Soundscape {
     return motif.length > 3 ? motif.slice(0, -1) : motif;
   }
 
-  playBeat({ bpm, level, thump, tick, wood }, at, presence, light) {
+  playBeat({ bpm, level, thump, tick, wood }, at, presence, { light, life }) {
     const { kit } = this;
+    const { roll } = this.recipe;
+    if (roll && this.beat % roll.step === 0) this.playRoll(at, { life, light });
     const { random } = kit;
     const step = this.beat % 16;
     const loud = level * presence;

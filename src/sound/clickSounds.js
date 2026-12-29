@@ -14,6 +14,10 @@ export const CLICK_SOUNDS = {
   'Wooden keys': 'wood',
   Glass: 'glass',
   'Water drops': 'drop',
+  Flute: 'flute',
+  'Electric piano': 'keys',
+  'Thumb piano': 'thumb',
+  Synthesizer: 'pluck',
 };
 
 /** The rocket in src/shaders/custom/fireworks.js bursts this many seconds after the click. */
@@ -31,8 +35,9 @@ function answer(kit, instrument, { step, at, pan, light, size = 1, soft }) {
     else if (instrument === 'drop') kit.drop({ ...note, big: 0.3 * size });
     else kit[instrument]({ ...note, ...(soft ? { attack: 0.07 } : {}) });
   };
-  play(step, at, 0.11, pan);
-  play(next, at + 0.19, 0.035, -pan * 0.6);
+  const loud = { harp: 1.5, pluck: 1.7, flute: 0.8 }[instrument] ?? 1; // so they all seem as loud
+  play(step, at, 0.11 * loud, pan);
+  play(next, at + 0.19, 0.035 * loud, -pan * 0.6);
 }
 
 /** What the special ones sound like. x is -1 (left) to 1, size is the Click action slider (1 is normal). */
@@ -70,6 +75,22 @@ const SPECIAL = {
     for (let i = 0; i < 9; i += 1) {
       kit.bell({ at: at + 0.03 + (i / 9) ** 1.4 * 1.8, freq: noteToFreq(safeStep(safeIndex(step) + 4 + i + Math.floor(random() * 2))), level: 0.042 * (1 - i / 13), pan: pan + (random() - 0.5) * 0.9 * (i / 9), light, ring: 1.5, echo: 0.9 });
     }
+  },
+  // The wave of light runs out through the letters, and they answer one after the other.
+  coderain(kit, { step, at, pan, size, light }) {
+    const { random } = kit;
+    const count = Math.round(9 + 5 * size);
+    kit.pluck({ at, freq: noteToFreq(safeStep(safeIndex(step) - 5)), level: 0.11, pan, light, ring: 1.2, echo: 0.6 });
+    for (let i = 0; i < count; i += 1) {
+      const out = i / count;
+      kit.pluck({ at: at + 0.06 + out * 1.1, freq: noteToFreq(safeStep(safeIndex(step) + 5 + Math.floor(random() * 6))), level: 0.075 * (1 - out * 0.8), pan: pan + (i % 2 ? 1 : -1) * out, light, ring: 0.25, echo: 0.6 });
+    }
+  },
+  // A puff, and the note that floats off with it.
+  smoke(kit, { step, at, pan, size, light }) {
+    kit.whoosh({ at, length: 1.6, from: 900, to: 220, level: 0.13 * Math.sqrt(size), pan, peak: 0.12, narrow: 0.6, echo: 0.7 });
+    kit.reed({ at: at + 0.08, freq: noteToFreq(step), level: 0.07, length: 0.9, attack: 0.15, pan, light: light * 0.6, echo: 1 });
+    kit.reed({ at: at + 0.75, freq: noteToFreq(safeStep(safeIndex(step) + 2)), level: 0.035, length: 1.2, attack: 0.3, pan: pan * 0.5, light: light * 0.5, echo: 1.2 });
   },
   flow: (kit, about) => blowAway(kit, about),
   particles: (kit, about) => blowAway(kit, about),

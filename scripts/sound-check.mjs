@@ -8,7 +8,8 @@
  *   node scripts/sound-check.mjs --only cave,aurora   # some visuals
  *   node scripts/sound-check.mjs --wav out-folder     # also save what was played, to listen to
  *
- * It fails when something is silent, too loud, distorted, or jumps (a jump is heard as a tick).
+ * It fails when something is silent, too loud or distorted, when soundscapes are not equally loud, or when two
+ * of them sound alike (the same high and low, moving the same way).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -114,8 +115,26 @@ const play = (where, job) => where.evaluate(async ({ visual, seconds, world, cli
     for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
     file = btoa(text);
   }
+  // What it is like: for eight octaves how loud it is, and how much it moves.
+  const like = [60, 120, 240, 480, 960, 1920, 3840, 7680].flatMap((hz) => {
+    const turn = (2 * Math.PI * hz) / rate;
+    const width = Math.sin(turn) / 2;
+    let [x1, x2, y1, y2, strength, size, before, moves] = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < left.length; i += 1) {
+      const x = left[i] + right[i];
+      const y = (width * (x - x2) + 2 * Math.cos(turn) * y1 - (1 - width) * y2) / (1 + width);
+      [x2, x1, y2, y1] = [x1, x, y1, y];
+      strength += y * y;
+      size += (Math.abs(y) - size) * 0.001;
+      if (i % 1024 === 0) {
+        moves += Math.max(0, size - before);
+        before = size;
+      }
+    }
+    return [10 * Math.log10(strength / left.length + 1e-10), 12 * Math.log10(moves / seconds + 1e-7)];
+  });
   const db = (v) => Math.round(200 * Math.log10(v + 1e-9)) / 10;
-  return { peak: db(peak), rms: db(Math.sqrt(sum / left.length / 2)), small: db(Math.sqrt(smallSum / left.length)), jump: Math.round(jump * 1000) / 1000, bad, most, loud, file };
+  return { peak: db(peak), rms: db(Math.sqrt(sum / left.length / 2)), small: db(Math.sqrt(smallSum / left.length)), jump: Math.round(jump * 1000) / 1000, bad, most, loud, file, like };
 }, job);
 
 function save(name, base64) {
@@ -137,10 +156,14 @@ function save(name, base64) {
   writeFileSync(join(WAV, `${name}.wav`), Buffer.concat([head, data]));
 }
 
+/** Two soundscapes closer than this sound alike. Before every visual had its own register most pairs were. */
+const ALIKE = 0.7;
 const problems = [];
 const jobs = [];
 const measure = (name, job, limits) => jobs.push({ name, job, limits });
-function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud: perSecond, ...got }) {
+const soundscapes = new Map();
+function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud: perSecond, like, ...got }) {
+  if (job.start && !job.clicks) soundscapes.set(name, { like, small: got.small, rms: got.rms });
   if (file) save(name.replace(/\W+/g, '-'), file);
   const wrong = [];
   if (got.bad) wrong.push('broken samples');
@@ -183,6 +206,19 @@ await Promise.all(pages.map(async (where) => {
     for (; answers[shown]; shown += 1) report(jobs[shown], answers[shown]);
   }
 }));
+
+// Side by side: none much louder than the others, and no two alike.
+const heard = [...soundscapes];
+const middle = heard.map(([, { small }]) => small).sort((a, b) => a - b)[Math.floor(heard.length / 2)];
+const pairs = [];
+heard.forEach(([name, { like, small }], i) => {
+  if (Math.abs(small - middle) > 3.5) problems.push(`${name}: ${small > middle ? 'louder' : 'softer'} than the others (${small}, the middle one is ${middle})`);
+  for (const [other, { like: theirs }] of heard.slice(i + 1)) pairs.push([Math.sqrt(like.reduce((sum, v, k) => sum + (v - theirs[k]) ** 2, 0) / like.length), name, other]);
+});
+pairs.sort(([a], [b]) => a - b);
+for (const [far, name, other] of pairs.filter(([d]) => d < ALIKE)) problems.push(`${name} and ${other} sound alike (${far.toFixed(2)})`);
+if (pairs.length) console.log(`Most alike: ${pairs.slice(0, 4).map(([far, name, other]) => `${name} and ${other} ${far.toFixed(2)}`).join(', ')}`);
+if (args.includes('--json')) writeFileSync(value('--json'), JSON.stringify(Object.fromEntries(heard.map(([name, { small, rms }]) => [name, [small, rms]]))));
 
 await browser.close();
 await server.close();
