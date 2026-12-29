@@ -1963,7 +1963,7 @@ const PRESET_LIST = [
     shader: 'particles',
     values: {
       uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
-      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 33, uPanY: 56,
       uGrainSwirl: 4, uGalaxy: 3, uParticlesArms: 4, uParticlesNatural: 85, uParticlesClouds: 55, uParticlesDust: 60, uParticlesFar: 60, uParticlesTwinkle: 30,
     },
   },
@@ -1972,7 +1972,7 @@ const PRESET_LIST = [
     shader: 'particles',
     values: {
       uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
-      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 38, uPanY: 55,
       uGrainSwirl: 4, uGalaxy: 4, uParticlesArms: 4, uParticlesNatural: 25, uParticlesClouds: 45, uParticlesDust: 35, uParticlesFar: 30, uParticlesTwinkle: 30,
     },
   },
@@ -2017,7 +2017,7 @@ const PRESET_LIST = [
     shader: 'particles',
     values: {
       uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
-      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 32, uPanY: 57,
       uGrainSwirl: 4, uGalaxy: 9, uParticlesArms: 2, uParticlesNatural: 50, uParticlesClouds: 55, uParticlesDust: 40, uParticlesFar: 50, uParticlesTwinkle: 30,
     },
   },
