@@ -7,6 +7,7 @@
  *                                           the pairs that look alike, and presets that are nearly black or white
  *   node scripts/audit.mjs --set sliders    every setting of every visual at 5 places from low to high
  *   node scripts/audit.mjs --set effects    the settings that every visual shares, on one visual (--on kaleido)
+ *   node scripts/audit.mjs --set shared     Look & Colors on every visual: which of those sliders does nothing where
  *
  *   --only orb,cave   only these visuals
  *   --part 1/3        do a third of the visuals (run three at once)
@@ -72,10 +73,10 @@ async function openPage() {
     const { POST_UNIFORMS, WEATHER_OWN_SECTIONS } = await import('/src/uniformSpecs.js');
     const weatherOf = Object.fromEntries(WEATHER_OWN_SECTIONS.flatMap(({ effect, specs }) => Object.keys(specs).map((key) => [key, effect])));
     const gl = viz.renderer.getContext();
-    window.__specs = (shader) => Object.entries(shader ? SHADERS[shader].uniforms : { ...GLOBAL_UNIFORMS, ...POST_UNIFORMS })
+    window.__specs = (shader, shared) => Object.entries(shared ? GLOBAL_UNIFORMS : shader ? SHADERS[shader].uniforms : { ...GLOBAL_UNIFORMS, ...POST_UNIFORMS })
       .filter(([, spec]) => typeof spec.value === 'number')
       .map(([key, { label, value, min, max, kind, extra }]) => ({
-        key, label, value, min, max, kind, extra: Boolean(extra), needs: shader ? {} : needs(key),
+        key, label, value, min, max, kind, extra: Boolean(extra), needs: shader && !shared ? {} : needs(key),
       }));
     // What has to be on before this setting can show anything.
     const needs = (key) => {
@@ -249,10 +250,10 @@ if (set === 'presets') {
   const visuals = set === 'effects' ? [option('on', 'kaleido')] : ids;
   for (const id of visuals) {
     const preset = await firstPreset(id);
-    let specs = await page.evaluate((s) => window.__specs(s), set === 'effects' ? null : id);
+    let specs = await page.evaluate(([s, shared]) => window.__specs(s, shared), [set === 'effects' ? null : id, set === 'shared']);
     if (set === 'effects') specs = specs.filter((_, i) => i % parts === part - 1);
     for (const { key, label, value, min, max, kind, extra, needs } of specs) {
-      const steps = max - min <= 12
+      const steps = set === 'shared' ? [min, Math.round((min + max) / 2), max] : max - min <= 12
         ? Array.from({ length: max - min + 1 }, (_, i) => min + i)
         : [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(min + (max - min) * t));
       const looks = [];
