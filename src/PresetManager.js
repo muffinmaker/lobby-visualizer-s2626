@@ -2564,6 +2564,8 @@ export class PresetManager {
     this.getLiveValues = null;
     this.autoCycle = false;
     this.cycleInterval = 45;
+    /** Set by main.js: true while a change that is due should wait for the beat. */
+    this.holdChange = null;
     this.transitionDuration = loadFadeLength();
     this.smoothTransitions = loadSmoothTransitionsPreference();
     this.randomizeOnCycle = true;
@@ -3195,7 +3197,8 @@ export class PresetManager {
   update(dt) {
     if (this.autoCycle) {
       this.elapsed += dt;
-      if (!this.isTransitioning && this.elapsed >= this.cycleInterval) {
+      if (!this.isTransitioning && this.elapsed >= this.cycleInterval
+        && !this.holdChange?.(this.elapsed - this.cycleInterval)) {
         this.next();
       }
     }

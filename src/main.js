@@ -21,6 +21,7 @@ import { createGamepadController, showGamepadToast } from './GamepadController.j
 import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
+import { waitForBeat } from './beatWait.js';
 import { getShaderChoices, getShaderLabel } from './shaders/index.js';
 import {
   CUSTOM_LOGO_VALUE,
@@ -719,6 +720,8 @@ async function start() {
   document.addEventListener('lobby-smooth', () => {
     presetManager.setSmoothTransitions(!presetManager.smoothTransitions);
   });
+  presetManager.holdChange = (overdue) => settings.state.cycleOnBeat && musicMode.enabled && !visualizer.calm
+    && waitForBeat(overdue, musicMode);
   document.addEventListener('lobby-autocycle', () => presetManager.setAutoCycle(!presetManager.autoCycle));
 
   const performance = {

@@ -152,7 +152,8 @@ flowchart TD
 | `src/autoQuality.js` | Auto quality: draws fewer pixels when the device can't keep up, and more again when it can. |
 | `src/phoneMotion.js` | Phone motion: tilting, moving and shaking a phone or tablet. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
-| `src/GamepadController.js` | Gamepad menu and playback. |
+| `src/GamepadController.js` | Gamepad menu, playback and camera (the sticks). |
+| `src/beatWait.js` | **Change on the beat**: a preset change that is due waits for the next group of 8 beats. |
 
 ## Using it
 
@@ -162,7 +163,7 @@ The menu starts with every section closed except the first, so you see a short l
 
 | Section | What's in it |
 | --- | --- |
-| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer). |
+| **Visual & Presets** | Pick the visual and a preset, save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Auto-play Presets* (step through presets on a timer; **Change on the beat** makes each change wait for the music). |
 | **Display & Quality** | Quality (Full, Balanced, Lite), **Auto quality**, FPS lock, resolution, trails, menu size and position, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: the active visual is always the first channel (MAIN), and up to a few extra visuals are mixed on top with faders (Mix, Add, Multiply). Below it, the sliders that belong to the active visual, then each layer's options. |
 | **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual. *Colors*: 51 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |

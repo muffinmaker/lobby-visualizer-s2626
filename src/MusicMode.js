@@ -181,6 +181,10 @@ export class MusicMode {
     this.phase = 0;
     this.beatEnv = 0;
     this.beatTimes = [];
+    /** For "Change on the beat" (src/beatWait.js). Beats from BPM drive count too. */
+    this.beatNow = false;
+    this.beatCount = 0;
+    this.sinceBeat = Infinity;
     this.bpm = 0;
     /** 0 = follow the mic only. Above 0 drives a beat after a few seconds of quiet. */
     this.manualBpm = 0;
@@ -565,6 +569,10 @@ export class MusicMode {
       if (raw.beat > 0.5) this.trackTempo();
     }
     const k = 1 - Math.exp(-dt / (0.05 + (100 - this.response) / 200));
+
+    this.beatNow = raw.beat > 0.5;
+    this.sinceBeat = this.beatNow ? 0 : this.sinceBeat + dt;
+    if (this.beatNow) this.beatCount += 1;
 
     if (raw.beat > 0.5) this.beatEnv = 1;
     else this.beatEnv = Math.max(0, this.beatEnv - dt * 1.8);
