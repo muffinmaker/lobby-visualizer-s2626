@@ -40,7 +40,7 @@ export const SEED_STEPS = {
   fireworks: { uBurstSize: 10 },
   fractals: { uArms: 2, uBands: 15 },
   illusions: { uDensity: 26, uIllusionsTurn: 18 },
-  particles: { uGrainSwirl: 25, uGrainForce: 18, uGrainMix: 20 },
+  particles: { uGrainSwirl: 25, uGrainForce: 18, uGrainMix: 20, uParticlesArms: 2, uParticlesWind: 18 },
   rain: { uLightSize: 18, uLightCount: 18 },
   smoke: { uPuffSize: 14, uCurl: 22 },
   spectrum: { uBarCount: 18, uGap: 22, uRound: 35 },
