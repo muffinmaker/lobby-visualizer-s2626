@@ -1483,17 +1483,19 @@ try {
   }
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
-  // Wind right of the middle blows to the right, as its help text says: the wind's own clock runs down.
+  // Wind right of the middle blows to the right, as its help text says: the pattern under the pixels goes left, so its count runs down.
   await set('uWxSpeed', 50);
   const blown = async (value) => {
     await set('uFxWind', value);
-    await sleep(1200);
-    return page.evaluate(() => window.__lobbyQA.windCarried);
+    await sleep(3500); // the slider eases in
+    const carried = () => page.evaluate(() => window.__lobbyQA.windCarried);
+    const from = await carried();
+    await sleep(1000);
+    return (await carried()) - from;
   };
-  const still = await blown(50);
   const right = await blown(100);
   const left = await blown(0);
-  if (!(right < still - 0.1 && left > right)) weatherProblems.push(`wind blows the wrong way (${still}, ${right}, ${left})`);
+  if (!(right < -0.05 && left > 0.05)) weatherProblems.push(`wind blows the wrong way (${right}, ${left})`);
   await set('uFxWind', 50);
   await set('uFxSnow', 0);
   await settled();
@@ -1532,7 +1534,9 @@ try {
       back = difference(before, await grab());
     }
     if (back > 0.1) ownProblems.push(`normal values did not bring ${effect} back (${back.toFixed(2)})`);
+    // The next effect starts from the plain picture, with nothing left of this one fading out.
     await set(effect, 0);
+    for (let i = 0; i < 12 && difference(plain, await grab()) > 0.02; i += 1) await sleep(1000);
   }
   await set('uWxSpeed', 50);
   await settled();
