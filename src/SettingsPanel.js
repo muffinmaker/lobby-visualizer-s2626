@@ -31,6 +31,10 @@ import {
 import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
+import { CLICK_SOUNDS } from './sound/clickSounds.js';
+import { MOOD_CHOICES } from './sound/soundscapes.js';
+import { SOUND_DEFAULTS, SPEAK_CHOICES, WITH_MUSIC } from './sound/ownSound.js';
+import { deviceVoices } from './sound/speaker.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
@@ -322,6 +326,7 @@ export class SettingsPanel {
     visualizer,
     driftManager,
     musicMode,
+    ownSound,
     onChange,
     logoOptions = [{ label: 'None', value: 'none' }],
     initialLogo = 'none',
@@ -393,6 +398,7 @@ export class SettingsPanel {
     this.visualizer = visualizer;
     this.driftManager = driftManager;
     this.musicMode = musicMode;
+    this.ownSound = ownSound;
     this.onChange = onChange;
     this.logoOptions = logoOptions;
     this.onLogoChange = onLogoChange;
@@ -791,8 +797,9 @@ export class SettingsPanel {
         this.syncValuesToVisualizer();
       };
 
-      const music = this.gui.addFolder('Music Reactive');
+      const music = this.gui.addFolder('Music & Sound');
       this.musicFolder = music;
+      if (this.ownSound) this.buildSoundFolder(music);
       this.musicEnabledCtrl = music.add(this.state, 'musicEnabled').name('Listen to music').onChange(async (v) => {
         const ok = await mm.setEnabled(v, () => this.getValues());
         if (!ok) {
@@ -806,7 +813,7 @@ export class SettingsPanel {
         this.musicStatusCtrl?.updateDisplay();
       });
       const sourceCtrl = music
-        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab' })
+        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab', ...(this.ownSound ? { 'Its own sound': 'own' } : {}) })
         .name('Source')
         .onChange(async (src) => {
           mm.source = src;
@@ -1810,6 +1817,66 @@ export class SettingsPanel {
     });
   }
 
+  /**
+   * The sound the visualizer makes itself (src/sound). Like the click effects these belong to the
+   * room it runs in, not to a look, so they sit outside this.state.
+   */
+  buildSoundFolder(parent) {
+    const own = this.ownSound;
+    const folder = parent.addFolder('Own sound & voices');
+    this.soundFolder = folder;
+    const rows = {};
+    const add = (at, key, label, help, ...range) => {
+      const ctrl = at.add(own.settings, key, ...range).name(label).onChange(() => own.save());
+      ctrl.domElement.dataset.help = help;
+      ctrl._defaultValue = SOUND_DEFAULTS[key];
+      rows[key] = ctrl;
+      return ctrl;
+    };
+    this.soundCtrl = folder.add(own, 'on').name('Sound');
+    this.soundCtrl.domElement.dataset.help = 'The visualizer plays music of its own that fits the picture, and answers your clicks. Nothing is a recording: it makes everything up as it goes. A page always starts silent. S or the loudspeaker button does the same, and an address with ?sound starts with it on. Its volume, soundscape, mood, singing, clicks and spoken voice appear here once it is on.';
+    this.soundCtrl._defaultValue = false;
+    add(folder, 'soundVolume', 'Volume', 'How loud all of it is. Clicks, soundscape and weather have their own sliders below.', 0, 100, 1);
+    add(folder, 'soundScape', 'Soundscape', 'The music and the sounds of the place that belong to each visual: waves at the lake, crickets under the fireworks, drops in the cave. It starts with one deep note and grows for a few minutes. Faster pictures play faster, brighter ones sound brighter. 0 leaves it out.', 0, 100, 1);
+    add(folder, 'soundMood', 'Mood', 'Match the visual changes the music with the picture. Pick one to keep it whatever is on the screen.', MOOD_CHOICES);
+    add(folder, 'soundFull', 'Liveliness', 'Low is a few long notes with a lot of room, high is full of little tunes. Calm keeps it low.', 0, 100, 1);
+    add(folder, 'soundChoir', 'Singing', 'How often and how loudly voices join in with the music. 0 is no singing.', 0, 100, 1);
+    add(folder, 'soundClicks', 'Clicks', 'How loud clicks and taps on the picture are. Higher on the screen is a higher note, so you can play it. The soundscape remembers what people play and works it into its tunes. 0 is silent.', 0, 100, 1);
+    add(folder, 'soundClickKind', 'Clicks sound like', 'Match the visual sounds like what the click does: a rocket, a stone in the water, ice that cracks. The others are always the same instrument. Calm plays only soft notes.', CLICK_SOUNDS);
+    add(folder, 'soundWeather', 'Weather', 'Rain, wind and thunder, when Weather & Sparkle has them on the picture. 0 leaves them out.', 0, 100, 1);
+    add(folder, 'soundWithMusic', 'While it listens', 'What its own sound does while Listen to music is on. Be silent is normal: the microphone would hear it, and the picture would move to that instead of to the music.', WITH_MUSIC);
+
+    const voice = folder.addFolder('Spoken voice');
+    add(voice, 'speakWhat', 'It says', 'A voice that speaks now and then, when Sound is on. Welcome & invitations tells visitors what they can do with the picture. My text on the picture reads the words of the Text Overlay. The lines are in English.', SPEAK_CHOICES);
+    add(voice, 'speakEvery', 'Minutes apart', 'How long it waits before it speaks again. The name of the visual and new words come at once.', 1, 60, 1);
+    add(voice, 'speakVolume', 'Voice volume', 'How loud the voice is next to the music. The music steps back while it speaks.', 0, 100, 1);
+    add(voice, 'speakVoice', 'Voice', 'The voices of this computer or phone. Voices that send the words over the internet are left out.', { 'The best one here': 'auto' });
+    const tryCtrl = voice.add({ sayNow: () => {
+      if (!own.sayNow()) showGamepadToast('This browser has no voice of its own on this device');
+    } }, 'sayNow').name('Say something now');
+    tryCtrl.domElement.dataset.help = 'Lets you hear the voice right away.';
+    // Browsers hand over their list of voices a little later.
+    const listVoices = () => {
+      const names = deviceVoices().map(({ name, lang }) => [`${name} (${lang})`, name]);
+      rows.speakVoice.options({ 'The best one here': 'auto', ...Object.fromEntries(names) });
+      if (names.length) this.stepIfDropdown(voice, rows.speakVoice, 'voice');
+      rows.speakVoice.updateDisplay();
+    };
+    window.speechSynthesis?.addEventListener?.('voiceschanged', listVoices);
+    listVoices();
+    const reset = (keys) => () => {
+      for (const key of keys) rows[key].setValue(SOUND_DEFAULTS[key]);
+    };
+    // While it is silent there is only the switch, so the menu stays short.
+    this.soundChanged = () => {
+      this.soundCtrl.updateDisplay();
+      for (const ctrl of folder.children) if (ctrl !== this.soundCtrl) ctrl.show(own.on);
+    };
+    this.soundChanged();
+    this.attachResetButton(folder, reset(Object.keys(rows)));
+    this.attachResetButton(voice, reset(Object.keys(rows).filter((key) => key.startsWith('speak'))));
+  }
+
   buildDriftSection(dm) {
     const drift = this.motionFolder.addFolder('Drift Timing (slow change)');
     this.driftFolder = drift;
@@ -2108,7 +2175,7 @@ export class SettingsPanel {
   fillHelpTips() {
     const named = {
       musicEnabled: 'Turn Music Mode on or off.',
-      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab.',
+      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
       musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
       musicSensitivity: 'How strongly the music moves linked controls.',
       musicResponse: 'How quickly the meters follow the sound.',
@@ -2117,7 +2184,7 @@ export class SettingsPanel {
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',
       cycleInterval: 'Seconds between automatic preset changes.',
-      cycleOnBeat: 'With Music Reactive on, a change that is due waits up to 8 seconds for the start of the next 8 beats. Calm does not wait. Needs Slideshow or Performance.',
+      cycleOnBeat: 'While it listens to music, a change that is due waits up to 8 seconds for the start of the next 8 beats. Calm does not wait. Needs Slideshow or Performance.',
       smoothTransitions: 'Cross-fade between presets.',
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',

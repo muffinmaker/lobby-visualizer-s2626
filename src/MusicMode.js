@@ -63,6 +63,8 @@ function foldGap(gap) {
   return gap;
 }
 
+const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound' };
+
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
 
@@ -198,6 +200,9 @@ export class MusicMode {
     this.channels = this.loadChannels();
     this.assignments = this.loadAssignments();
     this.onDisabled = null;
+    /** Gives the visualizer's own sound to listen to: { stream, close } (src/sound/ownSound.js). */
+    this.openEar = null;
+    this.ear = null;
     this.driftManager = null;
     this.driftArmed = new Set();
   }
@@ -313,8 +318,15 @@ export class MusicMode {
   }
 
   async requestStream() {
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (this.source !== 'own' && !navigator.mediaDevices?.getUserMedia) {
       throw Object.assign(new Error('Not supported'), { name: 'NotSupportedError' });
+    }
+
+    if (this.source === 'own') {
+      // The visualizer listens to itself: no microphone, and nothing from the room.
+      this.ear = this.openEar?.();
+      if (!this.ear) throw Object.assign(new Error('No sound here'), { name: 'NotSupportedError' });
+      return this.ear.stream;
     }
 
     if (this.source === 'tab') {
@@ -385,7 +397,7 @@ export class MusicMode {
       this.analyser.connect(this.gainNode);
       this.gainNode.connect(this.audioContext.destination);
 
-      this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+      this.status = SOURCE_NAMES[this.source];
 
       const audioTrack = stream.getAudioTracks()[0];
       if (audioTrack?.muted) this.status = 'Mic muted in the browser';
@@ -421,6 +433,8 @@ export class MusicMode {
       this.stream = null;
     }
     this.videoTracks = [];
+    this.ear?.close();
+    this.ear = null;
 
     if (this.audioContext) {
       await this.audioContext.close().catch(() => {});
@@ -570,7 +584,7 @@ export class MusicMode {
     } else {
       this.drivePhase = 0;
       if (this.status?.startsWith('Drive')) {
-        this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+        this.status = SOURCE_NAMES[this.source];
       }
       if (raw.beat > 0.5) this.trackTempo();
     }

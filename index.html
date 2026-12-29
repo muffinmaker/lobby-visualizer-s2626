@@ -1655,11 +1655,11 @@
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .drift-all-btn {
-        flex: 2.6 1 0;
+        flex: 2.3 1 0;
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .reset-btn {
-        flex: 1.9 1 0;
+        flex: 2.4 1 0;
       }
 
       /* N: the whole menu in columns over the full width, every section unfolded. */
@@ -1987,8 +1987,19 @@
       }
 
       @media (max-width: 359px) {
+        .lil-gui.phone-bar .transport-group--primary {
+          flex: 1 1 0;
+          min-width: 0;
+        }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.transport-preset-btn {
+          min-width: 2.4rem;
+          padding: 0 0.3rem;
+        }
+
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
           min-width: 2.4rem;
+          padding: 0 0.35rem;
         }
 
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn {

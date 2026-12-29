@@ -107,6 +107,9 @@ as they do on a real screen. Its speeds have their own baseline, `qa/baseline-gp
 same machine, so the baseline notes where it was recorded. First time on a computer: `npm install`.
 The page exposes a small test hook (`window.__lobbyQA`) only when opened with `?qa`.
 
+`node scripts/sound-check.mjs` measures the visualizer's own sound: it plays every soundscape and every click faster
+than real time and fails when one is silent, too loud or distorted. `--wav folder` also saves them, to listen to.
+
 ## Deploy
 
 Netlify builds the live site (https://s2626.netlify.app/) from the `main` branch by itself: every push to `main` on GitHub goes live a minute or so later. Pushing any other branch changes nothing on the live site.
@@ -190,6 +193,11 @@ flowchart TD
 | `src/phoneMotion.js` | Phone motion: tilting, moving and shaking a phone or tablet. |
 | `src/surface.js` | Surface & Texture: shine, bumps and wear, and how a visual puts a material on its own shapes. |
 | `src/surfaceMaps.js` | Paints the eight materials (stone, wood, bricks…), once, when one is picked. |
+| `src/sound/ownSound.js` | The visualizer's own sound: the switch, the volumes, when it must be silent, and when the voice speaks. |
+| `src/sound/soundscapes.js` | One recipe for each visual (mood, chords, instruments, the sounds of the place), and the composer that plays it. |
+| `src/sound/clickSounds.js` | What a click sounds like in each visual. |
+| `src/sound/instruments.js`, `src/sound/notes.js`, `src/sound/SoundEngine.js` | The instruments, made from plain waves and noise; which notes fit together; and the mixing desk with the limiter. |
+| `src/sound/speaker.js`, `src/sound/spokenLines.js` | The spoken voice and what it says. |
 | `src/taps.js` | What a click on the picture sets off inside a visual, and how to add that to another one. |
 | `src/lookAhead.js` | A tiny first picture that tells Crystal Cave how much empty air every part of the screen looks through, so the real picture can skip it. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
@@ -210,7 +218,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual. *Colors*: 56 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
 | **Movement** | *Camera & Motion*: camera zoom and angle, Keep turning, Zoom pulse, Orbit drift, Sway, Follow pointer, ripples, **Mouse sensitivity**, and **Invisible hand** (the picture moves by itself in a pattern). *Drift Timing (slow change)*: how often and how slowly drifting sliders wander. |
 | **Effects** | Six kinds, each works on every visual. *Mirroring & Pattern*: mirrors, kaleidoscope slices, repeat as a grid or bricks. *3D Effects*: wrap the picture onto a globe, column, tunnel, floor, turning cube, donut or diamond, or the walls of a room; **Stand out in 3D** (blocks, thick shapes or paper layers made from the bright parts), waving cloth, a shiny floor that mirrors the picture, tilt, depth, fisheye, red/blue glasses. *Post Effects*: vignette, grain, contrast, hue, soft glow, edge glow, pixelate, halftone dots, wave warp, glitch and more. *Weather & Sparkle*: snow, rain, confetti, twinkles, floating lights, light leaks and lightning, with **Depth** (0 is flat; higher adds tiny ones far behind the bright parts and big blurry ones close by), eleven shared settings such as wind gusts under **Settings for all of them**, and a folder for each effect with its own size, population, speed and shape: ice crystals, petals or leaves instead of snow dots, snow on the ground, splashes and **drops on the glass** for rain, streamers and foil for confetti, soap bubbles, sun rays and lightning bolts (Calm keeps lightning off). *Retro & TV*: Game Boy, green or amber screen, sepia, heat camera, dither, a curved old TV, static and old film. *Surface & Texture*: **Shine** (100 is normal, 0 is matte like chalk), and **Texture** makes the surfaces stone, hammered or brushed metal, leather, wood, cloth, cracked clay or bricks, with a bump height, a size and **Wear** (0 is brand new; higher rubs the color off and leaves dirt in the hollows). The ↻ on Effects puts all six back to normal. |
-| **Music Reactive** | Music Mode: the picture follows the microphone or a browser tab's sound. |
+| **Music & Sound** | *Own sound & voices*: music, click sounds, singing and a spoken voice that the visualizer makes itself (see [Sound](#sound)). *Listen to music* (Music Mode): the picture follows the microphone, a browser tab's sound, or its own sound. |
 | **Text & Logo** | *Text Overlay*: your own words on top of the picture, with font, color, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. **Ready-made style** sets it all in one click (Neon club, Broken glass, On fire, Secret code and more); **Look** makes the letters chrome, gold, fire, ice or a sound meter; **Shape** bends the line into an arch, circle or wave; **Move with the Music** lets a beat, the bass or the voice drive the animation. *Logo Overlay*: your own image or a logo from a **Pack** (Pride, Music, Party, Space, Pixel Arcade, Mind Benders, Nature, Shout-outs) in white, black or color. **Movement & Music** makes any logo bounce, jiggle, hop around, glitch, shatter and more, up to 12 at once. |
 
 **Find a setting** (the box at the top of the menu) searches every section, setting, visual and preset. Type part of a word, such as snow or neon, and press Enter or click a result: the visual or preset opens, or the right section unfolds and the row lights up.
@@ -297,6 +305,15 @@ More ripple options, all at today's normal look until you move them:
 
 **Calm (slow, no flashes)** (in Visual & Presets → Performance & kiosk options) is for lobbies where people stand still a long time. It keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static, ripple glow, light-only ripples and ripples on the beat, keeps ripples slow and few, and slows camera spin, sway and Invisible hand. Your sliders keep their values, so turning Calm off brings the full look back. Open the site with `?calm` (or `?kiosk&calm`) to start that way.
 
+<a id="sound"></a>**Sound** (the S key, the loudspeaker button, or Music & Sound → Own sound & voices) lets the visualizer make its own sound. A page always starts silent, whatever was on last time. Open the site with `?sound` (or `?kiosk&sound`) to start with sound; most browsers then wait for the first click or key.
+
+- **Soundscape**: each visual has its own mood, chords, instruments and place: waves at the lake, crickets under the fireworks, drops in the cave. Nothing is a recording or a loop: it is made up while it plays. It starts with a few notes and grows for the first minutes, or together with the visual when that grows, blooms and gets old. **Mood** keeps one soundscape whatever is on the screen, **Liveliness** sets how much goes on, and **Singing** how much a choir joins in.
+- **Clicks**: higher on the screen is a higher note, left and right are left and right, and all notes fit together. Where a click does something in the visual it sounds like it: a rocket, a stone in the water, cracking ice. The soundscape remembers what people play and uses it in its tunes.
+- **Weather**: rain, wind and thunder when Weather & Sparkle shows them. Thunder follows the flash.
+- **Spoken voice** (off until you pick what it says): a welcome and invitations for visitors, the name of the visual, your own text, or the time every hour. It uses the voices of the device itself, so no words go over the internet.
+- While **Listen to music** is on, its own sound is silent, or the microphone would hear it (**While it listens** changes that). The other way around, **Source: Its own sound** makes the picture move to the soundscape, without a microphone.
+- Pause, and a hidden tab, are silent too. Calm keeps everything soft: no bangs, thunder or beats. An iPhone's mute switch or button also mutes this.
+
 **Copy link to this look** (in Visual & Presets) copies a web link that opens the same mode, preset and slider settings on any computer or phone. Send it to the lobby PC and open it there. To also start in Kiosk mode, put `?kiosk` before the `#`, like `https://s2626.netlify.app/?kiosk#look=…`.
 
 The mouse pointer hides by itself after 3 still seconds over the picture, in any mode. Move the mouse to bring it back. Over the menu it stays visible.
@@ -341,6 +358,7 @@ These work on a computer when the notepad is closed.
 | **H** | Three steps: hide the menu and the FPS line, bring them back with a history of your latest changes (such as Bloom 40 → 65), hide the history. |
 | **N** | The whole menu in columns, with every section open. Press it again to put the menu back as it was. |
 | **F** | Fullscreen on or off. |
+| **S** | Its own [sound](#sound) on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |
 | **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
 | **I** | Instrument mode on or off: letters and numbers play presets, so the other letter keys below wait until it is off. |
@@ -374,7 +392,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Settings** opens every option, and the row below has Auto (every slider slowly wanders), slideshow (⟳), Phone motion (the leaning phone), undo, help (?), pause / play and **Hide**. Where the screen is wide enough it also has smooth fades (∿), save, load and the tutorial (i); on a narrow phone those four are in Settings → Visual & Presets, so every button is big enough for a thumb. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Settings. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Settings** opens every option, and the row below has Auto (every slider slowly wanders), slideshow (⟳), sound (the speaker), Phone motion (the leaning phone), undo, help (?), pause / play and **Hide**. Where the screen is wide enough it also has smooth fades (∿), save, load and the tutorial (i); on a narrow phone those four are in Settings → Visual & Presets, so every button is big enough for a thumb. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Settings. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 **Phone motion** (the leaning-phone button, or Settings → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
 
@@ -399,10 +417,11 @@ For a screen that runs on its own for hours:
 2. Open https://s2626.netlify.app/ in Chrome or Edge on the lobby screen. With a projector or second monitor, drag the window to that screen first.
 3. Pick a mode and preset. **Auto quality** keeps a weaker machine smooth by itself; if that is not enough, set **Quality** to Balanced or Lite.
 4. Add the logo in the menu and set its size and opacity.
-5. If you want music: open Music Reactive, turn on Listen to music, allow the microphone, and check that the picture reacts.
-6. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
-7. To leave the show without a keyboard, touch the screen or move the mouse and hold the button at the top right.
-8. Watch it for a few minutes to make sure it stays smooth, then leave it running.
+5. If you want the screen to make its own [sound](#sound): press S and set the volume in the room. For a screen that starts by itself, open it with `?kiosk&sound` and click once, because browsers keep a page silent until someone touches it.
+6. If you want it to react to music: open Music & Sound, turn on Listen to music, allow the microphone, and check that the picture reacts.
+7. Press **K** for Kiosk mode. That one key does fullscreen, Performance mode, hides the menu, keeps the screen awake, and the mouse pointer hides once you stop moving it. (Or bookmark https://s2626.netlify.app/?kiosk and click once after it opens.)
+8. To leave the show without a keyboard, touch the screen or move the mouse and hold the button at the top right.
+9. Watch it for a few minutes to make sure it stays smooth, then leave it running.
 
 ## Roadmap
 

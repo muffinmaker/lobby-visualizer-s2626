@@ -86,6 +86,12 @@ export const CALM_OVERLAY = {
   logoFx: { glitch: 'flag', shatter: 'flag', split: 'none', slices: 'flag', dance: 'flag', whirl: 'flag', jiggle: 'flag', nervous: 'flag', pixel: 'none', ripple: 'flag' },
 };
 
+/**
+ * The visualizer's own sound (src/sound): soft notes instead of bangs, cracks and thunder, no steady beat,
+ * and it never gets busier than this (0–1).
+ */
+export const CALM_SOUND = { life: 0.5, clickGap: 0.3 };
+
 export function calmValues(values) {
   const out = { ...values };
   for (const [key, cap] of Object.entries(CALM_CAPS)) {

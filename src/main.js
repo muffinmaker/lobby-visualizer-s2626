@@ -82,6 +82,8 @@ import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from '
 import { createKioskExit } from './kioskExit.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
+import { createOwnSound } from './sound/ownSound.js';
+import { pictureNow } from './sound/pictureNow.js';
 
 const hint = document.getElementById('hint');
 
@@ -322,10 +324,37 @@ async function start() {
     visualizer.registerShader(id);
   }
 
+  // The sound it makes itself. Behind another website it stays silent.
+  const ownSound = isBackgroundMode() ? null : createOwnSound({
+    getWorld: () => pictureNow({
+      state: settings.state,
+      visualizer,
+      label: getShaderLabel(settings.state.shader),
+      words: textOverlay.getShownText(),
+    }),
+    getListening: () => (musicMode.enabled ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
+    onChange: (on) => {
+      settings.soundChanged?.();
+      transport?.setSoundActive(on);
+      phoneBar?.setSoundActive(on);
+    },
+  });
+  musicMode.openEar = () => ownSound?.openEar();
+  visualizer.life?.on((event) => ownSound?.lived(event));
+  visualizer.onTap = (x, y, answered) => ownSound?.click({ x, y, ...answered });
+
+  /** S and the loudspeaker button. */
+  function toggleSound() {
+    if (!ownSound) return;
+    settings.soundCtrl.setValue(!ownSound.on);
+    showGamepadToast(ownSound.on ? `Sound on · ${ownSound.moodName()}` : 'Sound off');
+  }
+
   settings = new SettingsPanel({
     presetManager,
     driftManager,
     musicMode,
+    ownSound,
     visualizer,
     logoOptions,
     initialLogo,
@@ -916,7 +945,10 @@ async function start() {
       presetManager.goToByName(name, { shader: settings.state.shader, immediate: true, randomize: false });
       refreshPresetTransportLabel();
     },
-    onRipple: (x, y) => visualizer.addRipple(x, y),
+    onRipple: (x, y) => {
+      visualizer.addRipple(x, y);
+      ownSound?.click({ x, y: 0.5 * y + 0.45 * x }); // up the keyboard and to the right is higher
+    },
     onToast: showGamepadToast,
     onChange: (on) => {
       settings.setControlActive(settings.instrumentCtrl, on);
@@ -977,6 +1009,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onSoundToggle: toggleSound,
     onResetDefaults,
     onUndo,
     onSave: onSavePreset,
@@ -1069,6 +1102,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onSoundToggle: toggleSound,
     onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
@@ -1371,12 +1405,14 @@ async function start() {
     if (run && paused) {
       paused = false;
       musicMode.setPaused(false);
+      ownSound?.setPaused(false);
       wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
       if (!rafId) rafId = requestAnimationFrame(tick);
     } else if (!run && !paused) {
       paused = true;
       musicMode.setPaused(true);
+      ownSound?.setPaused(true);
       wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -1906,6 +1942,8 @@ async function start() {
       settings.setColumns(!settings.beforeColumns);
     }
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
+    if (e.code === 'KeyS' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) toggleSound();
     if (e.code === 'KeyK' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       setKioskMode(!kiosk.on);
     }
@@ -1979,6 +2017,8 @@ async function start() {
         return Boolean(midi?.enabled);
       },
       history: settings.history,
+      ownSound,
+      musicMode,
       logoFx,
       resetAll: () => settings.resetAll(),
       get columnsOn() {
@@ -2101,6 +2141,8 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
   // …/?calm starts with Calm on (for this visit; the menu switch is what remembers it).
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
+  // …/?sound starts with sound (a page is silent otherwise). Most browsers wait for the first click or key.
+  if (new URLSearchParams(window.location.search).has('sound')) ownSound?.setOn(true);
 
   // A shared link (…/#look=…) opens straight on that look.
   const openedShared = applySharedLook(readShareHash());
@@ -2132,7 +2174,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | S: sound | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }

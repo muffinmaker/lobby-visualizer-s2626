@@ -183,6 +183,7 @@ uniform float uLeakColors;
 uniform float uLeakRays;
 uniform float uBoltFork;
 uniform float uBoltFlash;
+uniform float uBoltStrike; // 1 while a flash is due (updateLightning)
 uniform float uFxRetroColors;
 uniform float uFxDither;
 uniform float uFxCrt;
@@ -1234,7 +1235,7 @@ vec3 addWeather(vec3 color, vec2 uv) {
     float beat = mod(uClock, 3600.0) * 0.7;
     float slot = floor(beat);
     float fr = fract(beat);
-    float strike = step(pow(1.0 - uFxLightning * 0.55, exp2(uWxCount)), hash12(vec2(slot, 7.0)));
+    float strike = uBoltStrike;
     float flash = strike * smoothstep(0.0, 0.01, fr) * smoothstep(0.16, 0.02, fr) * (0.55 + 0.45 * step(0.5, fract(fr * 24.0)));
     color = mix(color, wxTint(vec3(0.85, 0.9, 1.0), 0.02, picture), flash * 0.75 * uBoltFlash * uWxStrength);
     if (uBoltFork > 0.001 && strike > 0.5 && fr < 0.4) {
@@ -1861,6 +1862,7 @@ export class Visualizer {
         uWxClock: { value: 0 },
         uWxTimes: { value: WEATHER_SPEEDS.map(() => new THREE.Vector2()) },
         uWxWindNow: { value: 0 },
+        uBoltStrike: { value: 0 },
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
@@ -2645,6 +2647,7 @@ export class Visualizer {
       uniforms.uWxClock.value = cam.weatherClock;
       uniforms.uWxTimes.value = cam.weatherTimes;
       uniforms.uWxWindNow.value = cam.windNow;
+      uniforms.uBoltStrike.value = cam.strikeNow ? 1 : 0;
     }
   }
 
@@ -2676,6 +2679,7 @@ export class Visualizer {
       // Minus, because the shader moves the pattern under the pixel, not the pixel over the pattern.
       time.set((time.x + step) % 3600, (time.y - step * cam.windNow) % 3600);
     });
+    this.updateLightning(cam, smoothed);
     cam.spinAngle = this.turnClock.step(
       'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,
     );
@@ -2739,6 +2743,20 @@ export class Visualizer {
     const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
+  }
+
+  /**
+   * Is a flash due? The shader draws it at the start of each 1.4 seconds in which one is. Worked out
+   * here and not in the shader, so that thunder can follow it (src/sound/ownSound.js).
+   */
+  updateLightning(cam, smoothed) {
+    const amount = smoothed.uFxLightning ?? 0;
+    const slot = Math.floor((cam.clock % 3600) * 0.7);
+    const dice = Math.sin(slot * 12.9898 + 547.6) * 43758.5453;
+    cam.strikeNow = amount > 0.001
+      && dice - Math.floor(dice) >= (1 - amount * 0.55) ** (2 ** (smoothed.uWxCount ?? 0));
+    const seen = (smoothed.uBoltFlash ?? 1) + (smoothed.uBoltFork ?? 0) > 0.05 && (smoothed.uWxStrength ?? 1) > 0.05;
+    if (cam.strikeNow && seen) this.lastStrike = slot + 1; // never 0
   }
 
   /** Move the invisible hand on (src/autoMouse.js). Taps go to the same ripples as real clicks. */
@@ -2823,16 +2841,23 @@ export class Visualizer {
   /** A click or tap at a screen point (0–1, y up): a ripple, and whatever the visual does with it (src/taps.js). */
   tap(x, y) {
     this.addRipple(x, y);
+    this.onTap?.(x, y, this.tapVisuals(x, y));
+  }
+
+  /** Give the click to the visuals that do something with it. Returns which one did and how big, or null. */
+  tapVisuals(x, y) {
     // The slider itself, not the glide on the way to it: 0 is off at once.
     const size = this.uniformSmoother.targets.uViewTap ?? CAMERA_DEFAULTS.uViewTap;
-    if (size < 0.01 || !this.hasPicture || this.blackout) return;
+    if (size < 0.01 || !this.hasPicture || this.blackout) return null;
     const sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
-    const drawn = Object.entries(SHADERS).some(([id, shader]) => usesTaps(shader) && this.shaderOnScreen(id));
-    if (!sims.length && !drawn) return;
+    const drawn = Object.keys(SHADERS).filter((id) => usesTaps(SHADERS[id]) && this.shaderOnScreen(id));
+    if (!sims.length && !drawn.length) return null;
     const spot = this.spotFinder.find(x, y);
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
-    if (!this.taps.add((spot.x - 0.5) * aspect, spot.y - 0.5, this.calm)) return;
+    if (!this.taps.add((spot.x - 0.5) * aspect, spot.y - 0.5, this.calm)) return null;
     for (const [id, sim] of sims) sim.tap(spot.x, spot.y, size, this.calm, this.materials[id].uniforms);
+    const answered = [...sims.map(([id]) => id), ...drawn];
+    return { visual: answered.includes(this.currentShaderId) ? this.currentShaderId : answered[0], size };
   }
 
   /**
