@@ -24,6 +24,7 @@ const INVITATIONS = {
   aurora: ['Tap the sky for a shooting star, and make a wish.', 'This is the north, on a very good night.'],
   fireworks: ['Tap the sky, and send up a rocket.', 'The next one is yours. Tap where it should open.'],
   particles: ['Tap the dust, and see it scatter.', 'A little dust, a little light, and a lot of time.'],
+  galaxy: ['Every dot is a star. Tap, and see them find their way back.', 'You are looking at a galaxy. You live in one, too.'],
   rain: ['Stay a while. It is raining outside.', 'The best place to be when it rains is behind a window.'],
   jelly: ['Tap softly. They are a little shy.', 'Jellyfish have no brain and no worries.'],
   smoke: ['Tap to blow a puff of smoke.', 'It never takes the same shape twice.'],
@@ -71,6 +72,7 @@ const IN_BLOOM = {
   aurora: 'This is what people travel all the way north for.',
   fireworks: 'Here comes the finale.',
   particles: 'A pinch of dust, and look at it now.',
+  galaxy: 'A whole galaxy, and it began with a little dust.',
   rain: 'It is really pouring out there.',
   jelly: 'They are all grown up. Say hello.',
   smoke: 'Look at the shapes in the smoke.',
@@ -89,6 +91,21 @@ const IN_BLOOM = {
   spectrum: 'Everything is on. This is the high point of the concert.',
 };
 
+/** When the stars have made another galaxy. By the name in src/galaxies.js. */
+const GALAXY_LINES = {
+  Spiral: 'A spiral galaxy. The arms stay, and the stars pass through them.',
+  'Grand spiral': 'A grand spiral. Two great arms, turning very slowly.',
+  'Barred spiral': 'A barred spiral. Our own Milky Way looks a bit like this.',
+  Feathery: 'This one has no real arms. It is all feathers.',
+  Ring: 'A ring of stars, with nearly nothing in between.',
+  Wheel: 'A galaxy like a wheel. There is a real one like this out there.',
+  Sombrero: 'Seen from the side, this one looks like a hat.',
+  'Star ball': 'A ball of stars. The real ones are among the oldest things there are.',
+  'Two meeting': 'Two galaxies that pull at each other. It takes them hundreds of millions of years.',
+  'With jets': 'There is a black hole in the middle, and it shoots out two beams of light.',
+  'Star cloud': 'A small wild cloud, where new stars are born.',
+};
+
 /** What the voice says when something happens, so it is about what people see and hear at that moment. */
 const MOMENTS = {
   old: ['It is getting old. That is part of it.', 'It is slowing down now. A tap keeps it going a little longer.', 'Look now, before it goes.'],
@@ -104,6 +121,7 @@ const MOMENTS = {
 /** turn: how many lines it has said already. Null when there is nothing to say about it. */
 export function momentLine(what, visual, turn = 0) {
   if (what === 'blooming') return IN_BLOOM[visual] ?? null;
+  if (what === 'galaxy') return GALAXY_LINES[visual] ?? null; // here `visual` is the kind
   const lines = MOMENTS[what];
   return lines ? lines[turn % lines.length] : null;
 }

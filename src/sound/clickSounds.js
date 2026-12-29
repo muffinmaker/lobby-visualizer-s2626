@@ -94,6 +94,15 @@ const SPECIAL = {
   },
   flow: (kit, about) => blowAway(kit, about),
   particles: (kit, about) => blowAway(kit, about),
+  // Stars fly off from where you touch them, and glide back to their places, one after the other.
+  galaxy(kit, { step, at, pan, size, light }) {
+    const { random } = kit;
+    const from = safeIndex(step);
+    kit.whoosh({ at, length: 1.3, from: 350, to: 1600, level: 0.06 * Math.sqrt(size), pan, panTo: -pan * 0.5, peak: 0.2, narrow: 1, echo: 1 });
+    kit.glass({ at, freq: noteToFreq(step), level: 0.07, length: 1.8, pan, light, echo: 1 });
+    for (let i = 0; i < 5; i += 1) kit.bell({ at: at + 0.03 + i * 0.07, freq: noteToFreq(safeStep(from + 3 + i)), level: 0.045 * (1 - i / 8), pan: pan + (i % 2 ? 1 : -1) * 0.12 * (i + 1), light, ring: 1.2, echo: 1 });
+    for (let i = 0; i < 5; i += 1) kit.bell({ at: at + 0.75 + i * 0.27 + random() * 0.05, freq: noteToFreq(safeStep(from + 7 - i)), level: 0.017, pan: pan + (i % 2 ? 1 : -1) * 0.12 * (5 - i), light: light * 0.6, ring: 1.6, echo: 1.1 });
+  },
   metaballs(kit, { step, at, pan, size }) {
     const low = noteToFreq(safeStep(safeIndex(step) - 5));
     kit.drop({ at, freq: low, level: 0.17, pan, big: Math.min(1.6, 1.1 * size), echo: 0.5 });
@@ -170,12 +179,12 @@ function calmly(kit, visual, instrument, about) {
 
 /**
  * Play a click. visual: the one that answers, or null when only the ripple does; look: the visual whose
- * soundscape plays; x and y: 0–1 on the screen, y up. Returns the note, for the memory.
+ * soundscape plays; tune: the instrument it plays on right now; x and y: 0–1 on the screen, y up. Returns the note, for the memory.
  */
-export function playClick(kit, { x, y, visual, look, choice = 'match', size = 1, light = 0.5, calm = false }) {
+export function playClick(kit, { x, y, visual, look, tune = recipeFor(look).tune, choice = 'match', size = 1, light = 0.5, calm = false }) {
   const step = stepAt(y);
   const about = { step, at: kit.ctx.currentTime + 0.01, pan: (x * 2 - 1) * 0.85, size: Math.max(0.2, Math.min(2, size)), light };
-  const instrument = choice === 'match' ? recipeFor(look).tune : choice;
+  const instrument = choice === 'match' ? tune : choice;
   if (calm) calmly(kit, visual, instrument, about);
   else if (choice === 'match' && SPECIAL[visual]) SPECIAL[visual](kit, about);
   else answer(kit, instrument, about);

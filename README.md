@@ -200,6 +200,7 @@ flowchart TD
 | `src/surfaceMaps.js` | Paints the eight materials (stone, wood, bricks…), once, when one is picked. |
 | `src/sound/ownSound.js` | The visualizer's own sound: the switch, the volumes, when it must be silent, and when the voice speaks. |
 | `src/sound/soundscapes.js` | One recipe for each visual (mood, chords, instruments, the sounds of the place), and the composer that plays it. |
+| `src/sound/galaxySounds.js` | What each kind of galaxy changes in that music. |
 | `src/sound/clickSounds.js` | What a click sounds like in each visual. |
 | `src/sound/instruments.js`, `src/sound/notes.js`, `src/sound/SoundEngine.js` | The instruments, made from plain waves and noise; which notes fit together; and the mixing desk with the limiter. |
 | `src/sound/speaker.js`, `src/sound/spokenLines.js` | The spoken voice and what it says. |
@@ -329,8 +330,10 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 <a id="sound"></a>**Sound** (the S key, the loudspeaker button, or Music & Sound → Own sound & voices) lets the visualizer make its own sound. A page always starts silent, whatever was on last time. Open the site with `?sound` (or `?kiosk&sound`) to start with sound; most browsers then wait for the first click or key.
 
 - **Soundscape**: each visual has its own mood, chords, instruments, moving patterns and place: waves at the lake, crickets under the fireworks, drops in the cave. Nothing is a recording or a loop: it is made up while it plays. It starts with a few notes and grows for the first minutes, or together with the visual when that grows, blooms and gets old. **Mood** keeps one soundscape whatever is on the screen, **Liveliness** sets how much goes on, and **Singing** how much a choir joins in.
+- **Galaxies**: Particles sound like space while they make a galaxy, and every kind has its own sound: a ring goes round you, jets rush up and down, two that meet call and answer. On the Galaxy Tour one tune travels along, and every galaxy plays it on its own instrument.
+- **Seed**: every number of the Seed slider also has its own tune, always the same one.
 - **Clicks**: higher on the screen is a higher note, left and right are left and right, and all notes fit together. Where a click does something in the visual it sounds like it: a rocket, a stone in the water, cracking ice. The soundscape remembers what people play and uses it in its tunes.
-- **Weather**: rain, wind, thunder, snow, confetti, twinkles and floating lights, when Weather & Sparkle shows them. Thunder follows the flash.
+- **Weather**: rain, wind, thunder, snow, confetti, twinkles and floating lights, when Weather & Sparkle shows them. Thunder follows the flash. When it **Falls** towards you it is close and all around, and you softly hear it land; away from you it fades into the distance.
 - **What happens on top**: text and logos that break, glitch, hop or type are heard, clearly at first and then only now and then. So is the change to another look, and every stage when a visual grows, blooms and rests. In a scene with several visuals the main one makes the music; the others add their birds, waves or cars, and play a tune now and then.
 - **Spoken voice** (off until you pick what it says): a welcome and invitations for visitors, what is happening on the screen (a visual in full bloom, the first rain, a tune somebody played), the name of the visual, your own text, or the time every hour. It uses the voices of the device itself, so no words go over the internet.
 - While **Listen to music** is on, its own sound is silent, or the microphone would hear it (**While it listens** changes that). The other way around, **Source: Its own sound** makes the picture move to the soundscape, without a microphone.

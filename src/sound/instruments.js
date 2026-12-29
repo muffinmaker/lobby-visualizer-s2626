@@ -574,13 +574,17 @@ export class Kit {
 
   // ---------- noises ----------
 
-  /** Air rushing past, from one color of noise to another. */
-  whoosh({ at, level = 0.1, length = 0.6, from = 400, to = 2400, pan = 0, narrow = 1.2, echo = 0.3, peak = 0.5 }) {
+  /** Air rushing past, from one color of noise to another, and from one side to another with panTo. */
+  whoosh({ at, level = 0.1, length = 0.6, from = 400, to = 2400, pan = 0, panTo = pan, narrow = 1.2, echo = 0.3, peak = 0.5 }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const band = this.filter('bandpass', from, narrow);
     band.frequency.setValueAtTime(from, at);
     band.frequency.exponentialRampToValueAtTime(to, at + length);
+    if (panTo !== pan) {
+      nodes[1].pan.setValueAtTime(pan, at);
+      nodes[1].pan.linearRampToValueAtTime(panTo, at + length);
+    }
     const air = this.noise('white');
     air.connect(band).connect(input);
     const end = swell(input.gain, at, { attack: length * peak, release: length * (1 - peak) + 0.05, level: level * 2.2 });

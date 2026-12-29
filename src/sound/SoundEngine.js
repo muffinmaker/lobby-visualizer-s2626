@@ -15,11 +15,21 @@ const curve = (percent) => (Math.max(0, Math.min(100, percent)) / 100) ** 2;
 const EDGE_REACH = 4;
 const roundOff = (v) => Math.sign(v) * (Math.abs(v) < 0.6 ? Math.abs(v) : 0.6 + 0.3 * Math.tanh((Math.abs(v) - 0.6) / 0.3));
 
+/** How the weather sounds that falls down the screen, towards you (close, all around, no echo) or away (dull and far). */
+const FALLS = {
+  down: { hz: 20000, loud: 1, echo: 1 },
+  toward: { hz: 20000, loud: 1.15, echo: 0.5 },
+  away: { hz: 1100, loud: 0.8, echo: 1.6 },
+};
+
 /** What the picture does, when nobody says otherwise. All run 0 to 1 except where noted. */
 export const STILL_WORLD = {
   visual: 'spocks', // the soundscape that plays
   layers: [], // [{ visual, level }]: visuals on top add the sound of their place
-  weather: { rain: 0, snow: 0, wind: 0, confetti: 0, twinkle: 0, lights: 0, leak: 0 },
+  weather: { rain: 0, snow: 0, wind: 0, confetti: 0, twinkle: 0, lights: 0, leak: 0, falls: 'down', lands: 0 },
+  galaxy: null, // { name, near }: the kind of galaxy (src/galaxies.js), and how near two of them are
+  seed: 0, // the tune that belongs to this number; 0 makes up a new one
+  feel: {}, // Ribbons: soft, swirl and loose (Randomness)
   speed: 0.5,
   light: 0.5,
   grown: null, // 0–1 while the visual lives a life (src/lifeCycle.js); null: it grows by the clock
@@ -66,8 +76,19 @@ export class SoundEngine {
     this.parts = { scape: part(), clicks: part(), weather: part(), moments: part() };
     this.clicks = new Kit(ctx, this.store, this.parts.clicks.dry, this.parts.clicks.echo);
     this.airs = new Airs(new Kit(ctx, this.store, this.parts.scape.dry, this.parts.scape.echo));
-    this.weather = new Airs(new Kit(ctx, this.store, this.parts.weather.dry, this.parts.weather.echo));
+    // Weather that flies towards you or away goes through these.
+    this.far = ctx.createBiquadFilter();
+    this.far.type = 'lowpass';
+    this.far.Q.value = 0.4;
+    this.far.frequency.value = FALLS.down.hz;
+    this.nearby = gain(1);
+    this.farEcho = gain(1);
+    this.far.connect(this.nearby).connect(this.parts.weather.dry);
+    this.farEcho.connect(this.parts.weather.echo);
+    this.falls = 'down';
+    this.weather = new Airs(new Kit(ctx, this.store, this.far, this.farEcho));
     this.weatherKit = this.weather.kit;
+    this.thunders = new Kit(ctx, this.store, this.parts.weather.dry, this.parts.weather.echo);
     this.sky = new Sky(this.weatherKit);
     this.passes = new Kit(ctx, this.store, this.parts.moments.dry, this.parts.moments.echo);
     // Text and logos have a loudness of their own, which goes down when they repeat themselves.
@@ -124,16 +145,28 @@ export class SoundEngine {
       for (const [name, level] of Object.entries(air)) place[name] = Math.max(place[name] ?? 0, level * share);
     };
     if (visual) {
-      add(recipeFor(visual).air, 1);
+      add(this.current.recipe.air, 1);
+      // The tug between two galaxies is felt most when they are near.
+      if (place.pull) place.pull *= 0.2 + 0.8 * (this.world.galaxy?.near ?? 0.5);
       for (const layer of layers) add(recipeFor(layer.visual).air, 0.8 * layer.level);
     }
     // Several places at once share the room, or two or three visuals would be one big rustle.
     const total = Object.values(place).reduce((sum, level) => sum + level, 0);
     if (total > 1) for (const name of Object.keys(place)) place[name] /= Math.sqrt(total);
     this.airs.update(place, now);
+    this.letFall(weather.falls ?? 'down', now);
     const { rain = 0, snow = 0, wind = 0, confetti = 0 } = weather;
     this.weather.update({ rain: rain * (1 - 0.6 * (place.rain ?? 0)), wind: Math.max(wind, snow * 0.25), snow, confetti }, now);
-    this.sky.update(weather, now);
+    this.sky.update(weather, now, this.world.calm);
+  }
+
+  letFall(falls, now) {
+    if (falls === this.falls) return;
+    this.falls = falls;
+    const { hz, loud, echo } = FALLS[falls];
+    this.far.frequency.setTargetAtTime(hz, now, 0.6);
+    this.nearby.gain.setTargetAtTime(loud, now, 0.6);
+    this.farEcho.gain.setTargetAtTime(echo, now, 0.6);
   }
 
   arrive(visual, now) {
@@ -142,7 +175,7 @@ export class SoundEngine {
     const echo = ctx.createGain();
     out.connect(this.parts.scape.dry);
     echo.connect(this.parts.scape.echo);
-    this.scapes.push(new Soundscape(new Kit(ctx, this.store, out, echo), visual, this.memory, now));
+    this.scapes.push(new Soundscape(new Kit(ctx, this.store, out, echo), visual, this.memory, now, this.world));
   }
 
   /** A click on the picture. Quick rows of them get a little shorter in between, never a wall of sound. */
@@ -150,7 +183,7 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     if (now - this.lastClick < (about.calm ? CALM_SOUND.clickGap : 0.05)) return;
     this.lastClick = now;
-    const step = playClick(this.clicks, { look: this.world.visual, light: this.world.light, ...about });
+    const step = playClick(this.clicks, { look: this.world.visual, tune: this.current?.recipe.tune, light: this.world.light, ...about });
     this.memory.add(step, now);
   }
 
@@ -175,7 +208,7 @@ export class SoundEngine {
   }
 
   thunder(about) {
-    this.weatherKit.thunder({ at: this.ctx.currentTime + 0.01, ...about });
+    this.thunders.thunder({ at: this.ctx.currentTime + 0.01, ...about });
   }
 
   /** Everything that plays, as a stream that Music Mode can listen to. */

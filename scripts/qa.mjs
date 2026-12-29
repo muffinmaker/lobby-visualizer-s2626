@@ -1567,6 +1567,44 @@ try {
   for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
   if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
   await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
+  // Particles that make a galaxy sound like space, each kind its own way and the tour all of them; weather that
+  // falls towards you is close by; and a seed always has the same tune.
+  const space = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const wrong = [];
+    const until = async (what, test) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (test()) return;
+        await new Promise((done) => { setTimeout(done, 100); });
+      }
+      wrong.push(what);
+    };
+    q.openVisual('particles');
+    q.setValue('uDance', 1);
+    q.setValue('uGalaxy', 5);
+    await until('a ring galaxy', () => engine.current?.visual === 'galaxy' && engine.current.kind === 'Ring');
+    const { current } = engine;
+    q.setValue('uGalaxy', 10);
+    await until('the jets of the next galaxy, in the same piece', () => engine.current === current && current.kind === 'With jets' && engine.airs.running.has('jets'));
+    const tunes = [];
+    for (const seed of [12, 40, 12]) {
+      q.setValue('uVariant', seed);
+      await until(`seed ${seed}`, () => engine.current.seed === seed);
+      tunes.push(JSON.stringify(engine.current.newMotif()));
+    }
+    if (tunes[0] !== tunes[2] || tunes[0] === tunes[1]) wrong.push(`the tunes of seeds: ${tunes}`);
+    q.setValue('uVariant', 0);
+    q.setValue('uFxSnow', 70);
+    q.setValue('uWxFly', 1);
+    await until('snow that lands on you', () => engine.falls === 'toward' && engine.sky.next.landSnow);
+    q.setValue('uWxFly', 0);
+    q.setValue('uFxSnow', 0);
+    q.setValue('uDance', 0);
+    await until('back to dust', () => engine.current?.visual === 'particles' && engine.falls === 'down');
+    return wrong;
+  });
+  soundProblems.push(...space.map((what) => `not heard: ${what}`));
   // Every visual has a recipe, and none of the settings end up in a look.
   const noRecipe = await qa(() => {
     const { shaderIds, ownSound, state, label } = window.__lobbyQA;
