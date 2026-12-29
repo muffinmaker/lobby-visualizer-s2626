@@ -1766,8 +1766,9 @@ async function start() {
   const DOUBLE_SPACE_MS = 400;
   let lastSpacePressAt = 0;
 
-  // ---- Pointer for the camera: Follow pointer and Tap ripples ----
-  // A click or tap on the picture (not a drag, not on the menu) sends a ripple out from that spot.
+  // ---- Pointer for the camera: Follow pointer, and clicks on the picture ----
+  // A click or tap on the picture (not a drag, not on the menu) sends a ripple out from that spot, and
+  // many visuals do something of their own there (src/taps.js).
   let rippleDown = null;
   window.addEventListener('pointermove', (event) => {
     visualizer.setPointer(event.clientX / window.innerWidth - 0.5, 0.5 - event.clientY / window.innerHeight);
@@ -1786,9 +1787,10 @@ async function start() {
   window.addEventListener('pointerup', (event) => {
     const down = rippleDown;
     rippleDown = null;
-    if (!down || event.timeStamp - down.t > 400) return;
+    if (!down || paused || event.timeStamp - down.t > 400) return;
+    if (event.button !== 0 || event.ctrlKey) return; // the scroll wheel turns, the right button does nothing
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 12) return;
-    visualizer.addRipple(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
+    visualizer.tap(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
   }, { passive: true });
 
   window.addEventListener('dblclick', (event) => {
@@ -1961,6 +1963,10 @@ async function start() {
       },
       setCalm: (on) => settings.setCalm(on),
       // What reaches the picture for one setting, after Calm.
+      // The clicks that are still going on in the visual (src/taps.js).
+      get taps() {
+        return visualizer.taps.list;
+      },
       sent: (key) => visualizer.uniformSmoother?.targets?.[key],
       straighten: () => visualizer.straighten(),
       calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,

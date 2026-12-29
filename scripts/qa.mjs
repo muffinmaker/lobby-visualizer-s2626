@@ -258,7 +258,7 @@ try {
   await page.evaluate((s) => window.__lobbyQA.setShader(s), shaderIds[0]);
   await sleep(500);
   takeErrors();
-  const qa = (expr) => page.evaluate(expr);
+  const qa = (expr, arg) => page.evaluate(expr, arg);
   // Menu starts hidden (H was pressed before the screenshots).
   const hiddenAtStart = !(await qa(() => window.__lobbyQA.menuVisible));
   await page.keyboard.press('Space');
@@ -1416,6 +1416,61 @@ try {
   check('Ripple options show on a click, fade away, and follow a drag only when on', rippleProblems.length === 0 && rippleErrors.length === 0, `${rippleProblems.join(', ')} ${rippleErrors.slice(0, 2).join(' | ')}`);
 
   for (const [key, value] of Object.entries(before3d)) await set(key, value);
+
+  // Clicks inside a visual (src/taps.js): they land on the spot that is shown there, whatever the camera and the
+  // mirror do, and only a real click counts. Then one click on every visual that reacts, looking for errors.
+  const tapProblems = [];
+  const shaderBefore = await qa(() => window.__lobbyQA.shader);
+  await qa(() => window.__lobbyQA.openVisual('fireworks'));
+  await sleep(1500);
+  const tapsNow = () => qa(() => window.__lobbyQA.taps.map(({ x, y }) => [x, y]));
+  const tapAt = async (name, values, wanted) => {
+    for (const [key, value] of Object.entries(values)) await set(key, value);
+    await sleep(4000); // sliders glide to their new values
+    await page.mouse.click(1000, 200);
+    const all = await tapsNow();
+    const [x, y] = all.at(-1) ?? [];
+    if (!(Math.hypot(x - wanted[0], y - wanted[1]) < 0.05)) tapProblems.push(`${name}: landed at ${x}, ${y}`);
+  };
+  // 1280 × 720: this click is half a picture height right of the middle and 0.222 above it.
+  await tapAt('plain', { uViewRipple: 0 }, [0.5, 0.222]);
+  await tapAt('mirrored', { uFxMirror: 1 }, [-0.5, 0.222]);
+  await tapAt('turned', { uFxMirror: 0, uViewRotate: 75 }, [-0.222, 0.5]);
+  await set('uViewRotate', 50);
+  await sleep(1500);
+  await page.waitForFunction(() => window.__lobbyQA.taps.length === 0, null, { timeout: 60000 });
+  await page.mouse.click(700, 300, { button: 'right' });
+  await page.mouse.click(700, 300, { button: 'middle' });
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 340, { steps: 4 });
+  await page.mouse.up();
+  if ((await tapsNow()).length) tapProblems.push('a drag or another button counted as a click');
+  await set('uViewTap', 0);
+  await sleep(1500);
+  await page.mouse.click(700, 300);
+  if ((await tapsNow()).length) tapProblems.push('Click action 0 still did something');
+  await set('uViewTap', 50);
+  await sleep(1500);
+  for (const id of ['fireworks', 'life', 'cyclic', 'reaction', 'frost', 'flow', 'metaballs', 'marble', 'aurora', 'water', 'rain', 'jelly', 'particles']) {
+    await qa((name) => window.__lobbyQA.openVisual(name), id);
+    await sleep(600);
+    await page.mouse.click(700, 500);
+    if (!(await tapsNow()).length) tapProblems.push(`${id} did not get the click`);
+    await sleep(400);
+  }
+  await qa(() => window.__lobbyQA.setCalm(true));
+  await qa(() => window.__lobbyQA.openVisual('fireworks'));
+  await sleep(600);
+  for (let i = 0; i < 4; i += 1) await page.mouse.click(300 + i * 150, 300);
+  if ((await tapsNow()).length > 3) tapProblems.push('Calm let a quick row of clicks through');
+  await qa(() => window.__lobbyQA.setCalm(false));
+  await set('uViewRipple', 35);
+  await qa((id) => window.__lobbyQA.openVisual(id), shaderBefore);
+  await sleep(600);
+  const tapErrors = takeErrors();
+  check('Clicks set off something in the visual, at the right spot', tapProblems.length === 0 && tapErrors.length === 0, `${tapProblems.join(', ')} ${tapErrors.slice(0, 2).join(' | ')}`);
+
   await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
   const lookErrors = takeErrors();
   check(

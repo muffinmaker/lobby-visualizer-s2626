@@ -195,9 +195,11 @@ export class FrostSim {
     this.round = (this.round ?? 0) + 1;
     this.grown = settings;
     const aspect = this.width / this.height;
-    const seeds = [];
+    this.tapped = false;
+    const seeds = this.nextSpot ? [this.nextSpot] : [];
+    this.nextSpot = null;
     // One crystal starts in the middle. More are spread out: each takes the emptiest of a few random spots.
-    for (let i = 0; i < settings.crystals; i += 1) {
+    for (let i = seeds.length; i < settings.crystals; i += 1) {
       if (settings.crystals === 1) { seeds.push([0.5, 0.5]); break; }
       let best = null;
       let bestGap = -1;
@@ -214,6 +216,26 @@ export class FrostSim {
     }
     // Most start together, the rest a little later, so they end up in different sizes.
     this.seeds = seeds.map((spot, i) => ({ spot, id: (i + 0.5) / 64, at: i < seeds.length * 0.6 ? 0 : Math.random() * 500 * TICK }));
+  }
+
+  /** Someone clicked (src/taps.js): a crystal starts there, or the next one does if there is no water left. */
+  tap(x, y, size, calm, { uZoom, uPanX, uPanY }) {
+    if (!this.targets.length) return;
+    const zoom = Math.max(uZoom.value, 0.1); // as in frost.js
+    const spot = [
+      (x - 0.5) / zoom + 0.5 - (uPanX.value * 0.05) / (this.width / this.height),
+      (y - 0.5) / zoom + 0.5 - uPanY.value * 0.05,
+    ].map((v) => v - Math.floor(v));
+    if (this.phase === 'melt' || this.iced > LOOK_W * LOOK_H * 0.9) {
+      this.nextSpot = spot;
+      if (this.phase !== 'melt') { this.phase = 'melt'; this.shown = this.clock; }
+      return;
+    }
+    this.tapCount = (this.tapCount ?? 0) + 1;
+    this.seeds.unshift({ spot, id: (40.5 + (this.tapCount % 23)) / 64, at: 0, size });
+    this.tapped = true;
+    this.stalled = 0;
+    this.phase = 'grow';
   }
 
   draw(material, target) {
@@ -250,11 +272,11 @@ export class FrostSim {
       }
       const speed = (iced - this.iced) / Math.max(1e-6, this.clock - (this.lookedAt ?? 0));
       this.fastest = Math.max(this.iced ? this.fastest ?? 0 : 0, speed);
-      const slow = this.grown.crystals === 1 ? iced <= this.iced : speed < this.fastest * 0.05;
+      const slow = this.grown.crystals === 1 && !this.tapped ? iced <= this.iced : speed < this.fastest * 0.05;
       this.stalled = this.clock > 0.1 && slow ? this.stalled + 1 : 0;
       this.iced = iced;
       this.lookedAt = this.clock;
-      if ((this.grown.crystals === 1 && atEdge) || this.stalled >= 4 || iced > LOOK_W * LOOK_H * 0.985) this.finish();
+      if ((this.grown.crystals === 1 && atEdge && !this.tapped) || this.stalled >= 4 || iced > LOOK_W * LOOK_H * 0.985) this.finish();
     }).catch(() => { this.looking = false; });
   }
 
@@ -296,8 +318,8 @@ export class FrostSim {
         this.clock += TICK;
         const next = this.seeds.findIndex((seed) => seed.at < this.clock);
         if (next >= 0) {
-          const [{ spot, id }] = this.seeds.splice(next, 1);
-          s.uSeed.value.set(spot[0], spot[1], id, 2.6 / this.height);
+          const [{ spot, id, size = 1 }] = this.seeds.splice(next, 1);
+          s.uSeed.value.set(spot[0], spot[1], id, (2.6 * Math.max(size, 0.6)) / this.height);
         } else s.uSeed.value.w = 0;
         s.uPrev.value = this.targets[0].texture;
         s.uClock.value = this.clock;
@@ -308,7 +330,7 @@ export class FrostSim {
       }
       this.lookTimer += dt * pace;
       if (this.lookTimer > 0.7) { this.lookTimer = 0; this.look(); }
-      if (this.clock > 1) this.finish();
+      if (this.clock > (this.tapped ? 2 : 1)) this.finish();
       return;
     }
     if (this.phase === 'stay') {

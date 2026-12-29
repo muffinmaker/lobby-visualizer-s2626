@@ -4,7 +4,7 @@ const SECTIONS = [
     body: `
       <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
       <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
-      <p>Click or tap the picture to send a ripple through it. Drag with the mouse to move it, turn the scroll wheel to zoom, and press the scroll wheel and drag to turn it (or hold <kbd>Shift</kbd> and drag). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
+      <p>Click or tap the picture to send a ripple through it. Many visuals do more: Fireworks shoots a rocket to that spot, Life drops a seed bomb, Rainy Window gets a big drop. Drag with the mouse to move it, turn the scroll wheel to zoom, and press the scroll wheel and drag to turn it (or hold <kbd>Shift</kbd> and drag). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
     `,
   },
   {
@@ -15,7 +15,7 @@ const SECTIONS = [
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
-        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
+        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Clicks &amp; ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
         <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, cube, donut, blocks, shiny floor, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>
         <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
         <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>

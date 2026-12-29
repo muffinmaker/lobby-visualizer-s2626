@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { TAPS_GLSL } from '../../taps.js';
 
 // Looking out of a wet window at night: blurred city lights, and drops that bend them.
 export default {
@@ -52,6 +53,7 @@ export default {
     uniform float uRainNeon;
     uniform float uRainStreaks;
     uniform float uRainBeads;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -186,6 +188,28 @@ export default {
         if (size > 0.02) drop(glass, vec2(dx, (fract(high * 1.7) - 0.5) / 1.7), size);
         d.y *= d.y > 0.0 ? 0.62 : 1.0;
         drop(glass, d, 0.2 + 0.07 * r.x);
+      }
+      // Clicks: a big drop lands, hangs there for a moment and runs down, with small ones around it.
+      for (int i = 0; i < uTapCount; i++) {
+        vec4 tap = uTaps[i];
+        vec2 d = q - (tap.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05);
+        float big = 0.075 * sqrt(uTapSize) * tap.w * smoothstep(0.0, 0.18, tap.z);
+        float dry = 1.0 - smoothstep(4.5, 6.9, tap.z);
+        if (big < 0.001 || abs(d.x) > big * 4.0 || d.y > big * 4.0) continue;
+        for (int k = 0; k < 7; k++) {
+          float a = float(k) * 2.4 + tap.x * 40.0;
+          float r = hash1(float(k) + tap.y * 13.0);
+          vec2 at = vec2(cos(a), sin(a)) * big * (1.5 + 1.6 * r) * smoothstep(0.0, 0.25, tap.z);
+          drop(glass, d - at, big * (0.12 + 0.2 * r) * dry + 1e-5);
+        }
+        float run = max(tap.z - 0.9, 0.0);
+        float fall = 0.3 * run * run / (1.0 + 0.25 * run);
+        float bend = 0.012 * sin(d.y * 21.0 + tap.x * 30.0) * smoothstep(0.0, 0.1, -d.y);
+        float path = step(-fall, d.y) * step(d.y, 0.0) * smoothstep(big * 0.8, big * 0.45, abs(d.x - bend)) * dry;
+        wiped = max(wiped, path);
+        vec2 e = vec2(d.x - 0.012 * sin(-fall * 21.0 + tap.x * 30.0) * smoothstep(0.0, 0.1, fall), d.y + fall);
+        e.y *= e.y > 0.0 ? mix(0.9, 0.62, min(run, 1.0)) : 1.0;
+        drop(glass, e, big);
       }
       return glass;
     }

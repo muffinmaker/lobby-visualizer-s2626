@@ -15,6 +15,7 @@ import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
 import { FrostSim, GemSim } from './crystalSims.js';
 import { ParticleSim } from './particleSim.js';
+import { SpotFinder, Taps, usesTaps } from './taps.js';
 
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
@@ -1086,7 +1087,7 @@ const NOTHING = new THREE.Color(0, 0, 0);
 
 // Post-effect and camera settings the final pass reads from the smoothed values.
 const POST_KEYS = Object.keys(POST_UNIFORMS);
-const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewRipple: 0.35, uViewRippleStyle: 0, uViewRippleSize: 1, uViewRippleGlow: 0, uViewRippleAuto: 0, uViewRippleSpeed: 1, uViewRippleLast: 1, uViewRippleRings: 1, uViewRippleColor: 0, uViewRippleLight: 0, uViewRippleDrag: 0, uViewRippleRain: 1 };
+const CAMERA_DEFAULTS = { uViewZoom: 1, uViewRotate: 0, uViewSpin: 0, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0, uViewTap: 1, uViewRipple: 0.35, uViewRippleStyle: 0, uViewRippleSize: 1, uViewRippleGlow: 0, uViewRippleAuto: 0, uViewRippleSpeed: 1, uViewRippleLast: 1, uViewRippleRings: 1, uViewRippleColor: 0, uViewRippleLight: 0, uViewRippleDrag: 0, uViewRippleRain: 1 };
 
 // Ripples (see addRipple and updateRipples).
 const RIPPLE_SLOTS = 16; // the size of uRipples in the shader
@@ -1455,6 +1456,7 @@ export class Visualizer {
     );
     this.fixDefaults(this.compositeMaterial, {});
     this.compositeScene.add(new THREE.Mesh(createFullscreenQuad(), this.compositeMaterial));
+    this.spotFinder = new SpotFinder(THREE, this.renderer, POST_GLSL, this.compositeMaterial.uniforms);
     this.presentTarget = null;
     this.overlayTarget = null;
     this.invertColors = false;
@@ -1496,6 +1498,7 @@ export class Visualizer {
     };
     this.geometries.spiro.setDrawRange(0, 6);
 
+    this.taps = new Taps(THREE);
     this.initPasses();
     // The canvas itself says when its size changed. The window's resize event comes too early when a
     // phone is turned: the page still had its old height then, and the picture came out squashed.
@@ -1572,6 +1575,7 @@ export class Visualizer {
     }
     // What a simulation hands over besides its texture (see apply() in crystalSims.js).
     for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
+    if (usesTaps(shader)) Object.assign(material.uniforms, this.taps.uniforms); // clicks, see src/taps.js
     // A layer that mirrors what is under it. As the main visual there is nothing under it.
     if (/uniform\s+sampler2D\s+uBelow\s*;/.test(shader.fragment)) material.uniforms.uBelow = { value: this.black };
     if (id === 'flow') {
@@ -1780,6 +1784,7 @@ export class Visualizer {
 
     if (prev !== shaderId) {
       this.glides.clear();
+      this.taps.clear();
       this.paletteFade = null;
       const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
@@ -2358,6 +2363,21 @@ export class Visualizer {
     if (list.length > 80) list.splice(0, list.length - 80);
   }
 
+  /** A click or tap at a screen point (0–1, y up): a ripple, and whatever the visual does with it (src/taps.js). */
+  tap(x, y) {
+    this.addRipple(x, y);
+    // The slider itself, not the glide on the way to it: 0 is off at once.
+    const size = this.uniformSmoother.targets.uViewTap ?? CAMERA_DEFAULTS.uViewTap;
+    if (size < 0.01 || !this.hasPicture || this.blackout) return;
+    const sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
+    const drawn = Object.entries(SHADERS).some(([id, shader]) => usesTaps(shader) && this.shaderOnScreen(id));
+    if (!sims.length && !drawn) return;
+    const spot = this.spotFinder.find(x, y);
+    const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
+    if (!this.taps.add((spot.x - 0.5) * aspect, spot.y - 0.5, this.calm)) return;
+    for (const [id, sim] of sims) sim.tap(spot.x, spot.y, size, this.calm, this.materials[id].uniforms);
+  }
+
   /**
    * Ripples while dragging: call for every pointer move of a drag. A ripple starts each time the
    * pointer has gone far enough; Ripples while dragging sets how far that is.
@@ -2647,7 +2667,7 @@ export class Visualizer {
     this.showOnly(shaderId);
     this.renderer.autoClear = true;
     this.renderer.setRenderTarget(target);
-    // Empty means see-through: visuals drawn from particles only touch the pixels they are on.
+    // Nothing is also not solid: Fireworks draws only its sparks, and its empty sky must not hide what is below.
     this.renderer.setClearColor(background, background === NOTHING ? 0 : 1);
     this.renderer.clear();
     this.renderer.setClearColor(this.backgroundColor, 1);
@@ -2784,6 +2804,8 @@ export class Visualizer {
     const postFx = (this.postFx ??= {});
     for (const key of POST_KEYS) postFx[key] = smoothed[key] ?? (key === 'uContrast' ? 1 : 0);
     this.updateCamera(dt, smoothed);
+    this.taps.update(dt, smoothed.uViewTap ?? CAMERA_DEFAULTS.uViewTap, this.calm);
+    if (this.frameId === 60) this.spotFinder.warmUp();
 
     const useTrails = this.usesTrails(shaderId);
     if (!useTrails) this.trailOverlap?.dispose();
@@ -2859,6 +2881,7 @@ export class Visualizer {
     this.black.dispose();
     this.pictureDissolve.dispose();
     this.compositeMaterial.dispose();
+    this.spotFinder.dispose();
     this.renderer.dispose();
   }
 }

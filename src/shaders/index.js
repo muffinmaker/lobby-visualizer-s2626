@@ -1,6 +1,7 @@
 import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
 import { center, choice, count, pct, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
+import { TAPS_GLSL } from '../taps.js';
 
 export const SHADERS = {
   spocks: {
@@ -901,6 +902,7 @@ export const SHADERS = {
       uniform float uFlowBreathe;
       uniform float uFlowTwinkle;
       uniform float uFlowRainbow;
+      ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
 
@@ -1133,6 +1135,15 @@ export const SHADERS = {
           }
         }
 
+        // Clicks blow the dots away from the spot; they drift back. One picture height is 4.6188 here.
+        for (int i = 0; i < uTapCount; i++) {
+          vec4 tap = uTaps[i];
+          vec2 off = pos - tap.xy * 4.6188;
+          float reach = 1.3 * uTapSize;
+          float blow = tap.w * (1.0 - exp(-tap.z * 7.0)) * exp(-tap.z * 0.5) * (1.0 - smoothstep(2.0, 6.9, tap.z));
+          pos += off / (length(off) + 0.02) * reach * blow * exp(-dot(off, off) / (reach * reach)) * (0.55 + 0.9 * life);
+        }
+
         float density = sqrt(3200.0 / max(uParticleCount, 800.0));
         vCover = clamp(density, 0.22, 1.35);
 
@@ -1256,6 +1267,7 @@ export const SHADERS = {
       uniform float uMetaballsOutline;
       uniform float uMetaballsColorCycle;
       uniform float uMetaballsStripes;
+      ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
       vec3 palette(float t) {
@@ -1291,6 +1303,20 @@ export const SHADERS = {
           if (uMetaballsShine > 0.001) {
             grad += -2.0 * soft * (uv - center) / (denom * denom);
           }
+        }
+
+        // Clicks: one more ball, that wobbles, wanders to the others and shrinks away.
+        for (int i = 0; i < uTapCount; i++) {
+          vec4 tap = uTaps[i];
+          vec2 center = tap.xy * clamp(2.0 / max(abs(uZoom), 0.22), 0.09, 6.5) - vec2(uPanX, uPanY);
+          center *= 1.0 - 0.65 * smoothstep(0.8, 6.5, tap.z);
+          float grown = tap.w * (1.0 - exp(-tap.z * 4.0) * cos(tap.z * 9.0)) * (1.0 - smoothstep(3.0, 6.9, tap.z));
+          vec2 off = uv - center;
+          float denom = dot(off, off) + 0.002;
+          float soft = uSoftness * 0.7 * uTapSize * uTapSize * grown;
+          field += soft / denom;
+          if (uMetaballsCores > 0.001) core += exp(-dot(off, off) * 120.0) * min(grown, 1.0);
+          if (uMetaballsShine > 0.001) grad += -2.0 * soft * off / (denom * denom);
         }
 
         float edge = smoothstep(0.95, 1.05, field);

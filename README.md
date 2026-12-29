@@ -175,6 +175,7 @@ flowchart TD
 | `src/calmMode.js` | The limits Calm puts on speed, flashes and motion. |
 | `src/autoQuality.js` | Auto quality: draws fewer pixels when the device can't keep up, and more again when it can. |
 | `src/phoneMotion.js` | Phone motion: tilting, moving and shaking a phone or tablet. |
+| `src/taps.js` | What a click on the picture sets off inside a visual, and how to add that to another one. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
 
@@ -243,7 +244,13 @@ The first time someone opens the site, a small card in the corner offers **Start
 
 The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
 
-Click or tap the picture to send a ripple out from that spot (Camera & Motion → Ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
+**Clicks inside a visual**: click or tap the picture and the visual itself does something at that spot. A drag does not count as a click.
+
+- **Fireworks**: a rocket flies there and bursts. **Life**: a seed bomb, with four gliders flying out of it when the rule is Conway or HighLife. **Cyclic** and **Reaction**: a new pattern starts there. **Crystal 2D**: a new crystal grows there, or the ice melts first if there is no water left.
+- **Flow Field**: blows the dots away. **Metaballs**: one more ball. **Particles**: pushes the particles away; they find their way back. **Spiro Marble**: a drop of paint. **Aurora**: a shooting star. **Water**: a stone (click below the shore). **Rainy Window**: a big drop that runs down. **Jellyfish**: bubbles, and the ones nearby swim off a little.
+- It works on layers too, and with zoom, mirrors and 3D shapes. **Click action** (Camera & Motion → Clicks & ripples) sets how big it is; 0 turns it off. Calm makes it slower and ignores a quick row of clicks.
+
+Every click also sends a ripple out from that spot, on every visual (Camera & Motion → Clicks & ripples → Tap ripples sets how strong; 0 turns it off). **Ripple style** changes its look: rings, splash, swirl, shockwave, jelly or bubble, with **Ripple size** and **Ripple glow**. **Auto ripples** sends them by itself: on the beat of the music at random spots, on the beat from the middle, or like rain (**Rain amount** sets how much).
 
 More ripple options, all at today's normal look until you move them:
 

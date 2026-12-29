@@ -1,3 +1,5 @@
+import { TAP_HELP } from './taps.js';
+
 const TIPS = {
   uFxGlow: 'A soft halo around the bright parts of the picture.',
   uFxEdges: 'Lights up the outlines where the picture changes, like a neon sketch.',
@@ -36,6 +38,7 @@ const TIPS = {
   uViewSway: 'The picture rocks gently left and right.',
   mouseSensitivity: 'How far the picture moves, turns or zooms when you drag, swipe or scroll on it, with the mouse or a finger. 50 moves it as far as your hand moves; lower is slower and finer, higher is faster. Remembered in this browser.',
   uViewFollow: 'The picture leans toward the mouse pointer or your finger.',
+  uViewTap: TAP_HELP,
   uViewRipple: 'Click or tap the picture to send a ripple out from that spot. 0 turns it off.',
   uViewRippleStyle: 'What a ripple looks like: rings, a water splash, a swirl, a fast shockwave, a jelly wobble or a magnifying bubble.',
   uViewRippleSize: 'How far each ripple spreads before it fades.',

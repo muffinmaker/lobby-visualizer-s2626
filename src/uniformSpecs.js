@@ -301,6 +301,9 @@ export const CAMERA_UNIFORMS = {
   uViewOrbit: { ...pct(0, 0, 0.12), label: 'Orbit drift' },
   uViewSway: { ...pct(0, 0, 0.35), label: 'Sway' },
   uViewFollow: { ...pct(0, 0, 0.14), label: 'Follow pointer' },
+  // Not part of the ripples: what a click does inside the visual (src/taps.js). Older presets don't
+  // have it, so they get the normal value; nothing changes until someone clicks.
+  uViewTap: { ...pct(50, 0, 2), label: 'Click action', extra: true },
   uViewRipple: { ...pct(35, 0, 1), label: 'Tap ripples' },
   // Added Dec 2026. The defaults match the old single-ring ripple, so older presets look the same.
   uViewRippleStyle: {

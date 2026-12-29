@@ -37,7 +37,7 @@ const MENU_KEYS = [
 ];
 
 const POINTER = [
-  ['Click / tap', 'Send a ripple out from that spot (style, speed and color in Camera & Motion → Ripples)'],
+  ['Click / tap', 'Set something off at that spot: a rocket in Fireworks, a seed bomb in Life… and a ripple (Camera & Motion → Clicks & ripples)'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
   ['Drag with the mouse', 'Move the picture (how far: Mouse sensitivity in Camera & Motion)'],

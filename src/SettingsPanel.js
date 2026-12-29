@@ -1857,8 +1857,8 @@ export class SettingsPanel {
     const camera = this.motionFolder.addFolder('Camera & Motion');
     this.cameraFolder = camera;
     this.addSmoothControls(camera, 'camera');
-    // All ripple settings sit together in their own fold-out; the Camera lock and reset cover them too.
-    const isRipple = (key) => key.startsWith('uViewRipple');
+    // What clicks do sits together in its own fold-out; the Camera lock and reset cover it too.
+    const isRipple = (key) => key.startsWith('uViewRipple') || key === 'uViewTap';
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       if (!isRipple(key)) this.addUniformRow(camera, key, spec);
     }
@@ -1868,7 +1868,7 @@ export class SettingsPanel {
       .onChange(saveMouseSensitivity)
       .domElement.dataset.help = tipFor('mouseSensitivity');
     if (canUsePhoneMotion()) this.buildPhoneMotionFolder(camera);
-    const ripples = camera.addFolder('Ripples (click the picture)');
+    const ripples = camera.addFolder('Clicks & ripples');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       if (isRipple(key)) this.addUniformRow(ripples, key, spec);
     }

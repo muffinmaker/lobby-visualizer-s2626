@@ -100,6 +100,7 @@ export class ReactionDiffusionSim {
     this.seedTimer = 0;
     this.beatCooldown = 0;
     this.lastStep = -1;
+    this.taps = [];
     this.type = rdSupported(renderer) ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
     this.scene = new THREE.Scene();
@@ -183,6 +184,18 @@ export class ReactionDiffusionSim {
     u.uSeedRadius.value = radius;
   }
 
+  /** Someone clicked (src/taps.js): a new spot grows there. */
+  tap(x, y, size, calm, uniforms) {
+    if (!uniforms.uZoom || uniforms.uTunnelLiving) return; // on Tunnel's walls the spot would be wrong
+    const zoom = Math.max(uniforms.uZoom.value, 0.3); // as in reaction.js
+    this.taps.push({
+      x: (x - 0.5) / zoom + 0.5 + uniforms.uPanX.value * 0.02,
+      y: (y - 0.5) / zoom + 0.5 + uniforms.uPanY.value * 0.02,
+      radius: 0.045 * size,
+    });
+    if (this.taps.length > 6) this.taps.shift();
+  }
+
   /**
    * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect, freshOnChange }
    * frameId stops a shader shown twice in one frame (main + mixer layer) from stepping twice.
@@ -214,7 +227,12 @@ export class ReactionDiffusionSim {
     const seedRate = Math.max(0, params.seeds ?? 0) * Math.min(1, pop * 2);
     this.seedTimer += dt * seedRate * 0.8;
     this.beatCooldown -= dt;
-    if (this.seedTimer >= 1) {
+    const tap = this.taps.shift();
+    if (tap) {
+      this.dropSeed(tap.radius);
+      u.uSeedPos.value.set(tap.x, tap.y);
+      this.stepCarry = Math.max(this.stepCarry, 4); // shows right away, also at Speed 0
+    } else if (this.seedTimer >= 1) {
       this.seedTimer -= 1;
       this.dropSeed(0.02 + Math.random() * 0.03);
     } else if ((params.beat ?? 0) > 0.5 && this.beatCooldown <= 0) {
@@ -223,7 +241,7 @@ export class ReactionDiffusionSim {
     }
 
     const speed = Math.max(0, params.speed ?? 0);
-    if (speed < 0.002) return;
+    if (speed < 0.002 && !tap) return;
     const perSecond = 300 + speed * 1100;
     const cap = params.lite ? 8 : 16;
     this.stepCarry = Math.min(this.stepCarry + dt * perSecond, cap);

@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { TAPS_GLSL } from '../../taps.js';
 
 // Soft curtains of northern light in an empty sky. The landscape and the water are visuals of their
 // own (landscape.js, water.js), to put on top as mixer layers.
@@ -50,6 +51,7 @@ export default {
     uniform float uAuroraRun;
     uniform float uAuroraMoon;
     uniform float uAuroraMeteors;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -145,6 +147,21 @@ export default {
           col += vec3(0.9, 0.95, 1.0) * smoothstep(0.004, 0.0, side) * step(0.0, back)
             * exp(-back * 11.0) * sin(f * 3.14159);
         }
+      }
+      // Clicks: a shooting star that runs right through the spot.
+      for (int i = 0; i < uTapCount; i++) {
+        vec4 tap = uTaps[i];
+        float f = tap.z / 1.5;
+        if (f >= 1.0) continue;
+        float r = fract(dot(tap.xy, vec2(17.31, 9.73)));
+        vec2 dir = normalize(vec2(r < 0.5 ? 1.0 : -1.0, -0.25 - 0.5 * fract(r * 7.0)));
+        vec2 d = p - (tap.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05 + dir * (f - 0.4) * 1.1);
+        float back = -dot(d, dir);
+        float side = abs(dot(d, vec2(-dir.y, dir.x)));
+        float bright = sin(f * 3.14159) * tap.w;
+        float wide = 0.0055 * sqrt(uTapSize);
+        col += vec3(0.9, 0.95, 1.0) * bright * smoothstep(wide, 0.0, side) * step(0.0, back) * exp(-back * 7.0 / uTapSize);
+        col += (vec3(0.6, 0.75, 1.0) * 0.7) * bright * exp(-dot(d, d) * 2600.0 / uTapSize);
       }
       col += col * uBloom * 0.18;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

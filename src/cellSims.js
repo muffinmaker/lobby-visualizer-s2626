@@ -41,6 +41,7 @@ uniform float uSeedOn;
 uniform vec2 uSeedPos;
 uniform float uSeedRadius;
 uniform float uAspect;
+uniform float uBomb; // 0: a plain seed drop, 1: someone clicked, 2: the same without the glow (Calm)
 varying vec2 vUv;
 ${HASH}
 
@@ -61,6 +62,7 @@ void main() {
           + alive(vec2(-1.0, 1.0)) + alive(vec2(0.0, 1.0)) + alive(vec2(1.0, 1.0));
   float next = me > 0.5 ? bit(uSurvive, n) : bit(uBirth, n);
 
+  float glow = 0.0;
   float r = hash(vUv * 917.0 + uRand);
   // High population: crowded cells sometimes survive, so colonies grow thicker.
   if (me > 0.5 && n > 3.5 && n < 4.5 && hash(vUv * 523.0 + uRand * 2.3) < uCrowd) next = 1.0;
@@ -71,10 +73,27 @@ void main() {
     vec2 d = vUv - uSeedPos;
     d -= floor(d + 0.5);
     d.x *= uAspect;
-    if (length(d) < uSeedRadius && hash(vUv * 331.0 + uRand * 1.7) < 0.45) next = 1.0;
+    if (uBomb < 0.5) {
+      if (length(d) < uSeedRadius && hash(vUv * 331.0 + uRand * 1.7) < 0.45) next = 1.0;
+    } else {
+      // A seed bomb: the same cells in all four corners, so it opens like a flower, in a hole blown
+      // into what was there. Four gliders fly out of it (in the rules that have them).
+      vec2 cell = abs(floor(vUv / uTexel) - floor(uSeedPos / uTexel));
+      cell = min(cell, 1.0 / uTexel - cell);
+      float reach = floor(uSeedRadius / uTexel.y);
+      float away = length(cell);
+      if (away < reach + 6.0) {
+        next = away < reach ? step(hash(cell * 0.137 + uRand), 0.42) : 0.0;
+        if (uBomb < 1.5) glow = 1.0 - 0.6 * away / (reach + 6.0);
+        vec2 g = cell - floor(reach * 0.7071 + 1.5);
+        if (min(g.x, g.y) > -0.5 && max(g.x, g.y) < 2.5) {
+          next = g.y > 1.5 ? 1.0 : (g.y > 0.5 ? step(1.5, g.x) : step(abs(g.x - 1.0), 0.5));
+        }
+      }
+    }
   }
 
-  float trail = max(next, c.g * uFade);
+  float trail = max(max(next, glow), c.g * uFade);
   float age = next > 0.5 ? (me > 0.5 ? min(c.b + 0.02, 1.0) : 0.0) : c.b;
   gl_FragColor = vec4(next, trail, age, 1.0);
 }`;
@@ -264,6 +283,7 @@ class CellSim {
     this.seedTimer = 0;
     this.beatCooldown = 0;
     this.lastStep = -1;
+    this.taps = [];
     /** How far the picture is from the previous step (0) to the newest one (1). */
     this.phase = 1;
     this.frameTime = 1 / 60;
@@ -361,6 +381,27 @@ class CellSim {
     u.uSeedRadius.value = radius;
   }
 
+  /** Someone clicked (src/taps.js). One seed fits in a step, so quick clicks wait in line. */
+  tap(x, y, size, calm, uniforms) {
+    const at = (value, zoom, pan) => {
+      const v = (value - 0.5) / Math.max(zoom, 0.3) + 0.5 + pan * 0.02; // as in the visuals' shaders
+      return v - Math.floor(v);
+    };
+    const zoom = uniforms.uZoom.value;
+    this.taps.push({ x: at(x, zoom, uniforms.uPanX.value), y: at(y, zoom, uniforms.uPanY.value), size, calm });
+    if (this.taps.length > 6) this.taps.shift();
+  }
+
+  /** Put the next click in the grid, and take a step right away so it shows. */
+  dropTap(radius) {
+    const tap = this.taps.shift();
+    if (!tap) return null;
+    this.dropSeed(radius * tap.size);
+    this.simMaterial.uniforms.uSeedPos.value.set(tap.x, tap.y);
+    this.stepCarry = Math.max(this.stepCarry, 1);
+    return tap;
+  }
+
   /** Seed drops on a timer (Seed drops slider) and on Music Mode beats. */
   updateSeeds(dt, params, radius) {
     const seedRate = Math.max(0, params.seeds ?? 0);
@@ -437,6 +478,7 @@ export class LifeSim extends CellSim {
       uSpawn: { value: 0 },
       uCull: { value: 0 },
       uCrowd: { value: 0 },
+      uBomb: { value: 0 },
     }, { uDensity: { value: 0.3 } });
     this.lastRule = -1;
   }
@@ -465,9 +507,15 @@ export class LifeSim extends CellSim {
     u.uCrowd.value = high * 0.15;
     u.uFade.value = 0.55 + clamp01(params.trail ?? 0.5) * 0.44;
 
-    this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * (0.3 + pop * 1.4) }, 0.05);
+    const tap = this.dropTap(0.09);
+    if (tap) {
+      u.uBomb.value = tap.calm ? 2 : 1;
+    } else if (!u.uSeedOn.value) {
+      u.uBomb.value = 0;
+      this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * (0.3 + pop * 1.4) }, 0.05);
+    }
     const speed = Math.max(0, params.speed ?? 0);
-    if (speed < 0.002) return;
+    if (speed < 0.002 && !tap) return;
     this.runSteps(dt, 3 + speed * 60, params.lite ? 2 : 4);
   }
 }
@@ -518,7 +566,8 @@ export class CyclicSim extends CellSim {
     if (!u.uSeedOn.value) {
       const choice = Math.round(params.dropShape ?? 0);
       // Shapes are drawn larger than the circle, so their outline shows on big cells too.
-      this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * pace }, choice === 0 ? 0.06 : 0.12);
+      const radius = choice === 0 ? 0.06 : 0.12;
+      if (!this.dropTap(radius * 2)) this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * pace }, radius);
       if (u.uSeedOn.value) {
         u.uSeedShape.value = choice === DROP_MIXED
           ? Math.floor(Math.random() * DROP_SHAPES)
