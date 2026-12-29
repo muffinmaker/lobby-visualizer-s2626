@@ -224,7 +224,7 @@ The menu starts with every section closed except the first, so you see a short l
 | **Music & Sound** | *Own sound & voices*: music, click sounds, singing and a spoken voice that the visualizer makes itself (see [Sound](#sound)). *Listen to music* (Music Mode): the picture follows the microphone, a browser tab's sound, or its own sound. *What the music moves*: **Add a link** picks a setting that should follow the music; its row then chooses which sound. |
 | **Text & Logo** | *Text Overlay*: your own words on top of the picture, with font, color, outline, glow, background box, position, animations (including ticker and typewriter), rotating messages, and a live clock with `{time}`, `{day}` and `{date}`. **Ready-made style** sets it all in one click (Neon club, Broken glass, On fire, Secret code and more); **Look** makes the letters chrome, gold, fire, ice or a sound meter; **Shape** bends the line into an arch, circle or wave; **Move with the Music** lets a beat, the bass or the voice drive the animation. *Logo Overlay*: your own image or a logo from a **Pack** (Pride, Music, Party, Space, Pixel Arcade, Mind Benders, Nature, Shout-outs) in white, black or color. **Movement & Music** makes any logo bounce, jiggle, hop around, glitch, shatter and more, up to 12 at once. |
 
-**Find a setting** (the box at the top of the menu) searches every section, setting, visual and preset. Type part of a word, such as snow or neon, and press Enter or click a result: the visual or preset opens, or the right section unfolds and the row lights up.
+**Find a setting** (the box at the top of the menu) searches every section, setting, visual and preset. Type part of a word, such as snow or neon, and press Enter or click a result: the visual or preset opens, or the right section unfolds and the row lights up. **G** puts the cursor in the box, and after a search the arrow keys start from the row it found.
 
 **Undo** (the bent arrow in the toolbar, or Ctrl/⌘ + Z) takes back the last thing you did: a slider, Reset, a random look, another preset or another visual. It remembers the last 30 steps.
 
@@ -372,6 +372,7 @@ These work on a computer when the notepad is closed.
 | **M** | Move the menu to another corner. |
 | **H** | Three steps: hide the menu and the FPS line, bring them back with a history of your latest changes (such as Bloom 40 → 65), hide the history. |
 | **N** | The whole menu in columns, with every section open. Press it again to put the menu back as it was. |
+| **G** | Go to a setting: opens the menu with the cursor in **Find a setting**. Type part of a word, press Enter, and **← / →** change what it found. |
 | **F** | Fullscreen on or off. |
 | **S** | Its own [sound](#sound) on or off. |
 | **P** | Performance mode on or off (cycles presets on its own). |

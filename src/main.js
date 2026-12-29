@@ -1979,6 +1979,15 @@ async function start() {
       if (uiHidden) setUiHidden(false);
       settings.setColumns(!settings.beforeColumns);
     }
+    // G: go to a setting. Opens the menu with the cursor in its search box.
+    if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !kiosk.on
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault(); // or the box starts with a g in it
+      keysHelp.close();
+      tutorial.close();
+      if (uiHidden) setUiHidden(false);
+      settings.openSearch();
+    }
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
     if (e.code === 'KeyS' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
       && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) toggleSound();
@@ -2213,7 +2222,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | S: sound | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | S: sound | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | G: find a setting | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }

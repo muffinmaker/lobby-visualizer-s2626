@@ -14,6 +14,7 @@ const KEYS = [
   ['S', 'Sound on or off: the visualizer plays its own music and answers your clicks'],
   ['H', 'Hide the menu and the fps line. H again brings them back with a history of your latest changes, and once more hides the history'],
   ['N', 'The whole menu in columns, with every section open (N again puts it back)'],
+  ['G', 'Go to a setting: opens the menu with the cursor in the search box. Type, press Enter, and ← → change what it found'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
   ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen. To leave: K, or move the mouse and hold the button at the top right'],
   ['M', 'Move the menu to another side'],
@@ -51,7 +52,7 @@ const POINTER = [
 
 const MENU_BUTTONS = [
   ['Reset all', 'Everything back to how the visualizer starts, except locked sections, your saved presets, your words and MIDI. Ctrl+Z (⌘Z) brings it back'],
-  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset'],
+  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset (G puts the cursor here)'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
