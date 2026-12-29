@@ -28,7 +28,7 @@ import {
   midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, LIFE_UNIFORMS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
@@ -241,6 +241,7 @@ function loadPerformancePrefs() {
     performanceInterval: 18,
     performanceIncludeOverlay: false,
     performanceSkipHeavy: true,
+    performanceGrow: true,
   };
   try {
     const raw = localStorage.getItem(PERFORMANCE_KEY);
@@ -256,6 +257,7 @@ function savePerformancePrefs(state) {
       performanceInterval: state.performanceInterval,
       performanceIncludeOverlay: state.performanceIncludeOverlay,
       performanceSkipHeavy: state.performanceSkipHeavy,
+      performanceGrow: state.performanceGrow,
     }));
   } catch {
     /* ignore */
@@ -969,6 +971,7 @@ export class SettingsPanel {
     this.attachPresetOverride(this.surfaceFolder, 'Surface');
     this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.mouseFolder, 'Auto mouse');
+    this.attachPresetOverride(this.lifeFolder, 'Life cycle');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
     this.attachPresetOverride(this.textFolder, 'Text Overlay');
@@ -1011,6 +1014,7 @@ export class SettingsPanel {
     if (POST_UNIFORMS[key]) return 'Post Effects';
     if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (MOUSE_UNIFORMS[key]) return 'Auto mouse';
+    if (LIFE_UNIFORMS[key]) return 'Life cycle';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
     if (key.startsWith('u')) return 'Mode';
     return null;
@@ -1290,7 +1294,7 @@ export class SettingsPanel {
       return folder;
     };
     this.lookFolder = group('Look & Colors', 'Overall Look, Colors');
-    this.motionFolder = group('Movement', 'Camera & Motion, Drift Timing');
+    this.motionFolder = group('Movement', 'Camera & Motion, Grow & change, Drift Timing');
     this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV, Surface & Texture');
     this.wordsFolder = group('Text & Logo', 'Text Overlay, Logo Overlay');
   }
@@ -1368,6 +1372,11 @@ export class SettingsPanel {
       if (this.performanceLive) fire('lobby-performance-overlay');
     });
     showOptions.add(this.state, 'performanceSkipHeavy').name('Skip heavy on Lite').onChange(() => savePerformancePrefs(this.state));
+    const growCtrl = showOptions.add(this.state, 'performanceGrow').name('Shows grow and change').onChange(() => {
+      savePerformancePrefs(this.state);
+      fire('lobby-performance-grow');
+    });
+    growCtrl.domElement.dataset.help = tipFor('performanceGrow');
     this.pauseWhenInactiveCtrl = showOptions
       .add(this.state, 'pauseWhenInactive')
       .name('Pause when not active')
@@ -1854,6 +1863,7 @@ export class SettingsPanel {
     this.globalFolder = this.lookFolder.addFolder('Overall Look');
     this.addUniformControls(this.globalFolder, this.globalSpecs, 'global');
     this.buildCameraSection();
+    this.buildLifeSection();
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
     this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
@@ -1927,6 +1937,36 @@ export class SettingsPanel {
     for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
       this.addUniformRow(this.mouseFolder, key, spec);
     }
+  }
+
+  /** The life cycle (src/lifeCycle.js): its settings, two buttons, and a line that says where the picture is in its life. */
+  buildLifeSection() {
+    const folder = this.motionFolder.addFolder('Grow & change');
+    this.lifeFolder = folder;
+    this.addSmoothControls(folder, 'life');
+    for (const [key, spec] of Object.entries(LIFE_UNIFORMS)) this.addUniformRow(folder, key, spec);
+    const { life } = this.visualizer;
+    const wake = () => {
+      if (life.running || this.state.uLifeAmount > 0) return;
+      this.uniformControllers.get('uLifeAmount')?.setValue(100);
+    };
+    const button = (key, name, run) => {
+      const row = folder.add({ [key]: () => { wake(); run(); } }, key).name(name);
+      row.domElement.dataset.help = tipFor(key);
+    };
+    button('lifeNext', 'Go to the next stage', () => life.nextStage());
+    button('lifeAnew', 'Start a new life', () => life.endNow());
+    const now = document.createElement('p');
+    now.className = 'life-now';
+    now.setAttribute('aria-live', 'off');
+    folder.$children.append(now);
+    const show = () => {
+      const text = life.describe(this.state.shader);
+      if (now.textContent !== text) now.textContent = text;
+    };
+    show();
+    // Only while someone can read it.
+    setInterval(() => { if (now.offsetParent) show(); }, 500);
   }
 
   /** A section of settings that work on the finished picture, whichever visual is showing. */
@@ -2029,6 +2069,7 @@ export class SettingsPanel {
       [this.surfaceFolder, SURFACE_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
+      [this.lifeFolder, LIFE_UNIFORMS],
       [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, asSpecs(DISPLAY_NORMAL)],
@@ -3140,7 +3181,7 @@ export class SettingsPanel {
     if (this.shaderFolder) {
       for (const key of [...this.uniformControllers.keys()]) {
         // Only the old visual's own settings go; Global, Post Effects and Camera rows stay.
-        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key] && !MOUSE_UNIFORMS[key]) {
+        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key] && !MOUSE_UNIFORMS[key] && !LIFE_UNIFORMS[key]) {
           if (this.driftManager.isEnabled(key)) savedDrift.set(key, true);
           this.uniformControllers.delete(key);
           this.driftToggles.delete(key);

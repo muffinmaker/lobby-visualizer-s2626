@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
@@ -19,6 +19,7 @@ import { SURFACE_POST_GLSL } from './surface.js';
 import { SurfaceMaps } from './surfaceMaps.js';
 import { LookAhead } from './lookAhead.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
+import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
@@ -1808,6 +1809,8 @@ export class Visualizer {
     this.lastDt = 1 / 60;
     this.spectrum = new SpectrumBands();
     this.sims = {};
+    /** Growing, blooming, getting old and starting again (src/lifeCycle.js). life.on(fn) hears what happens. */
+    this.life = new LifeCycle(THREE);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -1896,6 +1899,7 @@ export class Visualizer {
     );
     this.fixDefaults(this.compositeMaterial, {});
     this.compositeScene.add(new THREE.Mesh(createFullscreenQuad(), this.compositeMaterial));
+    this.compositeMaterial.userData.fixing.lifeKeys = new Set(this.life.moves(null));
     this.spotFinder = new SpotFinder(THREE, this.renderer, POST_GLSL, this.compositeMaterial.uniforms);
     this.presentTarget = null;
     this.overlayTarget = null;
@@ -1939,6 +1943,8 @@ export class Visualizer {
     this.geometries.spiro.setDrawRange(0, 6);
 
     this.taps = new Taps(THREE);
+    /** { minutes }: a show lets every visual live one life, also when the look itself doesn't ask for it. */
+    this.lifeShow = null;
     this.initPasses();
     // The canvas itself says when its size changed. The window's resize event comes too early when a
     // phone is turned: the page still had its old height then, and the picture came out squashed.
@@ -2016,6 +2022,8 @@ export class Visualizer {
     // What a simulation hands over besides its texture (see apply() in crystalSims.js).
     for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
     if (usesTaps(shader)) Object.assign(material.uniforms, this.taps.uniforms); // clicks, see src/taps.js
+    for (const key of Object.keys(LIFE_OFF)) if (shader.fragment.includes(key) || vertex.includes(key)) material.uniforms[key] = { value: LIFE_OFF[key] };
+    if (usesPlants(shader)) Object.assign(material.uniforms, this.life.uniforms);
     // A layer that mirrors what is under it. As the main visual there is nothing under it.
     if (/uniform\s+sampler2D\s+uBelow\s*;/.test(shader.fragment)) material.uniforms.uBelow = { value: this.black };
     if (id === 'flow') {
@@ -2027,11 +2035,13 @@ export class Visualizer {
     const surface = Object.entries(SURFACE_UNIFORMS).filter(([key]) => shader.fragment.includes(key));
     for (const [key, spec] of surface) material.uniforms[key] = { value: shaderDefault(spec) };
     if (surface.length) Object.assign(material.uniforms, this.surfaceMaps.uniforms);
-    const extras = [...Object.entries(shader.uniforms ?? {}), ...surface].filter(
+    const lives = Object.entries(LIFE_OFF).map(([key, value]) => [key, { value: value * 100, min: 0, max: 100, shaderMin: 0, shaderMax: 1, extra: true }]);
+    const extras = [...Object.entries(shader.uniforms ?? {}), ...surface, ...lives].filter(
       ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
     );
     if (shader.fragment.includes('uAhead')) material.userData.ahead = new LookAhead(this.renderer, material, shader.fragment);
     this.prepareFixing(material, { vertex, fragment: shader.fragment }, extras);
+    material.userData.fixing.lifeKeys = new Set([...Object.keys(LIFE_OFF), ...this.life.moves(id)]);
     this.fixDefaults(material, {});
 
     const mesh = points
@@ -2095,7 +2105,8 @@ export class Visualizer {
     for (const [key, spec] of fixing.entries) {
       const group = WEATHER_GROUP_OF[key];
       const value = values[key];
-      const fixed = group !== undefined ? !live[group]
+      // While it lives, whatever its story moves stays a real uniform: no rebuilding halfway.
+      const fixed = this.life?.running && fixing.lifeKeys?.has(key) ? false : group !== undefined ? !live[group]
         : value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7;
       mask += fixed ? '1' : '0';
     }
@@ -2234,6 +2245,7 @@ export class Visualizer {
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
       this.lastAnimSpeed = null;
+      if (this.life.running) this.life.start(this.lifeShow ? SHOW_LIFE_FROM : START_AGE);
       this.clearTrailBuffers();
       if ((shaderId === 'spiro' || shaderId === 'starspin') && shaderValues.uOrbitCount !== undefined) {
         const pens = Math.min(
@@ -2826,12 +2838,19 @@ export class Visualizer {
     // The slider itself, not the glide on the way to it: 0 is off at once.
     const size = this.uniformSmoother.targets.uViewTap ?? CAMERA_DEFAULTS.uViewTap;
     if (size < 0.01 || !this.hasPicture || this.blackout) return;
+    const { life } = this;
+    const plants = life.running && Object.entries(SHADERS).some(([id, shader]) => usesPlants(shader) && this.shaderOnScreen(id));
     const sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
     const drawn = Object.entries(SHADERS).some(([id, shader]) => usesTaps(shader) && this.shaderOnScreen(id));
-    if (!sims.length && !drawn) return;
+    if (!sims.length && !drawn && !plants) {
+      life.feed(x, y, null);
+      return;
+    }
     const spot = this.spotFinder.find(x, y);
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
-    if (!this.taps.add((spot.x - 0.5) * aspect, spot.y - 0.5, this.calm)) return;
+    const at = { x: (spot.x - 0.5) * aspect, y: spot.y - 0.5 };
+    if (!this.taps.add(at.x, at.y, this.calm)) return;
+    life.feed(x, y, plants ? at : null);
     for (const [id, sim] of sims) sim.tap(spot.x, spot.y, size, this.calm, this.materials[id].uniforms);
   }
 
@@ -2947,6 +2966,7 @@ export class Visualizer {
         // Where the fader and the layer's own settings are on their way to the values above.
         shown: same?.shown ?? 0,
         target: this.layerTarget(layer.shaderId, values),
+        ui: values,
         own: same?.own ?? null,
       };
     });
@@ -3053,6 +3073,65 @@ export class Visualizer {
     }
     if (!needed) return;
     this.spectrum.update(dt, music, this.audioBeat ?? 0);
+  }
+
+  /** Move the life cycle on by one frame, and put what it does on top of this frame's values. */
+  withLife(dt, values) {
+    const { life, lifeShow } = this;
+    const was = life.running;
+    const wanted = values.uLifeAmount ?? 0;
+    const set = (key) => values[key] ?? shaderDefault(LIFE_UNIFORMS[key]);
+    const born = life.update(dt, {
+      strength: lifeShow ? Math.max(1, wanted) : wanted,
+      minutes: lifeShow && wanted < 0.001 ? lifeShow.minutes : set('uLifeLength'),
+      differ: set('uLifeDiffer'),
+      appetite: set('uLifeFeed'),
+      visual: this.currentShaderId,
+      calm: this.calm,
+    });
+    life.uploadPlants();
+    if (!life.running) {
+      if (was) {
+        for (const { uniforms } of Object.values(this.materials)) {
+          for (const key in LIFE_OFF) if (uniforms[key]) uniforms[key].value = LIFE_OFF[key];
+        }
+        this.setDotCount(this.currentShaderId, values);
+      }
+      return values;
+    }
+    if (born) this.rebirth();
+    return this.grown(this.currentShaderId, values, this.values, getSpecMap(this.currentShaderId));
+  }
+
+  /** `values` with what the life cycle makes of them. ui: the same settings as slider values. */
+  grown(shaderId, values, ui, specs) {
+    const out = { ...values, ...this.life.numbers() };
+    const calm = (key, value) => (this.calm ? calmValues({ [key]: value })[key] : value);
+    for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui))) {
+      const spec = specs[key];
+      if (GO_ROUND.has(key)) {
+        const size = spec.shaderMax - spec.shaderMin;
+        out[key] = spec.shaderMin + ((((values[key] ?? shaderDefault(spec)) - spec.shaderMin + (steps / 100) * size) % size) + size) % size;
+        continue;
+      }
+      const from = calm(key, Number(ui[key] ?? spec.value));
+      const to = calm(key, Math.max(spec.min, Math.min(spec.max, from + steps)));
+      if (isChoice(spec) || spec.kind === 'count') {
+        out[key] = uiToShader(Math.round(to), spec);
+        continue;
+      }
+      const ends = [uiToShader(spec.min, spec), uiToShader(spec.max, spec)];
+      const next = (values[key] ?? uiToShader(from, spec)) + uiToShader(to, spec) - uiToShader(from, spec);
+      out[key] = Math.max(Math.min(...ends), Math.min(Math.max(...ends), next));
+    }
+    return out;
+  }
+
+  /** One life is over and the next begins, under a still of the old picture that fades out. */
+  rebirth() {
+    this.dissolve(REBIRTH_BLEND);
+    if (this.usesTrails(this.currentShaderId)) this.clearTrailBuffers();
+    for (const [id, sim] of Object.entries(this.sims)) if (this.shaderOnScreen(id)) sim.rebirth?.();
   }
 
   /** Run per-frame work a shader needs before it draws (simulation steps). */
@@ -3171,8 +3250,9 @@ export class Visualizer {
     for (const layer of layers) {
       const layerMaterial = this.materials[layer.shaderId];
       // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
-      const values = { ...this.lastSmoothed, ...layer.own };
+      let values = { ...this.lastSmoothed, ...layer.own };
       if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
+      if (this.life.running) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
       // The final pass puts the material on the whole picture then, layers too: not twice.
       if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
       this.fixDefaults(layerMaterial, values);
@@ -3228,7 +3308,7 @@ export class Visualizer {
 
     this.updateSmoothChanges(dt);
     this.easeLayers(dt);
-    const smoothed = this.uniformSmoother.update(dt);
+    const smoothed = this.withLife(dt, this.uniformSmoother.update(dt));
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
@@ -3238,6 +3318,7 @@ export class Visualizer {
     this.updateTurns(dt, smoothed);
     this.applyTurns(material, smoothed);
 
+    if (this.life.running) this.setDotCount(shaderId, smoothed);
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
       setFlowParticleDrawRange(
         this.geometries.flow,

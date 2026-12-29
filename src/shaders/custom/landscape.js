@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Quiet ridges in flat, dark tones, made to lie on top of another visual as a mixer layer.
 export default {
@@ -48,6 +49,7 @@ export default {
     uniform float uLandscapeCabins;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -67,6 +69,9 @@ export default {
       float px = 0.75 * fwidth(p.y);
       vec3 air = namedPalette(0.1 + 0.1 * uColorPhase, uPalette);
       air = mix(vec3(dot(air, vec3(0.299, 0.587, 0.114))) * vec3(0.8, 0.95, 1.2), air, uRidgeTint);
+
+      // Life cycle: a rosy morning while it is young, a warm evening when it is old.
+      air *= mix(vec3(1.0), vec3(1.25, 0.82, 0.62), max(uLifeTired, uLifeOn * (1.0 - uLifeGrow) * 0.6));
 
       // A breath of light where the land meets the sky.
       float over = max(p.y - uRidgeLevel, 0.0);
@@ -88,6 +93,7 @@ export default {
             float gx = (p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near)) / grid;
             float id = floor(gx);
             float tall = (0.02 + 0.045 * hash1(id)) * uLandscapeTrees * step(0.25, hash1(id + 5.0));
+            tall *= lifePart(hash1(id + 9.0), hash1(id + 13.0));
             top += tall * max(1.0 - abs(fract(gx) - 0.5) * 2.6, 0.0);
           }
         }
@@ -100,7 +106,7 @@ export default {
           float gx = (p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near)) / grid;
           float id = floor(gx);
           vec2 d = vec2((fract(gx) - 0.3 - 0.4 * hash1(id + 2.0)) * grid, ground - p.y - 0.03 - 0.03 * hash1(id + 7.0));
-          float home = step(hash1(id + 11.0), 0.2 + 0.8 * uLandscapeCabins);
+          float home = lifePart(0.5 + 0.5 * hash1(id + 3.0), 0.7 * hash1(id + 6.0)) * step(hash1(id + 11.0), 0.2 + 0.8 * uLandscapeCabins);
           float window = smoothstep(0.0055, 0.0035, max(abs(d.x), abs(d.y)));
           ink += home * vec3(1.0, 0.62, 0.22) * (window * 0.9 + exp(-length(d) * 75.0) * 0.35 * uLandscapeCabins);
         }

@@ -383,6 +383,11 @@ class CellSim {
     this.quad.material = this.simMaterial;
   }
 
+  /** The life cycle starts a new life (src/lifeCycle.js). */
+  rebirth() {
+    this.reseed();
+  }
+
   dropSeed(radius) {
     const u = this.simMaterial.uniforms;
     u.uSeedOn.value = 1;

@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 /**
  * Block Hall: a long hall whose floor, walls and ceiling are built of square blocks that slide in
@@ -67,6 +68,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -98,7 +100,7 @@ export default {
     }
 
     // 0 = flush with the wall, 1 = pushed all the way out.
-    float lift(vec2 id, float face) {
+    float liftFull(vec2 id, float face) {
       vec2 p = id * gSize;
       float f = 0.6 + uComplexity * 0.75;
       float now = uTime * 13.0;
@@ -120,6 +122,17 @@ export default {
       float next = hash(vec3(id, face + 19.0));
       float k = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(now * 0.35 + r * 6.283));
       return mix(r * r, next * next, k);
+    }
+
+    float lift(vec2 id, float face) {
+      float part = 1.0;
+      if (uLifeOn > 0.5) {
+        // Life cycle: the blocks wake up one by one, and sink back into the wall.
+        float own = hash(vec3(id, face + 31.0));
+        part = lifePart(own, fract(own * 7.7));
+        if (part <= 0.0) return 0.0;
+      }
+      return part * liftFull(id, face);
     }
 
     // o and d are turned so that x points straight at this wall, y runs across it, z along the hall.
@@ -198,6 +211,10 @@ export default {
       float hue = colorLook(mid.y * 0.12, mid, uTime * 0.6, 0.12 + out01 * 0.38 + h.face * 0.06 + uTime * 0.25);
       hue = mix(hue, own * 1.2 + uTime * 0.25, uBlocksUneven);
       vec3 ink = namedPalette(hue, uPalette);
+      if (uLifeOn > 0.5) {
+        float mine = hash(vec3(h.id, h.face + 31.0));
+        ink *= mix(0.22, 1.0, lifePart(mine, fract(mine * 7.7)));
+      }
       vec3 seamInk = namedPalette(hue + 0.42, uPalette);
 
       // Every block leans a hair its own way, so the light catches each one differently.

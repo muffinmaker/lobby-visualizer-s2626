@@ -773,9 +773,21 @@ async function start() {
     if (performance.on) applyPerformanceOverlay(Boolean(settings.state.performanceIncludeOverlay));
   });
 
+  /**
+   * In a show every visual lives one life (src/lifeCycle.js) while its three presets are on: it grows,
+   * blooms, and is fading when the next visual comes. Looks people saved stay as they were saved.
+   */
+  function updateLifeShow() {
+    const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
+    const seconds = 3 * (presetManager.cycleInterval + presetManager.transitionDuration);
+    visualizer.lifeShow = grows ? { minutes: (seconds * 1.15) / 60 } : null;
+  }
+  document.addEventListener('lobby-performance-grow', updateLifeShow);
+
   function setPerformanceMode(on) {
     if (on === performance.on) return;
     performance.on = on;
+    queueMicrotask(updateLifeShow); // when the interval below is set
     settings.performanceLive = on;
     if (on) {
       setUserPaused(false);
@@ -1225,6 +1237,7 @@ async function start() {
       event === 'presetSaved'
     ) {
       refreshPresetTransportLabel();
+      updateLifeShow();
     }
   });
 

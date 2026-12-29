@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // A skyline in plain silhouettes, made to lie on top of another visual as a mixer layer.
 export default {
@@ -37,6 +38,7 @@ export default {
     uniform float uCityTowers;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -64,6 +66,7 @@ export default {
         float at = (floor(gx) + 0.5 - fi * 0.37) * grid;
         float middle = exp(-at * at * 1.6);
         float tall = uSkylineHeight * (0.2 + pow(hash1(id), 2.0) * (0.35 + 0.65 * middle)) * (1.15 - fi * 0.33);
+        tall *= mix(0.08, 1.0, lifePart(hash1(id + 21.0), hash1(id + 25.0))); // life cycle: built one by one
         // Some buildings step back near the top.
         float narrow = 0.16 + 0.16 * hash1(id + 4.0);
         float body = hash1(id + 9.0) < 0.55 || (x > narrow && x < 1.0 - narrow) ? tall : tall * 0.78;

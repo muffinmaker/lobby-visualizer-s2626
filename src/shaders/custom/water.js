@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
+import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
 
 // Still water along the bottom that mirrors the picture above it. Made for the mixer: uBelow is
 // everything under this layer (black when Water is the main visual, so then only its own shine shows).
@@ -41,6 +42,8 @@ export default {
     ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${PLANTS_GLSL}
 
     varying vec2 vUv;
 
@@ -92,6 +95,32 @@ export default {
         all += w;
       }
       seen /= all;
+      vec4 lily = vec4(0.0);
+      // Life cycle: a water lily grows where somebody clicked. It lies flat, like the rings.
+      for (int i = 0; i < uLifePlantCount; i++) {
+        vec4 plant = uLifePlants[i];
+        vec2 spot = plant.xy / zoom - pan;
+        float down = uShoreLevel - spot.y;
+        if (down < 0.01 || plant.z < 0.01) continue;
+        float size = (0.03 + 0.05 * plant.w) * (0.35 + 1.6 * down) * smoothstep(0.0, 0.6, plant.z);
+        vec2 d = (p - spot + vec2(0.0, sway * 0.004)) * vec2(1.0, 2.7) / size;
+        float r = length(d);
+        if (r > 1.6) continue;
+        float soft = px * 3.0 / size;
+        float turn = atan(d.y, d.x) + plant.w * 40.0;
+        float notch = smoothstep(0.02, 0.05, abs(sin(turn * 0.5)) - 0.12 * (1.0 - r));
+        float pad = smoothstep(1.0, 1.0 - soft, r) * notch;
+        float veins = 0.8 + 0.2 * smoothstep(0.1, 0.3, abs(sin(turn * 5.0)));
+        lily = mix(lily, vec4(vec3(0.05, 0.16, 0.08) * veins * (0.7 + 0.5 * r) * (1.0 - 0.5 * uLifeTired) + vec3(0.12, 0.06, 0.0) * uLifeTired, 1.0), pad);
+        // The flower opens when the leaf is full grown, and stands up a little.
+        float open = smoothstep(0.55, 1.0, plant.z);
+        vec2 f = (p - spot) / size - vec2(0.0, 0.2);
+        f.y *= 1.35;
+        float petals = 0.52 * open * (0.62 + 0.38 * abs(cos(atan(f.y, f.x) * 4.0)));
+        float bloom = smoothstep(petals, petals - soft - 0.03, length(f)) * step(0.01, open);
+        vec3 petal = mix(namedPalette(0.3 + plant.w * 0.4, uPalette), vec3(1.0), 0.45) * (0.45 + 0.8 * length(f)) + vec3(1.0, 0.7, 0.2) * exp(-dot(f, f) * 60.0);
+        lily = mix(lily, vec4(petal * 0.8, 1.0), bloom);
+      }
       vec3 ink = namedPalette(0.12 + 0.1 * uColorPhase, uPalette);
       float crest = max(wave, 0.0) * 0.5;
       vec3 col = seen * uShoreMirror * (1.0 - 0.45 * clamp(deep * 1.6, 0.0, 1.0));
@@ -104,6 +133,8 @@ export default {
         vec2 d = (fract(g) - 0.5) * vec2(1.0, 2.2);
         own += mix(ink, vec3(1.0), 0.5) * on * step(0.55, hash1(id + 8.0)) * exp(-dot(d, d) * 22.0) * 0.55 * uWaterSparkle;
       }
+      col = mix(col, vec3(0.0), lily.a);
+      own = mix(own, lily.rgb, lily.a);
       float gray = dot(own, vec3(0.299, 0.587, 0.114));
       own = mix(vec3(gray), own, uSaturation) * uBrightness; // what it mirrors has these already
       gl_FragColor = vec4((col + own) * a, a);

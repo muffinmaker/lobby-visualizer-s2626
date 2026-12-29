@@ -1,5 +1,5 @@
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
+import { CAMERA_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -272,6 +272,7 @@ function buildSpecMap(shaderId) {
     ...POST_UNIFORMS,
     ...CAMERA_UNIFORMS,
     ...MOUSE_UNIFORMS,
+    ...LIFE_UNIFORMS,
     ...(SHADERS[shaderId]?.uniforms ?? SHADER_UNIFORM_TEMPLATES[shaderId] ?? {}),
   };
   if (shaderId === 'spiro') specs.uComplexity = SPIRO_COMPLEXITY;

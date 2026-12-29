@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
+import { FALLING_GLSL, LIFE_GLSL } from '../../lifeCycle.js';
 
 // Layered, mirrored rings of petals that turn in alternating directions.
 export default {
@@ -63,6 +64,8 @@ export default {
     uniform float uMandalaLace;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${FALLING_GLSL}
 
     varying vec2 vUv;
 
@@ -88,6 +91,10 @@ export default {
       // Gentle breathing of the whole figure.
       float breathe = 1.0 + uWarp * 0.08 * sin(t * 0.9 + r * 6.0);
       float rr = r * breathe;
+      // Life cycle: a bud that opens ring by ring, and draws in again when it is old.
+      float open = mix(0.2, 1.0, uLifeGrow) * (1.0 - 0.3 * uLifeOld);
+      float edgeHere = lifePart(0.95, 0.0);
+      rr /= open;
 
       vec3 col = vec3(0.0);
       float ringW = 0.48 / rings;
@@ -108,6 +115,8 @@ export default {
         float r1 = r0 + ringW;
         float inRing = smoothstep(r0 - 0.01, r0, rr) * (1.0 - smoothstep(r1, r1 + 0.01, rr));
         if (inRing <= 0.0) continue;
+        float ringPart = lifePart(fi / rings, 1.0 - fi / rings);
+        if (ringPart <= 0.0) continue;
 
         // Alternate directions and petal counts per ring.
         float dir = mod(fi, 2.0) < 0.5 ? 1.0 : -1.0;
@@ -128,6 +137,15 @@ export default {
           else if (pShape < 3.5) edge *= 0.75 + 0.25 * sin(cv * 12.0 + t * 0.5);
           else edge = pow(sin(sqrt(cv) * 3.14159), 0.8) * (1.0 - cv * 0.35) * (0.85 + 0.15 * sin(cv * 9.0 - t));
         }
+        if (uLifeOn > 0.5) {
+          // Petals open one after another, and fall one by one.
+          float id = floor(ang / seg + 0.5);
+          float own = fract(sin((mod(id, nSeg) + fi * 31.0 + uLifeSeed * 17.0) * 12.9898) * 43758.5453);
+          float now = lifePart(fi / rings * 0.8 + 0.2 * own, (1.0 - fi / rings) * 0.55 + 0.45 * own);
+          float reach = max(now, 0.001);
+          edge = v < reach ? edge * mix(0.35, 1.0, now) * pow(max(sin(v / reach * 3.14159), 0.0), 1.0 - 0.7 * now) : -0.5;
+          inRing *= smoothstep(0.0, 0.12, now) * mix(1.0, 0.55, uLifeOld * own);
+        }
         float petalD = u - edge;
         float petal = 1.0 - smoothstep(-0.02, 0.02, petalD);
         float outline = exp(-abs(petalD) * (90.0 / (1.0 + uLineWidth * 4.0)));
@@ -144,7 +162,7 @@ export default {
         vec3 c = ink * petal * (0.18 + 0.35 * (1.0 - v));
         c += ink * outline * (0.9 + uGlow * 0.6);
         c += ink2 * (vein * 0.6 + dots * 0.9) * petal;
-        c += ink2 * band * 0.8;
+        c += ink2 * band * 0.8 * ringPart;
         col += c * inRing;
       }
 
@@ -159,7 +177,7 @@ export default {
         float dr = 0.009 + 0.014 * uMandalaDots;
         float bead = smoothstep(dr, dr * 0.4, dd);
         vec3 beadInk = mix(namedPalette(k * 0.19 + 0.6 + t * 0.03, uPalette), vec3(1.0), 0.35);
-        col = mix(col, beadInk * (1.0 + uGlow * 0.5), bead * clamp(uMandalaDots * 2.0, 0.0, 1.0));
+        col = mix(col, beadInk * (1.0 + uGlow * 0.5), bead * clamp(uMandalaDots * 2.0, 0.0, 1.0) * lifePart(k / rings, 1.0 - k / rings));
       }
 
       if (uMandalaLace > 0.001) {
@@ -175,7 +193,7 @@ export default {
         float hole = exp(-abs(length(vec2(rr - holeR, holeR * la2)) - sc * 0.22) * 260.0);
         float picot = smoothstep(0.007, 0.003, length(vec2(rr - (rb + 0.012), (rb + 0.012) * la2)));
         vec3 laceInk = namedPalette(t * 0.02 + 0.25, uPalette);
-        col += laceInk * (lace + hole * 0.8 + picot) * uMandalaLace * (1.0 + uGlow * 0.4);
+        col += laceInk * (lace + hole * 0.8 + picot) * uMandalaLace * (1.0 + uGlow * 0.4) * edgeHere;
       }
 
       if (uMandalaFlower > 0.001) {
@@ -197,7 +215,13 @@ export default {
       vec3 coreInk = namedPalette(t * 0.04, uPalette);
       col += coreInk * core * (0.8 + uGlow);
       float outer = 0.04 + rings * ringW;
-      col += namedPalette(t * 0.02 + 0.5, uPalette) * exp(-abs(rr - outer) * 50.0) * uGlow * 0.6;
+      col += namedPalette(t * 0.02 + 0.5, uPalette) * exp(-abs(rr - outer) * 50.0) * uGlow * 0.6 * edgeHere;
+      if (uLifeOld > 0.001) {
+        vec2 loose = lifeFalling(p, outerR * open, 0.05);
+        col = mix(col, namedPalette(loose.y + t * 0.02, uPalette) * 0.55, loose.x);
+      }
+      // The seed: a small light that is there before anything else, and stays last.
+      if (uLifeOn > 0.5) col += mix(coreInk, vec3(1.0), 0.4) * exp(-r * 42.0) * (1.0 - uLifeGrow * (1.0 - uLifeOld)) * 1.2;
       col += col * uBloom * 0.25;
 
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

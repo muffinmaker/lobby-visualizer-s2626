@@ -501,6 +501,30 @@ export const MOUSE_UNIFORMS = Object.fromEntries(Object.entries({
   uMouseTaps: { ...pct(0, 0, 2), label: 'Taps', help: 'Taps along the way and sends out ripples. 0 is off. Needs Tap ripples above 0.' },
 }).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
+/**
+ * "Grow & change", inside Movement: the visual grows, blooms, gets old and starts again
+ * (src/lifeCycle.js). Off by default. Tagged `extra`, so Randomize and Auto leave it alone. The
+ * visuals don't read these keys: LifeCycle turns them into the uLife… numbers of LIFE_GLSL.
+ */
+export const LIFE_UNIFORMS = Object.fromEntries(Object.entries({
+  uLifeAmount: {
+    ...pct(0, 0, 1), label: 'Life cycle',
+    help: 'The visual grows from a seed, blooms, gets old, rests and starts again as a new one, instead of moving the same way for ever. Higher shows it more strongly. 0 is off.',
+  },
+  uLifeLength: {
+    value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1, shaderMax: 5, label: 'Length of a life',
+    help: 'How long it takes from one seed to the next: half a minute at 0, 4 minutes at 50, half an hour at 100. Needs Life cycle above 0.',
+  },
+  uLifeFeed: {
+    ...pct(50, 0, 2), label: 'Clicks feed it',
+    help: 'Every click or tap helps it along: young ones grow faster, old ones bloom once more, and in some visuals something new grows where you click. 50 is normal, 0 is off. Needs Life cycle above 0.',
+  },
+  uLifeDiffer: {
+    ...pct(50, 0, 1), label: 'New each time',
+    help: 'How different the next life is from this one: other colors and shapes. 0 grows the same one again. Needs Life cycle above 0.',
+  },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
 export const GLOBAL_UNIFORMS = {
   ...BACKGROUND_UNIFORMS,
   uSpeed: { value: 13, min: 0, max: 100, step: 1, kind: 'speed', shaderMin: 0, shaderMax: 1.2 },

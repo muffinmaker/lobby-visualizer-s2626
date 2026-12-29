@@ -2,6 +2,7 @@ import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, 
 import { center, choice, count, pct, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
 import { TAPS_GLSL } from '../taps.js';
+import { LIFE_GLSL, PLANTS_GLSL } from '../lifeCycle.js';
 
 export const SHADERS = {
   spocks: {
@@ -174,6 +175,7 @@ export const SHADERS = {
       uniform float uPalette;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 neonPalette(float hue) {
         return namedPalette(hue, uPalette);
       }
@@ -282,6 +284,7 @@ export const SHADERS = {
           }
           float layerDepth = i / iterDenom;
           if (uSpocksFade > 0.001) { float keep = 1.0 - layerDepth * uSpocksFade * 0.95; layerEdge *= keep * keep; }
+          layerEdge *= lifePart(layerDepth, 1.0 - layerDepth); // life cycle: from the inside out, and back
           if (layerEdge < 0.001) continue;
 
           float localRadial = clamp(length(local) / scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
@@ -376,6 +379,7 @@ export const SHADERS = {
       uniform vec2 uResolution;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       attribute float aIndex;
       attribute float aPhase;
@@ -407,7 +411,8 @@ export const SHADERS = {
       void main() {
         float orbit = aIndex;
         float orbitCount = max(uOrbitCount, 1.0);
-        if (orbit >= orbitCount) {
+        float part = lifePart(orbit < 0.5 ? 0.0 : fract(orbit * 0.618034), orbit < 0.5 ? 1.0 : fract(orbit * 0.754877 + 0.3)); // life cycle: the pens join in one by one
+        if (orbit >= orbitCount || part <= 0.0) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           gl_PointSize = 0.0;
           return;
@@ -467,6 +472,7 @@ export const SHADERS = {
         float pull = uGravity * (0.72 + 0.28 * sin(t * 0.31 + orbit * 0.2));
         pos += gdir * pull * (0.85 + lane * 0.45);
         pos += gdir * uGravity * sin(a) * 0.22;
+        pos *= mix(0.12, 1.0, part);
         float radial = clamp(length(pos) / max(uScale * 0.45, 0.12), 0.0, 1.35);
         // Plain pens are squeezed sideways on wide screens; melted ones make full round loops.
         pos.x /= mix(max(uAspect, 0.75), 1.0, uSpiroMelt);
@@ -498,7 +504,7 @@ export const SHADERS = {
         if (uSpiroHalo > 0.001) sizeMul *= 1.0 + uSpiroHalo * 1.2;
         // Melted trails keep the same thickness on every screen; plain pens are a fixed number of pixels.
         float screenSize = mix(1.0, min(uResolution.x, uResolution.y) / 720.0, uSpiroMelt);
-        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize, 2.0, 96.0 * max(screenSize, 1.0)) * uPixelScale;
+        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize * mix(0.5, 1.0, part), 2.0, 96.0 * max(screenSize, 1.0)) * uPixelScale;
       }
     `,
     fragment: /* glsl */ `
@@ -694,6 +700,7 @@ export const SHADERS = {
       flat varying vec4 vRings[14]; // see the vertex shader above
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 palette(float t) {
         vec3 ink = namedPalette(0.02, uPalette);
         vec3 varied = namedPalette(t, uPalette);
@@ -912,6 +919,14 @@ export const SHADERS = {
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
 
+        if (uLifeOn > 0.5) {
+          // Life cycle: it crystallizes out of the middle, along its own pattern, and melts back.
+          float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) - 0.22 * intensity;
+          float reach = 0.12 + 1.15 * uLifeGrow * (1.0 - 0.95 * uLifeOld);
+          col *= smoothstep(reach, reach - 0.05, far);
+          col += palette(hue + 0.3) * exp(-abs(far - reach) * 45.0) * 0.8 * (1.0 - uLifeGrow * (1.0 - uLifeOld)) * uBrightness;
+        }
+
         // Soft highlight roll-off: keeps each color's hue instead of clipping to white,
         // so bright presets still read as colored patterns.
         float peak = max(max(col.r, col.g), col.b);
@@ -968,6 +983,7 @@ export const SHADERS = {
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       attribute vec3 aSeed;
 
@@ -1171,6 +1187,14 @@ export const SHADERS = {
           pos.y += sin(pos.x * 5.0 - t * 2.2) * uFlowWave * 0.22;
           pos.x += sin(pos.y * 4.0 + t * 1.6) * uFlowWave * 0.06;
         }
+        // Life cycle: the dots hatch in the middle and find their place. In the end they let go one by one.
+        float part = lifePart(fract(life * 13.7), 1.0);
+        float leaving = lifeGone(fract(life * 7.9));
+        if (uLifeOn > 0.5) {
+          float curl = (1.0 - part) * 3.0;
+          pos = mat2(cos(curl), sin(curl), -sin(curl), cos(curl)) * pos * part * part;
+          pos.y -= leaving * leaving * 1.4;
+        }
         if (uFlowBreathe > 0.001) {
           pos *= 1.0 + uFlowBreathe * 0.35 * sin(t * 1.3);
         }
@@ -1216,6 +1240,7 @@ export const SHADERS = {
           vColor = mix(vColor, own, uFlowRainbow);
         }
         vAlpha = (0.35 + 0.45 * sin(t * 2.0 + life * 40.0)) * vCover;
+        vAlpha *= smoothstep(0.0, 0.2, part) * (1.0 - leaving);
         vSpark = 0.0;
         if (uFlowTwinkle > 0.001) {
           float flick = 0.5 + 0.5 * sin(t * 9.0 + life * 97.0 + seed.x * 31.0);
@@ -1334,6 +1359,8 @@ export const SHADERS = {
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
+      ${PLANTS_GLSL}
       vec3 palette(float t) {
         return namedPalette(t, uPalette);
       }
@@ -1346,6 +1373,7 @@ export const SHADERS = {
         float field = 0.0;
         float core = 0.0;
         vec2 grad = vec2(0.0);
+        vec2 mother = vec2(0.0);
         for (float i = 0.0; i < 12.0; i++) {
           if (i >= uBallCount) break;
           float fi = i + 1.0;
@@ -1354,8 +1382,16 @@ export const SHADERS = {
           vec2 center = vec2(cos(angle), sin(angle)) * radius;
           center += vec2(sin(t * 1.3 + fi * 1.3), cos(t * 1.1 + fi)) * (0.16 + uWarp * 0.2) * uComplexity;
           center += vec2(sin(fi * 9.1 + t * 2.2), cos(fi * 6.3 - t * 1.7)) * uNoise * 0.28;
+          float part = 1.0;
+          if (i < 0.5) mother = center;
+          else {
+            // Life cycle: every ball splits off from the first one, and goes back into it.
+            part = lifePart(0.1 + 0.9 * (i - 1.0) / uBallCount, 1.0 - i / uBallCount);
+            if (part <= 0.0) continue;
+            center = mix(mother, center, smoothstep(0.0, 1.0, part));
+          }
           float d = length(uv - center);
-          float soft = uSoftness;
+          float soft = uSoftness * mix(0.12, 1.0, part);
           if (uMetaballsWobble > 0.001) {
             soft *= 1.0 + uMetaballsWobble * 0.75 * sin(t * 2.3 + fi * 1.9);
           }
@@ -1367,6 +1403,20 @@ export const SHADERS = {
           if (uMetaballsShine > 0.001) {
             grad += -2.0 * soft * (uv - center) / (denom * denom);
           }
+        }
+
+        // Life cycle: balls that clicks brought to life stay, and swim around where they came.
+        for (int i = 0; i < uLifePlantCount; i++) {
+          vec4 plant = uLifePlants[i];
+          vec2 center = plant.xy * clamp(2.0 / max(abs(uZoom), 0.22), 0.09, 6.5) - vec2(uPanX, uPanY);
+          float slow = t * (0.6 + plant.w) + plant.w * 40.0;
+          center += vec2(sin(slow), cos(slow * 1.3)) * (0.05 + 0.2 * plant.z);
+          vec2 off = uv - center;
+          float denom = dot(off, off) + 0.002;
+          float soft = uSoftness * (0.35 + 0.4 * plant.w) * plant.z;
+          field += soft / denom;
+          if (uMetaballsCores > 0.001) core += exp(-dot(off, off) * 120.0) * plant.z;
+          if (uMetaballsShine > 0.001) grad += -2.0 * soft * off / (denom * denom);
         }
 
         // Clicks: one more ball, that wobbles, wanders to the others and shrinks away.
@@ -1518,6 +1568,7 @@ export const SHADERS = {
 
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 paletteBase(float t) {
         return namedPalette(t + uHueShift, uPalette);
       }
@@ -1765,6 +1816,14 @@ export const SHADERS = {
         col += starCol * centerGlow * uHorizonGlow * 0.72;
         col += starCol * 1.25 * endLight * 0.55;
 
+        if (uLifeOn > 0.5) {
+          // Life cycle: first there is only the star. The tunnel opens around it, and falls back into it.
+          float open = 0.12 + 2.4 * uLifeGrow * (1.0 - 0.95 * uLifeOld);
+          float wall = smoothstep(open, open * 0.45, distStar - 0.15 * structure);
+          col *= wall;
+          col += starCol * exp(-abs(distStar - open * 0.75) * 9.0) * 0.5 * (1.0 - uLifeGrow * (1.0 - uLifeOld));
+        }
+
         float streak = trailMask(tdir, depth, travel, uTrailShape);
         vec3 trailCol = palette(colorPhase + 0.22 + streak * 0.18);
         col += trailCol * streak * centerGlow * uBloom * 0.58;
@@ -1852,6 +1911,7 @@ export const SHADERS = {
       uniform float uLayersColorCycle;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       varying vec2 vUv;
 
@@ -1939,12 +1999,20 @@ export const SHADERS = {
           }
           vec3 ink = namedPalette(colorLook(fi / count, lp, lt, layerHue), uPalette);
           float fade = mix(1.0, 1.0 / (fi + 1.0), clamp(uMix, 0.0, 1.0));
+          float whole = fade;
+          if (uLifeOn > 0.5) {
+            // Life cycle: one sheet after another spreads out from the middle, and the last one goes first.
+            float part = lifePart(fi / count, 1.0 - fi / count);
+            float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) + 0.1 * sig;
+            float reach = i < 0.5 ? max(part * 1.4, 0.12) : part * 1.4;
+            fade *= smoothstep(reach, reach - 0.12, far);
+          }
           acc += ink * (0.15 + band * 1.35) * fade;
           if (uLayersLines > 0.001) {
             float edgeLine = 1.0 - smoothstep(0.0, 0.14, abs(sig));
             acc += (ink + 0.45) * edgeLine * uLayersLines * 1.8 * fade;
           }
-          weightSum += fade;
+          weightSum += whole;
         }
         vec3 col = acc / max(weightSum, 0.001);
         float gray = dot(col, vec3(0.299, 0.587, 0.114));

@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
   id: 'ribbons',
@@ -73,6 +74,7 @@ export default {
     uniform float uRibbonsEcho;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -220,13 +222,24 @@ export default {
         // Curl bends the ribbon into an arc.
         p.y -= curl * p.x * p.x * 0.6;
         if (uRibbonsRipple > 0.001) p.y += sin(p.x * 7.0 - t * 1.4 + phase) * 0.4 * uRibbonsRipple;
-        float r = ribbon(p, phase, t, uRibbonShape, freqMul, ampMul);
+        float grown = 1.0;
+        if (uLifeOn > 0.5) {
+          // Life cycle: one after another they grow out of the middle, and shorten again.
+          float order = fract(fi * 0.618034 + 0.2);
+          float part = i < 0.5 ? max(lifePart(0.0, 1.0), 0.05) : lifePart(order, 1.0 - order);
+          float reach = part * 1.25;
+          float far = length((vUv - 0.5) * vec2(uAspect, 1.0));
+          grown = smoothstep(reach, reach * 0.8, far) * smoothstep(0.0, 0.1, part) * mix(0.5, 1.0, part);
+          if (grown <= 0.0) continue;
+          grown *= 1.0 + 2.5 * smoothstep(0.1, 0.0, abs(far - reach * 0.9)) * (1.0 - part); // the growing tip is brightest
+        }
+        float r = ribbon(p, phase, t, uRibbonShape, freqMul, ampMul) * grown;
         float hue = colorLook(fi / 10.0, p, t * 0.2, fi * 0.17 + t * 0.16);
         if (uRibbonsRainbow > 0.001) hue += uRibbonsRainbow * (p.x * 0.45 + t * 0.05);
         vec3 ink = namedPalette(hue, uPalette);
         if (uRibbonsEcho > 0.001) {
           float e = ribbon(p, phase, t - 0.7, uRibbonShape, freqMul, ampMul);
-          col += ink * min(e, 6.0) * uRibbonsEcho * 0.35;
+          col += ink * min(e, 6.0) * uRibbonsEcho * 0.35 * grown;
         }
         if (uRibbonsStripes > 0.001) {
           float st = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin(p.x * 16.0 - t * 2.2 + phase));

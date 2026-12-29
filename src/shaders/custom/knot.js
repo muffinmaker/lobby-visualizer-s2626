@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
@@ -68,6 +69,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -76,6 +78,9 @@ export default {
     float gWinds;
     float gMinor;
     float gT;
+    float gOrder[12]; // life cycle: which piece of the cord comes when
+    float gPieces;
+    float gDrawn, gUndone;
 
     mat2 rot(float a) {
       float c = cos(a), s = sin(a);
@@ -103,6 +108,13 @@ export default {
       vec3 s = strand(q, ang, gLoops, gWinds, gMinor, ring);
       float thick = uCord;
       if (uKnotBeads > 0.001) thick *= 1.0 + uKnotBeads * 0.5 * sin(ang * 16.0 + s.z * 2.0 - gT);
+      if (uLifeOn > 0.5) {
+        // Life cycle: the cord is laid down along its own length, and taken up again from where it began.
+        float piece = floor((s.z - ang * gWinds / gLoops) / (TAU / gLoops) + 0.5);
+        float along = (gOrder[int(mod(piece, gLoops))] + 0.5 + ang / TAU) / gPieces;
+        float tip = 0.6 / gPieces * 0.25;
+        thick = mix(-0.06, thick, smoothstep(0.0, tip, gDrawn - along) * smoothstep(0.0, tip, along - gUndone));
+      }
       float d = length(s.xy) - thick;
       if (uKnotRope > 0.001) {
         float round3 = atan(s.y, s.x) * 3.0 + ang * 26.0 + s.z * 3.0;
@@ -112,6 +124,7 @@ export default {
       if (uKnotCage > 0.001) {
         vec3 s2 = strand(q, -ang, gLoops, gWinds + 1.0, gMinor + uCord + 0.05, ring);
         float d2 = length(s2.xy) - 0.012 - 0.05 * uKnotCage;
+        d2 += 0.12 * (1.0 - lifePart(0.9, 0.0));
         if (d2 < d) { d = d2; which = 1.0; }
       }
       return vec2(d, which);
@@ -138,6 +151,23 @@ export default {
       gLoops = floor(clamp(uLoops, 1.0, 12.0) + 0.5);
       gWinds = floor(clamp(uWinds, 1.0, 12.0) + 0.5);
       gMinor = 0.42 * (1.0 + uWarp * 0.35 * sin(t * 0.4));
+
+      if (uLifeOn > 0.5) {
+        for (int j = 0; j < 12; j++) gOrder[j] = -1.0;
+        gPieces = 1.0;
+        for (int j = 0; j < 12; j++) {
+          if (float(j) >= gLoops || gOrder[j] >= 0.0) continue;
+          float next = float(j);
+          for (int k = 0; k < 12; k++) {
+            if (gOrder[int(next)] >= 0.0) break;
+            gOrder[int(next)] = float(k);
+            gPieces = max(gPieces, float(k) + 1.0);
+            next = mod(next + gWinds, gLoops);
+          }
+        }
+        gDrawn = uLifeGrow * 1.2;
+        gUndone = uLifeOld * 1.3 - 0.2;
+      }
 
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
       vec3 ro = vec3(0.0, 0.0, -5.0);

@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, count, pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
   id: 'orb',
@@ -88,6 +89,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -130,12 +132,13 @@ export default {
 
     float mapScene(vec3 p) {
       p = orbSpace(p);
-      float radius = 0.72;
+      float grown = mix(0.14, 1.0, lifePart(0.0, 0.85)); // life cycle
+      float radius = 0.72 * grown;
       if (uOrbPulse > 0.001) radius += uOrbPulse * (0.04 + 0.08 * orbBeat());
       float freq = 3.0 + uWarp * 6.0;
       float wobble = sin(p.x * freq + uTime) * sin(p.y * freq) * sin(p.z * freq);
       wobble += sin(p.x * 13.0 + p.z * 9.0) * uNoise * 0.35;
-      return length(p) - radius - wobble * (0.04 + uDetail * 0.16);
+      return length(p) - radius - wobble * (0.04 + uDetail * 0.16) * grown;
     }
 
     vec3 normalAt(vec3 p) {
@@ -195,6 +198,15 @@ export default {
           if (pat > 3.5) col = col * 0.35 + patInk * m * 1.6 + vec3(1.0, 0.6, 0.2) * m * m * 0.4;
           else col = mix(col * 0.35, col * 1.1 + patInk * 0.35, m);
         }
+        // Life cycle: a young world still glows from within, an old one goes dark in patches.
+        if (uLifeOn > 0.5) {
+          vec3 q = normalize(orbSpace(p));
+          float hot = 1.0 - lifeBorn(0.25);
+          float crack = pow(1.0 - abs(sin(q.x * 6.0 + sin(q.y * 5.0) * 1.7) * cos(q.z * 5.0 + sin(q.x * 4.0))), 5.0);
+          col = mix(col, vec3(1.0, 0.45, 0.12) * (0.25 + 1.3 * crack), hot * 0.85);
+          float patch1 = 0.5 + 0.5 * sin(q.x * 4.0 + sin(q.y * 6.0)) * cos(q.z * 5.0 + q.y * 3.0);
+          col *= 1.0 - 0.75 * smoothstep(patch1, patch1 + 0.25, uLifeOld * 1.25);
+        }
         col = surfPaint(col);
         if (uOrbPulse > 0.001) col *= 1.0 + uOrbPulse * orbBeat() * 0.6;
       }
@@ -204,7 +216,7 @@ export default {
       if (uOrbHalo > 0.001 && hit < 0.5) {
         float tc = max(-dot(ro, rd), 0.0);
         float dm = length(ro + rd * tc);
-        float halo = exp(-max(dm - 0.7, 0.0) * 4.5);
+        float halo = exp(-max(dm - 0.7 * mix(0.14, 1.0, lifePart(0.0, 0.85)), 0.0) * 4.5);
         col += namedPalette(uTime * 0.04 + 0.1, uPalette) * halo * uOrbHalo * 1.1;
       }
       if (uOrbSparkles > 0.001 && hit < 0.5) {
@@ -231,6 +243,8 @@ export default {
             float band = smoothstep(0.98, 1.01, rad) * smoothstep(1.6, 1.57, rad);
             float grooves = 0.55 + 0.45 * sin(rad * 55.0) * sin(rad * 13.0 + 1.0);
             vec3 ringInk = namedPalette(rad * 0.6 + uTime * 0.03, uPalette);
+            // Life cycle: the ring gathers all the way round, and breaks up again.
+            band *= smoothstep(0.0, 0.08, lifePart(0.65, 0.05) * 1.1 - fract(atan(pr.z, pr.x) / TAU + rad * 2.0));
             float a = band * (0.35 + 0.55 * grooves) * uOrbRings;
             col = mix(col, ringInk * (0.5 + grooves * 0.8), clamp(a, 0.0, 1.0));
             solid = max(solid, clamp(a, 0.0, 1.0));
@@ -245,7 +259,7 @@ export default {
           float ang = uTime * (0.5 - fi * 0.08) + fi * TAU / max(uOrbMoons, 1.0);
           float orbitR = 1.15 + fi * 0.18;
           vec3 c = vec3(cos(ang) * orbitR, sin(ang * 0.7 + fi) * 0.25, sin(ang) * orbitR);
-          float mr = 0.085 + 0.02 * mod(fi, 2.0);
+          float mr = (0.085 + 0.02 * mod(fi, 2.0)) * lifePart(0.45 + fi * 0.16, 0.5 - fi * 0.12);
           vec3 oc = ro - c;
           float bq = dot(oc, rd);
           float disc = bq * bq - (dot(oc, oc) - mr * mr);

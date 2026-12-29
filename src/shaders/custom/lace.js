@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Spiro Flow's loops drawn as hundreds of fine woven threads, like the rosettes on banknotes.
 // Every loop is r = middle + height * sin(petals * angle + phase). The nearest thread is worked
@@ -67,6 +68,7 @@ export default {
     uniform float uLaceGold;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -102,8 +104,22 @@ export default {
         float middle = 0.1 + (fi + 0.5) * ringW;
         float height = min(ringW * 0.68, middle * 0.8) * (1.0 + uWarp * 0.28 * sin(t * 0.5 + fi * 1.3));
         float x = (r - middle) / height;
-        if (abs(x) > 1.15) continue;
         float n = petals + fi * 2.0;
+        if (uLifeOn > 0.5) {
+          // Life cycle: a needle weaves each ring all the way round. In the end it is pulled out again the same way.
+          float order = fi / rings;
+          float at = fract(0.25 + fi * 0.382 - dir * a / TAU);
+          float born = lifeBorn(order), gone = lifeGone(1.0 - order);
+          float tip = gone > 0.0 ? gone : born;
+          if (tip > 0.0 && tip < 1.0) {
+            float ta = dir * (0.25 + fi * 0.382 - tip) * TAU;
+            vec2 needle = (middle + height * 0.8 * sin(tip * TAU * n)) * vec2(cos(ta), sin(ta));
+            float far = length(p - needle);
+            col += (namedPalette(order * 0.45 + 0.2, uPalette) + 0.5) * (exp(-far * 95.0) * 1.6 + exp(-far * 22.0) * 0.35);
+          }
+          if (at >= born || at < gone) continue;
+        }
+        if (abs(x) > 1.15) continue;
         float ang = n * (a + dir * t * uSpin * 0.12) + uSwirlTwist * r * 9.0 * dir;
         float s = asin(clamp(x, -1.0, 1.0));
 
