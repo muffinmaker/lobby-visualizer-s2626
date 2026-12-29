@@ -1950,6 +1950,105 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Whirlpool',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 2, uParticlesArms: 2, uParticlesNatural: 70, uParticlesClouds: 60, uParticlesDust: 55, uParticlesFar: 40, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Milky Way',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 3, uParticlesArms: 4, uParticlesNatural: 85, uParticlesClouds: 55, uParticlesDust: 60, uParticlesFar: 60, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Feather Galaxy',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 4, uParticlesArms: 4, uParticlesNatural: 25, uParticlesClouds: 45, uParticlesDust: 35, uParticlesFar: 30, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Ring of Stars',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 5, uParticlesNatural: 45, uParticlesClouds: 40, uParticlesDust: 20, uParticlesFar: 50, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Cosmic Wheel',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 6, uParticlesArms: 2, uParticlesNatural: 20, uParticlesClouds: 60, uParticlesDust: 15, uParticlesFar: 35, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Sombrero',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 7, uParticlesNatural: 75, uParticlesClouds: 0, uParticlesDust: 100, uParticlesFar: 60, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Star Ball',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 8, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 25, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 8, uParticlesNatural: 60, uParticlesFar: 40, uParticlesTwinkle: 50,
+    },
+  },
+  {
+    name: 'Two Galaxies Meet',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 9, uParticlesArms: 2, uParticlesNatural: 50, uParticlesClouds: 55, uParticlesDust: 40, uParticlesFar: 50, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Black Hole Jets',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 10, uParticlesArms: 2, uParticlesNatural: 35, uParticlesClouds: 40, uParticlesDust: 50, uParticlesFar: 45, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Star Nursery',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 11, uParticlesNatural: 40, uParticlesClouds: 100, uParticlesDust: 45, uParticlesFar: 50, uParticlesTwinkle: 30,
+    },
+  },
+  {
+    name: 'Galaxy Tour',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 72, uBloom: 40,
+      uDance: 1, uGrains: 88, uGrainSize: 12, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainHold: 65, uGlow: 45, uZoom: 50,
+      uGrainSwirl: 4, uGalaxy: 1, uParticlesArms: 2, uParticlesNatural: 45, uParticlesClouds: 50, uParticlesDust: 45, uParticlesFar: 45, uParticlesTwinkle: 30,
+    },
+  },
+  {
     name: 'Golden Fountain',
     shader: 'particles',
     values: {
@@ -3117,6 +3216,15 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Life of a Galaxy',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGalaxy: 2, uGrains: 84, uGrainSize: 13, uGrainMix: 75, uGrainTail: 0, uGrainForce: 50, uGrainSwirl: 4, uGrainHold: 60, uGlow: 44, uPalette: 35,
+      uParticlesArms: 2, uParticlesNatural: 45, uParticlesClouds: 55, uParticlesDust: 45, uParticlesFar: 45, uParticlesTwinkle: 25,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 75,
+    },
+  },
+  {
     name: 'From Spark to Smoke',
     shader: 'smoke',
     values: {
@@ -3412,6 +3520,17 @@ const PRESET_COLOR_PROFILES = {
   'Holiday Lights': { uPalette: 50 },
   'River of Light': { uPalette: 9 },
   'Spiral Galaxy': { uPalette: 35 },
+  'Whirlpool': { uPalette: 35 },
+  'Milky Way': { uPalette: 31 },
+  'Feather Galaxy': { uPalette: 33 },
+  'Ring of Stars': { uPalette: 34 },
+  'Cosmic Wheel': { uPalette: 44 },
+  'Sombrero': { uPalette: 38 },
+  'Star Ball': { uPalette: 26 },
+  'Two Galaxies Meet': { uPalette: 53 },
+  'Black Hole Jets': { uPalette: 39 },
+  'Star Nursery': { uPalette: 53 },
+  'Galaxy Tour': { uPalette: 51 },
   'Golden Fountain': { uPalette: 38 },
   'Tornado': { uPalette: 34 },
   'Shape Shifter': { uPalette: 8 },

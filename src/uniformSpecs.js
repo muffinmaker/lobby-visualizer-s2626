@@ -1,4 +1,5 @@
 // UI specs: integers 0–100 unless noted. Mapped to shader ranges in uniformMap.js
+import { GALAXY_NAMES } from './galaxies.js';
 
 export const pct = (value, shaderMin, shaderMax) => ({
   value,
@@ -811,6 +812,10 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGrainForm: {
       ...choice(0, 'Shape', ['Taking turns', 'Ball', 'Ring', 'Heart', 'Cube', 'Knot']),
       help: 'The shape they build when What they do is on Shapes. Taking turns goes from one to the next.',
+    },
+    uGalaxy: {
+      ...choice(0, 'Galaxy', GALAXY_NAMES),
+      help: 'The kind of galaxy they build when What they do is on Galaxy: spirals, a ring, a wheel, a sombrero seen from the side, two that meet, and more. Taking turns goes from one to the next.',
     },
     uGrains: { ...pct(45, 0.06, 1), label: 'Particles', help: 'How many particles there are, from a few hundred to 65,000. Quality Lite stops at 16,000.' },
     uGrainLook: { ...choice(0, 'Look', ['Dots', 'Stars', 'Bubbles', 'Hearts']), help: 'What each particle looks like. Turn up Particle size to see it well.' },

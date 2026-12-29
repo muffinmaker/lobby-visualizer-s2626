@@ -167,6 +167,7 @@ flowchart TD
 | `src/presetLayers.js` | The layers a preset can hold: reading them from presets, files and links. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/particleSim.js` | How the particles of Particles move, and how a push reaches them. |
+| `src/galaxies.js` | The galaxies of Particles: where each star belongs, and how the camera stands. |
 | `src/textOverlay.js` | Your words on the picture. The looks and ready-made styles are in `src/textLooks.js`, the bent lines in `src/textShapes.js`. |
 | `src/logoFx.js` | Moves the logo: bounce, jiggle, glitch, shatter. The packs' drawings are in `src/logoPackArt.js`. |
 | `src/rhythm.js`, `src/pieceMoves.js` | What moving text and logos share: when the music hits, and how pieces fly and wobble. |
@@ -266,7 +267,7 @@ The first time someone opens the site, a small card in the corner offers **Start
 
 - **Aurora** (called Northern Lights before): slow, soft curtains of light in an empty sky. **Direction** turns which way the light streams, **Drift** sets how fast the curtains glide and to which side, and **Blending** how much they melt into each other. A moon and shooting stars are extras.
 - **Fireworks**: rockets that climb and burst into real particles. **Shooting speed**, **Explosion speed**, **Gravity** and **Trail length** change how they fly. **Second explosions** and **Third explosions** let the sparks burst again, **Smoke** leaves puffs that catch the light, and **Wind** blows everything sideways.
-- **Particles**: up to 65,000 particles that each remember where they were, so they can be pushed away and find their way back. **What they do** picks currents, a galaxy, a fountain, a tornado, shapes (ball, ring, heart, cube, knot) or a sea. **Look** makes them dots, stars, bubbles or hearts. **Energy**, **Turbulence** and **Hold together** change how they move. The extras **Mouse pull**, **Bursts** and **Jump on the beat** start off.
+- **Particles**: up to 65,000 particles that each remember where they were, so they can be pushed away and find their way back. **What they do** picks currents, a galaxy, a fountain, a tornado, shapes (ball, ring, heart, cube, knot) or a sea. **Look** makes them dots, stars, bubbles or hearts. **Energy**, **Turbulence** and **Hold together** change how they move. The extras **Mouse pull**, **Bursts** and **Jump on the beat** start off. With What they do on Galaxy, **Galaxy** picks one of eleven kinds: the Spiral, a grand spiral, a barred spiral like our own Milky Way, a feathery one, a ring, a wheel with spokes, a sombrero seen from the side, a ball of stars, two galaxies that meet, one with jets from its middle, and a loose star cloud. Taking turns goes from one to the next. **Arms**, **Winding** and **Seen from** shape it, and **Real star colors**, **Glowing clouds**, **Dark dust** and **Far stars** make it look like a photo from space; at 0 they are off.
 - **Rainy Window**: drops that gather and run down the glass in front of blurred city lights.
 - **Jellyfish**: glowing jellyfish that pulse and drift in deep water, with long tentacles.
 - **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
