@@ -2244,7 +2244,7 @@ export class Visualizer {
       this.glides.clear();
       this.taps.clear();
       this.paletteFade = null;
-      const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
+      const shaderValues = toShaderValues(this.calm ? calmValues(uiValues, shaderId) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
       this.lastAnimSpeed = null;
@@ -2518,7 +2518,7 @@ export class Visualizer {
   /** Hand the menu's values to the picture, except that settings still gliding are only part of the way. */
   sendValues() {
     const shown = this.withPlayed(this.glides.overlay(this.values));
-    const shaderValues = toShaderValues(this.calm ? calmValues(shown) : shown, this.currentShaderId);
+    const shaderValues = toShaderValues(this.calm ? calmValues(shown, this.currentShaderId) : shown, this.currentShaderId);
     this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
     this.uniformSmoother.setTargets(shaderValues);
     return shaderValues;
@@ -3021,7 +3021,7 @@ export class Visualizer {
   layerTarget(shaderId, values) {
     const keys = Object.keys(values);
     if (!keys.length) return {};
-    const all = toShaderValues(this.calm ? calmValues(values) : values, shaderId);
+    const all = toShaderValues(this.calm ? calmValues(values, shaderId) : values, shaderId);
     return Object.fromEntries(keys.filter((key) => key in all).map((key) => [key, all[key]]));
   }
 
@@ -3137,7 +3137,7 @@ export class Visualizer {
   /** `values` with what the life cycle makes of them. ui: the same settings as slider values. */
   grown(shaderId, values, ui, specs) {
     const out = { ...values, ...this.life.numbers() };
-    const calm = (key, value) => (this.calm ? calmValues({ [key]: value })[key] : value);
+    const calm = (key, value) => (this.calm ? calmValues({ [key]: value }, shaderId)[key] : value);
     for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui))) {
       const spec = specs[key];
       if (GO_ROUND.has(key)) {

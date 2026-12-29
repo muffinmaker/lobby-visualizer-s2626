@@ -12,12 +12,17 @@ import { MOOD_CHOICES, SOUNDSCAPES, recipeFor } from './soundscapes.js';
 import { CLICK_SOUNDS } from './clickSounds.js';
 import { SoundEngine } from './SoundEngine.js';
 import { createSpeaker } from './speaker.js';
-import { greeting, invitationFor, timeLine } from './spokenLines.js';
+import { greeting, invitationFor, momentLine, timeLine } from './spokenLines.js';
 
 const STORAGE_KEY = 'lobby-own-sound';
 const UPDATE_MS = 110;
 /** After this long in silence the audio clock stops too, so it costs nothing. */
 const SLEEP_MS = 1800;
+/** Somebody who clicks after this long without a click is a new visitor. */
+const NEW_VISITOR_MS = 8 * 60000;
+/** The shortest silence between two spoken lines, and how long a moment is still worth talking about. */
+const BREATH_MS = 25000;
+const FRESH_MS = 9000;
 
 export const WITH_MUSIC = {
   'Be silent': 'silent',
@@ -28,6 +33,7 @@ export const WITH_MUSIC = {
 export const SPEAK_CHOICES = {
   Nothing: 'off',
   'Welcome & invitations': 'invite',
+  'What is happening': 'now',
   'The name of the visual': 'name',
   'My text on the picture': 'text',
   'The time, every hour': 'hour',
@@ -94,6 +100,11 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
   let lastHour = -1;
   let greeted = false;
   let turn = 0;
+  let moment = null; // { what, visual, at }: something worth saying a line about
+  let lastSpoke = -Infinity;
+  let lastClick = -Infinity;
+  let clicks = 0;
+  let seen = null; // the picture at the last look, to notice what is new
   const speaker = createSpeaker({
     onSpeaking(speaking) {
       ducked = speaking;
@@ -183,6 +194,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     const world = getWorld();
     const audible = heard();
     setVolumes(0.15);
+    notice(world);
     if (engine.ctx.state === 'running') {
       engine.update({
         ...world,
@@ -204,6 +216,24 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     if (audible.scape) speakNow(world);
   }
 
+  /** Something happens that the voice may talk about. The weather and good players don't push away what is rarer. */
+  function happens(what, visual) {
+    if (moment && ['storm', 'player'].includes(what)) return;
+    moment = { what, visual, at: window.performance.now() };
+  }
+
+  /** Compare the picture with a moment ago. */
+  function notice(world) {
+    const { rain, snow, confetti = 0 } = world.weather;
+    const now = { visual: world.visual, rain: rain > 0.05, snow: snow > 0.05, confetti: confetti > 0.05, strike: world.strike };
+    if (seen) {
+      if (now.visual !== seen.visual && engine.ctx.state === 'running') engine.changed({ visual: true });
+      if (now.strike && now.strike !== seen.strike && !world.calm) happens('storm');
+      for (const what of ['rain', 'snow', 'confetti']) if (now[what] && !seen[what]) happens(what);
+    }
+    seen = now;
+  }
+
   // ---------- the spoken voice ----------
 
   const voice = () => ({
@@ -215,6 +245,13 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     if (what === 'name') return world.label;
     if (what === 'text') return world.words;
     if (what === 'hour') return timeLine(new Date());
+    if (moment && (greeted || what === 'now')) {
+      const line = momentLine(moment.what, moment.visual, turn);
+      moment = null;
+      turn += 1;
+      if (line) return line;
+    }
+    if (what === 'now') return ''; // nothing happens
     // Invitations: a welcome first, then for the visual on the screen, with the hour's greeting now and then.
     if (!greeted) {
       greeted = true;
@@ -230,8 +267,10 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     const now = window.performance.now();
     const say = () => {
       nextSpeechAt = now + settings.speakEvery * 60000;
+      lastSpoke = now;
       speaker.say(lineFor(world, what), voice());
     };
+    if (moment && now - moment.at > FRESH_MS) moment = null; // that was a while ago
     if (what === 'hour') {
       const date = new Date();
       if (date.getMinutes() !== 0 || date.getHours() === lastHour) return;
@@ -246,7 +285,11 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       if (!world.words || (world.words === lastWords && now < nextSpeechAt)) return;
       lastWords = world.words;
       say();
-    } else if (now >= nextSpeechAt) say();
+    } else if (moment && (greeted || what === 'now')) {
+      // Something to talk about needs no waiting, only a pause: a visitor soon, the rest after a third of the usual time.
+      const pause = moment.what === 'visitor' ? BREATH_MS : Math.max(BREATH_MS, settings.speakEvery * 20000);
+      if (now - lastSpoke > pause) say();
+    } else if (what === 'invite' && now >= nextSpeechAt) say();
   }
 
   const api = {
@@ -270,6 +313,8 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       if (on) {
         nextSpeechAt = window.performance.now() + 4000;
         lastVisual = '';
+        seen = null;
+        moment = null;
       }
       apply();
       onChange(on);
@@ -287,19 +332,36 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     click({ x, y, visual = null, size = 1 }) {
       if (!api.playing || !heard().clicks) return;
       const world = getWorld();
+      const now = window.performance.now();
+      clicks = now - lastClick < 6000 ? clicks + 1 : 1;
+      if (now - lastClick > NEW_VISITOR_MS) happens('visitor', world.visual);
+      else if (clicks === 12) happens('player');
+      lastClick = now;
       // With another mood picked, the clicks still sound like what they do.
       engine.click({ x, y, visual, size, calm: world.calm, choice: settings.soundClickKind });
     },
     /** The visual on the screen grows, blooms or is born again (src/lifeCycle.js). */
     lived(event) {
-      if (api.playing && heard().scape && event.visual === getWorld().visual) engine.lived(event);
+      if (!api.playing || !heard().scape || event.visual !== getWorld().visual) return;
+      engine.lived(event);
+      if (event.type === 'born') happens('born', event.visual);
+      else if (event.type === 'stage' && ['blooming', 'old'].includes(event.stage)) happens(event.stage, event.visual);
+    },
+    /** The same visual in another look. */
+    changed() {
+      // A visual that was just opened comes with its preset: notice() plays the longer sound for that.
+      if (api.playing && heard().scape && getWorld().visual === seen?.visual) engine.changed();
+    },
+    /** Text or a logo does something (momentSounds.js). When the picture listens to this sound, it would drive itself. */
+    moved(kind, count) {
+      if (api.playing && heard().scape && getListening() !== 'own') engine.move(kind, { count, pan: 0 });
     },
     /** Say something now, to try the voice. */
     sayNow() {
       const world = getWorld();
       speaker.stop();
       const what = settings.speakWhat === 'off' ? 'invite' : settings.speakWhat;
-      return speaker.say(lineFor(world, what) || invitationFor(world.visual), voice());
+      return speaker.say(lineFor(world, what) || invitationFor(world.visual, turn), voice());
     },
     /** The name of the mood that plays, for the menu. */
     moodName: () => recipeFor(settings.soundMood === 'match' ? getWorld().visual : settings.soundMood).mood,

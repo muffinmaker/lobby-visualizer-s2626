@@ -13,13 +13,15 @@ on a real one (marked "speed: to be measured").
 | # | What is wrong | Why it matters | Suggested fix |
 |---|---|---|---|
 | 2 | **Bright colors turn white.** In Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin the brightness goes past the top, and pink, gold or blue ends up pure white, yellow or cyan. | Palettes with careful colors all look the same; a big white area is harsh in a dim lobby. | Let highlights keep their color (Kaleidoscope already does this). It changes how older presets look, so Captain J picks. The fix is ready: before-and-after pictures and `bright-colors.patch` are in the project's files. |
-| 4 | **The menu is still long.** Music links and unused looks are folded away now, but Look & Colors, Effects and Text & Logo show everything at once. | It takes long to find the few that matter. | See how the short lists feel first; then do the same for the shared effects. |
 
 ## Open: smaller things
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
 | 18 | Metaballs: Edge glow does nothing while the balls fill the whole screen. | Fine with small balls; say so in its help text, or leave it. |
+| 19 | The first thing a phone visitor sees is Deep Flow: large, blurry dots. It says little about what is in here. | Let Captain J pick the visual a phone starts on, for example Mandala or Kaleidoscope. |
+| 20 | Crystal 2D's first preset, Snow Star, is a small star in the middle of a dark screen, even fully grown. | A larger star, or open on a fuller preset. |
+| 21 | Mirror Donut (Mandala) is black while its flower is young, because the donut has a hole there. | Only seen when somebody turns Grow & change on by hand; start such looks further on. |
 
 ## Done in this round
 
@@ -41,6 +43,18 @@ on a real one (marked "speed: to be measured").
 - **Look-alikes have their own idea now:** Rainbow Thread is triangles, Hex Morph a blue whirl, Solix Pulse contour lines, Chain Reaction crackles in autumn colors, Fine Watch is many small gears, Mirror Globes three big violet lamps, Nursery tiny jellyfish in light water, Trill Bloom glowing rings, Printed Ink paper tubes. Saved looks and links keep the look they were saved with.
 - **Life and Cyclic** have six more presets; **Code Rain and Smoke** react to a click.
 - **Performance and Kiosk play the presets as they were made**, not with someone's half-finished changes.
+
+### From using it as a lobby, a DJ and a first-time phone visitor
+
+- **The menu is much shorter.** Settings that wait for another one are folded away in Look & Colors, Effects and Text & Logo until they work; **Show … more settings** unfolds them. A closed section says what is inside, and has a dot while something in it is on.
+- **Shows cut things off.** A visual played four presets and a glimpse of a fifth, and its life ended too early: Mandala was a nearly black screen for 20 seconds. Now each visual gets three presets for their full time and one life that lasts just as long.
+- **Shows always played the same presets.** When a visual comes round again it goes on with its next ones, so a lobby sees them all in a day.
+- **Calm wasn't calm between looks.** Going from one preset to the next sent rings and patterns racing past for 5 seconds. Now it is a plain fade, with about a fifth of the movement. Fractals, Life and Particles also move more quietly there.
+- **No preset flickers dangerously.** `scripts/flicker.mjs` counts how often parts of the picture go from dark to light; more than 3 times a second over a quarter of it is unsafe, and the busiest preset (Helix Tunnel) has 1.2.
+- **Ripple Layers turned nearly white in full bloom.** It keeps its colors now.
+- **Phone:** words under the signs, buttons of thumb height, Help reads out what you tap, a section opened at the bottom moves into sight, the notepad fits when the phone lies on its side, and messages no longer cover the fps line.
+- **Text without words:** switching on Show the text opens the notepad, instead of showing nothing.
+- **As a DJ:** 545 random keys, pads, knobs, notes and clicks with music on gave no errors, and the menu always named the look on screen.
 
 ## Looks broken, but isn't
 

@@ -149,7 +149,7 @@ export function mountMobileBar(handlers) {
   const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn(ICONS.upload, 'Load a preset file', 'transport-btn upload-btn', { html: true });
   const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
-  const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
+  const help = createBtn(ICONS.help, 'Help: tap a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
   const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
   // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).
@@ -175,6 +175,11 @@ export function mountMobileBar(handlers) {
     if (!btn) continue;
     btn.classList.add('phone-action');
   }
+
+  // Each sign has its word under it, as in the toolbar.
+  const words = [[smooth, 'Smooth'], [autocycle, 'Slides'], [sound, 'Sound'], [motion, 'Motion'], [undo, 'Undo'], [save, 'Save'],
+    [upload, 'Load'], [info, 'Tutorial'], [help, 'Help'], [playPause, 'Pause']];
+  for (const [btn, word] of words) if (btn) btn.dataset.word = word;
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';

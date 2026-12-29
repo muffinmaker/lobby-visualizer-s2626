@@ -341,6 +341,12 @@ async function start() {
   });
   musicMode.openEar = () => ownSound?.openEar();
   visualizer.life?.on((event) => ownSound?.lived(event));
+  presetManager.subscribe((event, detail) => {
+    // Another visual is heard by itself, however it was picked. This is a new look of the same one.
+    const same = event === 'preset' && (detail.shader ?? detail.preset.shader) === settings.state.shader;
+    if (event === 'transitionStart' || same) ownSound?.changed();
+  });
+  for (const words of [textOverlay, logoFx]) words.setOnMove((kind, count) => ownSound?.moved(kind, count));
   visualizer.onTap = (x, y, answered) => ownSound?.click({ x, y, ...answered });
 
   /** S and the loudspeaker button. */
@@ -490,6 +496,7 @@ async function start() {
     onTextCapsChange: (value) => textOverlay.setCaps(value),
     initialTextOptions: textOverlay.getOptions(),
     onTextOptionChange: (key, value) => textOverlay.setOption(key, value),
+    hasText: () => Boolean(textOverlay.getContent()?.trim()),
     onOpenNotepad: () => {
       textOverlay.openNotepad();
     },
@@ -784,6 +791,7 @@ async function start() {
     && waitForBeat(overdue, musicMode);
   document.addEventListener('lobby-autocycle', () => presetManager.setAutoCycle(!presetManager.autoCycle));
 
+  const SHOW_PRESETS = 3; // of each visual, in a show
   const performance = {
     on: false,
     autoCycle: false,
@@ -791,8 +799,9 @@ async function start() {
     interval: 45,
     randomize: true,
     driftKeys: [],
-    steps: 0,
-    skipShaderStep: false,
+    shown: 1, // how many presets of this visual have been on
+    visual: null,
+    left: new Map(), // the last preset it showed of each visual: the next round goes on from there
   };
 
   /** Bring the Performance overlay layer in, or put the layers back as they were before Performance mode. */
@@ -820,8 +829,8 @@ async function start() {
    */
   function updateLifeShow() {
     const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
-    const seconds = 3 * (presetManager.cycleInterval + presetManager.transitionDuration);
-    visualizer.lifeShow = grows ? { minutes: (seconds * 1.15) / 60 } : null;
+    const seconds = SHOW_PRESETS * presetManager.cycleInterval; // a fade counts in this time
+    visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60 } : null;
   }
   document.addEventListener('lobby-performance-grow', updateLifeShow);
 
@@ -837,7 +846,10 @@ async function start() {
       performance.smooth = presetManager.smoothTransitions;
       performance.interval = presetManager.cycleInterval;
       performance.randomize = presetManager.randomizeOnCycle;
-      performance.steps = 0;
+      performance.shown = 1;
+      performance.visual = presetManager.activeShader;
+      performance.left.clear();
+      performance.left.set(performance.visual, presetManager.currentPreset);
       presetManager.randomizeOnCycle = false;
       performance.mixers = settings.getOwnLayers();
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
@@ -1231,8 +1243,8 @@ async function start() {
   }
 
   /** Performance goes on to the next visual every third preset. */
+  /** Goes on to the next visual of the show. False when there is no other one. */
   function nextPerformanceVisual() {
-    if (!performance.on) return;
     const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
     const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
     const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
@@ -1240,12 +1252,21 @@ async function start() {
     const list = pool.length ? pool : SHADER_IDS;
     const idx = Math.max(0, list.indexOf(presetManager.activeShader));
     const nextId = list[(idx + 1) % list.length];
-    if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
+    if (nextId === presetManager.activeShader) return false;
+    // Its first presets the first time, and the ones after those when it comes round again: whoever
+    // sits in a lobby all day sees them all.
+    const own = presetManager.getShaderPresetIndices(nextId);
+    const last = own.indexOf(presetManager.presets.indexOf(performance.left.get(nextId)));
+    presetManager.setActiveShader(nextId);
+    presetManager.goTo(own[(last + 1) % own.length], { immediate: true, randomize: false });
     if (settings.state.performanceIncludeOverlay && !settings.inScene) {
       const layer = list.find((id) => id !== nextId) || nextId;
       settings.setFirstLayer({ shader: layer });
     }
+    return true;
   }
+  // Three presets, each for its full time, and on to the next visual instead of a fourth.
+  presetManager.nextInCycle = () => performance.on && performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
 
   presetManager.subscribe((event, detail) => {
     if (event === 'autoCycleChanged') {
@@ -1265,17 +1286,11 @@ async function start() {
         performance.driftKeys.push(...settings.setPerformanceDrift(true));
       }
     }
-    if (event === 'transitionEnd' && performance.on) {
-      if (performance.skipShaderStep) {
-        performance.skipShaderStep = false;
-      } else {
-        performance.steps += 1;
-        if (performance.steps % 3 === 0) {
-          performance.skipShaderStep = true;
-          // After everyone has heard that this preset is in: its values must not land on the next visual.
-          queueMicrotask(nextPerformanceVisual);
-        }
-      }
+    if (performance.on && (event === 'transitionStart' || event === 'preset')) {
+      const visual = presetManager.activeShader;
+      performance.shown = visual === performance.visual ? performance.shown + 1 : 1;
+      performance.visual = visual;
+      performance.left.set(visual, detail.to ?? detail.preset);
     }
     if (
       event === 'preset' ||
@@ -1284,7 +1299,10 @@ async function start() {
       event === 'presetsChanged' ||
       event === 'presetSaved'
     ) {
-      refreshPresetTransportLabel();
+      // On the way to another visual the menu is still on the old one, and the label goes by the menu:
+      // it would put the old preset back.
+      if (presetManager.activeShader === settings.state.shader) refreshPresetTransportLabel();
+      else queueMicrotask(refreshPresetTransportLabel);
       updateLifeShow();
     }
   });
@@ -1380,7 +1398,8 @@ async function start() {
       const shader = detail.shader ?? detail.preset.shader;
       const changeShader = Boolean(shader && shader !== settings.state.shader);
       // Presets played at once (Instrument mode, undo) get a short blend.
-      const fade = changeShader ? visualizer.fadeSeconds() : Math.min(0.6, visualizer.fadeSeconds());
+      const fade = detail.fade ?? (changeShader ? visualizer.fadeSeconds() : Math.min(0.6, visualizer.fadeSeconds()));
+      if (detail.fade) visualizer.restartClock();
       applyPresetState(
         { shader, values: detail.values, display: detail.display },
         detail.preset.name,

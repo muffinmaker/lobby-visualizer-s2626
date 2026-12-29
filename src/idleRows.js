@@ -8,6 +8,13 @@
 import { SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS } from './uniformSpecs.js';
 
 const all = (keys, waitsFor, works) => Object.fromEntries(keys.map((key) => [key, { waitsFor, works }]));
+const hasPack = (v) => v.logoPack !== 'none';
+const hasLogo = (v) => hasPack(v) || Boolean(v.logoOverlay && v.logoOverlay !== 'none');
+const text = (keys, waitsFor, works = () => true) =>
+  all(keys, waitsFor ? `Show the text, and ${waitsFor}` : 'Show the text', (v) => v.textEnabled && works(v));
+const usesTextColor = (v, textColors, accent) => textColors.includes(v.textColor) || v.textLook !== 'none'
+  || (v.textStroke > 0 && v.textOutlineColor === accent) || (v.textBox > 0 && v.textBoxColor === accent)
+  || ((v.textGlow > 0 || v.textMusicGlow > 0) && v.textGlowColor === accent);
 const FALLING = ['uFxSnow', 'uFxRain', 'uFxConfetti'];
 const WEATHER = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
 
@@ -46,7 +53,33 @@ const WAITING = {
   ...Object.fromEntries([2, 3, 4].map((n) => [`uShape${n}`, {
     waitsFor: `Shape Count at ${n} or more, and Shape Morph`, works: (v) => v.uShapeCount >= n && v.uShapeMorph > 0,
   }])),
-  ...all(['uLogoColliderBounce'], 'Logo collider', (v) => v.uLogoCollider > 0),
+  ...all(['uLogoCollider'], 'a logo, in Flow Field', (v) => hasLogo(v) && v.shader === 'flow'),
+  ...all(['uLogoColliderBounce'], 'Logo Collider, in Flow Field', (v) => hasLogo(v) && v.shader === 'flow' && v.uLogoCollider > 0),
+  ...all(['logoScale', 'logoOpacity', 'logoMove', 'logoFx', 'logoFxAmount', 'logoFxSpeed', 'logoReact', 'logoCopies', 'logoGlow'],
+    'an Image or a Pack', hasLogo),
+  ...all(['logoReactAmount'], 'an Image or a Pack, and Follows', (v) => hasLogo(v) && v.logoReact !== 'off'),
+  ...all(['logoPackVariant', 'logoPackDrift', 'logoPackTextVisible'], 'a Pack', hasPack),
+  ...all(['logoPackSymbol'], 'a Pack, with Pack drift off', (v) => hasPack(v) && !v.logoPackDrift),
+  ...all(['logoPackDriftSpeed'], 'Pack drift', (v) => hasPack(v) && v.logoPackDrift),
+  ...all(['logoMix'], 'a Pack, and How many at 2 or more', (v) => hasPack(v) && v.logoCopies > 1),
+  ...all(['logoColor1'], 'Pack variant on Color 1 or Two colors, or Glow', (v) => hasLogo(v)
+    && (v.logoGlow > 0 || (hasPack(v) && ['color', 'duo'].includes(v.logoPackVariant)))),
+  ...all(['logoColor2'], 'Pack variant on Two colors', (v) => hasPack(v) && v.logoPackVariant === 'duo'),
+
+  // Text: everything waits for the words to be on the screen.
+  ...text(['textFont', 'textSize', 'textOpacity', 'textColor', 'textLook', 'textWeight', 'textItalic', 'textCaps', 'textTracking',
+    'textLineHeight', 'textStroke', 'textGlow', 'textBox', 'textShadow', 'textPosition', 'textAlign', 'textAutoFit', 'textX', 'textY',
+    'textWidth', 'textTilt', 'textShape', 'textEffect', 'textDrift', 'textMusicGlow', 'textMusicColor', 'textBeat', 'textCycle']),
+  ...text(['textColor1'], 'a color choice that says Color 1, or a Look', (v) => usesTextColor(v, ['custom', 'gradient'], 'color1')),
+  ...text(['textColor2'], 'a color choice that says Color 2, or a Look', (v) => usesTextColor(v, ['gradient'], 'color2')),
+  ...text(['textOutlineColor'], 'Outline', (v) => v.textStroke > 0),
+  ...text(['textGlowColor'], 'Glow, or Glow with the music', (v) => v.textGlow > 0 || v.textMusicGlow > 0),
+  ...text(['textBoxColor', 'textBoxRound'], 'Background box', (v) => v.textBox > 0),
+  ...text(['textShapeAmount'], 'Shape', (v) => v.textShape !== 'none'),
+  ...text(['textEffectAmount', 'textEffectSpeed', 'textReact'], 'Animation', (v) => v.textEffect !== 'none'),
+  ...text(['textReactAmount'], 'Animation, and Animation follows', (v) => v.textEffect !== 'none' && v.textReact !== 'off'),
+  ...text(['textDriftSpeed', 'textDriftDirection'], 'Drift', (v) => v.textDrift),
+  ...text(['textCycleSeconds'], 'Rotate messages', (v) => v.textCycle),
 };
 
 /** Dim or undim one row of the menu. Does nothing for rows that always work. */

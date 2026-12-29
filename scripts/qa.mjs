@@ -772,6 +772,51 @@ try {
   await oldContext.close();
   check('Older saved looks open as they were saved', roundness === '0,10 100,4 1 0 1,65', roundness);
 
+  // Settings that wait for another one are folded away, and come back by themselves (src/menuFolding.js).
+  const folding = await qa(async () => {
+    const q = window.__lobbyQA;
+    const s = q.settings;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const visibleWas = s.visible !== false;
+    s.setVisible(true);
+    s.gui.open();
+    s.folding.show(false, { remember: false });
+    const row = (key) => s.gui.controllersRecursive().find((each) => each.property === key);
+    const gone = (key) => Boolean(row(key).domElement.closest('.is-folded'));
+    const before = Object.fromEntries(['uFxSnow', 'uFxMirror', 'textBox', 'textEnabled'].map((key) => [key, s.state[key]]));
+    const set = async (key, value) => { row(key).setValue(value); await wait(); };
+    await set('uFxSnow', 0);
+    await set('uFxMirror', 0);
+    await set('textEnabled', false);
+    expect(gone('uSnowSize') && gone('uMirAngle') && gone('textBoxColor') && gone('textSize'), 'a row that waits is not folded away');
+    expect(!gone('uFxSnow') && !gone('uFxMirror') && !gone('textEnabled'), 'a row that works is folded away');
+    expect(!s.weatherFolder.$title.querySelector('.section-on'), 'a dot while nothing is on');
+    await set('uFxSnow', 40);
+    expect(!gone('uSnowSize'), 'Snow settings stay away while it snows');
+    expect(s.weatherFolder.$title.querySelector('.section-on') && s.effectsFolder.$title.querySelector('.section-on'), 'no dot while it snows');
+    await set('uFxSnow', 0);
+    await set('textEnabled', true);
+    expect(!gone('textSize') && gone('textBoxColor'), 'text rows do not follow Show the text');
+    await set('textBox', 40);
+    expect(!gone('textBoxColor'), 'Box color does not follow Background box');
+    s.setColumns(true);
+    expect(!gone('uSnowSize'), 'the columns menu leaves settings out');
+    s.setColumns(false);
+    expect(gone('uSnowSize'), 'leaving the columns does not fold again');
+    s.searchItems().find(({ name }) => name === 'Flake size')?.open();
+    expect(!gone('uSnowSize'), 'search did not unfold the setting');
+    s.folding.show(false, { remember: false });
+    for (const [key, value] of Object.entries(before)) await set(key, value);
+    s.closeAllFolders();
+    s.gui.close();
+    s.setVisible(visibleWas);
+    return problems;
+  });
+  const foldingErrors = takeErrors();
+  check('Settings that wait are folded away until they work', folding.length === 0 && foldingErrors.length === 0, `${folding.join(', ')} ${foldingErrors.slice(0, 2).join(' | ')}`);
+
   // The menu stays short: only music links that exist, and extra looks behind a button.
   const shortMenu = await qa(async () => {
     const q = window.__lobbyQA;
@@ -1373,8 +1418,8 @@ try {
       airs: [...(engine?.airs.running.keys() ?? [])],
       weather: [...(engine?.weather.running.keys() ?? [])],
       played: engine?.memory.notes.length ?? 0,
-      scape: engine?.parts.scape.dry.gain.value,
-      clicks: engine?.parts.clicks.dry.gain.value,
+      scape: engine?.loud.scape,
+      clicks: engine?.loud.clicks,
       pressed: document.querySelector('.lil-gui.root:not(.phone-bar) .sound-btn').getAttribute('aria-pressed'),
     };
   });
@@ -1459,6 +1504,41 @@ try {
     return engine.current.life(engine.ctx.currentTime + 9999, { full: 1, calm: true });
   });
   if (calmLife > 0.5) soundProblems.push(`Calm lets it get as busy as ${calmLife}`);
+  // Layers join in, a text that types is heard, and so are a new look and another visual.
+  const calls = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const heard = [];
+    for (const name of ['move', 'changed']) {
+      const real = engine[name];
+      engine[name] = (...about) => { heard.push(`${name} ${typeof about[0] === 'string' ? about[0] : Boolean(about[0]?.visual)}`); real.apply(engine, about); };
+    }
+    const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    const text = document.querySelector('#notepad-input');
+    const was = text.value;
+    const set = (key, value) => q.controllers().find((c) => c.property === key).setValue(value);
+    text.value = 'Hello lobby';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    set('textEnabled', true);
+    set('textEffect', 'typewriter');
+    await pause(1500);
+    set('textEffect', 'none');
+    set('textEnabled', false);
+    text.value = was;
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    document.dispatchEvent(new CustomEvent('lobby-preset-next'));
+    await pause(400);
+    q.openVisual('aurora');
+    q.addLayer('city');
+    await pause(1200);
+    const guests = [...(engine.current?.guests.keys() ?? [])];
+    delete engine.move;
+    delete engine.changed;
+    return { heard: [...new Set(heard)], guests };
+  });
+  for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
+  if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
+  await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Every visual has a recipe, and none of the settings end up in a look.
   const noRecipe = await qa(() => {
     const { shaderIds, ownSound, state, label } = window.__lobbyQA;
@@ -2554,6 +2634,56 @@ try {
     `largest jumps ${JSON.stringify(jumpSizes)}, Performance reached ${performanceVisual} ${smoothPageErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // A show: three presets of a visual, then the next one, and other presets when it comes round again.
+  const showPage = await browser.newPage({ viewport: { width: 320, height: 180 } });
+  await showPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await showPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  const show = await showPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const { presetManager: pm, settings } = q;
+    const problems = [];
+    const seen = [];
+    pm.subscribe((event, detail) => {
+      if (event === 'preset' || event === 'transitionStart') seen.push((detail.to ?? detail.preset).name);
+      if (event === 'transitionStart' && !pm.presets.includes(pm.currentPreset)) problems.push('no preset');
+    });
+    const until = async (done, ms) => {
+      for (const from = performance.now(); performance.now() - from < ms && !done(); ) await new Promise((r) => setTimeout(r, 20));
+      return done();
+    };
+    const [first, second] = ['flow', 'kaleido'].map((id) => q.presetNames(id));
+    q.openVisual('flow');
+    q.goToPreset(first[0]);
+    settings.state.performanceInterval = 0.8;
+    pm.transitionDuration = 0.2;
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    seen.length = 0;
+    await until(() => seen.length >= 6, 20000);
+    const expected = [first[1], first[2], ...second.slice(0, 3)].join();
+    if (seen.slice(0, 5).join() !== expected) problems.push(`it showed ${seen.slice(0, 5)}, not ${expected}`);
+    // As if the last visual of the round were on for the third time.
+    const last = Object.keys(q.visualizer.meshes).filter((id) => !['landscape', 'city', 'water'].includes(id)).at(-1);
+    q.openVisual(last);
+    pm.next();
+    pm.next();
+    seen.length = 0;
+    await until(() => seen.length >= 1, 5000);
+    if (q.shader === 'flow' && seen[0] !== first[3]) problems.push(`the second round starts with ${seen[0]}, not ${first[3]}`);
+    if (q.presetName !== settings.state.preset) problems.push(`the menu says ${settings.state.preset}, the show plays ${q.presetName}`);
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    // Calm: the new look is there at once, under a still of the old one, instead of gliding there.
+    settings.setCalm(true);
+    q.openVisual('layers');
+    await new Promise((r) => setTimeout(r, 300));
+    pm.transitionDuration = 3;
+    pm.goToByName('Forest Ripple', { shader: 'layers', randomize: false });
+    if (pm.isTransitioning || !q.smoothNow.blending) problems.push('Calm glides from preset to preset');
+    settings.setCalm(false);
+    return problems;
+  });
+  await showPage.close();
+  check('A show plays three presets of each visual, and others the next round; Calm fades plainly', show.length === 0, show.join(', '));
+
   // Phone: the bar's layout, Hide, one-finger turn, two-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();
@@ -2576,6 +2706,22 @@ try {
   if ((await shown()).some(Boolean)) phoneProblems.push('Hide left the bar or the fps line');
   await phone.tap('.phone-show-btn');
   if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
+  // Help reads out what is tapped without pressing it, and a section opened at the bottom moves into sight.
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-bar .play-pause-btn');
+  if (await phone.evaluate(() => window.__lobbyQA.paused || document.querySelector('.help-tip').hidden)) phoneProblems.push('Help on a phone does not read out what is tapped');
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-settings-btn');
+  await phone.tap('.section-title:has-text("Text & Logo")');
+  await sleep(1200);
+  const inSight = await phone.evaluate(() => {
+    const menu = window.__lobbyQA.settings.gui.$children.getBoundingClientRect();
+    const section = [...document.querySelectorAll('.lil-gui.section-top')].at(-1).getBoundingClientRect();
+    return section.bottom <= menu.bottom + 4 || section.top < menu.top + menu.height / 2;
+  });
+  if (!inSight) phoneProblems.push('a section opened at the bottom stays out of sight');
+  await phone.evaluate(() => window.__lobbyQA.settings.closeAllFolders());
+  await phone.tap('.phone-settings-btn');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));

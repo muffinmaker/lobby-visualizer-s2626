@@ -3974,6 +3974,9 @@ export class PresetManager {
 
   goTo(index, { immediate = false, randomize = this.randomizeOnCycle } = {}) {
     immediate = this.resolveImmediate(immediate);
+    // Calm: gliding from one look to the next sends sizes and patterns racing past. There the new look
+    // is there from the start, under a still of the old one that fades out over the whole change.
+    const fade = !immediate && this.isCalm?.() ? this.transitionDuration : undefined;
     const nextIndex = ((index % this.presets.length) + this.presets.length) % this.presets.length;
     if (nextIndex === this.currentIndex && !immediate && !randomize) return false;
 
@@ -3981,7 +3984,7 @@ export class PresetManager {
     const toState = this.buildState(targetPreset, randomize);
     const live = this.getLiveValues?.() ?? { ...this.currentPreset.values };
 
-    if (immediate) {
+    if (immediate || fade) {
       this.currentIndex = nextIndex;
       this.isTransitioning = false;
       this.fromState = null;
@@ -3992,6 +3995,7 @@ export class PresetManager {
         values: toState.values,
         display: toState.display,
         shader: this.activeShader,
+        fade,
       });
       return true;
     }
@@ -4091,7 +4095,8 @@ export class PresetManager {
       this.elapsed += dt;
       if (!this.isTransitioning && this.elapsed >= this.cycleInterval
         && !this.holdChange?.(this.elapsed - this.cycleInterval)) {
-        this.next();
+        // A show goes on to another visual now and then (main.js).
+        if (!this.nextInCycle?.()) this.next();
       }
     }
 

@@ -31,7 +31,7 @@ const FEED_STEP = 0.02; // the part of a life one click is worth
 const FEED_MOST = 0.07; // clicks in a row don't add up to more than this at once
 const FEED_SECONDS = 1.6; // it is taken up in about this time
 export const START_AGE = 0.16; // where a life starts that was just switched on, or in a visual that was just picked
-export const SHOW_LIFE_FROM = 0.04; // in a show, where every visual is there for one life
+export const SHOW_LIFE_FROM = 0.09; // in a show, where every visual is there for one life: past the first seconds with hardly anything on screen
 const HURRY = 0.12; // lives a second, for nextStage()
 const STRENGTH_SECONDS = 1.2;
 /** Old things can be brought back into bloom with clicks, but not for ever. */
@@ -259,7 +259,8 @@ export const STORIES = {
   layers: {
     is: 'One sheet after another spreads over the last, until they come off again.',
     stages: ['the first sheet', 'adding sheets', 'all sheets are there', 'coming off', 'the bare sheet'],
-    bloom: { uLayersLines: 45, uLayersBulge: 18 },
+    // Three sheets of light together are bright already: more glow would wash them out to white.
+    bloom: { uLayersLines: 22, uLayersBulge: 18, uBloom: -10, uBrightness: -10 },
     old: { uLayersSharp: 35 },
     genes: { uPalette: [45, 44, 31, 33, 26, 53], uPatternA: 'any', uPatternB: 'any', uPatternC: 'any', uLayersBulge: 25 },
   },

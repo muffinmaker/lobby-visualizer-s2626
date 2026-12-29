@@ -7,7 +7,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Captain J is new to coding: explain in plain words. When they need to run something, give one copy-paste Terminal block that starts with `cd /Users/s21/lobby-visualizer-s2626`.
 - `main` is the live site: Netlify publishes every push to it. Never push to `main` without Captain J's OK. Other branches don't go live.
 - Start new work from `main`, on its own branch. Several threads share this folder, so commit named files only (never `git commit -a` or `git add -A`) and leave other people's uncommitted changes alone.
-- To let Captain J try a version, put it on the test page (README, "Trying a new version"): commit, then `node /Users/s21/lobby-visualizer-s2626/.worktrees/test-tools/test-page.mjs show "what to try"` in your own folder. Add `--online` only when they can't use the Mac's Wi-Fi. If it refuses, another version is still being tried: wait, and use `--replace` only when Captain J says so. When they are finished with yours, run `done`. Never edit files in `.worktrees/test`.
+- To let Captain J try a version, put it on the test page (README, "Trying a new version"): commit, then `node /Users/s21/lobby-visualizer-s2626/.worktrees/test-tools/test-page.mjs show "what to try"` in your own folder. Send a version to the phone test address (`--online`, the `test` branch) only when Captain J asks for it. If it refuses, another version is still being tried: wait, and use `--replace` only when Captain J says so. When they are finished with yours, run `done`. Never edit files in `.worktrees/test`.
 - Before saying something is done: `npm run qa`. On this Mac it needs Edge: `QA_CHROME="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" npm run qa`.
 
 ## How the visualizer must behave
@@ -39,7 +39,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Weather & Sparkle: a setting all effects share goes in `WEATHER_SHARED_UNIFORMS`, one for a single effect in its folder in `WEATHER_OWN_SECTIONS` (`src/uniformSpecs.js`). They are built into the shader only while that weather is on. Each effect counts its own time (`uWxTimes`), so a speed slider never makes it jump.
 - Undo also covers whole looks: whatever a person does that replaces the look (preset, visual, random) calls `settings.rememberLook(label)` first. Shows that run by themselves don't.
 - Each control needs a help text (`help` in the spec, or `src/helpTips.js`).
-- A setting that can't do anything until another one is on gets a line in `src/idleRows.js`: its row is dimmed and says what it waits for.
+- A setting that can't do anything until another one is on gets a line in `src/idleRows.js`: its row is dimmed and says what it waits for. In Look & Colors, Movement, Effects and Text & Logo such rows are folded away until they work (`src/menuFolding.js`), and a section where everything waits is folded away whole. Search, MIDI and the columns menu unfold them.
+- A section in those four says in a few words what is inside while it is closed (`HINTS`, one line), and has a dot while something in it is on. Auto, Smooth changes and Change speed come after a section's own rows (class `section-tool`).
 - `scripts/audit.mjs` measures whether every preset and slider does something. What it and people found is in `qa/FINDINGS.md`, ranked: move an item to Done there when it is fixed.
 - **Smooth changes** (`src/smoothChanges.js`, one switch per section) only slows what a person changes in the menu, and is on until someone turns it off. Presets, drift, music and a hand dragging the picture are not slowed. A new section of look settings calls `addSmoothControls`. A new `kind` that has in-between values goes in `NUMBER_KINDS` there.
 - **Smooth transitions** (on until turned off; always on in Performance and Calm): nothing may jump when a preset, visual or layer changes. Numbers glide; whatever has nothing in between changes at the start, under a still of the old picture that fades out (`visualizer.dissolve`). `npm run qa` measures this.
@@ -51,6 +52,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Grow & change** (`src/lifeCycle.js`)
 - A visual that runs has a life: seed, growing, in bloom, old, resting, then a new one. A new visual needs a story in `STORIES` (with a reason for every stage, in plain words), and should also grow in its own shader with `lifePart()`.
 - It is off at its normal value (Life cycle 0): the shader parts are then built in as "fully grown", so looks and speed stay the same. Built-in presets keep it off, unless they are made for it.
+- A show gives every visual three presets for their full time and one life that lasts just as long, then the next visual. When a visual comes round again it goes on with its next presets (`nextPerformanceVisual` in `src/main.js`).
 - Shows (Performance, Kiosk, `?background`) turn it on for the time they run (`visualizer.lifeShow`), but never for a preset someone saved, and no slider moves.
 - Every visual has at least one built-in preset that lives (`uLifeAmount` 100); the preset list marks those with 🌱 (`lives` in `src/PresetManager.js`). Look at a new one as a seed, half grown, in bloom and old, and at its next lives.
 - Lives that follow each other must look different: `vary()` steps the genes so that they always lie far apart, `uPalette` in `genes` lists the palettes that suit the story, and a shader adds `uLifeKind` to whatever decides where things stand (0 in the first life). Landscape-like visuals keep `uGlobalHue` small, or the sun turns green. A visual that grows by its own simulation follows `life.growth()`.
@@ -60,7 +62,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
 
-**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
+**Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change. With Calm on, a preset change is a plain fade and nothing glides (`goTo` in `src/PresetManager.js`). `scripts/flicker.mjs` counts how often each preset goes from dark to light.
 
 **Sound** (`src/sound/`) is what the visualizer plays itself; Music Mode is the picture listening to something else.
 - A page starts silent, always: the switch is not remembered. Until someone turns it on there is no AudioContext and no timer. `?background` never has sound.
@@ -69,6 +71,9 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and two lines in `src/sound/spokenLines.js`.
 - No two soundscapes may sound alike, and all are equally loud: give a new one its own register (`high`, `under`), instruments and `roll`, then set its line in `LOUDER` from what `sound-check.mjs` measures.
 - When a visual lives a life (`visualizer.life`), its growth sets how full the music is, and being born, blooming and getting old are heard (`lived` in `src/sound/soundscapes.js`). Without it, a soundscape grows by the clock.
+- Things that happen on top are in `src/sound/momentSounds.js`: a new weather effect gets a line in `SKY` or `AIRS`, a new text or logo movement that hits, breaks or types one in `MOVES` under its own name (smooth ones stay silent). They wear off when they repeat all day.
+- With layers, only the main visual makes music. Layers bring the sounds of their place and share its chords (`hostGuests`), so a scene is no louder than one visual.
+- The voice talks about what people see at that moment: `IN_BLOOM` for a new visual, `MOMENTS` for the rest (`src/sound/spokenLines.js`).
 - While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
 - Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.

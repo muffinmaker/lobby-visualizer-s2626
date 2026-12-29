@@ -93,6 +93,11 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 export function createLogoFx({ img, getLook }) {
   const options = loadLogoOptions();
   const rhythm = new Rhythm();
+  let onMove = null; // for the sound: told what the logo does on each hit
+  rhythm.onStrike = (count) => {
+    const [move, fx] = playing.split('|');
+    onMove?.(fx === 'none' ? move : fx, count);
+  };
   const images = new Map();
   let canvas = null;
   let ctx = null;
@@ -576,6 +581,7 @@ export function createLogoFx({ img, getLook }) {
     setOption,
     update,
     getOptions: () => ({ ...options }),
+    setOnMove: (fn) => { onMove = fn; },
     /** For scripts/qa.mjs. */
     get state() {
       return { shown, playing, canvas };

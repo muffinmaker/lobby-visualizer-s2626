@@ -6,6 +6,7 @@
     <title>Lobby Visualizer</title>
     <!-- Opened from a phone's Home Screen there is no address bar. -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-180.png" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -95,6 +96,7 @@
       body.kiosk #hud-history,
       body.phone-ui #hud-history { display: none; }
       /* Messages come below the history instead of on top of it. */
+      body.phone-ui #gamepad-toast { top: calc(2rem + env(safe-area-inset-top)) !important; } /* under the fps line */
       body:has(#hud-history:not([hidden])) #gamepad-toast { top: 11.5rem !important; }
       /* A menu at the top left would cover both. */
       body:not(.phone-ui):has(.lil-gui.root.menu-pos-top-left) :is(#perf-readout, #hud-history) {
@@ -1080,7 +1082,7 @@
 
       #notepad-input {
         flex: 1 1 auto;
-        min-height: 14rem;
+        min-height: min(14rem, 30vh);
         resize: vertical;
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 0.45rem;
@@ -1944,7 +1946,7 @@
         flex: 1 1 0;
         width: auto;
         min-width: 0;
-        height: 2.4rem;
+        height: 2.75rem;
         padding: 0 0.2rem;
         margin: 0;
         border-radius: 0.35rem;
@@ -1975,6 +1977,20 @@
       }
 
       .lil-gui.phone-bar { --icon-size: 1.25rem; }
+
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word] {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+      }
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word]::before {
+        content: attr(data-word);
+        order: 1;
+        font: 500 0.6rem / 1.2 var(--font-family);
+      }
+      .lil-gui.phone-bar .transport-btn.phone-action[data-word] svg { width: 1.05rem; height: 1.05rem; }
 
       /* Blurring the moving picture behind the menu is work for every frame. Phones, and computers
          where Auto quality had to step in, get a plain, more solid background instead. */
@@ -2159,9 +2175,33 @@
         max-height: calc(100dvh - var(--phone-bar-h, 3.2rem) - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
       }
 
-      .controller.is-hidden {
+      .controller.is-hidden,
+      .lil-gui .is-folded {
         display: none !important;
       }
+
+      /* A closed section says what is inside, and has a dot while something in it is on (src/menuFolding.js). */
+      .lil-gui .section-hint {
+        display: none;
+        padding-right: calc(var(--head-icon) * 2);
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 0.9em;
+        font-weight: 400;
+        line-height: var(--line);
+        letter-spacing: 0;
+      }
+      .lil-gui.closed > .title > .section-hint { display: block; }
+      .lil-gui .section-on {
+        display: inline-block;
+        width: 0.6em;
+        height: 0.6em;
+        margin-left: 0.5em;
+        border-radius: 50%;
+        background: var(--accent, #7aa2ff);
+      }
+
+      /* The row that shows what waits: there when you look for it, quiet when you don't. */
+      .lil-gui .waiting-button button { background: transparent; color: rgba(255, 255, 255, 0.6); }
 
       body.phone-ui #hint {
         bottom: calc(var(--phone-bar-h, 4rem) + 0.9rem);
@@ -2421,6 +2461,16 @@
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       }
 
+      /* On a touch screen: at the top, where no finger is. */
+      .help-tip.is-touch {
+        top: calc(0.6rem + env(safe-area-inset-top)) !important;
+        left: 0.75rem !important;
+        right: 0.75rem;
+        max-width: none;
+        padding: 0.7rem 0.8rem;
+        font-size: 15px;
+      }
+
       .lil-gui.help-mode .controller:hover {
         outline: 1px solid rgba(140, 190, 255, 0.45);
       }
@@ -2467,7 +2517,7 @@
           placeholder="Type overlay text… line breaks are kept."
           spellcheck="true"
         ></textarea>
-        <p class="notepad-hint">Saved automatically. Turn on Text Overlay → Enabled to show it. {time}, {day} and {date} fill themselves in. For several messages, put --- on its own line between them and turn on Rotate messages.</p>
+        <p class="notepad-hint">Saved automatically. Turn on Text Overlay → Show the text to see it. {time}, {day} and {date} fill themselves in. For several messages, put --- on its own line between them and turn on Rotate messages.</p>
       </div>
     </div>
     <div id="perf-readout" aria-live="polite">Measuring…</div>

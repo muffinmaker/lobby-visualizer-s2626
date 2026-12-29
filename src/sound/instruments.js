@@ -118,6 +118,17 @@ export class SoundStore {
             }
           }
         });
+      case 'paper': // confetti: many small dry flutters
+        return scatterBuffer(ctx, 6, (add) => {
+          for (let i = 0; i < 130; i += 1) {
+            const pace = between(25, 60);
+            let last = 0;
+            add(random() * 6, between(0.05, 0.16), random(), (t) => {
+              last += (random() * 2 - 1 - last) * 0.5;
+              return last * Math.max(0, Math.sin(t * pace * 6.283)) * Math.exp(-t * 14) * 0.35;
+            });
+          }
+        });
       case 'embers': // sparks that go out: dry little cracks
         return scatterBuffer(ctx, 6, (add) => {
           for (let i = 0; i < 110; i += 1) {

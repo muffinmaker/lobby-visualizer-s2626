@@ -64,6 +64,13 @@ export const CALM_CAPS = {
   uMouseTaps: 15,
 };
 
+/** And lower still in visuals where the whole picture keeps turning over. `scripts/flicker.mjs --calm` measures it. */
+const CALM_VISUAL = {
+  fractals: { uSpeed: 8, uDive: 60, uMorph: 20 },
+  life: { uSpeed: 11 },
+  particles: { uSpeed: 14 },
+};
+
 /** Centred sliders (50 = still): keep them within this distance of 50. */
 const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uIllusionsSpin: 15 };
 
@@ -92,9 +99,9 @@ export const CALM_OVERLAY = {
  */
 export const CALM_SOUND = { life: 0.5, clickGap: 0.3 };
 
-export function calmValues(values) {
+export function calmValues(values, visual) {
   const out = { ...values };
-  for (const [key, cap] of Object.entries(CALM_CAPS)) {
+  for (const [key, cap] of [...Object.entries(CALM_CAPS), ...Object.entries(CALM_VISUAL[visual] ?? {})]) {
     if (typeof out[key] === 'number') out[key] = Math.min(out[key], cap);
   }
   for (const [key, reach] of Object.entries(CALM_CENTRED)) {
