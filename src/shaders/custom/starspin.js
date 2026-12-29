@@ -164,6 +164,13 @@ export default {
     float shapeD(vec2 uv, float id) {
       float d = id > 3.5 && id < 4.5 ? star(uv) : length(uv) - 0.32;
       if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
+      else if (id > 1.5 && id < 2.5) d = max(abs(uv.x) * 0.866 + uv.y * 0.5, -uv.y) - 0.19;
+      else if (id > 2.5 && id < 3.5) d = (abs(uv.x) * 1.45 + abs(uv.y) - 0.42) * 0.57;
+      else if (id > 4.5 && id < 5.5) d = max(abs(uv.x) * 0.866 + abs(uv.y) * 0.5, abs(uv.y)) - 0.3;
+      else if (id > 5.5 && id < 6.5) d = abs(length(uv) - 0.26) - 0.07;
+      else if (id > 6.5 && id < 7.5) d = min(max(abs(uv.x) - 0.36, abs(uv.y) - 0.1), max(abs(uv.x) - 0.1, abs(uv.y) - 0.36));
+      else if (id > 7.5 && id < 8.5) d = max(abs(uv.y + abs(uv.x) * 0.8 - 0.12) - 0.12, abs(uv.x) - 0.34) * 0.8;
+      else if (id > 8.5) d = (length(vec2(abs(uv.x) + 0.2, uv.y)) - 0.42);
       return d;
     }
 
