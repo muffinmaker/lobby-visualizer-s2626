@@ -1978,6 +1978,7 @@ async function start() {
       get autoScale() {
         return visualizer.autoScale;
       },
+      sims: visualizer.sims,
       canvas: visualizer.renderer.domElement,
       get clock() {
         return visualizer.animPhase;

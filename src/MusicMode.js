@@ -97,6 +97,7 @@ const SHADER_MODS = {
   cave: ['uGlow', 'uShimmer', 'uRipple', 'uZoom'],
   aurora: ['uGlow', 'uCurtainHeight', 'uSkyDance'],
   fireworks: ['uGlow', 'uBurstSize', 'uSparkTail'],
+  particles: ['uGlow', 'uGrainSwirl', 'uGrainSize'],
   landscape: ['uRidgeSky', 'uRidgeMist'],
   city: ['uSkylineHaze', 'uSkylineWindows'],
   water: ['uShoreWaves', 'uShoreTint'],
