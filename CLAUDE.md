@@ -40,6 +40,14 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - **Surface & Texture** (`src/surface.js`): visuals with real surfaces have `surface: true` and put the texture on their own shapes; on all others the final pass prints the finished picture on it, never both. A new visual with reflections or highlights multiplies them by `uSurfShine` (`surfShine` when it has `surface: true`). The materials (`src/surfaceMaps.js`) are painted once, when picked, so detail goes there and not in the shaders that run every frame. They should look used, not like a clean repeating pattern.
 - Extra sliders of one visual have `extra: true`: Randomize and Auto (`driftAll` in the code) leave them alone.
 
+**Grow & change** (`src/lifeCycle.js`)
+- A visual that runs has a life: seed, growing, in bloom, old, resting, then a new one. A new visual needs a story in `STORIES` (with a reason for every stage, in plain words), and should also grow in its own shader with `lifePart()`.
+- It is off at its normal value (Life cycle 0): the shader parts are then built in as "fully grown", so looks and speed stay the same. Built-in presets keep it off, unless they are made for it.
+- Shows (Performance, Kiosk, `?background`) turn it on for the time they run (`visualizer.lifeShow`), but never for a preset someone saved, and no slider moves.
+- A story moves settings on top of the sliders, never a setting that the shader multiplies by the time (the picture would swing round). What changes in jumps (counts, choices) goes in `genes`, which change only between two lives, under a still of the old picture.
+- The seed must not leave the screen empty for long, and nothing in it may flash.
+- `visualizer.life.on(fn)` tells what happens (`stage`, `fed`, `planted`, `born`), for sound and other things that want to follow along.
+
 **Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
@@ -52,7 +60,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
 - Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. The right button does nothing.
-- A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation.
+- A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation or as a plant of its life (below).
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 

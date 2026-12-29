@@ -3103,6 +3103,10 @@ export class Visualizer {
     return this.grown(this.currentShaderId, values, this.values, getSpecMap(this.currentShaderId));
   }
 
+  specsOf(shaderId) {
+    return getSpecMap(shaderId);
+  }
+
   /** `values` with what the life cycle makes of them. ui: the same settings as slider values. */
   grown(shaderId, values, ui, specs) {
     const out = { ...values, ...this.life.numbers() };

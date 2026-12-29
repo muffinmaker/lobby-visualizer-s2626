@@ -1981,6 +1981,62 @@ try {
   const searchErrors = takeErrors();
   check('Menu: 8 groups, families, search, and undo for presets and random looks', searchProblems.length === 0 && searchErrors.length === 0, `${searchProblems.join(', ')} ${searchErrors.slice(0, 2).join(' | ')}`);
 
+  // Grow & change: every visual has a story, and one life goes from seed to a new seed.
+  await qa(() => window.__lobbyQA.openVisual('jelly'));
+  await sleep(300);
+  const lifeProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer } = api;
+    const { life } = visualizer;
+    const problems = [];
+    const frames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r)); };
+    const until = async (done, ms = 9000) => {
+      for (const from = performance.now(); performance.now() - from < ms && !done(); ) await frames(1);
+      return done();
+    };
+    const uniform = (key) => visualizer.materials[api.shader].uniforms[key]?.value;
+    const untold = api.shaderIds.filter((id) => !(life.story(id)?.is && life.story(id).stages?.length === 5));
+    if (untold.length) problems.push(`no story: ${untold.join(', ')}`);
+    for (const id of api.shaderIds) {
+      const specs = visualizer.specsOf(id);
+      const unknown = life.moves(id).filter((key) => !specs[key]);
+      if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
+    }
+    if (life.running) problems.push('it runs while Life cycle is 0');
+    const before = JSON.stringify(api.values());
+    const events = [];
+    const stop = life.on((event) => events.push(event.type));
+    api.setValue('uLifeAmount', 100);
+    if (!(await until(() => life.strength > 0.6))) problems.push('did not start');
+    life.age = 0.2;
+    await frames(3);
+    const young = uniform('uLifeGrow');
+    visualizer.tap(0.5, 0.5);
+    await frames(3);
+    if (life.plants.length !== 1 || !events.includes('planted') || !events.includes('fed')) problems.push(`a click planted ${life.plants.length}`);
+    const age = life.age;
+    life.age = 0.55;
+    await frames(3);
+    if (!(uniform('uLifeGrow') > young && uniform('uLifeBloom') > 0.5)) problems.push('did not bloom');
+    life.age = 0.86;
+    await frames(3);
+    if (!(uniform('uLifeOld') > 0.2)) problems.push('did not get old');
+    if (!(age > 0.2)) problems.push('stood still');
+    const { generation } = life;
+    life.endNow();
+    await until(() => life.generation > generation, 3000);
+    if (life.generation !== generation + 1 || !events.includes('born')) problems.push('no new life after the old one');
+    if (life.plants.length) problems.push('old plants in a new life');
+    api.setValue('uLifeAmount', 0);
+    if (!(await until(() => !life.running))) problems.push('did not stop');
+    await frames(3);
+    if (JSON.stringify(api.values()) !== before) problems.push('it moved a slider');
+    stop();
+    return problems;
+  });
+  const lifeErrors = takeErrors();
+  check('Grow & change: every visual has a story, clicks plant, and a life ends in a new one', lifeProblems.length === 0 && lifeErrors.length === 0, `${lifeProblems.join(', ')} ${lifeErrors.slice(0, 2).join(' | ')}`);
+
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
   await page.evaluate(() => document.querySelector('.lil-gui.root').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));

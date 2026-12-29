@@ -474,7 +474,7 @@ export class LifeCycle {
   begin(age = 0) {
     this.age = age;
     this.stage = stageAt(age);
-    this.seed = 0.001 + 0.998 * this.random();
+    this.seed = this.running ? 0.001 + 0.998 * this.random() : 0.5;
     this.generation = (this.generation ?? 0) + 1;
     this.food = 0;
     this.hurryTo = null;
@@ -578,6 +578,10 @@ export class LifeCycle {
   moves(visual) {
     const story = STORIES[visual] ?? {};
     return [SHARED, story].flatMap(({ small, grown, bloom, old: gone, genes }) => [small, grown, bloom, gone, genes].flatMap((part) => Object.keys(part ?? {})));
+  }
+
+  story(visual) {
+    return STORIES[visual];
   }
 
   /** The six numbers for the shaders. */

@@ -2493,6 +2493,51 @@ const PRESET_LIST = [
     shader: 'lace',
     values: { uSpeed: 12, uFx3dCloth: 65, uFx3dShade: 85 },
   },
+  // These live: they grow, bloom, get old and start again as a different one (src/lifeCycle.js).
+  {
+    name: 'Bud to Seed',
+    shader: 'mandala',
+    values: {
+      uSpeed: 13, uBrightness: 66, uSaturation: 82, uBloom: 36,
+      uPetals: 9, uRings: 7, uSpin: 24, uDetail: 60, uGlow: 48, uWarp: 30, uLineWidth: 28, uZoom: 50,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 70,
+    },
+  },
+  {
+    name: 'Jelly Nursery',
+    shader: 'jelly',
+    values: { uSpeed: 13, uSwarm: 6, uBellSize: 48, uFrills: 65, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70 },
+  },
+  {
+    name: 'Crystal Season',
+    shader: 'cave',
+    values: { uSpeed: 12, uCrystals: 80, uCrystalSize: 55, uLifeAmount: 100, uLifeLength: 50 },
+  },
+  {
+    name: 'Birth of a World',
+    shader: 'orb',
+    values: { uSpeed: 13, uDetail: 40, uWarp: 30, uGlow: 60, uZoom: 50, uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 75 },
+  },
+  {
+    name: 'The Machine',
+    shader: 'gears',
+    values: { uSpeed: 13, uGearCount: 75, uGearMetal: 75, uLifeAmount: 100, uLifeLength: 46 },
+  },
+  {
+    name: 'Passing Storm',
+    shader: 'rain',
+    values: { uSpeed: 13, uDropCount: 65, uLifeAmount: 100, uLifeLength: 48 },
+  },
+  {
+    name: 'Fireworks Evening',
+    shader: 'fireworks',
+    values: { uSpeed: 14, uShells: 6, uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 80 },
+  },
+  {
+    name: 'One Drop, Many Drops',
+    shader: 'metaballs',
+    values: { uSpeed: 13, uScale: 13, uSaturation: 85, uBallCount: 9, uSoftness: 30, uZoom: 45, uLifeAmount: 100, uLifeLength: 40, uLifeFeed: 70 },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */

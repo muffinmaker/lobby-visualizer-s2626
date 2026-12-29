@@ -517,7 +517,7 @@ export const LIFE_UNIFORMS = Object.fromEntries(Object.entries({
   },
   uLifeFeed: {
     ...pct(50, 0, 2), label: 'Clicks feed it',
-    help: 'Every click or tap helps it along: young ones grow faster, old ones bloom once more, and in some visuals something new grows where you click. 50 is normal, 0 is off. Needs Life cycle above 0.',
+    help: 'Every click or tap helps it along: young ones grow faster, old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water and Spiro Marble something new grows where you click. 50 is normal, 0 is off. Needs Life cycle above 0.',
   },
   uLifeDiffer: {
     ...pct(50, 0, 1), label: 'New each time',
