@@ -11,24 +11,32 @@ import {
   CAMERA_UNIFORMS,
   SHADER_IDS,
   getShaderChoices,
+  groupVisualList,
   getShaderLabel,
 } from './shaders/index.js';
 import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue } from './uniformMap.js';
 import {
-  MIDI_CC_TARGETS,
+  MIDI_LAYER_LABEL,
+  MIDI_LAYER_TARGET,
   MIDI_MAP_NOTE,
   MIDI_NOTE_ACTIONS,
+  MIDI_OTHER_ACTIONS,
   defaultMidiMap,
   loadMidiMap,
   midiChoiceLabel,
+  midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
 import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
-import { CHAMBER_FORM_OPTIONS, RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
+import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
+import { FADE_LENGTH } from './PresetManager.js';
+import {
+  isChoice, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
+} from './smoothChanges.js';
 import { DRIFT_MODES } from './DriftManager.js';
 import { tipFor } from './helpTips.js';
 import {
@@ -40,6 +48,8 @@ import {
 } from './liteMode.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { loadCalm, saveCalm } from './calmMode.js';
+import { loadAutoQuality, saveAutoQuality } from './autoQuality.js';
+import { PHONE_MOTION_DEFAULTS, SHAKE_CHOICES, canUsePhoneMotion, loadPhoneMotion, savePhoneMotion } from './phoneMotion.js';
 import { MOUSE_SENSITIVITY_DEFAULT, loadMouseSensitivity, saveMouseSensitivity } from './mouseSensitivity.js';
 import { CLICK_COLORS, CLICK_DEFAULTS, CLICK_EFFECTS, createClickEffects, usesParticles } from './clickEffects.js';
 import { showGamepadToast } from './GamepadController.js';
@@ -58,11 +68,13 @@ import {
   getPackSymbolChoices,
 } from './logoPacks.js';
 import { TEXT_POSITIONS } from './textOverlay.js';
+import { createMenuSearch, lightUp } from './menuSearch.js';
 
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Visuals whose look lives in their presets: opening one by name starts on its preset, not on the last visual's sliders. */
-const OPENS_ON_PRESET = new Set(['spiro', 'tunnel']);
+// Star Spin: the zoom left by another visual can put every star off the screen.
+const OPENS_ON_PRESET = new Set(['spiro', 'starspin', 'tunnel', 'mirrors', 'blocks', 'cave', 'knot', 'lace', 'marble', 'frost', 'gem', 'aurora', 'fireworks', 'rain', 'jelly', 'gears']);
 
 const QUALITY_STEPS = ['full', 'balanced', 'lite'];
 const QUALITY_LABELS = ['Full', 'Balanced', 'Lite'];
@@ -132,11 +144,14 @@ function loadOverlayPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(OVERLAY_KEY) || 'null');
     const base = raw ? { ...fallback, ...raw, overlayOn: false } : fallback;
+    // A layer may remember a visual that has been removed since.
+    const known = (id) => (SHADERS[id] ? id : fallback.overlayShader);
+    base.overlayShader = known(base.overlayShader);
     const mixers = Array.isArray(raw?.mixers) ? raw.mixers : [];
     // Start with only the main shader running: saved layers come back with their channel off.
     base.mixers = mixers.slice(0, MAX_MIXER_SLOTS).map((slot) => ({
       on: false,
-      shader: slot?.shader || 'kaleido',
+      shader: known(slot?.shader),
       mix: Number.isFinite(slot?.mix) ? slot.mix : 45,
       blend: slot?.blend || 'Mix',
       audio: Boolean(slot?.audio),
@@ -332,6 +347,7 @@ export class SettingsPanel {
     this.uniformControllers = new Map();
     this.driftToggles = new Map();
     this.folderDriftActions = [];
+    this.smoothSections = loadSmoothSections();
     this.liteRestore = null;
 
     this.state = {
@@ -387,6 +403,8 @@ export class SettingsPanel {
       pauseWhenInactive: loadPauseWhenInactive(),
       calm: loadCalm(),
       mouseSensitivity: loadMouseSensitivity(),
+      autoQuality: loadAutoQuality(),
+      ...loadPhoneMotion(),
       qualityStep: loadLiteMode() ? 2 : 0,
       qualityLabel: loadLiteMode() ? 'Lite' : 'Full',
       performancePreset: loadLiteMode() ? 'lite' : 'full',
@@ -502,6 +520,10 @@ export class SettingsPanel {
   undoLastChange() {
     while (this.undoStack.length) {
       const step = this.undoStack.pop();
+      if (step.look) {
+        this.restoreLook(step);
+        return step.label;
+      }
       if (step.values) {
         if (step.shader !== this.state.shader) continue;
         this.applyLookValues(step.values);
@@ -547,11 +569,12 @@ export class SettingsPanel {
   /** Jump several look settings at once and bring the menu, drift and music in step. */
   applyLookValues(values) {
     this.presetManager.cancelTransition();
+    this.visualizer.straighten();
     Object.assign(this.state, values);
     for (const [key, value] of Object.entries(values)) this.driftManager.resetFrom(key, value);
     this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
     this.ensureInvertRow();
-    this.visualizer.clearTrailBuffers();
+    if (!this.startSmoothChanges(this.getValues())) this.visualizer.clearTrailBuffers();
     this.handleValueChange(false, true);
     if (this.musicMode?.enabled) this.musicMode.captureBaseline(this.getValues());
   }
@@ -569,6 +592,7 @@ export class SettingsPanel {
     const dm = this.driftManager;
 
     this.buildMenuSection(pm);
+    this.buildGroups();
     this.buildDisplaySection();
     this.buildDriftSection(dm);
     this.buildGlobalSection();
@@ -695,7 +719,7 @@ export class SettingsPanel {
       this.rebuildAudioLinks();
     }
 
-    const cycle = this.gui.addFolder('Auto-play Presets');
+    const cycle = this.menuFolder.addFolder('Auto-play Presets');
     this.cycleFolder = cycle;
     this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Auto-play').onChange((v) => {
       pm.setAutoCycle(v);
@@ -709,9 +733,7 @@ export class SettingsPanel {
       .onChange((v) => {
         pm.setSmoothTransitions(v);
       });
-    cycle.add(this.state, 'transitionDuration', 2, 20, 0.5).name('Fade length (s)').onChange((v) => {
-      pm.transitionDuration = v;
-    });
+    this.addFadeLength(cycle, 'Fade length (s)');
     cycle.add(this.state, 'randomizeOnCycle').name('Randomize each preset').onChange((v) => {
       pm.randomizeOnCycle = v;
     });
@@ -832,7 +854,7 @@ export class SettingsPanel {
   }
 
   buildLogoSection() {
-    const logo = this.gui.addFolder('Logo Overlay');
+    const logo = this.wordsFolder.addFolder('Logo Overlay');
     this.logoFolder = logo;
     const flowSpecs = SHADERS.flow?.uniforms ?? {};
     for (const key of FLOW_LOGO_COLLIDER_KEYS) {
@@ -961,7 +983,7 @@ export class SettingsPanel {
   }
 
   buildTextOverlaySection() {
-    const text = this.gui.addFolder('Text Overlay');
+    const text = this.wordsFolder.addFolder('Text Overlay');
     this.textFolder = text;
     this.textOverlayFolder = text;
 
@@ -1034,26 +1056,59 @@ export class SettingsPanel {
     });
   }
 
+  /** How long a smooth preset change takes. In the menu twice, so the two sliders follow each other. */
+  addFadeLength(folder, name) {
+    const ctrl = folder
+      .add(this.state, 'transitionDuration', FADE_LENGTH.min, FADE_LENGTH.max, 0.5)
+      .name(name)
+      .onChange((seconds) => {
+        this.presetManager.setTransitionDuration(seconds);
+        for (const other of this.fadeLengthCtrls) other.updateDisplay();
+      });
+    ctrl.domElement.dataset.help = 'How many seconds one preset takes to become the next while Smooth transitions is on. Small is quick, 30 is very slow.';
+    (this.fadeLengthCtrls ??= []).push(ctrl);
+  }
+
+  /**
+   * Sections that belong together share one fold-out, so the closed menu is eight rows (and fits
+   * the eight pads of a Launchkey). Each inner section keeps its own ↻ and 🔒.
+   */
+  buildGroups() {
+    const group = (title, holds) => {
+      const folder = this.gui.addFolder(title);
+      folder.$title.title = `Inside: ${holds}`;
+      return folder;
+    };
+    this.lookFolder = group('Look & Colors', 'Overall Look, Colors');
+    this.motionFolder = group('Movement', 'Camera & Motion, Drift Timing');
+    this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV');
+    this.wordsFolder = group('Text & Logo', 'Text Overlay, Logo Overlay');
+  }
+
   buildMenuSection(pm) {
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
       .name('Close all sections');
     this.collapseCtrl.domElement.classList.add('collapse-all');
+    this.search = createMenuSearch({ getItems: () => this.searchItems() });
 
     const menu = this.gui.addFolder('Visual & Presets');
     this.menuFolder = menu;
     const fire = (name) => document.dispatchEvent(new CustomEvent(name));
 
     const shaderCtrl = menu.add(this.state, 'shader', getShaderChoices()).name('Visual').onChange((id) => {
+      this.rememberLook(`back from ${getShaderLabel(id)}`);
       this.openVisual(id);
       // Keep the transport / phone bar shader name in step with the dropdown and its ◀ ▶.
       fire('lobby-shader-changed');
     });
+    groupVisualList(shaderCtrl.$select);
     this.stepIfDropdown(menu, shaderCtrl, 'shader');
     this.presetController = menu
       .add(this.state, 'preset', pm.getPresetNames(this.state.shader))
       .name('Preset')
       .onChange((name) => {
+        this.rememberLook(`back from ${name}`);
         pm.setActiveShader(this.state.shader);
         pm.syncCurrentIndexForShader(name);
         pm.goToByName(name, { randomize: false, shader: this.state.shader });
@@ -1073,6 +1128,7 @@ export class SettingsPanel {
     const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Drift all');
     driftAllBtn.domElement.classList.add('drift-all-wide');
     menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
+    this.addFadeLength(menu, 'Fade length (s)');
     menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
@@ -1219,6 +1275,7 @@ export class SettingsPanel {
         faderSync();
         this.paintFolderHeaders();
       });
+      groupVisualList(modeCtrl.$select);
       this.stepIfDropdown(folder, modeCtrl, 'mode');
       const blendCtrl = folder
         .add(slot, 'blend', { Mix: 'Mix', Add: 'Add', Multiply: 'Multiply' })
@@ -1341,6 +1398,7 @@ export class SettingsPanel {
     this.qualityCtrl.domElement.insertAdjacentElement('afterend', this.qualityReadout);
     this.perfNoteCtrl = display.add(this.state, 'perfNote').name('GPU load');
     this.perfNoteCtrl.disable(true);
+    display.add(this.state, 'autoQuality').name('Auto quality').onChange(saveAutoQuality);
     this.menuPositionCtrl = display
       .add(this.state, 'menuPosition', Object.fromEntries(
         MENU_POSITIONS.map((id) => [MENU_POSITION_LABELS[id], id]),
@@ -1462,7 +1520,7 @@ export class SettingsPanel {
   }
 
   buildDriftSection(dm) {
-    const drift = this.gui.addFolder('Drift Timing (slow change)');
+    const drift = this.motionFolder.addFolder('Drift Timing (slow change)');
     this.driftFolder = drift;
     drift.add(this.state, 'driftInterval', 15, 240, 1).name('Wait between drifts (s)').onChange((v) => {
       dm.interval = v;
@@ -1503,8 +1561,8 @@ export class SettingsPanel {
         ([key]) => !isColorKey(key),
       ),
     );
-    this.globalFolder = this.gui.addFolder('Overall Look');
-    this.addUniformControls(this.globalFolder, this.globalSpecs);
+    this.globalFolder = this.lookFolder.addFolder('Overall Look');
+    this.addUniformControls(this.globalFolder, this.globalSpecs, 'global');
     this.buildCameraSection();
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
@@ -1517,9 +1575,42 @@ export class SettingsPanel {
     this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
   }
 
+  /**
+   * Tilting, moving and shaking the phone (src/phoneMotion.js). Only on phones and tablets. Like
+   * Mouse sensitivity this is about your hand, not the look: remembered here, not in presets.
+   */
+  buildPhoneMotionFolder(parent) {
+    const folder = parent.addFolder('Phone motion (tilt and shake)');
+    const save = () => savePhoneMotion(this.state);
+    this.phoneMotionCtrl = folder.add(this.state, 'phoneMotion').name('Phone motion').onChange((on) => {
+      save();
+      this.onPhoneMotionChange?.(on);
+    });
+    const add = (key, label, ...range) => {
+      const ctrl = folder.add(this.state, key, ...range).name(label).onChange(save);
+      ctrl._defaultValue = PHONE_MOTION_DEFAULTS[key]; // a double-click on a choice puts this back
+      ctrl.domElement.dataset.help = tipFor(key);
+      return ctrl;
+    };
+    const rows = [
+      add('phoneTilt', 'Tilt moves', 0, 100, 1),
+      add('phoneLean', 'Tilt in 3D', 0, 100, 1),
+      add('phoneKick', 'Swing', 0, 100, 1),
+      add('phoneLevel', 'Stay level'),
+      add('phoneShake', 'Shake', SHAKE_CHOICES),
+    ];
+    this.attachResetButton(folder, () => {
+      const { phoneMotion, ...rest } = PHONE_MOTION_DEFAULTS;
+      Object.assign(this.state, rest);
+      for (const row of rows) row.updateDisplay();
+      save();
+    });
+  }
+
   buildCameraSection() {
-    const camera = this.gui.addFolder('Camera & Motion');
+    const camera = this.motionFolder.addFolder('Camera & Motion');
     this.cameraFolder = camera;
+    this.addSmoothControls(camera, 'camera');
     // All ripple settings sit together in their own fold-out; the Camera lock and reset cover them too.
     const isRipple = (key) => key.startsWith('uViewRipple');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
@@ -1530,6 +1621,7 @@ export class SettingsPanel {
       .name('Mouse sensitivity')
       .onChange(saveMouseSensitivity)
       .domElement.dataset.help = tipFor('mouseSensitivity');
+    if (canUsePhoneMotion()) this.buildPhoneMotionFolder(camera);
     const ripples = camera.addFolder('Ripples (click the picture)');
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       if (isRipple(key)) this.addUniformRow(ripples, key, spec);
@@ -1542,7 +1634,8 @@ export class SettingsPanel {
 
   /** A section of settings that work on the finished picture, whichever visual is showing. */
   buildFinalPassSection(title, specs) {
-    const folder = this.gui.addFolder(title);
+    const folder = this.effectsFolder.addFolder(title);
+    this.addSmoothControls(folder, title);
     for (const [key, spec] of Object.entries(specs)) {
       this.addUniformRow(folder, key, spec);
     }
@@ -1550,13 +1643,13 @@ export class SettingsPanel {
   }
 
   buildColorSection() {
-    this.colorFolder = this.gui.addFolder('Colors');
+    this.colorFolder = this.lookFolder.addFolder('Colors');
     this.modeColorControllers = [];
     const shared = Object.fromEntries(
       Object.entries({ ...BACKGROUND_UNIFORMS, ...GLOBAL_UNIFORMS }).filter(([key]) => isColorKey(key)),
     );
     this.colorSpecs = shared;
-    this.addUniformControls(this.colorFolder, shared);
+    this.addUniformControls(this.colorFolder, shared, 'colors');
     const sharedOrder = ['uWhiteness', 'uBlackness', 'uSaturation', 'uBgRed', 'uBgGreen', 'uBgBlue'];
     for (const key of sharedOrder) {
       if (shared[key]) this.addUniformRow(this.colorFolder, key, shared[key]);
@@ -1586,19 +1679,18 @@ export class SettingsPanel {
       this.menuFolder,
       this.displayFolder,
       this.overlayFolder,
-      this.globalFolder,
-      this.cameraFolder,
-      this.mirrorFolder,
-      this.depthFolder,
-      this.postFolder,
-      this.weatherFolder,
-      this.retroFolder,
-      this.colorFolder,
+      this.lookFolder,
+      this.motionFolder,
+      this.effectsFolder,
       this.musicFolder,
-      this.driftFolder,
-      this.cycleFolder,
+      this.wordsFolder,
     ];
-    let cursor = collapseEl ?? null;
+    // Inside the groups: what is used most comes first.
+    this.motionFolder.$children.prepend(this.cameraFolder.domElement);
+    if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
+    const searchEl = this.search?.el;
+    if (searchEl) parent.insertBefore(searchEl, collapseEl?.nextSibling ?? parent.firstElementChild);
+    let cursor = searchEl ?? collapseEl ?? null;
     for (const folder of order) {
       const el = folder?.domElement;
       if (!el) continue;
@@ -1639,6 +1731,7 @@ export class SettingsPanel {
       [this.retroFolder, RETRO_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
+      [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, {
         qualityStep: { value: 0 },
@@ -1646,6 +1739,7 @@ export class SettingsPanel {
         motionTrails: { value: 100 },
         trailsNeverDecay: { value: false },
         menuOpacity: { value: 80 },
+        autoQuality: { value: true },
       }],
       [this.driftFolder, {
         driftInterval: { value: 90 },
@@ -1691,6 +1785,7 @@ export class SettingsPanel {
       }
     });
     if (specs.mouseSensitivity) saveMouseSensitivity(this.state.mouseSensitivity);
+    if (specs.autoQuality) saveAutoQuality(this.state.autoQuality);
     this.handleValueChange(false, true);
   }
 
@@ -1736,8 +1831,113 @@ export class SettingsPanel {
     });
   }
 
+  /** Everything the search box can find: sections, settings, visuals and presets. */
+  searchItems() {
+    const items = [];
+    const pm = this.presetManager;
+    const show = (folder, el) => {
+      this.openMidiSection(folder, el);
+      lightUp(el ?? folder.$title);
+    };
+    const openVisual = (id) => {
+      this.openVisual(id);
+      document.dispatchEvent(new CustomEvent('lobby-shader-changed'));
+    };
+    for (const [name, id] of Object.entries(getShaderChoices())) {
+      items.push({
+        name,
+        place: 'Visual',
+        open: () => {
+          this.rememberLook(`back from ${name}`);
+          openVisual(id);
+        },
+      });
+    }
+    const walk = (folder, path) => {
+      if (folder === this.midiMapFolder) return;
+      for (const child of folder.children) {
+        const el = child.domElement;
+        if (child._hidden || el.style.display === 'none' || el.classList.contains('is-hidden')) continue;
+        if (folder.folders.includes(child)) {
+          items.push({ name: child._title, place: ['Section', ...path].join(' › '), help: child.$title.title, open: () => show(child) });
+          walk(child, [...path, child._title]);
+        } else if (path.length && !el.classList.contains('drift-check') && el.dataset.knob !== 'off') {
+          items.push({ name: child._name, place: path.join(' › '), help: el.dataset.help, open: () => show(folder, el) });
+        }
+      }
+    };
+    walk(this.gui, []);
+    for (const preset of pm.presets) {
+      items.push({
+        name: preset.name,
+        place: `Preset of ${getShaderLabel(preset.shader)}`,
+        open: () => {
+          this.rememberLook(`back from ${preset.name}`);
+          if (preset.shader !== this.state.shader) openVisual(preset.shader);
+          pm.goToByName(preset.name, { shader: preset.shader, randomize: false });
+        },
+      });
+    }
+    return items;
+  }
+
+  /**
+   * Call this just before something replaces the whole look (another preset or visual, a random
+   * look), so Ctrl+Z can bring this one back.
+   */
+  rememberLook(label) {
+    this.undoPan = null;
+    const pm = this.presetManager;
+    // In the middle of a fade: the look it was going to.
+    const goingTo = pm.isTransitioning ? pm.toState?.values : null;
+    const values = {};
+    for (const key of Object.keys(pm.defaultValues())) {
+      const value = goingTo?.[key] ?? this.state[key];
+      if (value !== undefined) values[key] = value;
+    }
+    // Settings of other visuals wait in the state until that visual is back; a preset can change those too.
+    const others = Object.fromEntries(Object.entries(this.state).filter(([key]) => /^u[A-Z]/.test(key) && !(key in values)));
+    const preset = pm.currentPreset;
+    this.undoStack.push({
+      look: values,
+      others,
+      shader: pm.activeShader,
+      preset,
+      // A preset keeps your slider changes until a reload; undo puts those back too.
+      presetValues: { ...preset.values },
+      motionTrails: this.state.motionTrails,
+      label,
+    });
+    if (this.undoStack.length > 30) this.undoStack.shift();
+  }
+
+  /** Where the picture of an undone look was, for the one time it is put back (see applyPresetState). */
+  takeUndoPan() {
+    const pan = this.undoPan;
+    this.undoPan = null;
+    return pan;
+  }
+
+  restoreLook(step) {
+    const pm = this.presetManager;
+    const newVisual = step.shader !== this.state.shader;
+    if (newVisual) this.setShader(step.shader);
+    const index = pm.presets.indexOf(step.preset);
+    if (index >= 0) pm.currentIndex = index;
+    this.undoPan = { uPanX: step.look.uPanX ?? 50, uPanY: step.look.uPanY ?? 50 };
+    pm.transitionToValues(step.look, {
+      preset: step.preset,
+      immediate: newVisual,
+      display: { ...step.preset.display, motionTrails: step.motionTrails },
+    });
+    step.preset.values = { ...step.presetValues };
+    Object.assign(this.state, step.others);
+    this.undoGestureKeys.clear();
+  }
+
   closeAllFolders() {
-    this.gui.folders.forEach((folder) => folder.close());
+    // Also what is inside them, so a group opens as a short list again. The visual's own settings stay unfolded.
+    for (const folder of this.gui.foldersRecursive()) if (folder !== this.shaderFolder) folder.close();
   }
 
   patchNumberControllers() {
@@ -1953,12 +2153,32 @@ export class SettingsPanel {
   notePerf(fps, frameMs) {
     const load = describeModeLoad(this.state.shader, this.state);
     const lock = this.state.fpsLock ? ` · lock ${this.state.fpsTarget || 30}` : '';
-    const text = `${Number(fps).toFixed(1)} fps · ${Number(frameMs).toFixed(1)} ms · ${load}${lock}`;
+    const auto = this.visualizer.autoScale < 1 ? ` · auto quality ${Math.round(this.visualizer.autoScale * 100)}%` : '';
+    const text = `${Number(fps).toFixed(1)} fps · ${Number(frameMs).toFixed(1)} ms · ${load}${auto}${lock}`;
     this.state.perfNote = text;
     this.perfNoteCtrl?.updateDisplay();
-    const badge = document.getElementById('perf-readout');
-    if (badge) badge.textContent = text;
+    this.showFpsLine();
     this.enforceFpsLock(fps);
+  }
+
+  /** Auto quality steps aside for FPS lock, which does the same with a speed you choose. */
+  get autoQualityOn() {
+    return Boolean(this.state.autoQuality) && !this.state.fpsLock;
+  }
+
+  /** The fps line at the top left. While a MIDI knob is turned, its setting and value come first. */
+  showFpsLine() {
+    const line = document.getElementById('perf-readout');
+    if (!line) return;
+    const text = this.state.perfNote ?? '';
+    if (!this.midiNote) {
+      line.textContent = text;
+      return;
+    }
+    const note = document.createElement('strong');
+    note.className = 'midi-note';
+    note.textContent = this.midiNote;
+    line.replaceChildren(note, ` · ${text}`);
   }
 
   enforceFpsLock(fps) {
@@ -2160,7 +2380,7 @@ export class SettingsPanel {
     else this.resetPresetCtrl.disable();
   }
 
-  addUniformControls(folder, specs) {
+  addUniformControls(folder, specs, smoothId) {
     const rows = Object.entries(specs);
     for (const [key, spec] of rows.filter(([key, spec]) => spec.kind === 'palette' && !isColorKey(key))) {
       if (specs === SHADERS.flow?.uniforms && FLOW_LOGO_COLLIDER_KEYS.has(key)) continue;
@@ -2171,6 +2391,8 @@ export class SettingsPanel {
     const driftAllState = { [driftAllKey]: false };
     const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Drift all in this section');
     driftAllCtrl.domElement.classList.add('drift-check');
+    // Side by side, with Change speed under them.
+    for (const ctrl of [driftAllCtrl, this.addSmoothControls(folder, smoothId)]) ctrl.domElement.classList.add('half-row');
     this.folderDriftActions.push({ ctrl: driftAllCtrl, specs, stateKey: driftAllKey, state: driftAllState });
 
     driftAllCtrl.onChange((enabled) => {
@@ -2189,6 +2411,61 @@ export class SettingsPanel {
       if (specs === SHADERS.flow?.uniforms && FLOW_LOGO_COLLIDER_KEYS.has(key)) continue;
       this.addUniformRow(folder, key, spec);
     }
+  }
+
+  /** The Smooth changes switch and its Change speed slider, for one section of the menu. */
+  addSmoothControls(folder, id) {
+    folder.smoothId = id;
+    const settings = (this.smoothSections[id] ??= { on: false, speed: SMOOTH_SPEED_DEFAULT });
+    const toggle = folder.add(settings, 'on').name('Smooth changes');
+    toggle.domElement.classList.add('drift-check');
+    toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
+    const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
+    speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 60 takes 4 seconds, 100 is at once.';
+    speed.domElement.dataset.knob = 'off'; // Launchkey knobs start at the first setting of the look
+    speed.disable(!settings.on);
+    toggle.onChange((on) => {
+      speed.disable(!on);
+      saveSmoothSections(this.smoothSections);
+    });
+    speed.onChange(() => saveSmoothSections(this.smoothSections));
+    return toggle;
+  }
+
+  /** Seconds for a whole slider when Smooth changes is on where this setting sits, else null. */
+  smoothSecondsFor(key) {
+    let folder = this.uniformControllers.get(key)?.parent ?? (key === 'uInvert' ? this.colorFolder : null);
+    while (folder && !folder.smoothId) folder = folder.parent;
+    const settings = folder && this.smoothSections[folder.smoothId];
+    return settings?.on ? sweepSeconds(settings.speed) : null;
+  }
+
+  /**
+   * Before new menu values go to the picture: those in a section with Smooth changes on get there
+   * little by little. Returns the keys that must be there at once (Change speed 100), or null when
+   * no changed setting is in such a section.
+   */
+  startSmoothChanges(values) {
+    if (this.byHand) return null;
+    const shown = this.visualizer.values;
+    let atOnce = null;
+    for (const [key, value] of Object.entries(values)) {
+      const from = shown[key];
+      if (from === undefined || from === value) continue;
+      const seconds = this.smoothSecondsFor(key);
+      const spec = seconds === null ? null : this.getSpecForKey(key) ?? GLOBAL_UNIFORMS[key];
+      if (!spec) continue;
+      atOnce ??= [];
+      if (seconds > 0) this.visualizer.glideSetting(key, spec, from, value, seconds);
+      else atOnce.push(key);
+    }
+    return atOnce;
+  }
+
+  /** Whether these values pick another shape, style or switch than the ones on screen (colors aside). */
+  hasChoiceChange(values) {
+    return Object.entries(getSpecMap(this.state.shader)).some(([key, spec]) => isChoice(spec)
+      && spec.kind !== 'palette' && values[key] !== undefined && values[key] !== this.visualizer.values[key]);
   }
 
   addUniformRow(folder, key, spec) {
@@ -2312,11 +2589,6 @@ export class SettingsPanel {
     } else if (spec.kind === 'ribbonSpin') {
       controller = folder
         .add(this.state, key, { ...RIBBON_SPIN_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'chamberForm') {
-      controller = folder
-        .add(this.state, key, { ...CHAMBER_FORM_OPTIONS })
         .name(label)
         .onChange(() => this.handleValueChange());
     } else if (spec.kind === 'spectrumLayout') {
@@ -2591,7 +2863,7 @@ export class SettingsPanel {
     // The active visual comes first in the mixer: before the layers' folders, right under the faders.
     this.mixerFaders?.el.after(this.shaderFolder.domElement);
     this.mixerFaders?.update();
-    this.addUniformControls(this.shaderFolder, shader.uniforms);
+    this.addUniformControls(this.shaderFolder, shader.uniforms, 'visual');
     this.addModeColorControls(shader.uniforms);
 
     for (const [key] of savedDrift) {
@@ -2615,6 +2887,7 @@ export class SettingsPanel {
     this.paintFolderHeaders();
     const focusKey = this.navigableItems[this.gamepadFocusIndex]?.key;
     this.refreshGamepadMenuAfterRebuild(focusKey);
+    this.refreshMidiTargets();
     this.notifyDriftStateChange();
   }
 
@@ -2731,7 +3004,9 @@ export class SettingsPanel {
 
   handleValueChange(rebuild = false, syncSmooth = false) {
     const values = this.getValues();
+    const atOnce = this.startSmoothChanges(values);
     this.visualizer.applyValues(values, { syncSmooth });
+    for (const key of atOnce ?? []) this.visualizer.jumpTo(key);
     this.pushOverlay();
     this.onChange?.({ shader: this.state.shader, values, rebuild });
   }
@@ -2991,14 +3266,113 @@ export class SettingsPanel {
   describeMidi(kind, number) {
     if (kind === 'cc') {
       const row = this.midiMap?.cc.find((entry) => entry.cc != null && Number(entry.cc) === number);
-      return `CC ${number} → ${row?.target ? midiChoiceLabel(MIDI_CC_TARGETS, row.target) : 'not mapped'}`;
+      return `CC ${number} → ${row?.target ? this.midiTargetLabel(row.target) : 'not mapped'}`;
     }
-    const row = this.midiMap?.notes.find((entry) => entry.note != null && Number(entry.note) === number);
-    return `Note ${number} → ${midiChoiceLabel(MIDI_NOTE_ACTIONS, row?.action || 'next')}`;
+    return `Note ${number} → ${midiChoiceLabel(MIDI_NOTE_ACTIONS, midiNoteAction(this.midiMap, number))}`;
+  }
+
+  /** Every setting on screen a knob can move: { 'Zoom': 'uZoom', ... }, in alphabetical order. */
+  midiTargets() {
+    const found = new Map([[MIDI_LAYER_LABEL, MIDI_LAYER_TARGET]]);
+    for (const [key, controller] of this.uniformControllers) {
+      // The number of dots rebuilds the whole picture, which is too slow to do while turning a knob.
+      if (this.getSpecForKey(key)?.rebuild) continue;
+      const name = controller._name;
+      found.set(found.has(name) ? `${name} (${key.replace(/^u/, '')})` : name, key);
+    }
+    return Object.fromEntries([...found].sort(([a], [b]) => a.localeCompare(b)));
+  }
+
+  midiTargetLabel(key) {
+    const targets = this.midiTargets();
+    if (Object.values(targets).includes(key)) return midiChoiceLabel(targets, key);
+    const spec = Object.values(SHADERS).map((shader) => shader.uniforms?.[key]).find(Boolean);
+    return `${this.labelFor(key, spec)} (other visual)`;
+  }
+
+  /** The choices of one knob row. A setting that only another visual has stays on its row. */
+  midiRowTargets(target, targets = this.midiTargets()) {
+    const choices = { Nothing: '', ...targets };
+    if (target && !Object.values(targets).includes(target)) choices[this.midiTargetLabel(target)] = target;
+    return choices;
+  }
+
+  /** Another visual has other sliders, so the knob rows get a new list. */
+  refreshMidiTargets() {
+    if (!this.midiRows?.length) return;
+    const targets = this.midiTargets();
+    for (const row of this.midiRows) {
+      if (row.kind === 'cc') row.controller.options(this.midiRowTargets(this.midiMap.cc[row.index].target, targets));
+    }
+  }
+
+  /** Move a setting to where the knob stands: 0 is its lowest value or first choice, 1 the last. */
+  setFromMidi(key, amount, { stay = false } = {}) {
+    const controller = this.uniformControllers.get(key);
+    const spec = this.getSpecForKey(key);
+    if (!controller || !spec || spec.rebuild) {
+      this.showMidiChange(this.midiTargetLabel(key));
+      return;
+    }
+    const choices = controller._values;
+    const min = spec.min ?? 0;
+    const next = Array.isArray(choices)
+      ? choices[Math.min(choices.length - 1, Math.floor(amount * choices.length))]
+      : Math.round(min + amount * ((spec.max ?? 100) - min));
+    if (next !== this.state[key]) controller.setValue(next);
+    const shown = Array.isArray(choices) ? controller._names[choices.indexOf(next)] : next;
+    this.showMidiChange(`${controller._name}: ${shown}`, controller.domElement, stay ? null : controller.parent);
+  }
+
+  /** Show what a knob just did: in the fps line, and lit up on its row in the menu. Both go after a moment. */
+  showMidiChange(note, row = null, folder = null) {
+    this.midiNote = note;
+    this.showFpsLine();
+    if (row !== this.midiRow) {
+      this.midiRow?.classList.remove('midi-moved');
+      this.midiRow = row;
+      if (row && folder) this.goToMidiRow(row, folder);
+    }
+    row?.classList.add('midi-moved');
+    clearTimeout(this.midiNoteTimer);
+    this.midiNoteTimer = setTimeout(() => {
+      this.midiNote = '';
+      this.midiRow?.classList.remove('midi-moved');
+      this.midiRow = null;
+      this.showFpsLine();
+    }, 3000);
+  }
+
+  /**
+   * Open the sections around a row and scroll to it. A closed or hidden menu stays that way, and so
+   * does the place in the menu while someone is mapping knobs in MIDI controller setup.
+   */
+  goToMidiRow(row, folder) {
+    if (this.visible === false || this.gui._closed) return;
+    if (this.midiMapFolder.$title.getClientRects().length && !this.midiMapFolder._closed) return;
+    this.openMidiSection(folder, row);
+  }
+
+  /** Go to a section, also when the menu is folded up (a Launchkey pad asked for it), but not when it is hidden. */
+  openMidiSection(folder, row = null) {
+    if (this.visible === false) return;
+    if (this.gui._closed) this.gui.open();
+    const around = [];
+    for (let each = folder; each && each !== this.gui; each = each.parent) around.push(each);
+    // Sections the last knob opened close again, so the menu does not fill up.
+    for (const opened of this.midiOpened ?? []) if (!around.includes(opened)) opened.close();
+    this.midiOpened = [
+      ...(this.midiOpened ?? []).filter((each) => around.includes(each)),
+      ...around.filter((each) => each._closed),
+    ];
+    around.forEach((each) => each.open());
+    if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else folder.$title.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   buildMidiMapFolder(menu) {
     this.midiMap = loadMidiMap();
+    this.midiMap.launchkey ??= true;
     this.midiRows = [];
     this.midiLearn = null;
     const folder = menu.addFolder('MIDI controller setup');
@@ -3014,11 +3388,25 @@ export class SettingsPanel {
     this.midiHeardCtrl.domElement.classList.add('midi-readout');
     this.midiHeardCtrl.domElement.dataset.help = 'The last knob (CC) or pad (note) your controller sent, and what it does now.';
 
+    this.midiLayoutCtrl = folder.add(this.midiMap, 'launchkey').name('Launchkey layout').onChange(() => {
+      saveMidiMap(this.midiMap);
+      document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
+    });
+    this.midiLayoutCtrl.domElement.dataset.help = 'Ready-made layout for a Launchkey Mini MK3: pads open menu sections, knobs move the sliders of the open section, keys play effects. The whole list is in Keys & buttons (/). Off: the two lists below decide what everything does.';
+
     this.midiKnobFolder = folder.addFolder('Knobs & faders');
     this.midiKnobFolder.domElement.dataset.help = 'Knobs and faders send CC numbers. Pick which setting each one moves.';
     this.midiPadFolder = folder.addFolder('Pads & keys');
-    this.midiPadFolder.domElement.dataset.help = 'Pads and keys send note numbers. Pick what each one does. Pads that are not listed go to the next preset.';
+    this.midiPadFolder.domElement.dataset.help = 'Pads and keys send note numbers. Pick what each one does. The last line is for every pad and key that is not listed.';
     this.buildMidiRows();
+    for (const [folder, kind, name, help] of [
+      [this.midiKnobFolder, 'cc', '+ Add a knob', 'Adds a row and waits for you to turn the knob you want on it. Then pick what it moves.'],
+      [this.midiPadFolder, 'note', '+ Add a pad or key', 'Adds a row and waits for you to hit the pad or key you want on it. Then pick what it does.'],
+    ]) {
+      const add = folder.add({ add: () => this.addMidiMapping(kind) }, 'add').name(name);
+      add.domElement.classList.add('drift-all-wide');
+      add.domElement.dataset.help = help;
+    }
 
     const reset = folder.add({ reset: () => this.resetMidiMap() }, 'reset').name('Reset to defaults');
     reset.domElement.classList.add('drift-all-wide');
@@ -3028,8 +3416,25 @@ export class SettingsPanel {
   resetMidiMap() {
     this.midiMap = defaultMidiMap();
     saveMidiMap(this.midiMap);
+    this.midiLayoutCtrl.object = this.midiMap;
+    this.midiLayoutCtrl.updateDisplay();
+    document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
     this.buildMidiRows();
     showGamepadToast('MIDI mapping reset');
+  }
+
+  addMidiMapping(kind) {
+    if (kind === 'cc') this.midiMap.cc.push({ cc: null, target: '' });
+    else this.midiMap.notes.push({ note: null, action: 'next' });
+    saveMidiMap(this.midiMap);
+    this.buildMidiRows();
+    this.toggleMidiLearn(this.midiRows.findLast((row) => row.kind === kind));
+  }
+
+  removeMidiMapping({ kind, index }) {
+    (kind === 'cc' ? this.midiMap.cc : this.midiMap.notes).splice(index, 1);
+    saveMidiMap(this.midiMap);
+    this.buildMidiRows();
   }
 
   buildMidiRows() {
@@ -3037,12 +3442,21 @@ export class SettingsPanel {
     for (const row of this.midiRows ?? []) row.controller.destroy();
     this.midiOtherPadsCtrl?.destroy();
     this.midiRows = [];
-    const ccChoices = { Nothing: '', ...MIDI_CC_TARGETS };
-    this.midiMap.cc.forEach((_entry, index) => this.addMidiRow(this.midiKnobFolder, 'cc', index, ccChoices));
+    const targets = this.midiTargets();
+    this.midiMap.cc.forEach((entry, index) => this.addMidiRow(this.midiKnobFolder, 'cc', index, this.midiRowTargets(entry.target, targets)));
     this.midiMap.notes.forEach((_entry, index) => this.addMidiRow(this.midiPadFolder, 'note', index, MIDI_NOTE_ACTIONS));
-    this.midiOtherPadsCtrl = this.midiPadFolder.add({ other: 'Next preset' }, 'other').name('Any other pad');
-    this.midiOtherPadsCtrl.disable();
-    this.midiOtherPadsCtrl.domElement.classList.add('midi-readout');
+    this.midiMap.other ??= 'next';
+    this.midiOtherPadsCtrl = this.midiPadFolder
+      .add(this.midiMap, 'other', MIDI_OTHER_ACTIONS)
+      .name('Any other pad')
+      .onChange(() => saveMidiMap(this.midiMap));
+    this.midiOtherPadsCtrl.domElement.dataset.help = 'What every pad and key without a row of its own does.';
+    this.stepIfDropdown(this.midiPadFolder, this.midiOtherPadsCtrl, 'action for other pads');
+    // The Add button was made once and stays; new rows go above it.
+    for (const folder of [this.midiKnobFolder, this.midiPadFolder]) {
+      const add = folder.$children.querySelector(':scope > .controller.function');
+      if (add) folder.$children.append(add);
+    }
   }
 
   /** One mapping row: [CC 21] [What it does ▾] [Learn]. */
@@ -3065,7 +3479,17 @@ export class SettingsPanel {
     const dropdown = document.createElement('div');
     dropdown.className = 'midi-field';
     dropdown.append(controller.$select, controller.$display);
-    controller.$widget.replaceChildren(dropdown, learn);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'midi-remove';
+    remove.textContent = '×';
+    remove.title = 'Remove this row';
+    remove.setAttribute('aria-label', 'Remove this row');
+    remove.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.removeMidiMapping(row);
+    });
+    controller.$widget.replaceChildren(dropdown, learn, remove);
     controller.domElement.classList.add('midi-row');
     // The row has its own Learn button, so it skips the ◀ ▶ steppers other dropdowns get.
     controller.domElement.dataset.stepped = '1';
@@ -3122,7 +3546,7 @@ export class SettingsPanel {
     const choices = { Off: 'off' };
     for (let i = 0; i < 10; i++) choices[`Channel ${i}`] = String(i);
     for (const [key, spec] of Object.entries(specs)) {
-      if (spec?.max == null || spec.kind === 'toggle' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'pointShape' || spec.kind === 'stampShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'trailShape' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'chamberForm' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+      if (spec?.max == null || spec.kind === 'toggle' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'pointShape' || spec.kind === 'stampShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'trailShape' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
         continue;
       }
       const stored = this.musicMode.assignments[key];

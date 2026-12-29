@@ -302,6 +302,10 @@ export function createMixerFaders({ getSlots, getMain, getLabel, onChange }) {
       el: channel.el,
       nudge: (delta) => setMix(index, (getSlots()[index]?.mix ?? 0) + delta, true),
       toggle: () => channel.on.click(),
+      name: () => channel.name.textContent,
+      get: () => getSlots()[index]?.mix ?? 0,
+      set: (mix) => setMix(index, mix, false),
+      finish: () => setMix(index, getSlots()[index]?.mix ?? 0, true),
     }));
   }
 

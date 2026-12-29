@@ -120,8 +120,18 @@ try {
         return listeners[0] || null;
       },
     };
-    const inputs = new Map([['qa-midi', input]]);
-    navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map(), onstatechange: null });
+    // And a fake Launchkey Mini MK3: __qaLaunchkey.keys / .daw send from its two ports, .lights is what it was sent.
+    const keys = { id: 'lk-keys', name: 'Launchkey Mini MK3 MIDI Port' };
+    const daw = { id: 'lk-daw', name: 'Launchkey Mini MK3 DAW Port' };
+    const lights = [];
+    const dawOut = { id: 'lk-out', name: daw.name, state: 'connected', send: (bytes) => lights.push([...bytes]) };
+    window.__qaLaunchkey = {
+      lights,
+      keys: (...bytes) => keys.onmidimessage?.({ data: new Uint8Array(bytes) }),
+      daw: (...bytes) => daw.onmidimessage?.({ data: new Uint8Array(bytes) }),
+    };
+    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw]]);
+    navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map([['lk-out', dawOut]]), onstatechange: null });
     window.__qaMidiSend = (bytes) => listeners[0]?.({ data: new Uint8Array(bytes) });
   });
 
@@ -194,7 +204,7 @@ try {
   // ---------- shaders: load, screenshot, FPS ----------
   const shaderIds = await page.evaluate(() => window.__lobbyQA.shaderIds);
   for (const id of shaderIds) {
-    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate((s) => window.__lobbyQA.openVisual(s), id); // the way a person opens it
     await sleep(1500);
     const active = await page.evaluate(() => window.__lobbyQA.shader);
     // Some modes fade in, so give a dark frame up to ~6 s before calling it blank.
@@ -337,6 +347,130 @@ try {
   await page.evaluate(() => window.__qaMidiSend([0x90, 39, 100]));
   await sleep(300);
   check('MIDI pad (note 39) toggles Performance mode', midiPerf && !(await qa(() => window.__lobbyQA.performanceOn)));
+  // Mapping: add a row, learn a new knob, point it at a choice list, then remove the row.
+  const midiMapping = await page.evaluate(async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 100));
+    const qa = window.__lobbyQA;
+    const folder = [...document.querySelectorAll('.lil-gui .midi-map .lil-gui')][0];
+    const rows = () => [...folder.querySelectorAll('.midi-row')];
+    const before = rows().length;
+    folder.querySelector('.controller.function button').click();
+    const added = rows().length === before + 1;
+    window.__qaMidiSend([0xb0, 77, 64]);
+    const learned = rows().at(-1).querySelector('.name').textContent === 'CC 77';
+    const row = () => qa.controllers().find((c) => c.domElement === rows().at(-1));
+    const start = qa.state.uColorMode;
+    row().setValue('uColorMode');
+    window.__qaMidiSend([0xb0, 77, 127]);
+    await wait();
+    const last = qa.state.uColorMode;
+    window.__qaMidiSend([0xb0, 77, 0]);
+    await wait();
+    const choice = last !== qa.state.uColorMode;
+    qa.setValue('uColorMode', start);
+    rows().at(-1).querySelector('.midi-remove').click();
+    return { added, learned, choice, removed: rows().length === before };
+  });
+  check('MIDI rows can be added, learned, mapped and removed', Object.values(midiMapping).every(Boolean), JSON.stringify(midiMapping));
+  // A turned knob shows in the fps line, and an open menu opens the right section and lights the row up.
+  await qa(() => window.__lobbyQA.openMenu());
+  const midiShown = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const folders = [...document.querySelectorAll('.lil-gui .lil-gui')];
+    const open = folders.filter((el) => !el.classList.contains('closed'));
+    open.forEach((el) => el.querySelector(':scope > .title').click());
+    await wait(500);
+    window.__qaMidiSend([0xb0, 26, 100]);
+    await wait(900);
+    const line = document.getElementById('perf-readout').textContent;
+    const row = document.querySelector('.midi-moved');
+    const box = row?.getBoundingClientRect();
+    const seen = Boolean(box?.height && row.contains(document.elementFromPoint(box.left + 10, box.top + box.height / 2)));
+    window.__qaMidiSend([0xb0, 26, 64]);
+    await wait(3400);
+    return {
+      line: line.startsWith('Contrast: 79'),
+      seen,
+      gone: !document.querySelector('.midi-moved') && !document.querySelector('.midi-note'),
+    };
+  });
+  check('A MIDI knob shows in the fps line and lights up in the menu', Object.values(midiShown).every(Boolean), JSON.stringify(midiShown));
+  // The ready-made Launchkey layout.
+  const layout = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const qa = window.__lobbyQA;
+    const { keys, daw, lights } = window.__qaLaunchkey;
+    const line = () => document.getElementById('perf-readout').textContent;
+    const press = (...bytes) => { daw(...bytes, 127); daw(...bytes, 0); };
+    const out = { dawMode: lights[0]?.join() === '159,12,127' };
+    press(0x90, 96 + 4); // fifth pad: Effects
+    press(0x90, 112 + 2); // third section inside it: Post Effects
+    await wait(300);
+    out.section = line().startsWith('Post Effects: Vignette');
+    out.pulses = lights.some(([status, note]) => status === 0x92 && note === 100);
+    const grain = qa.state.uGrain;
+    daw(0xbf, 22, 60);
+    out.noJump = qa.state.uGrain === grain;
+    daw(0xbf, 22, 90);
+    const turned = qa.state.uGrain;
+    out.knob = turned > grain && turned < 100;
+    daw(0xbf, 22, 127);
+    out.reachesEnd = qa.state.uGrain === 100;
+    qa.setValue('uGrain', grain);
+    press(0xb0, 105);
+    out.nextSliders = line().includes('(2 of 2)');
+    press(0xb0, 104);
+    out.allOnOnePage = line().startsWith('Pads: Display & Quality – Visual & Presets');
+    press(0xbf, 104);
+    out.back = line().startsWith('Pads: Display');
+    press(0x90, 97);
+    press(0x90, 112);
+    out.sub = line().includes('settings: ');
+    // A held white key raises the picture's value, not the menu's, and it comes back.
+    const speed = qa.state.uSpeed;
+    const sent = qa.sent('uSpeed');
+    keys(0x90, 53, 120);
+    await wait(1500);
+    out.swell = qa.sent('uSpeed') > sent + 0.05 && qa.state.uSpeed === speed;
+    keys(0x80, 53, 0);
+    await wait(1300);
+    out.swellEnds = Math.abs(qa.sent('uSpeed') - sent) < 1e-6;
+    keys(0x90, 54, 120);
+    await wait(150);
+    out.pop = qa.sent('uFxPixelate') > 0.1;
+    await wait(1000);
+    out.popEnds = qa.sent('uFxPixelate') < 1e-6;
+    keys(0xb0, 1, 127);
+    out.modulation = qa.state.uSpeed === 100;
+    qa.setValue('uSpeed', speed);
+    const preset = qa.presetName;
+    keys(0x90, 72, 100);
+    await wait(500);
+    out.nextPreset = qa.presetName !== preset;
+    keys(0x90, 71, 100);
+    await wait(500);
+    out.previousPreset = qa.presetName === preset;
+    const visual = qa.shader;
+    keys(0x90, 70, 100);
+    await wait(500);
+    out.nextVisual = qa.shader !== visual;
+    keys(0x90, 68, 100);
+    await wait(500);
+    out.previousVisual = qa.shader === visual;
+    press(0xbf, 115);
+    out.pause = qa.paused;
+    press(0xbf, 115);
+    out.play = !qa.paused;
+    // Calm leaves the sudden pops out.
+    qa.setCalm(true);
+    keys(0x90, 66, 127);
+    await wait(100);
+    out.calm = !(qa.sent('uInvert') > 0.5);
+    qa.setCalm(false);
+    return out;
+  });
+  const layoutBroken = Object.keys(layout).filter((key) => !layout[key]);
+  check('Launchkey layout: pads, knobs, buttons, strips and keys', layoutBroken.length === 0, layoutBroken.join(', ') || `${Object.keys(layout).length} parts`);
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
 
@@ -512,7 +646,7 @@ try {
   const dullLiquid = [];
   for (const [id, keys] of [
     ['spiro', ['uSpiroMelt', 'uSpiroShine', 'uSpiroFlow']],
-    ['tunnel', ['uTunnelLiving', 'uTunnelShine', 'uTunnelOrganic']],
+    ['tunnel', ['uTunnelWormhole', 'uTunnelLiving', 'uTunnelShine', 'uTunnelOrganic']],
   ]) {
     await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
     for (const on of [...keys.map((key) => [key]), keys]) {
@@ -546,7 +680,7 @@ try {
       list.dispatchEvent(new Event('change', { bubbles: true }));
       return new Promise((r) => { setTimeout(r, 300); });
     };
-    for (const [id, key] of [['spiro', 'uSpiroMelt'], ['tunnel', 'uTunnelLiving']]) {
+    for (const [id, key] of [['spiro', 'uSpiroMelt'], ['tunnel', 'uTunnelWormhole']]) {
       await pick('mandala');
       await pick(id);
       if (q.shader !== id || !(q.values()[key] > 0)) problems.push(`${id} opened plain`);
@@ -576,6 +710,7 @@ try {
   });
   await page.keyboard.press('Home');
   const firstFocus = await focusName();
+  await page.keyboard.press('Enter'); // Close all sections, so the walk below meets only closed ones
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
   const movedFocus = await focusName();
   const speedBefore = await qa(() => window.__lobbyQA.state.uSpeed);
@@ -584,8 +719,10 @@ try {
   for (let i = 0; i < 140 && !reached; i += 1) {
     await page.keyboard.press('ArrowDown');
     const name = await focusName();
-    if (name?.startsWith('Overall Look')) {
-      await page.keyboard.press('ArrowRight'); // open the section
+    if (name?.startsWith('Look & Colors')) {
+      await page.keyboard.press('ArrowRight'); // open the group, then the section in it
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
       for (let j = 0; j < 4 && !reached; j += 1) {
         await page.keyboard.press('ArrowDown'); // Drift all in this section, then Speed
         reached = (await focusName()) === 'Speed';
@@ -628,6 +765,31 @@ try {
     opened.shader === shareShader && opened.speed === 37 && shareErrors.length === 0,
     `${shareShader} speed 37 -> ${opened.shader} speed ${opened.speed}, link ${sharedUrl.length} chars ${shareErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Cyclic: every way new squares can appear draws, with and without Smoother steps, and Calm allows no hops.
+  await qa(() => window.__lobbyQA.setShader('cyclic'));
+  const newSquares = [];
+  for (const smoother of [0, 100]) {
+    for (const way of [0, 1, 2, 3, 4]) {
+      await page.evaluate(([w, m]) => {
+        window.__lobbyQA.setValue('uCyclicNew', w);
+        window.__lobbyQA.setValue('uCyclicSmoother', m);
+      }, [way, smoother]);
+      await sleep(250);
+      const errors = takeErrors();
+      if (errors.length) newSquares.push(`way ${way}, smoother ${smoother}: ${errors[0]}`);
+    }
+  }
+  await qa(() => window.__lobbyQA.setValue('uCyclicNew', 2));
+  await qa(() => window.__lobbyQA.setCalm(true));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 0) newSquares.push('Calm still bounces');
+  await qa(() => window.__lobbyQA.setCalm(false));
+  await sleep(200);
+  if ((await qa(() => window.__lobbyQA.sent('uCyclicNew'))) !== 2) newSquares.push('Bounce did not come back after Calm');
+  await qa(() => ['uCyclicNew', 'uCyclicSmoother'].forEach((key) => window.__lobbyQA.setValue(key, 0)));
+  const newSquareErrors = takeErrors();
+  check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
 
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
@@ -831,6 +993,58 @@ try {
     clickFx.problems.length === 0 && clickErrors.length === 0,
     `${clickFx.count} effects ${clickFx.problems.slice(0, 6).join(', ')} ${clickErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Smooth changes: sliders glide, palettes mix and choices blend; off and Change speed 100 are at once.
+  const smoothProblems = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rows = q.controllers();
+    const row = (name, near) => {
+      let folder = rows.find((c) => c.property === near).parent;
+      while (!folder.smoothId) folder = folder.parent;
+      return folder.controllers.find((c) => c._name === name);
+    };
+    const keys = ['uFxMirror', 'uMirSlices', 'uMirAngle', 'uPalette'];
+    const before = Object.fromEntries(keys.map((key) => [key, q.state[key]]));
+    const idle = () => !q.smoothNow.gliding.length && !q.smoothNow.palette && !q.smoothNow.blending;
+    q.setValue('uMirSlices', 6);
+    expect(idle() && q.sent('uMirSlices') === 6, 'a change glides while the switch is off');
+    for (const near of ['uFxMirror', 'uPalette']) {
+      expect(row('Smooth changes', near).getValue() === false, `${near}: starts on`);
+      row('Smooth changes', near).setValue(true);
+      row('Change speed', near).setValue(80); // 2 seconds for a whole slider
+    }
+    q.setValue('uMirSlices', 17);
+    await wait(500);
+    const half = q.sent('uMirSlices');
+    expect(half > 6 && half < 17 && half === Math.round(half), `slices half-way: ${half}`);
+    await wait(1200);
+    expect(q.sent('uMirSlices') === 17, `slices ended at ${q.sent('uMirSlices')}`);
+    q.setValue('uFxMirror', before.uFxMirror === 2 ? 3 : 2);
+    expect(q.smoothNow.blending, 'a choice did not blend');
+    q.setValue('uPalette', before.uPalette === 28 ? 30 : 28);
+    expect(q.smoothNow.palette, 'the palette did not mix');
+    // 2 seconds of mixing, then on visuals whose trails never fade another 2 to start those over.
+    for (let i = 0; i < 30 && !idle(); i += 1) await wait(200);
+    expect(idle(), `still busy: ${JSON.stringify(q.smoothNow)}`);
+    q.setValue('uMirSlices', 6);
+    q.nextPreset();
+    await wait(100);
+    expect(!q.smoothNow.gliding.length && q.sent('uMirSlices') === q.state.uMirSlices, 'a preset was slowed');
+    row('Change speed', 'uFxMirror').setValue(100);
+    q.setValue('uMirSlices', 21);
+    expect(idle() && q.sent('uMirSlices') === 21, 'Change speed 100 is not at once');
+    for (const near of ['uFxMirror', 'uPalette']) {
+      row('Change speed', near).setValue(60);
+      row('Smooth changes', near).setValue(false);
+    }
+    for (const key of keys) q.setValue(key, before[key]);
+    return problems;
+  });
+  const smoothErrors = takeErrors();
+  check('Smooth changes: sliders glide, colors mix, choices blend', smoothProblems.length === 0 && smoothErrors.length === 0, `${smoothProblems.join(', ')} ${smoothErrors.slice(0, 2).join(' | ')}`);
 
   // Mixer: third section in the menu, and the active visual is first in it whatever is picked.
   const mixer = await page.evaluate(async () => {
@@ -1210,6 +1424,8 @@ try {
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
   // The click-effects check above pressed with made-up pointers that never let go; release them.
   await qa(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 0 })));
+  // A visual that a drag moves (the Orb and the illusions turn instead, checked below).
+  await qa(() => window.__lobbyQA.setShader('kaleido'));
   const dragSlow = await dragPan(25, 24);
   const dragNormal = await dragPan(50, 24);
   const dragFast = await dragPan(75, 24);
@@ -1225,6 +1441,38 @@ try {
       && dragFast.total > dragNormal.total * 2 && dragSlow.total < dragNormal.total / 2 && dragErrors.length === 0,
     `24 px moves Pan by ${[dragSlow, dragNormal, dragFast].map((d) => d.total.toFixed(2)).join(' / ')} at 25 / 50 / 75 ${dragErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // The mouse turns the Orb and the illusions (going round past the end of the slider) and moves the others,
+  // the way the hand goes on every visual.
+  const turnProblems = [];
+  await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  const dragBy = async (dx, dy) => {
+    await page.mouse.move(640, 360);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i += 1) await page.mouse.move(640 + (dx * i) / 10, 360 + (dy * i) / 10);
+    await page.mouse.up();
+  };
+  for (const [id, turns, panSign] of [['orb', ['uOrbTurnX', 'uOrbTurnY']], ['illusions', ['uIllusionsTurn']], ['kaleido', [], 1], ['spiro', [], -1], ['knot', [], 1], ['lace', [], 1], ['marble', [], 1], ['mirrors', [], -1], ['blocks', [], -1], ['cave', [], -1], ['frost', [], 1], ['gem', [], 1]]) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate((keys) => keys.forEach((key) => window.__lobbyQA.setValue(key, 50)), ['uPanX', 'uPanY', 'uViewRotate', ...turns]);
+    await sleep(200);
+    await dragBy(100, 0);
+    const now = await page.evaluate((keys) => keys.map((key) => window.__lobbyQA.state[key]), ['uPanX', 'uPanY', ...turns]);
+    if (!turns.length) {
+      if ((now[0] - 50) * panSign <= 0) turnProblems.push(`${id}: drag right gave pan ${now[0]}`);
+      continue;
+    }
+    if (now[0] !== 50 || now[1] !== 50) turnProblems.push(`${id}: a drag moved it`);
+    if (!(now[2] > 52)) turnProblems.push(`${id}: a drag did not turn it (${now[2]})`);
+    await page.evaluate((key) => window.__lobbyQA.setValue(key, 99), turns[0]);
+    await dragBy(100, 0);
+    const round = await page.evaluate((key) => window.__lobbyQA.state[key], turns[0]);
+    if (!(round >= 0 && round < 50)) turnProblems.push(`${id}: turning past the end gave ${round}`);
+    await page.evaluate((keys) => keys.forEach((key) => window.__lobbyQA.setValue(key, 50)), turns);
+  }
+  await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
+  const turnErrors = takeErrors();
+  check('Mouse drag turns the Orb and illusions, moves the others', turnProblems.length === 0 && turnErrors.length === 0, `${turnProblems.join(', ')} ${turnErrors.slice(0, 2).join(' | ')}`);
 
   // Colors: every palette and every Color along choice gives a different picture, and Custom is last.
   await qa(() => window.__lobbyQA.setShader('mandala'));
@@ -1248,6 +1496,68 @@ try {
     colorLists[0].length === 51 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
     `${colorLists[0].length} palettes, ${colorLists[1].length} patterns ${colorTwins.slice(0, 4).join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // The way out of Kiosk without a keyboard, and nothing but the picture until then.
+  const exitProblems = [];
+  const visible = (selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== 'none', selector);
+  await qa(() => document.dispatchEvent(new CustomEvent('lobby-kiosk')));
+  await page.mouse.dblclick(500, 300);
+  await sleep(300);
+  if (await qa(() => window.__lobbyQA.menuVisible)) exitProblems.push('a double-click opened the menu');
+  if (await visible('#perf-readout')) exitProblems.push('the fps line shows');
+  const exitBox = await page.locator('.kiosk-exit').boundingBox();
+  if (exitBox) {
+    await page.mouse.click(exitBox.x + 20, exitBox.y + 20);
+    if (!(await qa(() => window.__lobbyQA.kioskOn))) exitProblems.push('a short press left Kiosk');
+    await page.mouse.down();
+    await sleep(1800);
+    await page.mouse.up();
+  } else exitProblems.push('no button after moving the mouse');
+  if (await qa(() => window.__lobbyQA.kioskOn)) exitProblems.push('holding the button did not leave Kiosk');
+  if (await visible('.kiosk-exit')) exitProblems.push('the button stays after Kiosk');
+  const exitErrors = takeErrors();
+  check('Kiosk: only the picture, and holding the corner button leaves it', exitProblems.length === 0 && exitErrors.length === 0, `${exitProblems.join(', ')} ${exitErrors.slice(0, 2).join(' | ')}`);
+
+  // The menu: 8 groups, every visual in a family, and the search box.
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(300);
+  const searchProblems = await page.evaluate(() => {
+    const problems = [];
+    const groups = document.querySelectorAll('.lil-gui.root:not(.phone-bar) > .children > .lil-gui').length;
+    if (groups !== 8) problems.push(`${groups} top sections`);
+    const list = document.querySelector('.lil-gui.root:not(.phone-bar) .visual-picker-list');
+    const loose = [...list.options].filter((o) => o.parentElement.tagName !== 'OPTGROUP').map((o) => o.textContent);
+    if (loose.length) problems.push(`no family: ${loose.join(', ')}`);
+    return problems;
+  });
+  const find = async (text) => {
+    await page.click('.menu-search input');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    await sleep(500);
+  };
+  // Only the settings that were there before: a visual opened for the first time adds its own, which change nothing here.
+  const lookNow = () => qa(() => ({ shader: window.__lobbyQA.shader, preset: window.__lobbyQA.presetName, ...window.__lobbyQA.values() }));
+  const changedFrom = (was, now) => Object.keys(was).filter((key) => was[key] !== now[key]).slice(0, 4).join(', ');
+  await find('snow');
+  if (!(await page.evaluate(() => document.querySelector('.search-hit > .name, .search-hit .name')?.textContent.includes('Snow')))) searchProblems.push('snow did not light up its row');
+  const lookBefore = await lookNow();
+  await find('golden willow');
+  if ((await qa(() => window.__lobbyQA.presetName)) !== 'Golden Willow') searchProblems.push('did not open the preset Golden Willow');
+  await page.mouse.click(640, 360);
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(400);
+  const afterPreset = changedFrom(lookBefore, await lookNow());
+  if (afterPreset) searchProblems.push(`undo of a preset missed ${afterPreset}`);
+  await page.keyboard.press('KeyB');
+  await sleep(300);
+  if (!changedFrom(lookBefore, await lookNow())) searchProblems.push('B changed nothing');
+  await page.click('.lil-gui.root:not(.phone-bar) .undo-btn');
+  await sleep(400);
+  const afterBurst = changedFrom(lookBefore, await lookNow());
+  if (afterBurst) searchProblems.push(`undo of B missed ${afterBurst}`);
+  const searchErrors = takeErrors();
+  check('Menu: 8 groups, families, search, and undo for presets and random looks', searchProblems.length === 0 && searchErrors.length === 0, `${searchProblems.join(', ')} ${searchErrors.slice(0, 2).join(' | ')}`);
 
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
@@ -1307,7 +1617,58 @@ try {
   const barErrors = takeErrors();
   check('Toolbar: the visual name steps and picks, Reset goes to defaults and undoes', barProblems.length === 0 && barErrors.length === 0, `${barProblems.join(', ')} ${barErrors.slice(0, 2).join(' | ')}`);
 
-  // Phone: the bar's layout, Hide, one-finger drag and pinch, on a visual of each zoom and pan direction.
+  // ?background inside another website: only the picture, still moving, and deaf to keys, while the
+  // website on top has the focus. With a shared look it stays on that look.
+  const site = await context.newPage();
+  const siteErrors = [];
+  site.on('pageerror', (err) => siteErrors.push(err.message));
+  await site.route('**/qa-website', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><body><h1>Website</h1><input autofocus><iframe src="/?qa&background" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:-1;pointer-events:none"></iframe></body>`,
+  }));
+  await site.goto(`${base}/qa-website`, { waitUntil: 'load' });
+  const inner = site.frames().find((frame) => frame.url().includes('background'));
+  await inner.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(1500);
+  const backgroundState = () => inner.evaluate(() => ({
+    shown: [...document.body.children].filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.tagName).join(),
+    frames: window.__lobbyQA.framesDrawn,
+    show: window.__lobbyQA.performanceOn,
+    menu: window.__lobbyQA.menuVisible,
+  }));
+  const bg1 = await backgroundState();
+  await inner.evaluate(() => { for (const code of ['KeyP', 'KeyK', 'Space']) document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); });
+  await sleep(500);
+  const bg2 = await backgroundState();
+  await site.screenshot({ path: join(SHOTS, '_background-mode.png') });
+  await site.setViewportSize({ width: 390, height: 760 }); // the phone bar must stay hidden too
+  await sleep(500);
+  const bgPhone = await backgroundState();
+  const lookUrl = new URL(sharedUrl);
+  lookUrl.searchParams.set('qa', '');
+  lookUrl.searchParams.set('background', '');
+  await site.goto(lookUrl.toString(), { waitUntil: 'load' });
+  await site.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  await sleep(500);
+  const bgShared = await site.evaluate(() => !window.__lobbyQA.performanceOn && window.__lobbyQA.state.uSpeed === 37);
+  // Drags, swipes and scrolls must not move the picture, even right on it.
+  const stateNow = () => site.evaluate(() => JSON.stringify({ ...window.__lobbyQA.state, perfNote: '' })); // the FPS readout changes by itself
+  const beforeDrag = await stateNow();
+  await site.mouse.move(100, 300);
+  await site.mouse.down();
+  await site.mouse.move(300, 500, { steps: 8 });
+  await site.mouse.up();
+  await site.mouse.wheel(0, 200);
+  await sleep(400);
+  const bgStill = (await stateNow()) === beforeDrag;
+  await site.close();
+  check(
+    'Background mode shows only the moving picture behind a website',
+    bg1.shown === 'CANVAS' && bg2.shown === 'CANVAS' && bgPhone.shown === 'CANVAS' && bg2.frames > bg1.frames && bg1.show && bg2.show && bgShared && bgStill && siteErrors.length === 0,
+    `${JSON.stringify(bg1)} -> ${JSON.stringify(bg2)}, phone ${bgPhone.shown}, shared look kept ${bgShared}, drags ignored ${bgStill} ${siteErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Phone: the bar's layout, Hide, one-finger turn, two-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();
   const phoneErrors = [];
@@ -1330,18 +1691,35 @@ try {
   if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom }));
-  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1]]) {
+  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
+  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1]]) {
     await phone.evaluate((s) => {
       window.__lobbyQA.setShader(s);
       window.__lobbyQA.setValue('uZoom', window.__lobbyQA.defaultValues().uZoom);
     }, id);
     await sleep(300);
     const start = await look();
-    await fingers('touchStart', [[150, 300]]);
-    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[150 + i * 12, 300]]);
+    const swipe = async (dir) => {
+      await fingers('touchStart', [[195, 300]]);
+      for (let i = 1; i <= 8; i += 1) await fingers('touchMove', [[195 + dir * i * 12, 300]]);
+      await fingers('touchEnd', []);
+      return look();
+    };
+    const swiped = await swipe(1);
+    if (!(swiped.spin > 53) || swiped.pan !== start.pan) phoneProblems.push(`${id}: swipe right gave turning ${swiped.spin}, pan ${start.pan} to ${swiped.pan}`);
+    const stopped = await swipe(-1);
+    if (stopped.spin !== 50) phoneProblems.push(`${id}: swiping back left turning at ${stopped.spin}`);
+    const other = await swipe(-1);
+    if (!(other.spin < 47)) phoneProblems.push(`${id}: swipe left gave turning ${other.spin}`);
+    await swipe(1);
+    // The camera is now a little turned; straighten it, so right is right again.
+    await phone.evaluate(() => window.__lobbyQA.straighten());
+    await sleep(2500);
+    await fingers('touchStart', [[150, 300], [230, 300]]);
+    for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[150 + i * 12, 300], [230 + i * 12, 300]]);
     await fingers('touchEnd', []);
     const dragged = await look();
+    if (dragged.zoom !== start.zoom || dragged.spin !== 50) phoneProblems.push(`${id}: two fingers also changed zoom to ${dragged.zoom} or turning to ${dragged.spin}`);
     if ((dragged.pan - start.pan) * panSign <= 0) phoneProblems.push(`${id}: drag went ${start.pan} to ${dragged.pan}`);
     await fingers('touchStart', [[195, 250], [195, 400]]);
     for (let i = 1; i <= 5; i += 1) await fingers('touchMove', [[195, 250 - i * 6], [195, 400 + i * 6]]);
@@ -1349,8 +1727,93 @@ try {
     const zoomed = await look();
     if (zoomed.zoom - dragged.zoom < 3) phoneProblems.push(`${id}: pinching apart went ${dragged.zoom} to ${zoomed.zoom}`);
   }
+  // Phone motion: tilting slides and leans the picture, a shake gives the next preset (not with Calm), and off puts it back.
+  const motionProblems = [];
+  const hold = (alpha, beta, gamma) => cdp.send('DeviceOrientation.setDeviceOrientationOverride', { alpha, beta, gamma });
+  const motionNow = () => phone.evaluate(() => {
+    const { x, y, leanY, roll, zoom } = window.__lobbyQA.phoneMotion;
+    return { x, y, leanY, roll, zoom, preset: window.__lobbyQA.presetName, pan: window.__lobbyQA.state.uPanX };
+  });
+  const shake = () => phone.evaluate(async () => {
+    for (const x of [18, 0, -18, 0, 18, 0]) {
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x, y: 0, z: 0 } }));
+      await new Promise((r) => setTimeout(r, 90));
+    }
+  });
+  await phone.evaluate(() => window.__lobbyQA.setShader('kaleido'));
+  await hold(0, 60, 0);
+  await phone.tap('.motion-btn');
+  await sleep(400);
+  const heldStill = await motionNow();
+  if (Math.abs(heldStill.x) > 0.01 || heldStill.zoom < 1.05) motionProblems.push(`held still: ${JSON.stringify(heldStill)}`);
+  await hold(0, 60, 25);
+  await sleep(400);
+  const tilted = await motionNow();
+  if (!(tilted.x > 0.08 && tilted.leanY < -0.08) || tilted.pan !== heldStill.pan) motionProblems.push(`tilted: ${JSON.stringify(tilted)}`);
+  await phone.evaluate(() => window.__lobbyQA.controllers().find((c) => c.property === 'phoneLevel').setValue(true));
+  await hold(0, 0, 80);
+  await sleep(700);
+  const level = await motionNow();
+  if (Math.abs(level.roll + Math.PI / 2) > 0.2) motionProblems.push(`on its side it turned ${level.roll}`);
+  await shake();
+  const shaken = await motionNow();
+  if (shaken.preset === tilted.preset) motionProblems.push('a shake did not change the preset');
+  await phone.evaluate(() => window.__lobbyQA.setCalm(true));
+  await sleep(1300);
+  await shake();
+  if ((await motionNow()).preset !== shaken.preset) motionProblems.push('a shake changed the preset with Calm on');
+  await phone.evaluate(() => window.__lobbyQA.setCalm(false));
+  await phone.tap('.motion-btn');
+  await sleep(900);
+  const motionOff = await motionNow();
+  if (Math.abs(motionOff.x) + Math.abs(motionOff.roll) + Math.abs(motionOff.zoom - 1) > 0.01) motionProblems.push(`off: ${JSON.stringify(motionOff)}`);
+  check('Phone motion: tilt, stay level, shake, Calm and off', motionProblems.length === 0 && phoneErrors.length === 0, `${motionProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
+
+  // Turning the phone, losing the graphics memory (phones do that to pages in the background), and drawing fewer pixels.
+  const deviceProblems = [];
+  await phone.setViewportSize({ width: 760, height: 390 });
+  await sleep(500);
+  const shapeOf = () => phone.evaluate(() => {
+    const { canvas } = window.__lobbyQA;
+    return { drawn: canvas.width / canvas.height, seen: canvas.clientWidth / canvas.clientHeight, width: canvas.width, frames: window.__lobbyQA.framesDrawn };
+  });
+  const turned = await shapeOf();
+  if (Math.abs(turned.drawn / turned.seen - 1) > 0.02) deviceProblems.push(`squashed after turning: ${JSON.stringify(turned)}`);
+  await phone.setViewportSize({ width: 1180, height: 820 }); // a tablet held sideways
+  await sleep(300);
+  if (!(await phone.locator('.motion-btn').isVisible())) deviceProblems.push('no phone bar on a tablet held sideways');
+  await phone.setViewportSize({ width: 760, height: 390 });
+  await sleep(300);
+  await phone.evaluate(() => {
+    const auto = window.__lobbyQA.autoQuality;
+    window.__lobbyQA.autoQualityAllowed = true;
+    // 30 frames a second for four seconds, as told by a slow device.
+    const known = [];
+    const scales = new auto.constructor();
+    for (let i = 0; i < 120; i += 1) known.push(scales.frame('slow', 1 / 30));
+    window.__qaSlow = known.at(-1);
+  });
+  await sleep(200); // it learns what is on screen with the next frame
+  await phone.evaluate(() => {
+    const auto = window.__lobbyQA.autoQuality;
+    auto.known.get(auto.id).step = 3;
+  });
+  await sleep(300);
+  const lighter = await shapeOf();
+  if (!(await phone.evaluate(() => window.__qaSlow < 1))) deviceProblems.push('Auto quality did not react to 30 fps');
+  if (Math.abs(lighter.width / turned.width - 0.6) > 0.02) deviceProblems.push(`Auto quality drew ${lighter.width} instead of 60% of ${turned.width}`);
+  await phone.evaluate(() => {
+    window.__lobbyQA.autoQualityAllowed = false;
+    window.__lobbyQA.setShader('life');
+    const lose = window.__lobbyQA.canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    lose.loseContext();
+    setTimeout(() => lose.restoreContext(), 300);
+  });
+  await sleep(1500);
+  if ((await imageContrast(await phone.screenshot({ clip: { x: 0, y: 40, width: 760, height: 200 } }))) < BLANK_CONTRAST) deviceProblems.push('no picture after the graphics memory was lost');
   await phoneContext.close();
-  check('Phone: bar layout, Hide, drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
+  check('Turning the phone, Auto quality and lost graphics memory', deviceProblems.length === 0 && phoneErrors.length === 0, `${deviceProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
+  check('Phone: bar layout, Hide, swipe to turn, two-finger drag and pinch', phoneProblems.length === 0 && phoneErrors.length === 0, `${phoneProblems.join(', ')} ${phoneErrors.slice(0, 2).join(' | ')}`);
 } catch (err) {
   check('QA run finished', false, String(err?.stack || err).slice(0, 800));
 } finally {

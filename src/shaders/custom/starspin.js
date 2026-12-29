@@ -36,6 +36,7 @@ export default {
     },
   },
   vertex: /* glsl */ `
+    uniform float uPixelScale;
     uniform float uTime;
     uniform float uScale;
     uniform float uOrbitCount;
@@ -139,7 +140,7 @@ export default {
       gl_Position = projectionMatrix * mv;
       float sizeMul = 1.0;
       if (uStarspinDepth > 0.001) sizeMul = mix(1.0, 0.25 + 1.75 * clamp(distFrac, 0.0, 1.4), uStarspinDepth);
-      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul, 8.0, 420.0);
+      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul, 8.0, 420.0) * uPixelScale;
     }
   `,
   fragment: /* glsl */ `

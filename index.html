@@ -62,6 +62,11 @@
         pointer-events: none;
       }
 
+      #perf-readout .midi-note {
+        color: rgb(150, 215, 255);
+        font-size: 1.35em;
+      }
+
       #perf-readout.is-hidden {
         display: none;
       }
@@ -146,6 +151,34 @@
         padding: 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); font: 11px ui-monospace, monospace;
       }
       body.kiosk .corner-card { display: none; }
+      /* Kiosk: only the picture. The way out shows for a moment when the mouse moves or a finger
+         touches the screen (html.cursor-idle comes back after 3 still seconds). */
+      body.kiosk #perf-readout,
+      body.kiosk .phone-show-btn { display: none !important; }
+      .kiosk-exit {
+        display: none;
+        position: fixed;
+        top: calc(12px + env(safe-area-inset-top));
+        right: calc(12px + env(safe-area-inset-right));
+        z-index: 60;
+        padding: 14px 20px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 8px;
+        background: linear-gradient(rgba(143, 211, 255, 0.55) 0 0) no-repeat 0 0 / 0 100%, rgba(14, 14, 20, 0.82);
+        color: #fff;
+        font: 600 15px/1.2 system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .kiosk-exit.is-held { background-size: 100% 100%, auto; transition: background-size var(--hold) linear; }
+      body.kiosk .kiosk-exit { display: block; }
+      html.cursor-idle .kiosk-exit { display: none; }
+      /* ?background: only the picture, for behind another website (src/backgroundMode.js).
+         :not(#x#y) matches everything; it only makes this rule win over the phone bar's own. */
+      body.background-only > :not(canvas):not(#x#y) { display: none !important; }
       body.phone-ui .corner-card { left: 12px; bottom: calc(var(--phone-bar-h, 0px) + 12px); }
 
       #hint {
@@ -153,8 +186,9 @@
         bottom: 1.25rem;
         left: 50%;
         transform: translateX(-50%);
-        color: rgba(255, 255, 255, 0.35);
-        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.85);
+        text-shadow: 0 0 3px #000, 0 1px 6px #000;
+        font-size: 0.8rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         transition: opacity 1.2s ease;
@@ -346,6 +380,19 @@
         overflow: hidden;
       }
 
+      /* Going to a section stops below the Close all sections button, which stays on top. */
+      .lil-gui .lil-gui > .title {
+        scroll-margin-top: 2.2rem;
+      }
+
+      /* The sliders the Launchkey's eight knobs are on. */
+      .lil-gui .controller.midi-bank,
+      .mixer-channel.midi-bank {
+        box-shadow: inset 2px 0 rgba(120, 200, 255, 0.9);
+      }
+
+      .lil-gui .controller.midi-moved,
+      .mixer-channel.midi-moved,
       .lil-gui .controller.gamepad-menu-focus {
         outline: 2px solid rgba(120, 200, 255, 0.9);
         outline-offset: 1px;
@@ -642,7 +689,8 @@
         min-width: 0;
       }
 
-      .lil-gui .controller.midi-row .midi-learn {
+      .lil-gui .controller.midi-row .midi-learn,
+      .lil-gui .controller.midi-row .midi-remove {
         flex: 0 0 var(--value-width);
         width: var(--value-width);
         height: var(--widget-height);
@@ -657,7 +705,13 @@
         cursor: pointer;
       }
 
-      .lil-gui .controller.midi-row .midi-learn:hover {
+      .lil-gui .controller.midi-row .midi-remove {
+        flex: 0 0 var(--check-size);
+        width: var(--check-size);
+      }
+
+      .lil-gui .controller.midi-row .midi-learn:hover,
+      .lil-gui .controller.midi-row .midi-remove:hover {
         background: var(--hover-color);
       }
 
@@ -876,6 +930,60 @@
         top: 0;
         z-index: 6;
         margin: 0;
+      }
+
+      /* Solid, whatever Menu opacity says: it stays on top while the menu scrolls under it. */
+      .lil-gui .controller.collapse-all {
+        background: #111;
+      }
+
+      .lil-gui .controller.collapse-all button {
+        background: #2f2f2f;
+      }
+
+      .menu-search { padding: 0 var(--padding) 4px; }
+      .menu-search input {
+        width: 100%;
+        height: calc(var(--widget-height) + 4px);
+        padding: 0 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font: inherit;
+        font-size: var(--font-size);
+      }
+      .menu-search input::placeholder { color: rgba(255, 255, 255, 0.6); }
+      .menu-search input:focus { outline: 2px solid #8fd3ff; outline-offset: -1px; }
+      .menu-search-results button {
+        display: block;
+        width: 100%;
+        margin-top: 2px;
+        padding: 5px 8px;
+        border: 0;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #fff;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu-search-results button.is-picked,
+      .menu-search-results button:hover { background: rgba(143, 211, 255, 0.24); }
+      .menu-search-results strong { font-weight: 600; }
+      .menu-search-results span { display: block; margin-top: 1px; color: rgba(255, 255, 255, 0.66); }
+      .menu-search-results p { margin: 6px 2px; color: rgba(255, 255, 255, 0.75); line-height: 1.4; }
+      /* Below 16px an iPhone zooms the whole page in when the box is tapped. */
+      body.phone-ui .menu-search input { height: 44px; font-size: 16px; }
+      body.phone-ui .menu-search-results button { min-height: 44px; }
+      .lil-gui .search-hit { animation: search-hit 2.4s ease-out; }
+      @keyframes search-hit {
+        0%, 45% { background: rgba(143, 211, 255, 0.34); }
+        100% { background: transparent; }
+      }
+
+      .lil-gui .controller.collapse-all button:hover {
+        background: #454545;
       }
 
       .lil-gui .controller.collapse-all > .name {
@@ -1640,6 +1748,53 @@
         font-size: 0.78rem;
       }
 
+      .phone-bar .phone-action .tilt-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+
+      /* Blurring the moving picture behind the menu is work for every frame. Phones, and computers
+         where Auto quality had to step in, get a plain, more solid background instead. */
+      body.phone-ui .lil-gui.root,
+      body.phone-ui .phone-show-btn,
+      body.save-power .lil-gui.root {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
+      body.phone-ui .lil-gui,
+      body.save-power .lil-gui {
+        --solid-alpha: calc(0.5 + 0.5 * var(--menu-bg-alpha));
+        --background-color: rgb(31 31 31 / var(--solid-alpha));
+        --title-background-color: rgb(17 17 17 / var(--solid-alpha));
+      }
+
+      /* The narrowest phones: saving and loading a preset are in the menu too. */
+      @media (max-width: 359px) {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.save-btn,
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
+          display: none;
+        }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.phone-settings-btn {
+          min-width: 2.4rem;
+        }
+
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.phone-action.drift-all-btn {
+          font-size: 0.68rem;
+        }
+      }
+
+      /* A tablet held sideways: the bar stays within reach of the thumbs instead of stretching. */
+      @media (min-width: 900px) {
+        body.phone-ui .lil-gui.root.phone-bar {
+          left: 50%;
+          right: auto;
+          width: 760px;
+          transform: translateX(-50%);
+        }
+      }
+
       .phone-bar .phone-action .play-pause-icon {
         width: 1.3rem;
         height: 1.3rem;
@@ -1764,7 +1919,7 @@
       }
 
       body.phone-ui.phone-landscape .lil-gui.root:not(.phone-bar) {
-        max-height: min(42dvh, calc(100dvh - var(--phone-bar-h, 3.2rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important;
+        max-height: calc(100dvh - var(--phone-bar-h, 3.2rem) - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
       }
 
       .controller.is-hidden {
@@ -1984,6 +2139,22 @@
         flex: 1 1 auto;
         width: auto;
         color: rgba(255, 255, 255, 0.6);
+      }
+
+      /* Drift all and Smooth changes share one row. */
+      .lil-gui .controller.half-row {
+        display: inline-flex;
+        width: 54.5%;
+        vertical-align: top;
+        font-size: 0.9em; /* so both names fit */
+      }
+
+      .lil-gui .controller.half-row + .half-row {
+        width: 45.5%;
+      }
+
+      .lil-gui .controller.half-row > .widget {
+        margin-right: 0.25rem;
       }
 
       /* Per-slider drift boxes: quiet until used. */

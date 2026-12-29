@@ -13,7 +13,7 @@ const KEYS = [
   ['F', 'Fullscreen'],
   ['H', 'Hide the menu and the fps counter (H again brings them back)'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
-  ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen'],
+  ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen. To leave: K, or move the mouse and hold the button at the top right'],
   ['M', 'Move the menu to another side'],
   ['↑ ↓', 'Zoom in and out (with the full menu open, they move between rows)'],
   ['← →', 'Fewer or more elements, or rotate on Spirograph (with the full menu open, they change the value)'],
@@ -23,7 +23,7 @@ const KEYS = [
   ['B', 'Party burst: random motion, colors and shapes together'],
   ['V Y R', 'Jump to a random preset of this visual'],
   ['[ ]', 'Previous or next logo in a logo pack'],
-  ['Ctrl + Z', 'Undo the last slider change or Reset (⌘Z on a Mac)'],
+  ['Ctrl + Z', 'Undo the last slider change, Reset, random look, preset or visual (⌘Z on a Mac)'],
   ['Esc', 'Close this list, the tutorial or the notepad, fold the menu, or leave Instrument mode'],
 ];
 
@@ -39,13 +39,15 @@ const POINTER = [
   ['Click / tap', 'Send a ripple out from that spot (style, speed and color in Camera & Motion → Ripples)'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
-  ['Drag', 'Look around (how far: Mouse sensitivity in Camera & Motion)'],
+  ['Drag with the mouse', 'Move the picture. On the Orb and Optical Illusions: turn it (how far: Mouse sensitivity in Camera & Motion)'],
   ['Scroll / pinch', 'Zoom'],
-  ['Phone: slide', 'Rotate (sideways) and speed (up and down)'],
-  ['Phone: two fingers', 'Look around'],
+  ['Phone: swipe with one finger', 'Keep turning: a longer swipe is faster, right is clockwise, left the other way. The Orb rolls the way you swipe'],
+  ['Phone: drag with two fingers', 'Move the picture'],
+  ['Phone: tilt, move, shake', 'With Phone motion on (the leaning-phone button): look around, make the picture swing, next preset'],
 ];
 
 const MENU_BUTTONS = [
+  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
@@ -72,6 +74,23 @@ const GAMEPAD = [
   ['D-pad', 'Zoom (up and down), fewer or more elements (sideways)'],
   ['Start / Select', 'Fullscreen / menu (same as F and Space)'],
   ['A / B / X / Y', 'Random motion / party burst / random colors / random preset'],
+];
+
+// The layout itself is in src/launchkey.js.
+const LAUNCHKEY = [
+  ['Top pads', 'Open a section of the menu, starting with Display & Quality. The open one pulses'],
+  ['Lower pads', 'Open a section inside that section, such as a mixer layer. Press it again to go back up'],
+  ['>', 'The next 8 sections on the top pads, when there are more than 8'],
+  ['Knobs', 'The first 8 sliders of the open section, left to right (blue line beside them in the menu)'],
+  ['Stop, Solo, Mute', 'The next 8 sliders. With Shift: back'],
+  ['Shift + Arp / Fixed Chord', 'Previous / next preset'],
+  ['Play', 'Pause or play the picture'],
+  ['Pitch strip', 'Turn the picture while you hold it: further is faster'],
+  ['Modulation strip', 'Speed'],
+  ['Right-most 2 white keys', 'Previous / next preset'],
+  ['Right-most 2 black keys', 'Previous / next visual'],
+  ['Other white keys, in pairs', 'Hold: the left one lowers, the right one raises. From the left: camera zoom, speed, color strength, bloom, contrast, tilt. The last one alone: wave warp'],
+  ['Other black keys', 'A short pop, from the left: fisheye, kaleidoscope, pixels, color split, glowing edges, dots, glitch, inverted colors'],
 ];
 
 function escapeHtml(text) {
@@ -208,6 +227,10 @@ export function createKeyboardHelp({ getInstrument } = {}) {
       <section class="tutorial-section">
         <h3>USB gamepad</h3>
         <ul class="keys-help-list">${rows(GAMEPAD)}</ul>
+      </section>
+      <section class="tutorial-section">
+        <h3>Launchkey Mini MK3 (with MIDI on)</h3>
+        <ul class="keys-help-list">${rows(LAUNCHKEY)}</ul>
       </section>
     `;
   }

@@ -2,19 +2,25 @@ import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
+import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
+import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smoothChanges.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
+import { FrostSim, GemSim } from './crystalSims.js';
 
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
   cyclic: CyclicSim,
+  frost: FrostSim,
+  gem: GemSim,
 };
 
 const FULLSCREEN_VERT = `
@@ -1022,6 +1028,21 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
   return liteMode ? 1 : 1.5;
 }
 
+// Visuals that work hard for every pixel: on a big or sharp screen they draw at most this many and
+// are scaled up, so they stay smooth on a 4K wall. A normal 1920 × 1080 picture is under the limit.
+// Spirograph draws up to 3 × 3 finer than the screen for thin, clean lines; 5 million is where a
+// finer picture stops looking any different (it was 75 million on a 4K wall).
+const PIXEL_BUDGET = {
+  mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
+  spocks: 5e6,
+};
+
+// Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
+// WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
+// A lap is a whole number of the tunnel's bends (20000 pi), so they carry on without a jump.
+const WORMHOLE_SPEED = 8;
+const WORMHOLE_LAP = 20000 * Math.PI;
+
 // Shaders that multiply accumulated uTime by a speed-dependent factor in the fragment shader.
 const TIME_SPEED_FACTORS = {
   kaleido: (speed) => 1 + 2 * speed,
@@ -1037,8 +1058,14 @@ function compensateAnimPhase(animPhase, shaderId, prevSpeed, nextSpeed) {
   return animPhase * (oldFactor / newFactor);
 }
 
+const CUSTOM_PALETTE = 25;
+const STOP_KEYS = Object.keys(blendPaletteStops(CUSTOM_PALETTE + 1));
+const pickStops = (values) => Object.fromEntries(STOP_KEYS.map((key) => [key, values[key] ?? 0]));
+
 export function defaultResolutionScale() {
-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 75;
+  // An iPad calls itself a Mac, but no Mac has a touch screen.
+  const iPad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  if (iPad || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 75;
   if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return 85;
   return 100;
 }
@@ -1054,10 +1081,16 @@ export class Visualizer {
     this.motionTrails = 100;
     this.trailsNeverDecay = false;
     this.resolutionScale = defaultResolutionScale();
+    /** Auto quality (src/autoQuality.js): the part of that resolution this device can keep up with. */
+    this.autoScale = 1;
+    /** Tilt, movement and shaking of a phone (src/phoneMotion.js). null: not in use. */
+    this.phoneMotion = null;
     this.liteMode = false;
     this.backgroundColor = new THREE.Color(0x020208);
     this.uniformSmoother = new UniformSmoother(0.8);
     this.uniformSmoother.setEaseSeconds(0.8);
+    this.glides = new SettingGlides();
+    this.paletteFade = null;
     this.animPhase = 0;
     this.lastAnimSpeed = null;
     this.frameId = 0;
@@ -1151,6 +1184,9 @@ export class Visualizer {
     this.invertColors = false;
     this.blackout = false;
     this.strobe = false;
+    this.played = null;
+    /** Extra turning from the Launchkey's pitch strip, radians a second. */
+    this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
     this.overlayLayers = [];
     this.mixScene = new THREE.Scene();
@@ -1167,6 +1203,7 @@ export class Visualizer {
       depthWrite: false,
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
+    this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
     this.materials = {};
@@ -1177,10 +1214,26 @@ export class Visualizer {
     this.geometries.spiro.setDrawRange(0, 6);
 
     this.initPasses();
-    this.onResize = this.onResize.bind(this);
-    window.addEventListener('resize', this.onResize);
+    // The canvas itself says when its size changed. The window's resize event comes too early when a
+    // phone is turned: the page still had its old height then, and the picture came out squashed.
+    this.checkSize = () => {
+      const { width, height } = this.viewSize();
+      const same = width === this.shownWidth && height === this.shownHeight;
+      if (same && this.renderer.getPixelRatio() === this.effectivePixelRatio()) return;
+      this.onResize();
+      this.onLateResize?.();
+    };
+    this.sizeWatcher = new ResizeObserver(this.checkSize);
+    this.sizeWatcher.observe(this.renderer.domElement);
+    window.addEventListener('resize', this.checkSize); // the window moved to a sharper screen
+    // Phones take the graphics memory away from a page in the background. three.js builds its own
+    // things again; the simulations and trails were only in that memory, so start those over.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.startOver());
     this.onResize();
   }
+
+  /** Optional hook after the canvas got a new size: a paused picture needs drawing again. */
+  onLateResize = null;
 
   /** Optional hook after viewport / camera aspect updates. */
   onViewportResize = null;
@@ -1213,16 +1266,29 @@ export class Visualizer {
       depthWrite: false,
       blending: THREE.NormalBlending,
     });
+    if (points) material.uniforms.uPixelScale = { value: 1 };
+    material.uniforms.uPalMix = { value: 0 };
+    for (const slot of ['uPal', 'uPalFrom']) {
+      material.uniforms[`${slot}Offset`] = { value: [0, 0, 0] };
+      material.uniforms[`${slot}Curve`] = { value: [1, 1, 1, 0] };
+      material.uniforms[`${slot}Bend`] = { value: [0, 0] };
+    }
     if (shader.audio) {
       material.uniforms.uBands = { value: this.spectrum.bands };
       material.uniforms.uPeaks = { value: this.spectrum.peaks };
     }
     if (shader.simulation) {
       material.uniforms.uState = { value: null };
+      material.uniforms.uTunnelRun = { value: 0 }; // Tunnel only
       material.uniforms.uStatePrev = { value: null };
       material.uniforms.uStatePhase = { value: 1 };
+      if (shader.simulation === 'cyclic') {
+        for (const steps of [2, 3, 4]) material.uniforms[`uState${steps}Ago`] = { value: null };
+      }
       material.uniforms.uStateTexel = { value: new THREE.Vector2(1 / 256, 1 / 256) };
     }
+    // What a simulation hands over besides its texture (see apply() in crystalSims.js).
+    for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
     if (id === 'flow') {
       material.uniforms.uLogoColliderVisible = { value: 0 };
       material.uniforms.uLogoColliderHalfExtents = { value: new THREE.Vector2(1.2, 2.2) };
@@ -1282,20 +1348,45 @@ export class Visualizer {
     material.needsUpdate = true;
   }
 
-  effectivePixelRatio() {
+  /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
+  fullPixelRatio() {
     const cap = shaderPixelRatioCap(this.currentShaderId, this.liteMode);
-    let ratio = Math.min(window.devicePixelRatio, cap) * (this.resolutionScale / 100);
-    if (this.currentShaderId === 'spocks' && !this.liteMode) {
-      ratio *= SPOCKS_RESOLUTION_MULT;
-    }
-    return ratio;
+    const finer = this.currentShaderId === 'spocks' && !this.liteMode ? SPOCKS_RESOLUTION_MULT : 1;
+    return Math.min(window.devicePixelRatio, cap) * (this.resolutionScale / 100) * finer;
   }
 
-  recreateTrailBuffers() {
+  effectivePixelRatio() {
+    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
+    const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1)) * (this.resolutionScale / 100);
+    return Math.min(this.fullPixelRatio(), most) * this.autoScale;
+  }
+
+  /**
+   * Auto quality: draw fewer (or again more) pixels. The picture itself must not jump, so trails are
+   * carried over and the sharpness changes in a short blend.
+   */
+  setAutoScale(scale) {
+    if (scale === this.autoScale) return;
+    this.autoScale = scale;
+    this.dissolve(0.5);
+    this.onResize({ keepPicture: true });
+  }
+
+  /** The graphics card forgot everything (see the constructor). */
+  startOver() {
+    for (const [id, sim] of Object.entries(this.sims)) {
+      sim.dispose();
+      delete this.sims[id];
+    }
+    this.onResize();
+    this.clearTrailBuffers();
+  }
+
+  recreateTrailBuffers({ keepPicture = false } = {}) {
     const scale = feedbackScale(this.currentShaderId, this.resolutionScale, this.liteMode);
     const w = Math.max(1, Math.floor(this.renderer.domElement.width * scale));
     const h = Math.max(1, Math.floor(this.renderer.domElement.height * scale));
-    this.trailTargets.forEach((rt) => rt.dispose());
+    const before = this.trailTargets;
     this.trailTargets = [];
     this.trailOverlap?.dispose();
     this.liquidTrails?.dispose();
@@ -1309,7 +1400,20 @@ export class Visualizer {
           depthBuffer: false,
         }),
       );
+      if (keepPicture && before[i] && this.usesTrails(this.currentShaderId)) this.copyPicture(before[i], this.trailTargets[i]);
     }
+    before.forEach((rt) => rt.dispose());
+  }
+
+  copyPicture(from, to) {
+    const { uA, uB, uMix, uMode } = this.mixMaterial.uniforms;
+    uA.value = from.texture;
+    uB.value = from.texture;
+    uMix.value = 0;
+    uMode.value = 0;
+    this.renderer.setRenderTarget(to);
+    this.renderer.render(this.mixScene, this.quadCamera);
+    this.renderer.setRenderTarget(null);
   }
 
   usesTrails(shaderId) {
@@ -1357,6 +1461,8 @@ export class Visualizer {
     }
 
     if (prev !== shaderId) {
+      this.glides.clear();
+      this.paletteFade = null;
       const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
@@ -1401,6 +1507,56 @@ export class Visualizer {
     this.uniformSmoother.follow(keys);
   }
 
+  /** An angle went past the end of its slider and on from the other end: don't glide all the way back. */
+  shiftAngle(key, delta) {
+    this.uniformSmoother.shift(key, delta);
+  }
+
+  /**
+   * Smooth changes: reach a new menu value in `seconds` per full slider instead of at once. Call it
+   * before applyValues. Sliders glide, palettes mix, and choices blend over from the old picture.
+   */
+  glideSetting(key, spec, from, to, seconds) {
+    if (this.uniformSmoother.isFollowing(key)) return; // a hand is moving it
+    if (spec.kind === 'palette') this.fadePalette(from, to, seconds);
+    else if (isChoice(spec) || spec.rebuild) this.dissolve(dissolveSeconds(seconds));
+    else this.glides.start(key, spec, from, to, seconds);
+  }
+
+  /** Be at this value now, without the usual short glide. */
+  jumpTo(key) {
+    this.uniformSmoother.jump(key);
+  }
+
+  /** A preset is here: no setting is still on its way. pictureToo: also drop colors and shapes that are blending. */
+  endSmoothChanges({ pictureToo = true } = {}) {
+    this.glides.clear();
+    if (!pictureToo) return;
+    this.paletteFade = null;
+    this.pictureDissolve.stop();
+  }
+
+  fadePalette(from, to, seconds) {
+    if (from === to) return;
+    // Three palettes at once can't be mixed: let the half-done mix fade out as a picture.
+    if (this.paletteFade) this.dissolve(dissolveSeconds(seconds));
+    this.paletteFade = { from, to, seconds, left: seconds };
+  }
+
+  /** Blend from the picture on screen now to whatever is drawn next. */
+  dissolve(seconds) {
+    if (!this.hasPicture || this.blackout || seconds <= 0) return;
+    this.pictureDissolve.start(seconds, (target) => {
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.compositeScene, this.quadCamera);
+    });
+  }
+
+  /** A new look: whatever turned by itself and no longer does goes back to upright. */
+  straighten() {
+    this.turnClock?.goBack();
+  }
+
   setEaseSeconds(seconds) {
     this.uniformSmoother.setEaseSeconds(seconds);
   }
@@ -1421,10 +1577,17 @@ export class Visualizer {
     }
     // Ready-made three-color palettes: their colors stand in for the Custom stops, so the
     // sliders keep the person's own Custom colors.
-    const stops = blendPaletteStops(values.uPalette ?? 0);
+    const { stops, from, mix } = this.paletteNow(values);
     if (stops) {
       for (const key in stops) if (material.uniforms[key]) material.uniforms[key].value = stops[key];
     }
+    for (const [slot, id] of [['uPal', values.uPalette ?? 0], ['uPalFrom', from]]) {
+      const { offset, curve, bend } = paletteCurve(id);
+      material.uniforms[`${slot}Offset`].value = offset;
+      material.uniforms[`${slot}Curve`].value = curve;
+      material.uniforms[`${slot}Bend`].value = bend;
+    }
+    material.uniforms.uPalMix.value = mix;
 
     this.applyTrailDecay(values);
 
@@ -1437,6 +1600,25 @@ export class Visualizer {
       this.renderer.setClearColor(this.backgroundColor, 1);
       this.trailMaterial.uniforms.uFadeColor.value.copy(this.backgroundColor);
     }
+  }
+
+  /** Color stops for this frame, and which palette is still fading out (mix 0 = none). */
+  paletteNow(values) {
+    const id = values.uPalette ?? 0;
+    const stops = blendPaletteStops(id);
+    const fade = this.paletteFade;
+    if (!fade) return { stops, from: 0, mix: 0 };
+    const t = Math.max(0, fade.left / fade.seconds);
+    const mix = t * t * (3 - 2 * t);
+    const stopsOf = (palette) => blendPaletteStops(palette) ?? (palette === CUSTOM_PALETTE ? values : null);
+    const oldStops = stopsOf(fade.from);
+    const newStops = stopsOf(id);
+    if (!oldStops) return { stops, from: fade.from, mix };
+    // The shader has room for one set of stops. Two such palettes: move the colors themselves.
+    if (!newStops) return { stops: pickStops(oldStops), from: fade.from, mix };
+    const between = pickStops(newStops);
+    for (const key in between) between[key] += (oldStops[key] - between[key]) * mix;
+    return { stops: between, from: 0, mix: 0 };
   }
 
   ensureMaterialUniforms(shaderId, shaderValues) {
@@ -1507,9 +1689,8 @@ export class Visualizer {
   applyValues(uiValues, { syncSmooth = false, deferRebuild = false } = {}) {
     this.applyTrailSettingsFromUi(uiValues);
     this.values = { ...uiValues };
-    const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, this.currentShaderId);
-    this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
-    this.uniformSmoother.setTargets(shaderValues);
+    if (this.paletteFade && uiValues.uPalette !== undefined && uiValues.uPalette !== this.paletteFade.to) this.paletteFade = null;
+    const shaderValues = this.sendValues();
     if (syncSmooth) {
       this.uniformSmoother.syncCurrent(shaderValues);
     }
@@ -1532,9 +1713,67 @@ export class Visualizer {
     }
   }
 
-  onResize() {
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
+  /** Hand the menu's values to the picture, except that settings still gliding are only part of the way. */
+  sendValues() {
+    const shown = this.withPlayed(this.glides.overlay(this.values));
+    const shaderValues = toShaderValues(this.calm ? calmValues(shown) : shown, this.currentShaderId);
+    this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
+    this.uniformSmoother.setTargets(shaderValues);
+    return shaderValues;
+  }
+
+  /** What held Launchkey keys add on top of the menu's values (src/launchkey.js). null: nothing. */
+  playOnTop(played) {
+    if (!played && !this.played) return;
+    const keys = new Set([played, this.played].flatMap((each) => (each ? Object.keys(each.add) : [])));
+    this.played = played;
+    this.uniformSmoother.follow(keys);
+    this.sendValues();
+  }
+
+  withPlayed(values) {
+    if (!this.played) return values;
+    const { add, set, specs } = this.played;
+    const out = { ...values, ...set };
+    for (const [key, amount] of Object.entries(add)) {
+      const { min = 0, max = 100, value } = specs[key];
+      out[key] = Math.max(min, Math.min(max, (values[key] ?? value) + amount));
+    }
+    return out;
+  }
+
+  /** Move the running smooth changes on by one frame. */
+  updateSmoothChanges(dt) {
+    if (this.glides.active) {
+      const blend = this.glides.update(dt);
+      if (blend) this.dissolve(blend);
+      this.sendValues();
+    }
+    if (!this.paletteFade) return;
+    this.paletteFade.left -= dt;
+    if (this.paletteFade.left > 0) return;
+    this.paletteFade = null;
+    // Trails that never fade still show the old colors: start them over, blended.
+    if (this.usesTrails(this.currentShaderId) && this.trailDecay === 1) {
+      this.dissolve(dissolveSeconds(Infinity));
+      this.clearTrailBuffers();
+    }
+  }
+
+  /** Size of the picture on the page. */
+  viewSize() {
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    return { width: clientWidth || window.innerWidth, height: clientHeight || window.innerHeight };
+  }
+
+  onResize({ keepPicture = false } = {}) {
+    if (!keepPicture) {
+      this.pictureDissolve?.stop();
+      this.hasPicture = false;
+    }
+    const { width: w, height: h } = this.viewSize();
+    this.shownWidth = w;
+    this.shownHeight = h;
     this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setSize(w, h, false);
 
@@ -1543,14 +1782,18 @@ export class Visualizer {
     this.pointCamera.aspect = w / h;
     this.pointCamera.updateProjectionMatrix();
 
+    // The visuals measure lines and dots in pixels of the full resolution, so drawing fewer pixels
+    // makes the same picture, only less sharp.
+    const less = this.effectivePixelRatio() / this.fullPixelRatio();
     for (const material of Object.values(this.materials)) {
-      material.uniforms.uResolution.value.set(rw, rh);
+      material.uniforms.uResolution.value.set(rw / less, rh / less);
       material.uniforms.uAspect.value = w / h;
+      if (material.uniforms.uPixelScale) material.uniforms.uPixelScale.value = less;
     }
 
     this.compositeMaterial.uniforms.uResolution.value.set(rw, rh);
     this.compositeMaterial.uniforms.uAspect.value = w / h;
-    this.recreateTrailBuffers();
+    this.recreateTrailBuffers({ keepPicture });
     this.presentTarget?.dispose();
     const targetOptions = {
       minFilter: THREE.LinearFilter,
@@ -1558,13 +1801,27 @@ export class Visualizer {
       depthBuffer: false,
     };
     this.presentTarget = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.overlayTarget?.dispose();
-    this.overlayTarget = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.mixScratch?.dispose();
-    this.mixHold?.dispose();
-    this.mixScratch = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
-    this.mixHold = new THREE.WebGLRenderTarget(rw, rh, targetOptions);
+    this.dropMixTargets();
     this.onViewportResize?.();
+  }
+
+  /** The mixer's three extra pictures. Only there while a layer is on: they take a lot of memory. */
+  makeMixTargets() {
+    if (this.overlayTarget) return;
+    const { width, height } = this.renderer.domElement;
+    const make = () => new THREE.WebGLRenderTarget(width, height, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false,
+    });
+    this.overlayTarget = make();
+    this.mixScratch = make();
+    this.mixHold = make();
+  }
+
+  dropMixTargets() {
+    for (const key of ['overlayTarget', 'mixScratch', 'mixHold']) {
+      this[key]?.dispose();
+      this[key] = null;
+    }
   }
 
   applyPostUniforms(material) {
@@ -1612,7 +1869,9 @@ export class Visualizer {
     // It wraps every hour: a lobby screen runs for days, and a clock in the hundreds of thousands
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
     cam.weatherClock = (cam.weatherClock + dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585)) % 3600;
-    cam.spinAngle = (cam.spinAngle + dt * v('uViewSpin')) % (Math.PI * 2);
+    cam.spinAngle = this.turnClock.step(
+      'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,
+    );
     const t = cam.clock;
     const follow = v('uViewFollow');
     const ease = 1 - Math.exp(-dt * 2.5);
@@ -1623,6 +1882,19 @@ export class Visualizer {
     cam.angle = v('uViewRotate') + cam.spinAngle + v('uViewSway') * Math.sin(t * 0.37);
     cam.offsetX = orbit * Math.sin(t * 0.21) + cam.followX;
     cam.offsetY = orbit * Math.sin(t * 0.29 + 1.3) * 0.8 + cam.followY;
+    const phone = this.phoneMotion;
+    if (phone) {
+      cam.angle += phone.roll;
+      cam.zoom *= phone.zoom;
+      // The Orb turns with the phone instead of sliding (applyTurns).
+      const slide = this.currentShaderId === 'orb' ? 0 : 1;
+      const c = Math.cos(cam.angle);
+      const s = Math.sin(cam.angle);
+      const x = -(phone.x * slide + phone.kickX) / Math.max(cam.zoom, 0.05);
+      const y = -(phone.y * slide + phone.kickY) / Math.max(cam.zoom, 0.05);
+      cam.offsetX += (x * c - y * s) / (this.compositeMaterial.uniforms.uAspect.value || 1);
+      cam.offsetY += x * s + y * c;
+    }
     // Auto mouse, "Glide the camera" part, plus its zoom (see updateAutoMouse).
     const mouse = this.autoMouse;
     if (mouse?.active) {
@@ -1650,6 +1922,10 @@ export class Visualizer {
     const sway = smoothed.uFx3dSway ?? 0;
     cam.tiltX = (smoothed.uFx3dTiltX ?? 0) + sway * 0.7 * Math.sin(t * 0.31 + 0.8);
     cam.tiltY = (smoothed.uFx3dTiltY ?? 0) + sway * Math.sin(t * 0.43);
+    if (phone) {
+      cam.tiltX += phone.leanX;
+      cam.tiltY += phone.leanY;
+    }
     // Motion over a 3D shape. The folded picture repeats every 2 heights (tunnel, floor)
     // or 2 widths (globe, column), so wrapping there never shows a jump.
     const shape = smoothed.uFx3dShape ?? 0;
@@ -1666,6 +1942,22 @@ export class Visualizer {
       (key) => smoothed[key] ?? shaderDefault(MOUSE_UNIFORMS[key]),
       (x, y) => this.addRipple(0.5 + x / aspect, 0.5 + y),
     );
+  }
+
+  /** Move on everything that keeps turning by itself (src/turning.js). */
+  updateTurns(dt, smoothed) {
+    const clock = (this.turnClock ??= new TurnClock());
+    for (const [turn, spin] of Object.entries(SPIN_OF_TURN)) {
+      clock.step(turn, dt, smoothed[spin] ?? 0, this.uniformSmoother.targets[spin] ?? 0, this.calm);
+    }
+  }
+
+  /** The Turn sliders plus how far the visual has turned by itself. */
+  applyTurns(material, values) {
+    for (const turn of Object.keys(SPIN_OF_TURN)) {
+      const uniform = material.uniforms[turn];
+      if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0) + (this.phoneMotion?.turns[turn] ?? 0);
+    }
   }
 
   /** Drag one visual's picture to where the hand is, on top of its own pan sliders. */
@@ -1787,6 +2079,9 @@ export class Visualizer {
     this.applyPostUniforms(this.compositeMaterial);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.compositeScene, this.quadCamera);
+    this.hasPicture = true;
+    if (this.blackout) this.pictureDissolve.stop();
+    this.pictureDissolve.draw(this.lastDt);
   }
 
   setOverlay({ enabled, shaderId, mix, mode } = {}) {
@@ -1849,6 +2144,7 @@ export class Visualizer {
     if (!shader?.simulation) return;
     const material = this.materials[shaderId];
     if (!material) return;
+    if (shaderId === 'tunnel') material.uniforms.uTunnelRun.value = (this.animPhase * WORMHOLE_SPEED) % WORMHOLE_LAP;
     // Tunnel only needs its pattern while Living walls is on.
     if (shaderId === 'tunnel' && !(material.uniforms.uTunnelLiving?.value > 0.001)) return;
     let sim = this.sims[shaderId];
@@ -1858,8 +2154,8 @@ export class Visualizer {
       this.sims[shaderId] = sim;
     }
     const u = material.uniforms;
-    const size = this.renderer.getDrawingBufferSize(this._simSize || (this._simSize = new THREE.Vector2()));
     sim.step(this.lastDt, {
+      uniforms: u,
       pattern: u.uPattern?.value ?? u.uTunnelPattern?.value,
       morph: u.uMorph?.value ?? 0.3,
       seeds: u.uSeeds?.value ?? 0.5,
@@ -1867,19 +2163,27 @@ export class Visualizer {
       rule: u.uRule?.value,
       style: u.uStyle?.value,
       dropShape: u.uCyclicDrop?.value,
+      smoother: u.uCyclicSmoother?.value,
       cells: u.uCellSize?.value,
       trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
       lite: this.liteMode,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
-      aspect: shaderId === 'tunnel' ? 1 : size.x / Math.max(size.y, 1),
+      aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
       freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
+    if (sim.apply) {
+      sim.apply(u);
+      return;
+    }
     u.uState.value = sim.texture;
     // Cell sims only: the step before, and how far to animate from it to the newest one.
     u.uStatePrev.value = sim.previousTexture ?? sim.texture;
     u.uStatePhase.value = sim.phase ?? 1;
+    if (u.uState2Ago) {
+      for (const steps of [2, 3, 4]) u[`uState${steps}Ago`].value = sim.textureAgo(steps);
+    }
     u.uStateTexel.value.copy(sim.texel);
   }
 
@@ -1911,10 +2215,12 @@ export class Visualizer {
     const layers = (this.overlayLayers || []).filter(
       (layer) => layer.enabled && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
     );
-    if (!layers.length || !this.overlayTarget || !this.mixScratch || !this.mixHold) {
+    if (!layers.length) {
+      this.dropMixTargets();
       this.present(baseTexture);
       return;
     }
+    this.makeMixTargets();
     // Each layer is drawn into overlayTarget and blended onto the picture so far,
     // ping-ponging between two holds. The finished mix then goes through present()
     // once, so post effects and camera moves apply to the whole picture exactly once.
@@ -1926,6 +2232,7 @@ export class Visualizer {
         this.fixDefaults(layerMaterial, this.lastSmoothed);
         this.applySmoothedUniforms(layerMaterial, this.lastSmoothed);
         this.applyAutoDrag(layerMaterial, layer.shaderId, this.lastSmoothed);
+        this.applyTurns(layerMaterial, this.lastSmoothed);
       }
       this.renderShaderTo(layer.shaderId, this.overlayTarget);
       const dest = holds[index % 2];
@@ -1964,7 +2271,8 @@ export class Visualizer {
   }
 
   render() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.frameSeconds = this.clock.getDelta(); // the real time, for the fps line and Auto quality
+    const dt = Math.min(this.frameSeconds, 0.05);
     this.lastDt = dt;
     this.frameId += 1;
     if ((this.frameId & 63) === 0) this.releaseIdleSims();
@@ -1972,12 +2280,16 @@ export class Visualizer {
     const material = this.materials[shaderId];
     if (!material) return dt;
 
+    this.updateSmoothChanges(dt);
     const smoothed = this.uniformSmoother.update(dt);
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
+    this.phoneMotion?.update(dt, this.calm);
     this.updateAutoMouse(dt, smoothed);
     this.applyAutoDrag(material, shaderId, smoothed);
+    this.updateTurns(dt, smoothed);
+    this.applyTurns(material, smoothed);
 
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
       setFlowParticleDrawRange(
@@ -1996,6 +2308,7 @@ export class Visualizer {
     const invertNow = (smoothed.uInvert ?? 0) > 0.5;
     if (
       this.usesTrails(shaderId) &&
+      !this.paletteFade && // the old marks fade out while the colors change
       (this.lastPresentedPalette !== paletteNow || this.lastPresentedInvert !== invertNow)
     ) {
       this.clearTrailBuffers();
@@ -2066,7 +2379,8 @@ export class Visualizer {
   }
 
   dispose() {
-    window.removeEventListener('resize', this.onResize);
+    this.sizeWatcher.disconnect();
+    window.removeEventListener('resize', this.checkSize);
     for (const rt of this.trailTargets) rt.dispose();
     for (const sim of Object.values(this.sims)) sim.dispose();
     for (const geo of Object.values(this.geometries)) geo.dispose();
@@ -2075,8 +2389,9 @@ export class Visualizer {
     this.trailOverlap?.destroy();
     this.liquidTrails?.destroy();
     this.presentTarget?.dispose();
-    this.overlayTarget?.dispose();
+    this.dropMixTargets();
     this.mixMaterial?.dispose();
+    this.pictureDissolve.dispose();
     this.compositeMaterial.dispose();
     this.renderer.dispose();
   }

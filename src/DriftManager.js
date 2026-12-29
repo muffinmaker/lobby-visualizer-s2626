@@ -151,6 +151,12 @@ export class DriftManager {
     ch.elapsed = 0;
   }
 
+  /** Is anything drifting? */
+  get active() {
+    for (const ch of this.channels.values()) if (ch.enabled) return true;
+    return false;
+  }
+
   update(dt, currentValues) {
     const blended = {};
     let hasUpdate = false;

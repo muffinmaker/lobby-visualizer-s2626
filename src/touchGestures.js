@@ -46,6 +46,8 @@ function isGesturePointer(event) {
   return true;
 }
 
+const isFinger = (event) => (event.pointerType || 'mouse') !== 'mouse';
+
 function angleOf(a, b) {
   return Math.atan2(b.y - a.y, b.x - a.x);
 }
@@ -55,14 +57,19 @@ const DOUBLE_TAP_SLOP = 28;
 const TAP_MOVE_SLOP = 18;
 // Fingers never keep exactly the same distance, so a small change is not a pinch yet.
 const PINCH_SLOP = 0.05;
+// Two fingers moving over the picture also tilt a little; only a clear twist (radians) counts.
+const TWIST_SLOP = 0.25;
 
-export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGestureEnd, onDoubleTap } = {}) {
+export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onFrame, onGestureEnd, onDoubleTap } = {}) {
   const pointers = new Map();
   let drag = null;
   let duo = null;
   let lastTap = null;
+  let duoFrame = 0;
 
   function resetGesture() {
+    cancelAnimationFrame(duoFrame);
+    duoFrame = 0;
     drag = null;
     duo = null;
   }
@@ -105,7 +112,10 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
         angle: angleOf(pts[0], pts[1]),
         x: center.x,
         y: center.y,
+        startX: center.x,
+        startY: center.y,
         pinching: false,
+        twisting: false,
         blocked: pts.some((point) => point.blocked),
         moved: false,
       };
@@ -130,11 +140,22 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
       if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return;
       const travel = Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY);
       if (travel > TAP_MOVE_SLOP) drag.moved = true;
+      // A tap, or the first of two fingers to land, wobbles a little: that is not a swipe yet.
+      else if (!drag.moved && isFinger(event)) return;
       onDrag?.(dx, dy, event.pointerType);
       return;
     }
 
     if (pointers.size !== 2 || !duo || duo.blocked) return;
+    // The browser reports the two fingers one after the other. Looking in between would see them
+    // closer or farther apart than they are, so wait until both are in: once per frame.
+    duoFrame ||= requestAnimationFrame(moveDuo);
+  }
+
+  function moveDuo() {
+    cancelAnimationFrame(duoFrame);
+    duoFrame = 0;
+    if (pointers.size !== 2 || !duo) return;
     const pts = [...pointers.values()];
     const dist = Math.max(distance(pts[0], pts[1]), 1);
     const center = centroid(pts);
@@ -144,11 +165,19 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
     let turn = angleOf(pts[0], pts[1]) - duo.angle;
     if (turn > Math.PI) turn -= Math.PI * 2;
     if (turn < -Math.PI) turn += Math.PI * 2;
-    if (!duo.pinching && Math.abs(Math.log(ratio)) > PINCH_SLOP) {
+    // Fingers sliding side by side drift apart a little, so a pinch must also be a good part of
+    // the movement. (With one finger still, the middle moves half as far as the distance changes.)
+    const slid = distance(center, { x: duo.startX, y: duo.startY });
+    if (!duo.pinching && Math.abs(Math.log(ratio)) > PINCH_SLOP && Math.abs(dist - duo.dist) > slid * 0.5) {
       duo.pinching = true;
       duo.dist = dist; // start from here, so the picture doesn't jump
     }
-    duo.angle = angleOf(pts[0], pts[1]);
+    if (!duo.twisting && Math.abs(turn) > TWIST_SLOP) {
+      duo.twisting = true;
+      duo.angle = angleOf(pts[0], pts[1]); // start from here
+      turn = 0;
+    }
+    if (duo.twisting) duo.angle = angleOf(pts[0], pts[1]);
     duo.x = center.x;
     duo.y = center.y;
 
@@ -161,15 +190,17 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
       duo.moved = true;
       onPan?.(panDx, panDy);
     }
-    if (Math.abs(turn) > 0.01) {
+    if (duo.twisting && turn) {
       duo.moved = true;
       onRotate?.((turn * 180) / Math.PI);
     }
+    onFrame?.();
   }
 
   function finishPointer(event) {
     const point = pointers.get(event.pointerId);
     if (!point) return;
+    if (duoFrame) moveDuo(); // the last bit of a two-finger move
     pointers.delete(event.pointerId);
 
     if (drag && event.pointerId === drag.id) {
@@ -177,7 +208,7 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
       drag = null;
       if (moved || point.blocked) {
         lastTap = null;
-        if (moved) onGestureEnd?.('drag');
+        if (moved) onGestureEnd?.('drag', event.pointerType);
         return;
       }
       const now = performance.now();
@@ -198,15 +229,9 @@ export function mountTouchGestures({ onDrag, onPan, onPinch, onRotate, onGesture
 
     if (duo && pointers.size < 2) {
       const moved = !duo.blocked && duo.moved;
-      const blocked = duo.blocked;
       duo = null;
-      drag = null;
+      drag = null; // the finger still down does nothing more: one finger turns, two move
       if (moved) onGestureEnd?.('duo');
-      // The finger still down goes on dragging.
-      const [id, rest] = [...pointers][0] ?? [];
-      if (rest && !blocked) {
-        drag = { id, x: rest.x, y: rest.y, originX: rest.x, originY: rest.y, moved: true };
-      }
     }
   }
 

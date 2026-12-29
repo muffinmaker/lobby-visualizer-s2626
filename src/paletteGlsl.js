@@ -13,6 +13,13 @@ uniform float uWhiteness;
 uniform float uBlackness;
 uniform float uColorMode;
 uniform float uColorPhase;
+uniform vec3 uPalOffset; // the palette, see paletteCurve()
+uniform vec4 uPalCurve;
+uniform vec2 uPalBend;
+uniform vec3 uPalFromOffset; // the palette before this one, while Smooth changes fades between them
+uniform vec4 uPalFromCurve;
+uniform vec2 uPalFromBend;
+uniform float uPalMix; // how much of it is left; 0 = no fade going on
 `;
 
 export const PALETTE_FN = /* glsl */ `
@@ -66,106 +73,58 @@ float colorLook(float along, vec2 p, float motion, float fallback) {
   return 0.35 * sin(q.x + sin(q.y * 1.6)) + 0.15 * along + uColorPhase;
 }
 
-vec3 namedPalette(float hue, float paletteId) {
-  float p = floor(paletteId + 0.5);
+vec3 onePalette(float hue, vec3 offset, vec4 curve, vec2 bend) {
   // Custom, and the ready-made three-color palettes (Visualizer.js fills in their stops).
-  if (p > 24.5) return tonePalette(customPalette(hue));
-  vec3 offset = vec3(0.0, 0.33, 0.67);
-  float chroma = 1.65;
-  float gain = 1.35;
-  float h = hue;
+  if (curve.w > 0.5 && curve.w < 1.5) return tonePalette(customPalette(hue));
+  float h = hue * curve.z;
+  if (bend.y > 0.0) h += sin(h * bend.x) * bend.y;
+  vec3 ink = spiroNeon(h, curve.x, offset, curve.y);
+  if (curve.w > 1.5) return mix(vec3(0.5), vec3(dot(ink, vec3(0.299, 0.587, 0.114))), 0.85); // Mono
+  return tonePalette(ink);
+}
 
-  if (p < 0.5) {
-    // Classic
-  } else if (p < 1.5) {
-    offset = vec3(0.05, 0.12, 0.22);
-    chroma = 1.15;
-  } else if (p < 2.5) {
-    offset = vec3(0.52, 0.62, 0.72);
-    chroma = 1.35;
-  } else if (p < 3.5) {
-    chroma = 2.1;
-  } else if (p < 4.5) {
-    offset = vec3(0.12, 0.28, 0.42);
-    chroma = 0.95;
-    gain = 1.12;
-  } else if (p < 5.5) {
-    offset = vec3(0.0, 0.18, 0.38);
-    chroma = 1.25;
-  } else if (p < 6.5) {
-    offset = vec3(0.42, 0.54, 0.66);
-    chroma = 1.4;
-  } else if (p < 7.5) {
-    vec3 vivid = spiroNeon(h, 1.65, vec3(0.0, 0.33, 0.67), 1.35);
-    float mono = dot(vivid, vec3(0.299, 0.587, 0.114));
-    return mix(vec3(0.5), vec3(mono), 0.85);
-  } else if (p < 8.5) {
-    chroma = 2.45;
-    h *= 1.35;
-  } else if (p < 9.5) {
-    offset = vec3(0.35, 0.55, 0.75);
-    chroma = 1.9;
-    h += sin(h * 2.2) * 0.1;
-  } else if (p < 10.5) {
-    offset = vec3(0.0, 0.08, 0.18);
-    chroma = 1.55;
-  } else if (p < 11.5) {
-    chroma = 2.25;
-    h += sin(h * 1.7) * 0.14;
-  } else if (p < 12.5) {
-    offset = vec3(0.85, 0.05, 0.55);
-    chroma = 0.55;
-    gain = 1.15;
-  } else if (p < 13.5) {
-    offset = vec3(0.28, 0.85, 0.22);
-    chroma = 0.45;
-    gain = 1.12;
-  } else if (p < 14.5) {
-    offset = vec3(0.12, 0.42, 0.95);
-    chroma = 0.35;
-    gain = 1.2;
-  } else if (p < 15.5) {
-    offset = vec3(0.55, 0.72, 0.95);
-    chroma = 0.4;
-    gain = 1.15;
-  } else if (p < 16.5) {
-    offset = vec3(0.95, 0.25, 0.55);
-    chroma = 1.1;
-    gain = 1.2;
-  } else if (p < 17.5) {
-    offset = vec3(0.18, 0.55, 0.22);
-    chroma = 0.5;
-    gain = 1.05;
-  } else if (p < 18.5) {
-    offset = vec3(0.08, 0.38, 0.72);
-    chroma = 0.42;
-    gain = 1.1;
-  } else if (p < 19.5) {
-    offset = vec3(0.62, 0.22, 0.92);
-    chroma = 0.55;
-    gain = 1.15;
-  } else if (p < 20.5) {
-    offset = vec3(0.95, 0.15, 0.55);
-    chroma = 0.12;
-    gain = 1.55;
-  } else if (p < 21.5) {
-    offset = vec3(0.55, 0.05, 0.95);
-    chroma = 0.1;
-    gain = 1.5;
-  } else if (p < 22.5) {
-    offset = vec3(0.25, 0.95, 0.15);
-    chroma = 0.1;
-    gain = 1.5;
-  } else if (p < 23.5) {
-    offset = vec3(0.02, 0.42, 0.95);
-    chroma = 0.12;
-    gain = 1.5;
-  } else {
-    offset = vec3(0.72, 0.95, 0.15);
-    chroma = 0.12;
-    gain = 1.5;
-  }
-
-  return tonePalette(spiroNeon(h, chroma, offset, gain));
+// The numbers of the palette come ready from paletteCurve() below. Looking them up here, for every
+// line of every pixel, was a good part of the work on slower graphics cards.
+vec3 namedPalette(float hue, float paletteId) {
+  vec3 ink = onePalette(hue, uPalOffset, uPalCurve, uPalBend);
+  if (uPalMix > 0.0) ink = mix(ink, onePalette(hue, uPalFromOffset, uPalFromCurve, uPalFromBend), uPalMix);
+  return ink;
 }
 `;
+
+/** Palettes by number: where red, green and blue start, how fast the colors go round, brightness, and what is special. */
+const CURVES = [
+  { }, // Classic
+  { offset: [0.05, 0.12, 0.22], chroma: 1.15 },
+  { offset: [0.52, 0.62, 0.72], chroma: 1.35 },
+  { chroma: 2.1 },
+  { offset: [0.12, 0.28, 0.42], chroma: 0.95, gain: 1.12 },
+  { offset: [0, 0.18, 0.38], chroma: 1.25 },
+  { offset: [0.42, 0.54, 0.66], chroma: 1.4 },
+  { kind: 2 }, // Mono
+  { chroma: 2.45, stretch: 1.35 },
+  { offset: [0.35, 0.55, 0.75], chroma: 1.9, bend: [2.2, 0.1] },
+  { offset: [0, 0.08, 0.18], chroma: 1.55 },
+  { chroma: 2.25, bend: [1.7, 0.14] },
+  { offset: [0.85, 0.05, 0.55], chroma: 0.55, gain: 1.15 },
+  { offset: [0.28, 0.85, 0.22], chroma: 0.45, gain: 1.12 },
+  { offset: [0.12, 0.42, 0.95], chroma: 0.35, gain: 1.2 },
+  { offset: [0.55, 0.72, 0.95], chroma: 0.4, gain: 1.15 },
+  { offset: [0.95, 0.25, 0.55], chroma: 1.1, gain: 1.2 },
+  { offset: [0.18, 0.55, 0.22], chroma: 0.5, gain: 1.05 },
+  { offset: [0.08, 0.38, 0.72], chroma: 0.42, gain: 1.1 },
+  { offset: [0.62, 0.22, 0.92], chroma: 0.55, gain: 1.15 },
+  { offset: [0.95, 0.15, 0.55], chroma: 0.12, gain: 1.55 },
+  { offset: [0.55, 0.05, 0.95], chroma: 0.1, gain: 1.5 },
+  { offset: [0.25, 0.95, 0.15], chroma: 0.1, gain: 1.5 },
+  { offset: [0.02, 0.42, 0.95], chroma: 0.12, gain: 1.5 },
+  { offset: [0.72, 0.95, 0.15], chroma: 0.12, gain: 1.5 },
+].map(({ offset = [0, 0.33, 0.67], chroma = 1.65, gain = 1.35, stretch = 1, kind = 0, bend = [0, 0] }) => ({
+  offset, curve: [chroma, gain, stretch, kind], bend,
+}));
+const STOPS = { offset: [0, 0, 0], curve: [1, 1, 1, 1], bend: [0, 0] };
+
+/** What the shader needs to know about a palette. Past the list are Custom and the three-color ones. */
+export function paletteCurve(id) {
+  return CURVES[Math.max(0, Math.floor(id + 0.5))] ?? STOPS;
+}

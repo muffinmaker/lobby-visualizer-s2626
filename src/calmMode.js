@@ -29,6 +29,14 @@ export const CALM_CAPS = {
   uFxLightning: 0,
   uFxStatic: 0,
   uFractalsWaves: 35,
+  uMirrorsTwinkle: 60,
+  uBlocksChase: 60,
+  uFrostSparkle: 40,
+  uAuroraMeteors: 30,
+  uShells: 3, // a count: fewer bursts at a time
+  uFireworksCrackle: 0,
+  uSwimPulse: 60,
+  uGearsTick: 0,
   uWxSpeed: 50,
   uMouseSpeed: 25,
   uMouseChange: 30,
@@ -38,7 +46,10 @@ export const CALM_CAPS = {
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
-const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6 };
+const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uIllusionsSpin: 15 };
+
+/** Launchkey keys and pitch strip (src/launchkey.js): weaker, slower, and none of the sudden ones. */
+export const CALM_PLAY = { amount: 0.35, seconds: 1.5, spin: 0.1 };
 
 export function calmValues(values) {
   const out = { ...values };
@@ -53,6 +64,8 @@ export function calmValues(values) {
   if (out.uViewRippleStyle === 3) out.uViewRippleStyle = 0;
   if (out.uViewRippleAuto === 1 || out.uViewRippleAuto === 3) out.uViewRippleAuto = 0;
   if (out.uViewRippleLight === 1) out.uViewRippleLight = 0;
+  // Cyclic's new squares may grow or fade in, but not pop or bounce.
+  if (out.uCyclicNew === 1 || out.uCyclicNew === 2) out.uCyclicNew = 0;
   // Overlapping trails may change color, but not flip to the opposite.
   if (out.uTrailBlend === INVERT_TRAILS) out.uTrailBlend = COLOR_SHIFT_TRAILS;
   return out;
