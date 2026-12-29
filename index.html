@@ -439,6 +439,11 @@
         font-size: 0.85em;
       }
 
+      /* Waiting for another setting (src/idleRows.js): it can be moved, but does nothing yet. */
+      .lil-gui .controller.is-idle > .name,
+      .lil-gui .controller.is-idle > .widget { opacity: 0.45; }
+      .lil-gui .controller.is-idle:hover > .name { opacity: 0.8; }
+
       /* A long name goes on to a second line, so all of it can be read at every menu size. */
       .lil-gui .controller > .name {
         overflow: hidden;

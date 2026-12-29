@@ -26,7 +26,7 @@ function markSeen() {
  * Show the card unless it was seen before. Actions: { tour, kiosk, menu } are callbacks.
  * Returns a function that closes the card (does nothing when it was not shown).
  */
-export function showWelcomeOnce({ tour, kiosk, menu }) {
+export function showWelcomeOnce({ tour, kiosk, menu, phone = false }) {
   if (welcomeAlreadySeen()) return () => {};
   markSeen();
 
@@ -44,7 +44,9 @@ export function showWelcomeOnce({ tour, kiosk, menu }) {
       <button type="button" data-act="menu"><strong>Play with it</strong><span>Open the menu: visuals, presets, effects</span></button>
       <button type="button" data-act="tour"><strong>Show me around</strong><span>A short guide to the menu and keys</span></button>
     </div>
-    <p class="welcome-keys"><kbd>Space</kbd> menu · <kbd>?</kbd> help · <kbd>K</kbd> start or leave the lobby show · ◀ ▶ at the top change the visual</p>
+    <p class="welcome-keys">${phone
+    ? '◀ ▶ at the bottom change the visual · swipe the picture to turn it · pinch to zoom'
+    : '<kbd>Space</kbd> menu · <kbd>?</kbd> help · <kbd>K</kbd> start or leave the lobby show · ◀ ▶ at the top change the visual'}</p>
   `;
   document.body.append(card);
 

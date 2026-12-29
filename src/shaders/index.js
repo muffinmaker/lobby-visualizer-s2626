@@ -1288,6 +1288,7 @@ export const SHADERS = {
     label: 'Metaballs',
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.metaballs,
+      uMetaballsSize: { ...center(50, -1, 1), label: 'Ball size', help: 'How big the balls are. Low makes them separate drops with dark space around them, high melts them into one. Middle = normal.' },
       uMetaballsWobble: { ...pct(0, 0, 1), label: 'Jelly wobble', help: 'Each blob swells and shrinks on its own, like jelly. 0 = steady size.' },
       uMetaballsCores: { ...pct(0, 0, 1), label: 'Glowing cores', help: 'Puts a bright glowing dot in the middle of every blob. 0 = no dots.' },
       uMetaballsRings: { ...pct(0, 0, 1), label: 'Contour rings', help: 'Draws rings inside the blobs, like lines on a map. 0 = smooth blobs.' },
@@ -1324,6 +1325,7 @@ export const SHADERS = {
       uniform float uAspect;
       uniform float uObjectScale;
       uniform float uPalette;
+      uniform float uMetaballsSize;
       uniform float uMetaballsWobble;
       uniform float uMetaballsCores;
       uniform float uMetaballsRings;
@@ -1344,6 +1346,7 @@ export const SHADERS = {
         uv -= vec2(uPanX, uPanY);
         float t = uTime;
 
+        float ballSize = uSoftness * exp2(uMetaballsSize * (uMetaballsSize < 0.0 ? 6.0 : 1.5));
         float field = 0.0;
         float core = 0.0;
         vec2 grad = vec2(0.0);
@@ -1356,7 +1359,7 @@ export const SHADERS = {
           center += vec2(sin(t * 1.3 + fi * 1.3), cos(t * 1.1 + fi)) * (0.16 + uWarp * 0.2) * uComplexity;
           center += vec2(sin(fi * 9.1 + t * 2.2), cos(fi * 6.3 - t * 1.7)) * uNoise * 0.28;
           float d = length(uv - center);
-          float soft = uSoftness;
+          float soft = ballSize;
           if (uMetaballsWobble > 0.001) {
             soft *= 1.0 + uMetaballsWobble * 0.75 * sin(t * 2.3 + fi * 1.9);
           }
@@ -1378,7 +1381,7 @@ export const SHADERS = {
           float grown = tap.w * (1.0 - exp(-tap.z * 4.0) * cos(tap.z * 9.0)) * (1.0 - smoothstep(3.0, 6.9, tap.z));
           vec2 off = uv - center;
           float denom = dot(off, off) + 0.002;
-          float soft = uSoftness * 0.7 * uTapSize * uTapSize * grown;
+          float soft = ballSize * 0.7 * uTapSize * uTapSize * grown;
           field += soft / denom;
           if (uMetaballsCores > 0.001) core += exp(-dot(off, off) * 120.0) * min(grown, 1.0);
           if (uMetaballsShine > 0.001) grad += -2.0 * soft * off / (denom * denom);

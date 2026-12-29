@@ -81,7 +81,7 @@ const SECTIONS = [
       <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (transport bar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> fades from one preset or visual to the next. It is on to begin with; turn it off and presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
+      <p><strong>∿ Smooth transitions</strong> (toolbar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> fades from one preset or visual to the next. It is on to begin with; turn it off and presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
     `,
   },
   {
@@ -96,19 +96,19 @@ const SECTIONS = [
         <li><kbd>N</kbd> Show the whole menu in columns with every section open (N again puts it back)</li>
         <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> (<kbd>⌘</kbd> <kbd>Z</kbd> on a Mac) Undo the last slider change, random look, preset or visual</li>
         <li><kbd>M</kbd> Move the menu to another side of the screen</li>
-        <li><strong>◀ ▶</strong> (transport bar, around shader name) Previous / next shader — changes which slider set is shown</li>
-        <li><strong>Preset number</strong> (transport bar) Cycle to the next preset for the current shader</li>
-        <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all shaders, while the full menu is closed)</li>
+        <li><strong>◀ ▶</strong> (toolbar, around visual name) Previous / next visual — changes which slider set is shown</li>
+        <li><strong>Preset number</strong> (toolbar) Cycle to the next preset for the current visual</li>
+        <li><kbd>↑</kbd> Zoom in · <kbd>↓</kbd> Zoom out (all visuals, while the full menu is closed)</li>
         <li><kbd>←</kbd> <kbd>→</kbd> Spirograph: rotate · others: fewer / more elements (orbits, mirrors, particles…). While the pointer is over a menu dropdown (or it has focus), they step that dropdown instead.</li>
-        <li><strong>Pause / Play</strong> (transport bar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
-        <li><strong>Auto</strong> (transport bar) Toggle slow random drift on every slider (global + shader)</li>
-        <li><strong>∿ Smooth transitions</strong> (transport bar) Toggle preset cross-fade vs instant</li>
-        <li><strong>⟳ Auto-cycle</strong> (transport bar, end) Toggle auto-cycling presets</li>
+        <li><strong>Pause / Play</strong> (toolbar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
+        <li><strong>Auto</strong> (toolbar) Toggle slow random drift on every slider (global + visual)</li>
+        <li><strong>∿ Smooth transitions</strong> (toolbar) Toggle preset cross-fade vs instant</li>
+        <li><strong>⟳ Auto-cycle</strong> (toolbar, end) Toggle auto-cycling presets</li>
         <li><kbd>Z</kbd> Random <em>motion</em> on current preset (speed, bloom, trails…)</li>
         <li><kbd>C</kbd> Random <em>colors</em> on current preset (palette, tints, hues…)</li>
         <li><kbd>X</kbd> Random <em>shapes</em> (segments, morph, pen stamps…)</li>
         <li><kbd>B</kbd> <em>Party burst</em> — random motion, colors, and shapes together</li>
-        <li><kbd>V</kbd> or <kbd>Y</kbd> or <kbd>R</kbd> Random <em>preset</em> — another saved look, same shader</li>
+        <li><kbd>V</kbd> or <kbd>Y</kbd> or <kbd>R</kbd> Random <em>preset</em> — another saved look, same visual</li>
         <li><kbd>?</kbd> This tutorial</li>
         <li><kbd>/</kbd> A list of every key and button</li>
         <li><kbd>I</kbd> Instrument mode: letters and numbers play presets (<kbd>I</kbd> or <kbd>Esc</kbd> stops it)</li>
@@ -120,9 +120,9 @@ const SECTIONS = [
     title: 'USB gamepad (SNES-style)',
     body: `
       <p>Plug in a USB SNES-style controller (D-pad, Start, Select, A/B/X/Y). Press any button once after the page has focus so the browser can detect the pad. A brief toast appears when a controller connects.</p>
-      <p>Shoulders and face buttons use edge-triggered presses (~250&nbsp;ms debounce). The D-pad supports <strong>hold-to-repeat</strong> for live zoom and element tweaks. Face buttons each do something different on the <strong>same preset</strong> — motion, party burst, colors, or a preset hop. Mapping is identical on every shader. A brief toast at the top left confirms each action.</p>
+      <p>Hold the D-pad to keep zooming or changing. Face buttons each do something different on the <strong>same preset</strong> — motion, party burst, colors, or a preset hop. Mapping is identical on every visual. A brief toast at the top left confirms each action.</p>
       <ul class="tutorial-keys">
-        <li><strong>L / R</strong> (shoulder buttons) Previous / next shader</li>
+        <li><strong>L / R</strong> (shoulder buttons) Previous / next visual</li>
         <li><strong>D-pad ▲ ▼</strong> Zoom in / out (hold to repeat)</li>
         <li><strong>D-pad ◀ ▶</strong> Spirograph: rotate · others: fewer / more elements (hold)</li>
         <li><strong>Left stick</strong> Move the picture · <strong>right stick</strong> camera zoom (▲ ▼) and angle (◀ ▶), on controllers with two sticks</li>
@@ -131,7 +131,7 @@ const SECTIONS = [
         <li><strong>A</strong> Random <em>motion</em> — speed, bloom, trails (same preset)</li>
         <li><strong>B</strong> <em>Party burst</em> — random motion, colors, and shapes (same preset)</li>
         <li><strong>X</strong> Random <em>colors</em> — palette, tints, hues (same preset)</li>
-        <li><strong>Y</strong> Random <em>preset</em> — jump to another saved look (same shader)</li>
+        <li><strong>Y</strong> Random <em>preset</em> — jump to another saved look (same visual)</li>
       </ul>
       <p><kbd>Space</kbd> or <strong>Select</strong> cycles: <strong>toolbar only</strong> → <strong>full options</strong> → <strong>hidden</strong> → toolbar… With <strong>full options</strong> open, the D-pad navigates settings: <strong>▲ ▼</strong> move the highlight (section headings and sliders), <strong>◀ ▶</strong> adjust a slider or <strong>expand / collapse</strong> a section heading (hold to slide faster on sliders), <strong>B</strong> randomize the focused row (or toggle a section). <kbd>H</kbd> also hides and shows the menu.</p>
     `,
@@ -152,8 +152,8 @@ const SECTIONS = [
       <p><strong>Trails</strong> are the marks that Spirograph, Spiro Flow, Flow Field and Star Spin leave behind. In the settings of the visual, <strong>Trails stay for</strong> goes from gone in a moment (0) to forever (100), and <strong>When trails overlap</strong> picks what happens where a new mark crosses an older one: Glow, Color shift, Deepen, Invert, Lighten or Multiply. <strong>Faint leftovers</strong> keeps a faint shadow of faded marks. In Display, <strong>Motion trails</strong> at 0 turns all trails off and <strong>Trails always stay</strong> keeps them forever.</p>
       <p>For weak lobby GPUs running <strong>Spirograph</strong>, pick the built-in <strong>Lobby Safe</strong> preset: it lowers iterations, turns motion trails off, sets Resolution % to 75, and uses conservative speed and brightness.</p>
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
-      <p>The transport bar has <strong>◀ ▶</strong> around the shader name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + shader); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
-      <p><strong>Background Red / Green / Blue</strong> (Display) sets the canvas and trail fade color — independent of square, tint, or palette colors in each shader.</p>
+      <p>The toolbar has <strong>◀ ▶</strong> around the visual name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + visual); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
+      <p><strong>Background Red / Green / Blue</strong> (Look &amp; Colors → Colors) sets the color behind the picture, which trails fade into. The palette stays as it is.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride, Music or Pixel Arcade). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo. <strong>Movement &amp; Music</strong> makes it bounce, jiggle, glitch or shatter to the beat.</p>
       <p><strong>Text</strong> — pick a <strong>Ready-made style</strong> for a whole look in one click, then change what you like. <strong>Move with the Music</strong> picks which part of the music drives it (turn on Listen to music first).</p>
     `,

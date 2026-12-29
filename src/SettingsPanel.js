@@ -74,6 +74,7 @@ import { LOGO_FX_DEFAULTS, LOGO_OPTIONS } from './logoFx.js';
 import { styleValues } from './textLooks.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
+import { markIdle } from './idleRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
 import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
 
@@ -2959,6 +2960,13 @@ export class SettingsPanel {
     controller._defaultValue = spec.value;
     configureNumberController(controller);
     controller.domElement.dataset.help = tipFor(key, label, spec);
+    // Presets, reset and undo redraw every row this way.
+    const redraw = controller.updateDisplay.bind(controller);
+    controller.updateDisplay = () => {
+      markIdle(controller, this.state);
+      return redraw();
+    };
+    markIdle(controller, this.state);
 
     if (canDrift(spec)) {
       this.attachDriftToggle(controller, key, spec);
@@ -3324,6 +3332,7 @@ export class SettingsPanel {
     this.visualizer.applyValues(values, { syncSmooth });
     for (const key of atOnce ?? []) this.visualizer.jumpTo(key);
     this.pushOverlay();
+    for (const controller of this.uniformControllers.values()) markIdle(controller, this.state);
     this.onChange?.({ shader: this.state.shader, values, rebuild });
   }
 

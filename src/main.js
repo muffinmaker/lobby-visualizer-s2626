@@ -647,7 +647,7 @@ async function start() {
     try {
       entries = presetsFromImport(JSON.parse(await file.text()));
     } catch {
-      window.alert('That file is not preset JSON.');
+      window.alert('That is not a preset file. Use one that was saved from this visualizer (it ends in .json).');
       return;
     }
     if (!entries.length) {
@@ -2123,6 +2123,7 @@ async function start() {
       tour: () => tutorial.open(),
       // Same path as the phone bar's Mix button, so phones get their settings sheet.
       menu: () => showMenu(),
+      phone: isPhoneLayout(),
     });
   }
 

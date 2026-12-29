@@ -146,7 +146,7 @@ export function createGamepadPsyche({ settings, onToast }) {
     const profile = getProfile();
     const entry = profile.horizontal;
     if (!entry) {
-      onToast?.('No element control for this shader');
+      onToast?.('Nothing to add or take away on this visual');
       return null;
     }
 

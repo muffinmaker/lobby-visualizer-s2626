@@ -98,11 +98,11 @@ export function mountMobileBar(handlers) {
     onNext: handlers.onShaderNext,
     onPick: handlers.onShaderPick,
   });
-  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Visual');
   const shaderNav = createNavGroup({
-    label: handlers.getShaderLabel?.() ?? 'Shader',
-    prevTitle: 'Previous shader',
-    nextTitle: 'Next shader',
+    label: handlers.getShaderLabel?.() ?? 'Visual',
+    prevTitle: 'Previous visual',
+    nextTitle: 'Next visual',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
     labelElement: visualPicker.element,
@@ -144,7 +144,7 @@ export function mountMobileBar(handlers) {
     ? createBtn(ICONS.tilt, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
     : null;
   const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
-  const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
+  const upload = createBtn(ICONS.upload, 'Load a preset file', 'transport-btn upload-btn', { html: true });
   const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
   const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
@@ -243,11 +243,11 @@ export function mountMobileBar(handlers) {
     showButton: showBtn,
     ...controls,
     setShaderLabel(name) {
-      visualPicker.setLabel(name || 'Shader');
+      visualPicker.setLabel(name || 'Visual');
     },
     setPresetLabel(current, total) {
       const text = total > 0 ? `${current}/${total}` : '—';
-      const titleText = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this shader';
+      const titleText = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this visual';
       presetBtn.textContent = text;
       presetBtn.title = titleText;
       presetBtn.setAttribute('aria-label', titleText);

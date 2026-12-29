@@ -1,0 +1,57 @@
+// Rows that can't do anything right now, because another setting has to be on first, are dimmed: the
+// mirror's Slices while Mirror is off, the Stop colors while the palette isn't Custom. They can still
+// be moved. Hovering one says what it is waiting for.
+//
+// To add one: name the setting, what it waits for (in the menu's own words), and when that is so.
+// `v` holds the menu's values.
+
+import { SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS } from './uniformSpecs.js';
+
+const all = (keys, waitsFor, works) => Object.fromEntries(keys.map((key) => [key, { waitsFor, works }]));
+const FALLING = ['uFxSnow', 'uFxRain', 'uFxConfetti'];
+const WEATHER = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
+
+const WAITING = {
+  ...all(['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'],
+    'Colors (palette) on Custom', (v) => v.uPalette === SPIRO_PALETTE_OPTIONS.Custom),
+  ...all(['uColorPhase'], 'Color along on anything but Along path', (v) => v.uColorMode > 0),
+
+  ...all(['uMirAngle', 'uMirX', 'uMirY', 'uMirFlip'], 'Mirror', (v) => v.uFxMirror > 0),
+  ...all(['uMirSlices'], 'Mirror on Kaleidoscope or Spin copies', (v) => v.uFxMirror === 4 || v.uFxMirror === 6),
+  ...all(['uFxTileStyle'], 'Repeat picture at 2 or more', (v) => v.uFxTile > 1),
+  ...all(['uFx3dTravel'], 'Wrap onto', (v) => v.uFx3dShape > 0),
+  ...all(['uFx3dHeight'], 'Stand out in 3D', (v) => v.uFx3dBuild > 0),
+  ...all(['uFx3dBlock'], 'Stand out in 3D on Blocks', (v) => v.uFx3dBuild === 1),
+  ...all(Object.keys(SURFACE_UNIFORMS).filter((key) => key !== 'uSurfShine' && key !== 'uSurfTexture'),
+    'Texture', (v) => v.uSurfTexture > 0),
+
+  ...all(Object.keys(WEATHER_SHARED_UNIFORMS), 'a weather effect', (v) => WEATHER.some((key) => v[key] > 0)),
+  ...all(['uFxWind'], 'Snow, Rain or Confetti', (v) => FALLING.some((key) => v[key] > 0)),
+  ...Object.assign({}, ...WEATHER_OWN_SECTIONS.map(({ effect, specs }) => all(
+    Object.keys(specs), WEATHER_EFFECT_UNIFORMS[effect].label, (v) => v[effect] > 0,
+  ))),
+
+  ...all(Object.keys(MOUSE_UNIFORMS).filter((key) => key !== 'uMousePath'), 'Pattern', (v) => v.uMousePath > 0),
+  ...all(['uMouseChangeStyle', 'uMouseChangePace'], 'Pattern and Speed changes', (v) => v.uMousePath > 0 && v.uMouseChange > 0),
+
+  ...all(['uGrainForm'], 'What they do on Shapes', (v) => v.uDance === 4),
+  ...all(['uPolygonSides'], 'Stamp shape on Polygon', (v) => v.uStampShape === 1),
+  ...all(['uGravityAngle'], 'Gravity', (v) => v.uGravity > 0),
+  ...all(['uShapeCount'], 'Shape Morph', (v) => v.uShapeMorph > 0),
+  ...Object.fromEntries([2, 3, 4].map((n) => [`uShape${n}`, {
+    waitsFor: `Shape Count at ${n} or more, and Shape Morph`, works: (v) => v.uShapeCount >= n && v.uShapeMorph > 0,
+  }])),
+  ...all(['uLogoColliderBounce'], 'Logo collider', (v) => v.uLogoCollider > 0),
+};
+
+/** Dim or undim one row of the menu. Does nothing for rows that always work. */
+export function markIdle(controller, values) {
+  const rule = WAITING[controller.property];
+  if (!rule) return;
+  const row = controller.domElement;
+  const idle = !rule.works(values);
+  if (row.classList.contains('is-idle') === idle) return;
+  row.classList.toggle('is-idle', idle);
+  if (idle) row.title = `Does nothing yet. First turn on: ${rule.waitsFor}.`;
+  else row.removeAttribute('title');
+}

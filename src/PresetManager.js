@@ -2508,6 +2508,25 @@ const PRESET_LIST = [
     shader: 'lace',
     values: { uSpeed: 12, uFx3dCloth: 65, uFx3dShade: 85 },
   },
+  // Balls you can see as balls: small ones, with dark space around them.
+  {
+    name: 'Lava Lamp',
+    shader: 'metaballs',
+    values: {
+      uSpeed: 9, uScale: 26, uComplexity: 50, uBrightness: 40, uSaturation: 88, uBloom: 20,
+      uBallCount: 9, uSoftness: 40, uEdgeGlow: 14, uZoom: 10, uPalette: 36,
+      uMetaballsSize: 7, uMetaballsShine: 65, uMetaballsStripes: 0, uMetaballsWobble: 40,
+    },
+  },
+  {
+    name: 'Neon Drops',
+    shader: 'metaballs',
+    values: {
+      uSpeed: 12, uScale: 28, uComplexity: 60, uBrightness: 62, uSaturation: 95, uBloom: 45,
+      uBallCount: 12, uSoftness: 40, uEdgeGlow: 30, uZoom: 10, uPalette: 44,
+      uMetaballsSize: 4, uMetaballsOutline: 1,
+    },
+  },
   {
     name: 'Green Terminal',
     shader: 'coderain',
