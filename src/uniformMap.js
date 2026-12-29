@@ -107,6 +107,26 @@ function undoFar(shader, spec) {
   return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
 }
 
+/** closeUp: { from, to }: from this slider value on, grow by the same factor each step, up to `to` at the end. */
+function closeUpStart(spec) {
+  return applyFar(uiToT(spec.closeUp.from, spec), spec);
+}
+
+function applyCloseUp(ui, spec) {
+  if (!spec.closeUp || ui <= spec.closeUp.from) return null;
+  const start = closeUpStart(spec);
+  const f = clamp((ui - spec.closeUp.from) / (spec.max - spec.closeUp.from), 0, 1);
+  return start * (spec.closeUp.to / start) ** f;
+}
+
+function undoCloseUp(shader, spec) {
+  if (!spec.closeUp) return null;
+  const start = closeUpStart(spec);
+  if (shader <= start) return null;
+  const f = Math.log(shader / start) / Math.log(spec.closeUp.to / start);
+  return Math.round(spec.closeUp.from + clamp(f, 0, 1) * (spec.max - spec.closeUp.from));
+}
+
 /** The zoom exponent from the plain slider mapping, before any zoomEnds. */
 function zoomExp(ui, spec) {
   const t = stretchNegative(uiToT(ui, spec), spec);
@@ -184,7 +204,7 @@ export function uiToShader(ui, spec) {
 
   const t = stretchNegative(uiToT(ui, spec), spec);
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
-    return applyFar(t, spec) ?? spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
+    return applyCloseUp(ui, spec) ?? applyFar(t, spec) ?? spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
   }
 
   return ui / 100;
@@ -222,6 +242,8 @@ export function shaderToUi(shader, spec) {
   }
 
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
+    const close = undoCloseUp(shader, spec);
+    if (close != null) return close;
     const undone = undoFar(shader, spec);
     const t = undone ?? (shader - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
     return tToUi(unstretchNegative(t, spec), spec);

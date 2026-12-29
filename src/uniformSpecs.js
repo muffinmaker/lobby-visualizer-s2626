@@ -18,6 +18,12 @@ export const center = (value, shaderMin, shaderMax) => ({
   shaderMax,
 });
 
+/**
+ * Zoom of the visuals made of cells (Life, Cyclic). Up to 75 it is what it always was; from there every
+ * step is the same bit closer, up to 30x (a few cells fill the screen). Randomize and drift stop at about 5x.
+ */
+const cellZoom = () => ({ ...pct(50, 0.5, 2.5), shaderFar: 5, closeUp: { from: 75, to: 30 }, randomMax: 80 });
+
 const rgb = (value) => ({ value, min: 0, max: 255, step: 1, kind: 'rgb' });
 export const toggle = (value = 0) => ({ value, min: 0, max: 1, step: 1, kind: 'toggle' });
 export const count = (value, min, max) => ({ value, min, max, step: 1, kind: 'count' });
@@ -947,7 +953,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uTrail: { ...pct(55, 0, 1), label: 'Trails' },
     uRound: { ...pct(60, 0, 1), label: 'Roundness' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
+    uZoom: cellZoom(),
   },
   cyclic: {
     uPalette: fullPalette(9),
@@ -957,7 +963,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uCellSize: { ...pct(55, 1, 0), label: 'Cell size' },
     uTrail: { ...pct(50, 0, 1), label: 'Trails' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow' },
-    uZoom: { ...pct(50, 0.5, 2.5), shaderFar: 5 },
+    uZoom: cellZoom(),
   },
   illusions: {
     uPalette: fullPalette(6),
