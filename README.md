@@ -72,6 +72,9 @@ npm run preview
 - every menu button and control works, and picking a preset leaves nothing over from the look before.
 
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
+`npm run qa:gpu` does the same with the computer's own graphics chip instead of software drawing, so dots and lines look
+as they do on a real screen. Its speeds have their own baseline, `qa/baseline-gpu.json`.
+
 `npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
 same machine, so the baseline notes where it was recorded. First time on a computer: `npm install`.
 The page exposes a small test hook (`window.__lobbyQA`) only when opened with `?qa`.
