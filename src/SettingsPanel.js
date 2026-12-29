@@ -80,6 +80,7 @@ import { MAX_MIXER_SLOTS, cleanScene } from './presetLayers.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { markIdle } from './idleRows.js';
+import { createMenuFolding } from './menuFolding.js';
 import { addColorRows } from './colorRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
 import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
@@ -132,6 +133,11 @@ const RESET_ALL_NORMAL = {
 const asSpecs = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
 const DOUBLE_CLICK_MS = 280;
+/** Settings whose section gets a dot in the menu when they are not at their normal value: effects, camera, life. */
+const FILTERS_IN_USE = {
+  ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS,
+  ...CAMERA_UNIFORMS, ...MOUSE_UNIFORMS, ...LIFE_UNIFORMS,
+};
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
 
 const COLOR_KEYS = new Set([
@@ -943,6 +949,7 @@ export class SettingsPanel {
     this.overlayFolder?.open();
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
+    this.startFolding();
     this.showCutTextOnHover();
     this.gui.close();
     this.gui.onOpenClose((changed) => {
@@ -950,6 +957,33 @@ export class SettingsPanel {
       if (changed._closed) this.setColumns(false, { menuToo: false });
       else this.refreshAllDisplays();
     });
+  }
+
+  /** Rows that wait for another setting are folded away in the shared sections (src/menuFolding.js). */
+  startFolding() {
+    this.folding = createMenuFolding({
+      groups: () => [this.lookFolder, this.motionFolder, this.effectsFolder, this.wordsFolder],
+      getState: () => this.state,
+      showsAll: () => Boolean(this.beforeColumns),
+      isInUse: (controller) => {
+        const key = controller.property;
+        if (key === 'textEnabled') return this.state.textEnabled;
+        if (key === 'logoPack') return this.state.logoPack !== 'none';
+        if (key === 'logoOverlay') return Boolean(this.state.logoOverlay) && this.state.logoOverlay !== 'none';
+        const spec = FILTERS_IN_USE[key];
+        return Boolean(spec) && this.state[key] !== spec.value;
+      },
+    });
+    this.folding.arrange();
+    this.gui.onChange(() => this.folding.later());
+    // Choosing a pack, or opening the notepad, also changes these rows from outside the menu.
+    for (const controller of this.wordsFolder.controllersRecursive()) {
+      const redraw = controller.updateDisplay.bind(controller);
+      controller.updateDisplay = () => {
+        this.folding.later();
+        return redraw();
+      };
+    }
   }
 
   /** A name, choice or header that is cut off with … shows its whole text as a tooltip. */
@@ -1072,6 +1106,15 @@ export class SettingsPanel {
     };
     logo.add(logoActions, 'addLogo').name('Add image');
 
+    this.logoPackController = logo
+      .add(this.state, 'logoPack', LOGO_PACK_CHOICES)
+      .name('Pack')
+      .onChange((value) => {
+        this.refreshLogoPackSymbolDropdown();
+        this.updateLogoPackSymbolCtrl();
+        this.onLogoPackChange?.(value);
+      });
+
     logo
       .add(this.state, 'logoScale', 10, 200, 1)
       .name('Scale %')
@@ -1084,15 +1127,6 @@ export class SettingsPanel {
       .name('Opacity %')
       .onChange((value) => {
         this.onLogoOpacityChange?.(value);
-      });
-
-    this.logoPackController = logo
-      .add(this.state, 'logoPack', LOGO_PACK_CHOICES)
-      .name('Pack')
-      .onChange((value) => {
-        this.refreshLogoPackSymbolDropdown();
-        this.updateLogoPackSymbolCtrl();
-        this.onLogoPackChange?.(value);
       });
 
     this.logoPackSymbolController = logo
@@ -1144,7 +1178,7 @@ export class SettingsPanel {
     const motion = logo.addFolder('Movement & Music');
     for (const [key, spec] of Object.entries(LOGO_OPTIONS)) this.addOverlayOption(motion, key, spec, 'onLogoOptionChange');
     this.attachResetButton(motion, () => {
-      for (const ctrl of motion.controllers) ctrl.setValue(LOGO_OPTIONS[ctrl.property].value);
+      for (const ctrl of motion.controllers) if (LOGO_OPTIONS[ctrl.property]) ctrl.setValue(LOGO_OPTIONS[ctrl.property].value);
     });
 
     this.updateLogoPackSymbolCtrl();
@@ -1212,7 +1246,7 @@ export class SettingsPanel {
     this.textFolder = text;
     this.textOverlayFolder = text;
 
-    this.textEnabledCtrl = text.add(this.state, 'textEnabled').name('Enabled').onChange((value) => {
+    this.textEnabledCtrl = text.add(this.state, 'textEnabled').name('Show the text').onChange((value) => {
       this.onTextEnabledChange?.(value);
     });
     text.add({ openNotepad: () => this.onOpenNotepad?.() }, 'openNotepad').name('Open notepad (type here)');
@@ -2895,7 +2929,7 @@ export class SettingsPanel {
     const driftAllKey = `driftAll_${this.folderDriftActions.length}`;
     const driftAllState = { [driftAllKey]: false };
     const driftAllCtrl = folder.add(driftAllState, driftAllKey).name('Auto for this section');
-    driftAllCtrl.domElement.classList.add('drift-check');
+    driftAllCtrl.domElement.classList.add('drift-check', 'section-tool');
     // Side by side, with Change speed under them.
     for (const ctrl of [driftAllCtrl, this.addSmoothControls(folder, smoothId)]) ctrl.domElement.classList.add('half-row');
     this.folderDriftActions.push({ ctrl: driftAllCtrl, specs, stateKey: driftAllKey, state: driftAllState });
@@ -2958,10 +2992,11 @@ export class SettingsPanel {
     folder.smoothId = id;
     const settings = (this.smoothSections[id] ??= { on: true, speed: SMOOTH_SPEED_DEFAULT });
     const toggle = folder.add(settings, 'on').name('Smooth changes');
-    toggle.domElement.classList.add('drift-check');
+    toggle.domElement.classList.add('drift-check', 'section-tool');
     toggle.domElement.dataset.help = 'When on, a change in this section happens little by little, as if you dragged the slider there slowly. Colors mix, and shapes blend into each other. Remembered in this browser.';
     const speed = folder.add(settings, 'speed', 0, 100, 1).name('Change speed');
     speed.domElement.dataset.help = 'How fast Smooth changes go. 0 is one step every 0.1 seconds (10 seconds for a whole slider), 85 takes 1.5 seconds, 100 is at once.';
+    speed.domElement.classList.add('section-tool');
     speed.domElement.dataset.knob = 'off'; // Launchkey knobs start at the first setting of the look
     speed.disable(!settings.on);
     toggle.onChange((on) => {
@@ -3197,6 +3232,7 @@ export class SettingsPanel {
     const redraw = controller.updateDisplay.bind(controller);
     controller.updateDisplay = () => {
       markIdle(controller, this.state);
+      this.folding?.later();
       return redraw();
     };
     markIdle(controller, this.state);
@@ -3377,7 +3413,15 @@ export class SettingsPanel {
       row.dataset.help = tipFor('uInvert');
     }
 
-    parent.insertBefore(row, parent.firstElementChild);
+    // After the everyday colors: the palette comes first, with its three own colors right under it.
+    const saturation = this.uniformControllers.get('uSaturation')?.domElement;
+    if (saturation) saturation.after(row);
+    else parent.append(row);
+    const palette = this.uniformControllers.get('uPalette')?.domElement;
+    if (palette?.parentElement === parent) {
+      const stops = [...parent.querySelectorAll(':scope > .controller')].filter((el) => /^Stop \d/.test(el.querySelector('.name')?.textContent));
+      parent.prepend(palette, ...stops);
+    }
     if (this.invertInput) this.invertInput.checked = Number(this.state.uInvert) > 0.5;
   }
 
@@ -3436,6 +3480,7 @@ export class SettingsPanel {
     this.patchNumberControllers();
     this.stepRemainingDropdowns();
     this.paintFolderHeaders();
+    this.folding?.arrange();
     const focusKey = this.navigableItems[this.gamepadFocusIndex]?.key;
     this.refreshGamepadMenuAfterRebuild(focusKey);
     this.refreshMidiTargets();
@@ -3568,6 +3613,7 @@ export class SettingsPanel {
     for (const key of atOnce ?? []) this.visualizer.jumpTo(key);
     this.pushOverlay();
     for (const controller of this.uniformControllers.values()) markIdle(controller, this.state);
+    this.folding.later();
     for (const row of this.colorFolder?.controllers ?? []) row.repaint?.();
     this.onChange?.({ shader: this.state.shader, values, rebuild });
   }
@@ -3928,6 +3974,7 @@ export class SettingsPanel {
     ];
     around.forEach((each) => each.open());
     if (row?.classList.contains('is-spare')) this.setSpareRows(true, { remember: false });
+    this.folding.reveal(row, folder.domElement);
     if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     else folder.$title.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -4228,6 +4275,7 @@ export class SettingsPanel {
     }
     this.gui.domElement.classList.toggle('menu-columns', on);
     this.setSpareRows(this.spareShown, { remember: false });
+    this.folding.refresh();
     this.gui.$children.scrollTop = 0;
     this.refreshNavigableItems();
   }
@@ -4272,7 +4320,7 @@ export class SettingsPanel {
   isNavigableController(controller) {
     if (!controller?.domElement || controller._disabled || controller._hidden) return false;
     const el = controller.domElement;
-    if (el.classList.contains('string') || el.classList.contains('is-hidden')) return false;
+    if (el.classList.contains('string') || el.matches('.is-hidden, .is-folded')) return false;
     if (el.style.display === 'none') return false;
     return el.classList.contains('number')
       || el.classList.contains('boolean')

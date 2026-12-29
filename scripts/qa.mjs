@@ -772,6 +772,51 @@ try {
   await oldContext.close();
   check('Older saved looks open as they were saved', roundness === '0,10 100,4 1 0 1,65', roundness);
 
+  // Settings that wait for another one are folded away, and come back by themselves (src/menuFolding.js).
+  const folding = await qa(async () => {
+    const q = window.__lobbyQA;
+    const s = q.settings;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const visibleWas = s.visible !== false;
+    s.setVisible(true);
+    s.gui.open();
+    s.folding.show(false, { remember: false });
+    const row = (key) => s.gui.controllersRecursive().find((each) => each.property === key);
+    const gone = (key) => Boolean(row(key).domElement.closest('.is-folded'));
+    const before = Object.fromEntries(['uFxSnow', 'uFxMirror', 'textBox', 'textEnabled'].map((key) => [key, s.state[key]]));
+    const set = async (key, value) => { row(key).setValue(value); await wait(); };
+    await set('uFxSnow', 0);
+    await set('uFxMirror', 0);
+    await set('textEnabled', false);
+    expect(gone('uSnowSize') && gone('uMirAngle') && gone('textBoxColor') && gone('textSize'), 'a row that waits is not folded away');
+    expect(!gone('uFxSnow') && !gone('uFxMirror') && !gone('textEnabled'), 'a row that works is folded away');
+    expect(!s.weatherFolder.$title.querySelector('.section-on'), 'a dot while nothing is on');
+    await set('uFxSnow', 40);
+    expect(!gone('uSnowSize'), 'Snow settings stay away while it snows');
+    expect(s.weatherFolder.$title.querySelector('.section-on') && s.effectsFolder.$title.querySelector('.section-on'), 'no dot while it snows');
+    await set('uFxSnow', 0);
+    await set('textEnabled', true);
+    expect(!gone('textSize') && gone('textBoxColor'), 'text rows do not follow Show the text');
+    await set('textBox', 40);
+    expect(!gone('textBoxColor'), 'Box color does not follow Background box');
+    s.setColumns(true);
+    expect(!gone('uSnowSize'), 'the columns menu leaves settings out');
+    s.setColumns(false);
+    expect(gone('uSnowSize'), 'leaving the columns does not fold again');
+    s.searchItems().find(({ name }) => name === 'Flake size')?.open();
+    expect(!gone('uSnowSize'), 'search did not unfold the setting');
+    s.folding.show(false, { remember: false });
+    for (const [key, value] of Object.entries(before)) await set(key, value);
+    s.closeAllFolders();
+    s.gui.close();
+    s.setVisible(visibleWas);
+    return problems;
+  });
+  const foldingErrors = takeErrors();
+  check('Settings that wait are folded away until they work', folding.length === 0 && foldingErrors.length === 0, `${folding.join(', ')} ${foldingErrors.slice(0, 2).join(' | ')}`);
+
   // The menu stays short: only music links that exist, and extra looks behind a button.
   const shortMenu = await qa(async () => {
     const q = window.__lobbyQA;

@@ -226,6 +226,8 @@ The menu starts with every section closed except the first, so you see a short l
 
 **Find a setting** (the box at the top of the menu) searches every section, setting, visual and preset. Type part of a word, such as snow or neon, and press Enter or click a result: the visual or preset opens, or the right section unfolds and the row lights up.
 
+A closed section says what is inside, and has a colored **dot** while something in it is on. Settings that can't do anything yet are folded away: *Snow settings* appears when it snows, *Box color* when there is a box. **Show … more settings** at the end of a section shows them all.
+
 **Undo** (the bent arrow in the toolbar, or Ctrl/⌘ + Z) takes back the last thing you did: a slider, Reset, a random look, another preset or another visual. It remembers the last 30 steps.
 
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so mirrors, filters or camera moves from the look before don't carry over.

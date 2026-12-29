@@ -2159,9 +2159,33 @@
         max-height: calc(100dvh - var(--phone-bar-h, 3.2rem) - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
       }
 
-      .controller.is-hidden {
+      .controller.is-hidden,
+      .lil-gui .is-folded {
         display: none !important;
       }
+
+      /* A closed section says what is inside, and has a dot while something in it is on (src/menuFolding.js). */
+      .lil-gui .section-hint {
+        display: none;
+        padding-right: calc(var(--head-icon) * 2);
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 0.9em;
+        font-weight: 400;
+        line-height: var(--line);
+        letter-spacing: 0;
+      }
+      .lil-gui.closed > .title > .section-hint { display: block; }
+      .lil-gui .section-on {
+        display: inline-block;
+        width: 0.6em;
+        height: 0.6em;
+        margin-left: 0.5em;
+        border-radius: 50%;
+        background: var(--accent, #7aa2ff);
+      }
+
+      /* The row that shows what waits: there when you look for it, quiet when you don't. */
+      .lil-gui .waiting-button button { background: transparent; color: rgba(255, 255, 255, 0.6); }
 
       body.phone-ui #hint {
         bottom: calc(var(--phone-bar-h, 4rem) + 0.9rem);
