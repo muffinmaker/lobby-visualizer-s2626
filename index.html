@@ -71,6 +71,10 @@
         display: none;
       }
 
+      /* Fades away while nobody touches anything (src/main.js). A knob's note stays readable. */
+      #perf-readout { transition: opacity 0.6s; }
+      #perf-readout.is-quiet:not(:has(.midi-note)) { opacity: 0; }
+
       /* Your latest changes, under the fps line (src/hudHistory.js). H shows and hides it. */
       #hud-history {
         position: fixed;

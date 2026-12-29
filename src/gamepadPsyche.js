@@ -89,6 +89,9 @@ function clampValue(value, spec) {
   return Math.max(min, Math.min(max, next));
 }
 
+/** Visuals that are one thing with empty space around it: dragging them all the way out would leave a black screen. */
+const ONE_THING = new Set(['orb', 'knot', 'mandala', 'gem', 'lace']);
+
 export function createGamepadPsyche({ settings, onToast }) {
   const dragCarryX = { value: 0 };
   const dragCarryY = { value: 0 };
@@ -218,6 +221,8 @@ export function createGamepadPsyche({ settings, onToast }) {
       window.innerHeight,
       { signed: true },
     );
+    // Where dragging ends doesn't depend on Mouse sensitivity.
+    const [evenX, evenY] = panStepsPerPixel(state.shader, toShaderValues(state, state.shader), 50, window.innerWidth, window.innerHeight);
     settings.visualizer.followClosely(['uPanX', 'uPanY']);
     // The camera may have turned and zoomed the finished picture: do the same to the drag.
     const { angle = 0, zoom = 1 } = settings.visualizer.camera ?? {};
@@ -228,7 +233,16 @@ export function createGamepadPsyche({ settings, onToast }) {
     for (const [key, delta] of [['uPanX', right * stepX], ['uPanY', up * stepY]]) {
       const spec = GLOBAL_UNIFORMS[key];
       const current = state[key] ?? spec.value;
-      const next = Math.max(spec.min, Math.min(spec.max, current + delta));
+      let next = Math.max(spec.min, Math.min(spec.max, current + delta));
+      if (ONE_THING.has(state.shader)) {
+        // Stop where a part of it still shows. Closer up it is bigger, so it may go further.
+        const pixels = (key === 'uPanX' ? window.innerWidth : window.innerHeight) * 0.45;
+        const closer = 2 ** (Math.max(0, (state.uZoom ?? 50) - 60) / 12);
+        const most = pixels * closer * scale * Math.abs(key === 'uPanX' ? evenX : evenY);
+        if (Math.abs(next - spec.value) > Math.max(most, Math.abs(current - spec.value))) {
+          next = spec.value + Math.sign(next - spec.value) * Math.max(most, Math.abs(current - spec.value));
+        }
+      }
       if (next === current) continue;
       settings.byHand = true; // Smooth changes would lag behind the hand
       settings.uniformControllers.get(key)?.setValue(next); // also redraws and updates the menu

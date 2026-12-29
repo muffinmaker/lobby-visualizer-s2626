@@ -1794,6 +1794,20 @@ async function start() {
     document.getElementById('perf-readout')?.classList.toggle('is-hidden', perfHidden);
   }
 
+  // The fps line is for whoever is at the controls: it fades after a while without a move, touch or key.
+  const PERF_LINE_SECONDS = 6;
+  let perfQuietTimer = 0;
+  const wakePerfLine = () => {
+    const line = document.getElementById('perf-readout');
+    line?.classList.remove('is-quiet');
+    clearTimeout(perfQuietTimer);
+    perfQuietTimer = setTimeout(() => line?.classList.add('is-quiet'), PERF_LINE_SECONDS * 1000);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, wakePerfLine, { capture: true, passive: true });
+  }
+  wakePerfLine();
+
   // ---- Kiosk mode: one switch for a lobby screen ----
   // On: fullscreen, Performance mode, menu and hint hidden, "Pause when not active"
   // turned off (so the wake lock stays on), mouse pointer hides when still.

@@ -94,7 +94,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Launchkey layout** (`src/launchkey.js`): keys and the pitch strip add on top of the menu's values (`playOnTop`, `playSpin`) and never change them. Knobs move a slider on from where it is, so nothing jumps. Pads may unfold the menu, but not show it when it is hidden. A changed button goes in `LAUNCHKEY` in `src/keyboardHelp.js` too, and a sudden effect gets `sudden: true` so Calm leaves it out.
 
-**MIDI**: a turned knob shows its setting and value in the fps line (top left, `#perf-readout`), and an open menu goes to that row and lights it up. It never opens a closed or hidden menu, and does not move the menu while MIDI controller setup is open.
+**MIDI**: a turned knob shows its setting and value in the fps line (top left, `#perf-readout`), and an open menu goes to that row and lights it up. The line fades after 6 seconds without a move, touch or key, except while a knob's note is on it. It never opens a closed or hidden menu, and does not move the menu while MIDI controller setup is open.
 
 **Auto quality** (`src/autoQuality.js`) draws fewer pixels on a slow device. Less sharp must be the only difference: sizes in pixels (`gl_PointSize`, line widths) go by `uResolution`, the full size, and dots also by `uPixelScale`. It is off under `?qa`, so the speed check sees the real speed.
 

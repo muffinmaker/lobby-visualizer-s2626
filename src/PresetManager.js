@@ -1178,6 +1178,14 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Ice Spokes',
+    shader: 'layers',
+    values: {
+      uSpeed: 14, uScale: 14, uComplexity: 48, uBrightness: 34, uSaturation: 58, uBloom: 36,
+      uLayerCount: 4, uMix: 40, uLayerScale: 46, uSpeedOffset: 30, uZoom: 54, uPatternA: 5, uPatternB: 0, uPatternC: 4,
+    },
+  },
+  {
     name: 'Pond Cross',
     shader: 'layers',
     values: {
@@ -1251,6 +1259,17 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Moonlight Silk',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 34, uSaturation: 70, uBloom: 15,
+      uRibbonCount: 3, uThickness: 10, uTwistAmount: 25, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 50, uGlow: 14, uSpread: 28, uAngle: 30, uNoise: 5,
+      uShapeWaves: 40, uShapeSharp: 0, uShapeCurl: 55, uShapeTaper: 20, uShapeVariety: 35, uPalette: 33,
+      uRibbonsShimmer: 90, uRibbonsSparkle: 85,
+    },
+  },
+  {
     name: 'Copper Lines',
     shader: 'ribbons',
     values: {
@@ -1264,9 +1283,9 @@ const PRESET_LIST = [
     name: 'Ice Threads',
     shader: 'ribbons',
     values: {
-      uSpeed: 17, uScale: 10, uComplexity: 74, uBrightness: 68, uSaturation: 80, uBloom: 55,
-      uRibbonCount: 8, uThickness: 16, uTwistAmount: 72, uZoom: 42,
-      uRibbonShape: 0, uSpinPattern: 0, uWave: 38, uGlow: 45, uSpread: 0, uAngle: 35, uNoise: 20,
+      uSpeed: 17, uScale: 10, uComplexity: 74, uBrightness: 42, uSaturation: 80, uBloom: 30,
+      uRibbonCount: 8, uThickness: 10, uTwistAmount: 72, uZoom: 42,
+      uRibbonShape: 0, uSpinPattern: 0, uWave: 38, uGlow: 26, uSpread: 0, uAngle: 35, uNoise: 20,
       uShapeWaves: 50, uShapeSharp: 0, uShapeCurl: 50, uShapeTaper: 0, uShapeVariety: 0,
     },
   },
@@ -1531,6 +1550,15 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Ringed Planet',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 12, uComplexity: 25, uBrightness: 58, uSaturation: 74, uBloom: 30,
+      uSpin: 30, uDetail: 10, uGlow: 45, uWarp: 8, uZoom: 30, uPalette: 38,
+      uOrbRings: 85, uOrbMoons: 3, uOrbPattern: 1, uOrbSparkles: 60, uOrbHalo: 30, uOrbTurnY: 50,
+    },
+  },
+  {
     name: 'Glass Orb',
     shader: 'orb',
     values: {
@@ -1599,11 +1627,11 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Ice Spokes',
-    shader: 'layers',
+    name: 'Sound Wave',
+    shader: 'spectrum',
     values: {
-      uSpeed: 14, uScale: 14, uComplexity: 48, uBrightness: 34, uSaturation: 58, uBloom: 36,
-      uLayerCount: 4, uMix: 40, uLayerScale: 46, uSpeedOffset: 30, uZoom: 54, uPatternA: 5, uPatternB: 0, uPatternC: 4,
+      uSpeed: 14, uBrightness: 64, uSaturation: 84, uBloom: 46,
+      uLayout: 3, uBarCount: 40, uGap: 30, uGain: 60, uGlow: 70, uRound: 40, uCaps: 0, uZoom: 50,
     },
   },
   {
@@ -1628,14 +1656,6 @@ const PRESET_LIST = [
     values: {
       uSpeed: 15, uBrightness: 68, uSaturation: 90, uBloom: 50,
       uLayout: 2, uBarCount: 64, uGap: 30, uGain: 55, uGlow: 60, uRound: 30, uCaps: 1, uZoom: 55,
-    },
-  },
-  {
-    name: 'Sound Wave',
-    shader: 'spectrum',
-    values: {
-      uSpeed: 14, uBrightness: 64, uSaturation: 84, uBloom: 46,
-      uLayout: 3, uBarCount: 40, uGap: 30, uGain: 60, uGlow: 70, uRound: 40, uCaps: 0, uZoom: 50,
     },
   },
   {
@@ -2334,6 +2354,15 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Petri Dish',
+    shader: 'life',
+    values: {
+      uSpeed: 30, uBrightness: 58, uSaturation: 80, uBloom: 34, uPalette: 54,
+      uRule: 4, uPopulation: 65, uSeeds: 70, uCellSize: 38, uTrail: 80, uGlow: 45, uZoom: 50,
+      uLifeShape: 1, uLifeGap: 30, uLifeAgeHue: 60,
+    },
+  },
+  {
     name: 'Game of Life',
     shader: 'life',
     values: {
@@ -2355,15 +2384,6 @@ const PRESET_LIST = [
     values: {
       uSpeed: 24, uBrightness: 62, uSaturation: 80, uBloom: 30,
       uRule: 3, uPopulation: 40, uSeeds: 15, uCellSize: 25, uTrail: 40, uRound: 20, uGlow: 30, uZoom: 50,
-    },
-  },
-  {
-    name: 'Petri Dish',
-    shader: 'life',
-    values: {
-      uSpeed: 30, uBrightness: 58, uSaturation: 80, uBloom: 34, uPalette: 54,
-      uRule: 4, uPopulation: 65, uSeeds: 70, uCellSize: 38, uTrail: 80, uGlow: 45, uZoom: 50,
-      uLifeShape: 1, uLifeGap: 30, uLifeAgeHue: 60,
     },
   },
   {
@@ -2787,8 +2807,8 @@ const PRESET_LIST = [
     name: 'Negative Threads',
     shader: 'spiro',
     values: {
-      uSpeed: 15, uScale: 22, uComplexity: 66, uBrightness: 62, uSaturation: 85, uBloom: 26,
-      uMotion: 0, uPointSize: 54, uPointShape: 4, uTransparency: 8, uTrailDecay: 80, uOrbitCount: 9, uTwist: 26, uPulse: 8,
+      uSpeed: 15, uScale: 22, uComplexity: 66, uBrightness: 88, uSaturation: 85, uBloom: 40,
+      uMotion: 0, uPointSize: 72, uPointShape: 4, uTransparency: 8, uTrailDecay: 80, uOrbitCount: 9, uTwist: 26, uPulse: 8,
       uZoom: 46, uPalette: 40, uHueShift: 50, uObjectScale: 56, uTrailBlend: 4,
     },
   },
@@ -2813,32 +2833,12 @@ const PRESET_LIST = [
   },
   // These show extra sliders that the normal zoom or brightness hides: the Orb's rings and moons, the Ribbons' shimmer.
   {
-    name: 'Ringed Planet',
-    shader: 'orb',
-    values: {
-      uSpeed: 14, uScale: 12, uComplexity: 25, uBrightness: 58, uSaturation: 74, uBloom: 30,
-      uSpin: 30, uDetail: 10, uGlow: 45, uWarp: 8, uZoom: 30, uPalette: 38,
-      uOrbRings: 85, uOrbMoons: 3, uOrbPattern: 1, uOrbSparkles: 60, uOrbHalo: 30, uOrbTurnY: 50,
-    },
-  },
-  {
     name: 'Lava World',
     shader: 'orb',
     values: {
       uSpeed: 14, uScale: 14, uComplexity: 40, uBrightness: 60, uSaturation: 85, uBloom: 45,
       uSpin: 25, uDetail: 40, uGlow: 70, uWarp: 20, uZoom: 34, uPalette: 5,
       uOrbMoons: 2, uOrbPattern: 4, uOrbSparkles: 45, uOrbHalo: 75,
-    },
-  },
-  {
-    name: 'Moonlight Silk',
-    shader: 'ribbons',
-    values: {
-      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 34, uSaturation: 70, uBloom: 15,
-      uRibbonCount: 3, uThickness: 10, uTwistAmount: 25, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
-      uWave: 50, uGlow: 14, uSpread: 28, uAngle: 30, uNoise: 5,
-      uShapeWaves: 40, uShapeSharp: 0, uShapeCurl: 55, uShapeTaper: 20, uShapeVariety: 35, uPalette: 33,
-      uRibbonsShimmer: 90, uRibbonsSparkle: 85,
     },
   },
   // These live: they grow, bloom, get old and start again as a different one (src/lifeCycle.js).
@@ -2993,13 +2993,13 @@ const PRESET_COLOR_PROFILES = {
   'Mint Merge': { uPalette: 29, uHueShift: 24 },
   'Violet Pool': { uPalette: 53, uHueShift: 80 },
   'Copper Lines': { uPalette: 52, uHueShift: 16 },
-  'Ice Threads': { uPalette: 15, uHueShift: 44 },
+  'Ice Threads': { uPalette: 55, uHueShift: 40 },
   'Prism Braid': { uPalette: 8, uHueShift: 30 },
   'Silk Turn': { uPalette: 12, uHueShift: 20 },
   'Sunset Zigzag': { uPalette: 26, uHueShift: 14 },
   'Violet Lens': { uPalette: 53, uHueShift: 60 },
   'Aurora Arc': { uPalette: 9, uHueShift: 40 },
-  'Ocean Spiral': { uPalette: 6, uHueShift: 50 },
+  'Ocean Spiral': { uPalette: 33, uHueShift: 40 },
   'Square Steps': { uPalette: 14, uHueShift: 20 },
   'Candy Tangle': { uPalette: 16, uHueShift: 48 },
   'Violet Gate': { uPalette: 53, uHueShift: 72 },

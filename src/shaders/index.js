@@ -342,6 +342,7 @@ export const SHADERS = {
       uSpiroMelt: { ...pct(0, 0, 1), label: 'Melt together', help: 'Trails run into each other like drops of liquid, with smooth rounded edges. 0 = separate marks.' },
       uSpiroShine: { ...pct(0, 0, 1), label: 'Wet shine', help: 'Lights the trails so they look like glossy, wet paint with reflections. 0 = flat color.' },
       uSpiroFlow: { ...pct(0, 0, 1), label: 'Flowing trails', help: 'Trails drift and curl away like ink in water. Needs Motion trails above 0 and When trails overlap on Normal. 0 = trails stay put.' },
+      uSpiroTint: { ...pct(32, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
       uSpiroHollow: { ...toggle(0), label: 'Hollow pens', help: 'On draws each pen shape as an outline only, so the trails look like lace. Off = solid pens.' },
     },
     vertex: /* glsl */ `
@@ -369,6 +370,7 @@ export const SHADERS = {
       uniform float uGravityAngle;
       uniform float uMotion;
       uniform float uSpiroSpin;
+      uniform float uSpiroTint;
       uniform float uSpiroWobble;
       uniform float uSpiroSizePulse;
       uniform float uSpiroColorCycle;
@@ -397,7 +399,7 @@ export const SHADERS = {
         vec3 tint = vec3(uTintRed, uTintGreen, uTintBlue);
         float tintAmt = max(tint.r, max(tint.g, tint.b));
         if (tintAmt < 0.01) return col;
-        return col * mix(vec3(1.0), tint / tintAmt, 0.32);
+        return col * mix(vec3(1.0), tint / tintAmt, uSpiroTint);
       }
 
       vec3 palette(float lane, float radial, float t) {
@@ -1489,6 +1491,7 @@ export const SHADERS = {
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.wormhole,
       uWormholeShape: { ...choice(0, 'Tunnel shape', ['Round', 'Square', 'Triangle', 'Hexagon', 'Flower']), help: 'The outline of the tunnel walls. Round is the normal look.' },
+      uWormholeTint: { ...pct(45, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
       uWormholeSpin: { ...center(50, -1, 1), label: 'Spin', help: 'Turns the whole tunnel left or right. Middle = no extra spin.' },
       uWormholeStars: { ...pct(0, 0, 1), label: 'Star streaks', help: 'Streaks of light rush past, like flying at warp speed. 0 = none.' },
       uWormholeRings: { ...pct(0, 0, 1), label: 'Light rings', help: 'Bright rings fly toward you down the tunnel. 0 = none.' },
@@ -1532,6 +1535,7 @@ export const SHADERS = {
       uniform float uTintBlue;
       uniform float uWormholeShape;
       uniform float uWormholeSpin;
+      uniform float uWormholeTint;
       uniform float uWormholeStars;
       uniform float uWormholeRings;
       uniform float uWormholeHole;
@@ -1584,7 +1588,7 @@ export const SHADERS = {
         vec3 tint = vec3(uTintRed, uTintGreen, uTintBlue);
         vec3 ink = paletteBase(t);
         float tintAmt = clamp(max(tint.r, max(tint.g, tint.b)), 0.0, 1.0);
-        return mix(ink, ink * tint, tintAmt * 0.45);
+        return mix(ink, ink * tint, tintAmt * uWormholeTint);
       }
 
       float cellRand(vec2 id) {
