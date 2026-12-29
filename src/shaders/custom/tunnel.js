@@ -1,4 +1,3 @@
-import { LOOK_AHEAD_GLSL } from '../../lookAhead.js';
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
@@ -96,8 +95,6 @@ export default {
     ${PALETTE_FN}
 
     varying vec2 vUv;
-    #define AHEAD_FAR 14.0
-    ${LOOK_AHEAD_GLSL}
 
     mat2 rot(float a) {
       float c = cos(a), s = sin(a);
@@ -370,43 +367,20 @@ export default {
       return col * fog + deep * (1.0 - fog) * 0.16;
     }
 
-    // Where the eye is and which way this pixel looks.
-    void view(vec2 uv, out vec3 ro, out vec3 rd) {
-      uv = (uv - 0.5) * vec2(uAspect, 1.0) - vec2(uPanX, uPanY) * 0.28;
-      ro = vec3(uv * 0.15, -0.2);
-      rd = normalize(vec3(uv * (0.85 / max(uZoom, 0.22)), 1.0));
+    void main() {
+      surfStart();
+      vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
+      uv -= vec2(uPanX, uPanY) * 0.28;
+      float zoom = max(uZoom, 0.22);
+      vec3 ro = vec3(uv * 0.15, -0.2);
+      vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
+      float t = 0.0;
+      float hit = 0.0;
+      float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
       if (uTunnelOrganic > 0.001) {
         gCamWind = windAt(travelled() - 0.2);
         gRibs = 0.0;
       }
-    }
-
-    #ifdef AHEAD
-    // How far a whole block of pixels sees before the first wall (src/lookAhead.js).
-    void main() {
-      vec3 ro, rd;
-      view(aheadUv(), ro, rd);
-      float spread = AHEAD_SPREAD / uAheadSize.y * (0.85 / max(uZoom, 0.22) + 0.15);
-      float t = 0.0;
-      for (int i = 0; i < 70; i++) {
-        float free = mapScene(ro + rd * t) - 0.01 - spread * (0.3 + t) * 2.0;
-        if (free < 0.01 || t > AHEAD_FAR) break;
-        t += free * 0.7;
-      }
-      gl_FragColor = aheadPack(t, 0.0);
-    }
-    #else
-    void main() {
-      surfStart();
-      float zoom = max(uZoom, 0.22);
-      vec3 ro, rd;
-      view(vUv, ro, rd);
-      float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
-      // Nothing past 10 can be made out in a winding tunnel, and a wormhole's exit light hides even more.
-      float end = 14.0 - 4.0 * uTunnelOrganic - 3.0 * uTunnelWormhole;
-      // The light at the far end depends on the last steps, so those are always walked.
-      float t = min(aheadStart(), end * (alive > 0.001 ? 0.5 : 1.0));
-      float hit = 0.0;
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
       for (int i = 0; i < 56; i++) {
@@ -415,7 +389,8 @@ export default {
         // Close enough: in the winding tunnel that means less exact further away (it settles below).
         if (d < 0.004 + (uTunnelOrganic > 0.001 ? 0.004 + 0.006 * t : 0.0)) { hit = 1.0; break; }
         t += max(d * stride, 0.02);
-        if (t > end) break;
+        // Nothing past 10 can be made out in a winding tunnel, and a wormhole's exit light hides even more.
+        if (t > 14.0 - 4.0 * uTunnelOrganic - 3.0 * uTunnelWormhole) break;
       }
       // Rays that run out of steps are next to a wall or very far off: draw that instead of a black crack.
       if (alive > 0.001) {
@@ -491,6 +466,5 @@ export default {
       col *= uBrightness;
       gl_FragColor = vec4(col, 1.0);
     }
-    #endif
   `,
 };

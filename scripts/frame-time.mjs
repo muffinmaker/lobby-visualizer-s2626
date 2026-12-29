@@ -10,6 +10,8 @@
  *   --set visuals     every visual with its normal settings (this is what you get without --set)
  *   --set effects     each effect on top of one light visual
  *   --set presets     every built-in preset
+ *   --cases FILE      with --set effects: your own settings to try, as [["near", { "uZoom": 95 }], …]
+ *   --on cave         with --set effects: on this visual
  *   --only orb,cave   only these visuals or effects
  *   --look            only compare the pictures, no times. These don't mind a busy computer, so:
  *   --part 1/4        do a quarter of the cases, and run four of these at once
@@ -197,7 +199,9 @@ async function savePicture(page, { w, h, bytes }, name) {
 
 const ids = await pages[0].evaluate(() => [...window.__lobbyQA.shaderIds]);
 let cases;
-if (set === 'effects') cases = EFFECTS.map(([name, values]) => ({ name, shader: option('on', 'kaleido'), values })).filter((each) => !only || only.includes(each.name));
+// Own settings to try: a file with [["name", { "uZoom": 90 }], …], in the menu's own numbers.
+const tries = option('cases') ? JSON.parse(readFileSync(option('cases'), 'utf8')) : EFFECTS;
+if (set === 'effects') cases = tries.map(([name, values]) => ({ name, shader: option('on', 'kaleido'), values })).filter((each) => !only || only.includes(each.name));
 else if (set === 'presets') {
   const names = await pages[0].evaluate((all) => all.map((id) => [id, window.__lobbyQA.presetNames(id)]), ids);
   cases = names.filter(([id]) => !only || only.includes(id)).flatMap(([id, list]) => list.map((preset) => ({ name: `${id}: ${preset}`, shader: id, preset })));

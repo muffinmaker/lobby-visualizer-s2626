@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Looking ahead: a visual that walks along every pixel's line of sight until it meets something
-// (Crystal Cave, Tunnel) spends most of its time crossing empty air. So a tiny picture is drawn first,
+// (Crystal Cave) spends most of its time crossing empty air. So a tiny picture is drawn first,
 // with one pixel for each block of 8 × 8, that only says how far that whole block can see through empty
 // air. The real picture then starts its walk from there. It looks the same, with far fewer steps.
 //
@@ -11,6 +11,8 @@ import * as THREE from 'three';
 //   line in the block: they spread out from the middle one by AHEAD_SPREAD × (one pixel) × distance.
 // - It has room for two distances: the line of sight itself, and one more (the mirror in the lake), or 0.
 // - In the normal main, aheadStart() and aheadStart2() are where to start from (0 = nothing to skip).
+// - Only for shapes whose distance is a true one. Tunnel's is not: its bent walls show swirls that come
+//   from the steps themselves, and those change when the walk starts elsewhere.
 // - AHEAD_FAR must be defined before it: the greatest distance that counts.
 
 const BLOCK = 8;

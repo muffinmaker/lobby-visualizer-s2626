@@ -95,6 +95,9 @@ It refuses while another branch is still being tried. `done` frees the page once
 - every menu button and control works, and picking a preset leaves nothing over from the look before.
 
 The report and screenshots go to `qa-output/<time>/` (not committed). Exit code 0 means everything passed.
+`node scripts/frame-time.mjs` compares two builds: how long one frame takes (fps stops at 60, so it can't show
+that something got lighter) and whether both draw the same picture. How to use it is at the top of the file.
+
 `npm run qa -- --update-baseline` saves this run's FPS as the new baseline. FPS is only comparable on the
 same machine, so the baseline notes where it was recorded. First time on a computer: `npm install`.
 The page exposes a small test hook (`window.__lobbyQA`) only when opened with `?qa`.
@@ -178,6 +181,7 @@ flowchart TD
 | `src/surface.js` | Surface & Texture: shine, bumps and wear, and how a visual puts a material on its own shapes. |
 | `src/surfaceMaps.js` | Paints the eight materials (stone, wood, bricks…), once, when one is picked. |
 | `src/taps.js` | What a click on the picture sets off inside a visual, and how to add that to another one. |
+| `src/lookAhead.js` | A tiny first picture that tells Crystal Cave how much empty air every part of the screen looks through, so the real picture can skip it. |
 | `src/clickEffects.js` | The short animation on whatever you press in the menu, toolbar or phone bar. |
 | `src/GamepadController.js` | Gamepad menu and playback. |
 

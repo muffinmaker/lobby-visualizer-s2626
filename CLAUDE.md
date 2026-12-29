@@ -69,4 +69,4 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Auto quality** (`src/autoQuality.js`) draws fewer pixels on a slow device. Less sharp must be the only difference: sizes in pixels (`gl_PointSize`, line widths) go by `uResolution`, the full size, and dots also by `uPixelScale`. It is off under `?qa`, so the speed check sees the real speed.
 
-**Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer.
+**Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer. To make something lighter, compare it with `scripts/frame-time.mjs`, also at extreme settings (`--cases`), and look at the pictures that differ: the looks must stay the same.
