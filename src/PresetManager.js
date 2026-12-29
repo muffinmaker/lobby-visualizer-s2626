@@ -605,7 +605,6 @@ const PRESET_LIST = [
       uZoom: 45,
       uPalette: 5,
       uHueShift: 20,
-      uColorSpread: 70,
       uGravity: 18,
       uGravityAngle: 18,
       uObjectScale: 66, uSpiroMelt: 90, uSpiroShine: 85, uSpiroFlow: 50,
@@ -631,7 +630,6 @@ const PRESET_LIST = [
       uZoom: 44,
       uPalette: 16,
       uHueShift: 48,
-      uColorSpread: 82,
       uGravity: 0,
       uObjectScale: 70, uSpiroMelt: 100, uSpiroShine: 95, uSpiroFlow: 30,
     },
@@ -656,7 +654,6 @@ const PRESET_LIST = [
       uZoom: 47,
       uPalette: 14,
       uHueShift: 10,
-      uColorSpread: 50,
       uGravity: 0,
       uObjectScale: 74, uSpiroMelt: 100, uSpiroShine: 90, uSpiroFlow: 100,
     },
@@ -681,7 +678,6 @@ const PRESET_LIST = [
       uZoom: 47,
       uPalette: 20,
       uHueShift: 60,
-      uColorSpread: 90,
       uGravity: 0,
       uObjectScale: 58, uSpiroMelt: 85, uSpiroShine: 100, uSpiroFlow: 40,
     },
@@ -706,7 +702,6 @@ const PRESET_LIST = [
       uZoom: 52,
       uPalette: 8,
       uHueShift: 36,
-      uColorSpread: 66,
       uGravity: 28,
       uGravityAngle: 62,
       uObjectScale: 55, uSpiroMelt: 95, uSpiroShine: 90, uSpiroFlow: 60,
@@ -1056,7 +1051,6 @@ const PRESET_LIST = [
       uPalette: 3,
       uHueShift: 48,
       uColorSpeed: 45,
-      uColorSpread: 78,
       uTintRed: 100,
       uTintGreen: 180,
       uTintBlue: 255,
@@ -1084,7 +1078,6 @@ const PRESET_LIST = [
       uPalette: 2,
       uHueShift: 55,
       uColorSpeed: 38,
-      uColorSpread: 85,
       uTintRed: 80,
       uTintGreen: 200,
       uTintBlue: 255,
@@ -1112,7 +1105,6 @@ const PRESET_LIST = [
       uPalette: 3,
       uHueShift: 42,
       uColorSpeed: 55,
-      uColorSpread: 72,
       uTintRed: 120,
       uTintGreen: 170,
       uTintBlue: 240,
@@ -1140,7 +1132,6 @@ const PRESET_LIST = [
       uPalette: 5,
       uHueShift: 62,
       uColorSpeed: 62,
-      uColorSpread: 88,
       uTintRed: 140,
       uTintGreen: 210,
       uTintBlue: 255,
@@ -1168,7 +1159,6 @@ const PRESET_LIST = [
       uPalette: 1,
       uHueShift: 38,
       uColorSpeed: 28,
-      uColorSpread: 65,
       uTintRed: 200,
       uTintGreen: 160,
       uTintBlue: 255,
@@ -2442,7 +2432,7 @@ const PRESET_LIST = [
     shader: 'kaleido',
     values: {
       uSpeed: 12, uScale: 12, uComplexity: 45, uBrightness: 60, uSaturation: 92, uBloom: 35,
-      uSegments: 8, uRingCount: 5, uWarp: 30, uLineWidth: 12, uCenterShape: 5, uCenterSize: 48, uCenterStrength: 70,
+      uSegments: 8, uRingCount: 5, uWarp: 30, uLineWidth: 12, uCenterShape: 5, uCenterSize: 48,
       uShapeCount: 2, uShape2: 3, uShape3: 4, uShape4: 2, uShapeMorph: 20,
       uFxPixelate: 45,
     },
@@ -2687,7 +2677,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 18, uScale: 20, uComplexity: 70, uBrightness: 40, uSaturation: 85, uBloom: 30,
       uMotion: 0, uPointSize: 46, uPointShape: 0, uTransparency: 60, uTrailDecay: 78, uOrbitCount: 10, uTwist: 30, uPulse: 10,
-      uZoom: 46, uPalette: 35, uHueShift: 30, uColorSpread: 80, uObjectScale: 34, uTrailBlend: 1,
+      uZoom: 46, uPalette: 35, uHueShift: 30, uObjectScale: 34, uTrailBlend: 1,
     },
   },
   {
@@ -2704,8 +2694,8 @@ const PRESET_LIST = [
     shader: 'spiro',
     values: {
       uSpeed: 14, uScale: 24, uComplexity: 66, uBrightness: 66, uSaturation: 80, uBloom: 24,
-      uMotion: 2, uPointSize: 56, uPointShape: 9, uTransparency: 40, uTrailDecay: 82, uOrbitCount: 8, uTwist: 24, uPulse: 8,
-      uZoom: 46, uPalette: 38, uHueShift: 20, uColorSpread: 60, uObjectScale: 60, uTrailBlend: 3,
+      uMotion: 0, uPointSize: 56, uPointShape: 9, uTransparency: 40, uTrailDecay: 82, uOrbitCount: 8, uTwist: 24, uPulse: 8,
+      uZoom: 46, uPalette: 38, uHueShift: 20, uObjectScale: 60, uTrailBlend: 3,
     },
   },
   {
@@ -2714,7 +2704,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 15, uScale: 22, uComplexity: 66, uBrightness: 62, uSaturation: 85, uBloom: 26,
       uMotion: 0, uPointSize: 54, uPointShape: 4, uTransparency: 8, uTrailDecay: 80, uOrbitCount: 9, uTwist: 26, uPulse: 8,
-      uZoom: 46, uPalette: 40, uHueShift: 50, uColorSpread: 90, uObjectScale: 56, uTrailBlend: 4,
+      uZoom: 46, uPalette: 40, uHueShift: 50, uObjectScale: 56, uTrailBlend: 4,
     },
   },
   {
@@ -2732,10 +2722,9 @@ const PRESET_LIST = [
     values: {
       uSpeed: 13, uScale: 22, uComplexity: 60, uBrightness: 70, uSaturation: 80, uBloom: 14,
       uMotion: 0, uPointSize: 52, uPointShape: 5, uTransparency: 30, uTrailDecay: 84, uOrbitCount: 7, uTwist: 18, uPulse: 6,
-      uZoom: 46, uPalette: 31, uHueShift: 40, uColorSpread: 90, uObjectScale: 50, uTrailBlend: 6,
+      uZoom: 46, uPalette: 31, uHueShift: 40, uObjectScale: 50, uTrailBlend: 6,
     },
   },
-
   // These show extra sliders that the normal zoom or brightness hides: the Orb's rings and moons, the Ribbons' shimmer.
   {
     name: 'Ringed Planet',

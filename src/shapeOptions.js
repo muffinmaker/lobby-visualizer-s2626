@@ -85,9 +85,9 @@ export const STAR_MOTION_OPTIONS = {
 };
 
 export const SPIRO_MOTION_OPTIONS = {
-  Hypotrochoid: 0,
+  Rose: 0, // was called Hypotrochoid, but always drew this
   Lissajous: 1,
-  Rose: 2,
+  'Spirograph loops': 2,
   'Figure 8': 3,
   Spiral: 4,
   Ellipse: 5,

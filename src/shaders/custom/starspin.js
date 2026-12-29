@@ -123,7 +123,7 @@ export default {
       pos.x /= max(uAspect, 0.75);
       pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
-      float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 + t * uColorSpeed * 0.4 + uHueShift);
+      float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 * uColorSpread / 1.11 + t * uColorSpeed * 0.4 + uHueShift); // 1.11 is the normal spread
       vColor = namedPalette(hue, uPalette);
       if (uStarspinRainbow > 0.001) {
         float rh = lane * 1.5 + uTime * 0.25;
@@ -154,15 +154,20 @@ export default {
     varying vec3 vColor;
     varying float vPenAngle;
 
-    float star(vec2 p) {
-      float an = 6.28318 / 5.0;
-      float bn = mod(atan(p.y, p.x), an) - an * 0.5;
-      vec2 q = length(p) * vec2(cos(bn), abs(sin(bn)));
-      return length(q - vec2(0.28, 0.0)) * sign(q.x - 0.12);
+    float sdStar(vec2 p, float r) {
+      // Five points: every 72 degrees the same half point, mirrored.
+      const float an = 0.6283185;
+      const vec2 acs = vec2(0.8090170, 0.5877853);
+      const vec2 ecs = vec2(0.5, 0.8660254);
+      float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
+      p = length(p) * vec2(cos(bn), abs(sin(bn)));
+      p -= r * acs;
+      p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
+      return length(p) * sign(p.x);
     }
 
     float shapeD(vec2 uv, float id) {
-      float d = id > 3.5 && id < 4.5 ? star(uv) : length(uv) - 0.32;
+      float d = id > 3.5 && id < 4.5 ? sdStar(uv, 0.46) : length(uv) - 0.32;
       if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
       else if (id > 1.5 && id < 2.5) d = max(abs(uv.x) * 0.866 + uv.y * 0.5, -uv.y) - 0.19;
       else if (id > 2.5 && id < 3.5) d = (abs(uv.x) * 1.45 + abs(uv.y) - 0.42) * 0.57;

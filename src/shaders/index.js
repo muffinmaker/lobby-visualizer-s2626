@@ -112,11 +112,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -141,7 +141,7 @@ export const SHADERS = {
         if (shapeId < 3.5) return sdEquilateralTriangle(p, r * 1.15);
         if (shapeId < 4.5) return sdBox(p, vec2(r));
         if (shapeId < 5.5) return sdHexagon(p, r);
-        if (shapeId < 6.5) return sdStar(p, r);
+        if (shapeId < 6.5) return sdStar(p, r * 1.45);
         if (shapeId < 7.5) return sdBox(rot(0.785398) * p, vec2(r * 0.85));
         vec2 q = abs(p);
         return min(
@@ -161,7 +161,7 @@ export const SHADERS = {
         if (shapeId < 3.5) return vec2(r * 0.66, r * 1.33);
         if (shapeId < 4.5) return vec2(r, r * 1.4143);
         if (shapeId < 5.5) return vec2(r, r * 1.155);
-        if (shapeId < 6.5) return vec2(0.0, r * 2.62);
+        if (shapeId < 6.5) return vec2(r * 0.6, r * 1.45);
         if (shapeId < 7.5) return vec2(r * 0.85, r * 1.2022);
         return vec2(rMax * 0.36, rMax * 1.1211);
       }
@@ -398,7 +398,7 @@ export const SHADERS = {
 
       vec3 palette(float lane, float radial, float t) {
         float p = floor(uPalette + 0.5);
-        float hue = colorLook(lane, vec2(lane, radial), t * uColorSpeed, lane * 1.45 + radial * 0.65 + t * uColorSpeed * 0.55 + uHueShift);
+        float hue = colorLook(lane, vec2(lane, radial), t * uColorSpeed, lane * 1.45 * uColorSpread / 1.136 + radial * 0.65 + t * uColorSpeed * 0.55 + uHueShift); // 1.136 is the normal spread
         vec3 col = namedPalette(hue, uPalette);
         if (p > 6.5 && p < 7.5) return applyTint(col);
         return applyTint(col);
@@ -428,16 +428,15 @@ export const SHADERS = {
         float b = -t * k * twist + orbit * 1.5707963;
         float motion = floor(uMotion + 0.5);
 
-        vec2 pos = vec2(
-          R * cos(a) + r * cos(b),
-          R * sin(a) + r * sin(b)
-        );
+        vec2 pos;
         if (motion > 0.5 && motion < 1.5) {
           pos = vec2(sin(a) * R, sin(b * 0.73) * R * 0.72);
-        } else if (motion < 2.5) {
+        } else if (motion < 0.5) {
           float petals = 3.0 + mod(orbit, 5.0);
           float ang = a + lane * 6.2831853;
           pos = vec2(cos(ang), sin(ang)) * (R * abs(cos(petals * ang)));
+        } else if (motion < 2.5) {
+          pos = vec2(R * cos(a) + 3.2 * r * cos(b), R * sin(a) + 3.2 * r * sin(b)) * 0.72; // a circle rolling along a circle
         } else if (motion < 3.5) {
           pos = vec2(sin(a), sin(a) * cos(a)) * R;
         } else if (motion < 4.5) {
@@ -537,11 +536,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -555,7 +554,7 @@ export const SHADERS = {
         else if (id < 1.5) d = sdBox(p, vec2(0.28));
         else if (id < 2.5) d = sdEquilateral(p, 0.34);
         else if (id < 3.5) d = sdBox(mat2(0.7071, -0.7071, 0.7071, 0.7071) * p, vec2(0.24));
-        else if (id < 4.5) d = sdStar(p, 0.36);
+        else if (id < 4.5) d = sdStar(p, 0.44);
         else if (id < 5.5) d = sdHex(p, 0.32);
         else if (id < 6.5) d = abs(length(p) - 0.24) - 0.07;
         else if (id < 7.5) d = min(sdBox(p, vec2(0.28, 0.08)), sdBox(p, vec2(0.08, 0.28)));
@@ -755,11 +754,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -772,7 +771,7 @@ export const SHADERS = {
         if (shapeId < 2.5) return sdEquilateralTriangle(p, size * 1.15);
         if (shapeId < 3.5) return sdBox(p, vec2(size));
         if (shapeId < 4.5) return sdHexagon(p, size);
-        if (shapeId < 5.5) return sdStar(p, size);
+        if (shapeId < 5.5) return sdStar(p, size * 1.3);
         if (shapeId < 6.5) return sdBox(rot(0.785398) * p, vec2(size * 0.85));
         vec2 q = abs(p);
         float bar = min(sdBox(q - vec2(size * 0.55, 0.0), vec2(size * 0.18, size * 0.85)),
@@ -863,7 +862,7 @@ export const SHADERS = {
         if (uKaleidoBreath > 0.001) uv /= 1.0 + sin(t * 0.9) * uKaleidoBreath * 0.35;
 
         float centerField = centerShapeField(uv, t * anim);
-        float centerAmt = clamp(centerField / max(uCenterStrength, 0.35), 0.0, 1.0);
+        float centerAmt = clamp(centerField / 2.055, 0.0, 1.0); // 2.055 is the normal strength
 
         vec2 kuv = uv;
         if (abs(uKaleidoTwist) > 0.001) kuv = rot(length(kuv) * uKaleidoTwist * 1.5) * kuv;
@@ -905,7 +904,7 @@ export const SHADERS = {
 
         if (uKaleidoDarkLines > 0.5) {
           vec3 paper = palette(hue * 0.35 + 0.5) * 0.85 + 0.15;
-          float ink = clamp(dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2), 0.0, 1.0);
+          float ink = smoothstep(0.3, 1.9, dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2));
           col = paper * (1.0 - ink) * max(uBrightness, 0.2) * 1.2;
         }
 
