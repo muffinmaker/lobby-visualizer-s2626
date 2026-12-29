@@ -2222,7 +2222,8 @@ try {
       const unknown = life.moves(id).filter((key) => !specs[key]);
       if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
     }
-    if (life.running) problems.push('it runs while Life cycle is 0');
+    // A random look tested above may have been a living one: a life fades out over some seconds.
+    if (!(await until(() => !life.running, 15000))) problems.push('it runs while Life cycle is 0');
     const before = JSON.stringify(api.values());
     const events = [];
     const stop = life.on((event) => events.push(event.type));
