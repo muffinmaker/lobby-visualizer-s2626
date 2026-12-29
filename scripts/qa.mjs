@@ -1641,16 +1641,22 @@ try {
   }, (await page.screenshot()).toString('base64'));
   const difference = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
   // Sliders ease toward their new value, so wait until two pictures in a row match.
+  // A slow computer can take the same frame twice, so new frames have to be drawn in between.
   const settled = async () => {
     let last = await grab();
     for (let i = 0; i < 40; i += 1) {
+      const frame = await qa(() => window.__lobbyQA.visualizer.frameId);
       await sleep(250);
+      await page.waitForFunction((from) => window.__lobbyQA.visualizer.frameId > from + 1, frame, { timeout: 20000 });
       const next = await grab();
       if (difference(last, next) < 0.02) return next;
       last = next;
     }
     return last;
   };
+  // The random keys and presets tested above may have left some of these on.
+  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uSurfWear: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
+  for (const [key, value] of Object.entries(defaults)) await set(key, value);
   const plain = await settled();
   const looks = [
     ...[1, 2, 3, 4, 5, 6].map((v) => [`Mirror ${v}`, { uFxMirror: v }]),
@@ -1670,7 +1676,6 @@ try {
     ['Texture size', { uSurfTexture: 4, uSurfSize: 100 }],
     ['Wear', { uSurfTexture: 4, uSurfWear: 100 }],
   ];
-  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uSurfWear: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   const unchanged = [];
   const seen = new Map();
   for (const [name, values] of looks) {
@@ -2130,7 +2135,7 @@ try {
   const colorErrors = takeErrors();
   check(
     'Every color palette and Color along choice looks different',
-    colorLists[0].length === 51 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
+    colorLists[0].length === 56 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
     `${colorLists[0].length} palettes, ${colorLists[1].length} patterns ${colorTwins.slice(0, 4).join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`,
   );
 
