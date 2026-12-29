@@ -82,6 +82,7 @@ export default {
     uniform float uCyclicBorders;
     uniform float uCyclicGrid;
     uniform float uCyclicBevel;
+    uniform float uSurfShine;
     uniform sampler2D uState;
     uniform vec2 uStateTexel;
     uniform sampler2D uStatePrev;
@@ -271,7 +272,7 @@ export default {
         float rim = smoothstep(0.3, 0.48, max(abs(f.x), abs(f.y)));
         float facing = dot(normalize(f + 1e-4), vec2(-0.7071, 0.7071));
         float shine = pow(max(0.0, 1.0 - length(f - vec2(-0.15, 0.15)) * 4.0), 2.0);
-        col = col * (1.0 + uCyclicBevel * rim * facing * 0.9) + ink * shine * uCyclicBevel * 0.35 * filled;
+        col = col * (1.0 + uCyclicBevel * rim * facing * 0.9) + ink * shine * uSurfShine * uCyclicBevel * 0.35 * filled;
       }
       if (uCyclicBorders > 0.001) {
         float line = 0.0;

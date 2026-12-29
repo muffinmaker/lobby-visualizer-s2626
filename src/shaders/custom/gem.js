@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_GEMS, MAX_SLABS } from '../../crystalSims.js';
@@ -7,6 +8,7 @@ import { MAX_GEMS, MAX_SLABS } from '../../crystalSims.js';
 // so where a ray enters and leaves is worked out exactly, without marching.
 export default {
   id: 'gem',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Crystal 3D',
   simulation: 'gem',
@@ -54,6 +56,7 @@ export default {
     uniform vec3 uXRoot; // where the cluster started
     uniform int uXCount;
     uniform int uXSlabs;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -148,10 +151,11 @@ export default {
     vec3 plainStone(int gem, vec3 p, vec3 n, vec3 nw, vec3 rd, vec2 screen) {
       float light = clamp(dot(nw, normalize(vec3(-0.5, 0.75, -0.55))), 0.0, 1.0);
       vec3 ink = inkOf(gem, p, screen);
-      return ink * (0.10 + 0.75 * light) + studio(reflect(rd, nw)) * 0.10;
+      return ink * (0.10 + 0.75 * light) + studio(reflect(rd, nw)) * 0.10 * uSurfShine;
     }
 
     void main() {
+      surfStart();
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
       float pixel = fwidth(p.y);
       vec3 ro = vec3(0.0, 0.0, -4.0);
@@ -205,6 +209,7 @@ export default {
           float wide = fwidth(at);
           n = normalize(n + vec3(0.0, 0.0, 1.0) * uGemLines * 0.22 * sin(at * 6.2831853) * (1.0 - smoothstep(0.2, 0.5, wide)) * (1.0 - abs(nA.z)));
         }
+        if (uSurfTexture > 0.5) n = surfBump3(n, q * 11.0 + float(hit) * 3.7, px * 11.0);
         vec3 nw = f * n;
         vec3 ink = inkOf(hit, q, p);
         float fres = 0.05 + 0.95 * pow(1.0 - clamp(-dot(n, d), 0.0, 1.0), 5.0);
@@ -263,12 +268,14 @@ export default {
             dir = reflect(dir, -m);
           }
         }
-        vec3 stone = mix(solid, inside, uClear) + studio(reflect(rd, nw)) * mix(0.12, 1.0, fres);
+        // A matte stone lets less light through, like glass that was sanded.
+        vec3 stone = mix(solid, inside, uClear * (0.45 + 0.55 * uSurfShine)) + studio(reflect(rd, nw)) * mix(0.12, 1.0, fres) * uSurfShine;
+        stone *= surfTint;
 
         // Edges catch the light.
         float edge = toEdge(hit, q, nA);
         float line = 1.0 - smoothstep(0.004, 0.004 + px * 1.6, edge);
-        stone += (ink * 0.5 + 0.5) * line * (0.22 + 0.3 * uGlow) * min(1.0, 0.008 / px);
+        stone += (ink * 0.5 + 0.5) * line * (0.22 + 0.3 * uGlow) * (0.3 + 0.7 * uSurfShine) * min(1.0, 0.008 / px);
         stone *= mix(0.55, 1.0, smoothstep(5.1, 3.4, tA));
         col = mix(col, stone, cover);
         solidity = max(solidity, cover);

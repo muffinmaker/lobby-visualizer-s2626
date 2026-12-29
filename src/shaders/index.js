@@ -1264,6 +1264,7 @@ export const SHADERS = {
       uniform float uMetaballsCores;
       uniform float uMetaballsRings;
       uniform float uMetaballsShine;
+      uniform float uSurfShine;
       uniform float uMetaballsOutline;
       uniform float uMetaballsColorCycle;
       uniform float uMetaballsStripes;
@@ -1346,7 +1347,7 @@ export const SHADERS = {
           float diffuse = clamp(dot(n, l), 0.0, 1.0);
           float spec = pow(clamp(dot(reflect(-l, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 28.0);
           col = mix(col, min(col, vec3(1.2)) * (0.12 + diffuse), uMetaballsShine * edge);
-          col += vec3(1.0) * spec * uMetaballsShine * edge * 1.2;
+          col += vec3(1.0) * spec * uSurfShine * uMetaballsShine * edge * 1.2;
         }
         if (uMetaballsCores > 0.001) {
           vec3 coreCol = palette(t * 0.1 + 0.6);

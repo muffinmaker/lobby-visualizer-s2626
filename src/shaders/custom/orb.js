@@ -1,8 +1,10 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, count, pct } from '../../uniformSpecs.js';
 
 export default {
   id: 'orb',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Orb',
   uniforms: {
@@ -83,6 +85,7 @@ export default {
     // they also hold how far the orb has turned by itself, so they move while the slider is at 50.
     uniform highp float uOrbTurnX;
     uniform highp float uOrbTurnY;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -112,6 +115,13 @@ export default {
       return p;
     }
 
+    // And back: a direction on the turning orb -> the room.
+    vec3 fromOrbSpace(vec3 v) {
+      v.xy = rot(-uTime * 0.17 * uSpin) * v.xy;
+      v.xz = rot(-uTime * (0.25 + uSpin)) * v.xz;
+      return v;
+    }
+
     float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
     float orbBeat() {
@@ -139,6 +149,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       uv -= vec2(uPanX, uPanY) * 0.35;
       float zoom = max(uZoom, 0.18);
@@ -161,12 +172,16 @@ export default {
       if (hit > 0.5) {
         vec3 p = ro + rd * t;
         vec3 n = normalAt(p);
+        vec3 smoothN = n;
+        if (uSurfTexture > 0.5) n = fromOrbSpace(surfBump3(orbSpace(n), orbSpace(p) * 9.0, surfPx * 7.8 * t));
         float light = clamp(dot(n, lamp), 0.0, 1.0);
-        float rim = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 2.2);
-        float hue = colorLook(n.y, p.xy, uTime * 0.1, 0.15 + n.y * 0.35 + uTime * 0.05);
+        light = mix(0.12 + 0.68 * light, light, uSurfShine); // matte: light spreads over the shape
+        // The light along the outline follows the shape, not every bump.
+        float rim = pow(1.0 - clamp(dot(smoothN, -rd), 0.0, 1.0), 2.2);
+        float hue = colorLook(smoothN.y, p.xy, uTime * 0.1, 0.15 + smoothN.y * 0.35 + uTime * 0.05);
         vec3 ink = namedPalette(hue, uPalette);
-        col = ink * (0.18 + light * 0.9) + ink * rim * (0.25 + uGlow);
-        col += namedPalette(hue + 0.2, uPalette) * uBloom * rim * (0.2 + uGlow * 0.45);
+        col = ink * (0.18 + light * 0.9) + ink * rim * (0.25 + uGlow) * (0.12 + 0.88 * uSurfShine);
+        col += namedPalette(hue + 0.2, uPalette) * uBloom * rim * (0.2 + uGlow * 0.45) * uSurfShine;
 
         float pat = floor(uOrbPattern + 0.5);
         if (pat > 0.5) {
@@ -180,6 +195,7 @@ export default {
           if (pat > 3.5) col = col * 0.35 + patInk * m * 1.6 + vec3(1.0, 0.6, 0.2) * m * m * 0.4;
           else col = mix(col * 0.35, col * 1.1 + patInk * 0.35, m);
         }
+        col *= surfTint;
         if (uOrbPulse > 0.001) col *= 1.0 + uOrbPulse * orbBeat() * 0.6;
       }
 

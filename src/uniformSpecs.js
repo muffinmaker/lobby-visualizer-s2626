@@ -284,9 +284,33 @@ export const RETRO_UNIFORMS = {
   uFxOldFilm: { ...pct(0, 0, 1), label: 'Old film', help: 'Brown tint, flicker, scratches and dust, like a very old movie. 0 is off.' },
 };
 
+/** Order must match surfHeight() in src/surface.js. Presets store the number, so add new ones at the end. */
+const SURFACE_TEXTURES = ['Smooth', 'Stone', 'Hammered metal', 'Brushed metal', 'Leather', 'Wood', 'Cloth', 'Cracked clay', 'Bricks'];
+
+/** "Surface & Texture" section (src/surface.js): shine and bumps, on every visual. `extra`: Randomize and Auto leave them alone. */
+export const SURFACE_UNIFORMS = {
+  uSurfShine: {
+    ...pct(100, 0, 1), label: 'Shine', extra: true,
+    help: 'How shiny everything is. 100 is the normal look. Lower takes away reflections and bright highlights, and 0 is matte, like chalk or paper.',
+  },
+  uSurfTexture: {
+    ...choice(0, 'Texture', SURFACE_TEXTURES), extra: true,
+    help: 'What the surfaces are made of. The bumps catch the light, so shapes look like real stone, leather or wood. On flat visuals the picture looks printed on the material. Smooth is the normal look.',
+  },
+  uSurfBump: {
+    ...pct(50, 0.05, 1.35), label: 'Bump height', extra: true,
+    help: 'How deep the texture is. Low is a light touch, high is rough. Needs Texture.',
+  },
+  uSurfSize: {
+    ...center(50, -1.6, 1.6), label: 'Texture size', extra: true,
+    help: 'How big the grain, dents or bricks are. 50 is normal, 100 is three times bigger. Needs Texture.',
+  },
+};
+
 /** Everything the final pass reads. Defaults leave the picture untouched. */
 export const POST_UNIFORMS = {
   ...FILTER_UNIFORMS, ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS,
+  ...SURFACE_UNIFORMS,
 };
 
 /**

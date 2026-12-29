@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
@@ -15,6 +15,7 @@ import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
 import { FrostSim, GemSim } from './crystalSims.js';
 import { ParticleSim } from './particleSim.js';
+import { SURFACE_POST_GLSL } from './surface.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
 
 const SIM_CLASSES = {
@@ -92,7 +93,7 @@ void main() {
 // Final pass, run once a frame on the finished picture (after any mixer layers).
 // 1. camera: where to read from (zoom, angle, spin, pulse, orbit, sway, pointer, ripples)
 // 2. lens: fisheye, shiny floor, 3D tilt, waving cloth, wave warp, 3D shape, repeat, mirror, glitch slices, pixelate
-// 3. color: stand out in 3D, 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
+// 3. color: stand out in 3D, matte, texture (visuals without surfaces of their own), 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
 // Every effect at 0 leaves the picture untouched, and the heavier ones are skipped then.
 const POST_GLSL = `
 uniform float uVignette;
@@ -175,6 +176,7 @@ uniform float uRippleSize;
 uniform float uRippleGlow;
 float gRippleGlow = 0.0;
 vec3 gRippleTint = vec3(0.0);
+${SURFACE_POST_GLSL}
 
 // Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge
 // (the default for "Past the edges").
@@ -985,6 +987,8 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     vec3 edge = abs(r - l) + abs(u - d);
     color = mix(color, color * 0.35 + edge * 2.2, uFxEdges * 0.85);
   }
+  if (uSurfShine < 0.999) color = matte(color);
+  if (uSurfTexture > 0.5) color = onMaterial(color, q);
   // Raised surface: light from the top left, using brightness as height.
   if (uFx3dRelief > 0.001) {
     vec2 o = vec2(-px.x, px.y) * 2.0;
@@ -1149,9 +1153,9 @@ function isTrailBlended(shaderId, points) {
 // the slider rebuilds that one shader with the value live (a short pause the first time; three.js
 // keeps built programs, so going back and forth later is quick).
 
-// At most 31 keys: fixDefaults keeps one bit for each.
+// At most 50 keys: fixDefaults keeps one bit of a number for each.
 const POST_EXTRAS = {
-  ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
+  ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
   ...Object.fromEntries(['uFx3dShape', 'uFx3dBuild', 'uFx3dCloth', 'uFx3dFloor'].map((key) => [key, DEPTH_UNIFORMS[key]])),
 };
 const shaderDefaults = new WeakMap();
@@ -1584,7 +1588,9 @@ export class Visualizer {
       material.uniforms.uLogoColliderShape = { value: 0 };
     }
 
-    const extras = Object.entries(shader.uniforms ?? {}).filter(
+    const surface = Object.entries(SURFACE_UNIFORMS).filter(([key]) => shader.fragment.includes(key));
+    for (const [key, spec] of surface) material.uniforms[key] = { value: shaderDefault(spec) };
+    const extras = [...Object.entries(shader.uniforms ?? {}), ...surface].filter(
       ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
     );
     this.prepareFixing(material, { vertex, fragment: shader.fragment }, extras);
@@ -1650,16 +1656,16 @@ export class Visualizer {
     const weatherLive = fixing.entries.some(([key]) => WEATHER_SHARED_UNIFORMS[key]) && sharedWeatherLive(values);
     fixing.entries.forEach(([key, spec], index) => {
       if (WEATHER_SHARED_UNIFORMS[key]) {
-        if (!weatherLive) mask |= 1 << index;
+        if (!weatherLive) mask += 2 ** index;
         return;
       }
       const value = values[key];
-      if (value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7) mask |= 1 << index;
+      if (value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7) mask += 2 ** index;
     });
     if (mask === fixing.mask) return;
     fixing.mask = mask;
     const fixed = fixing.entries
-      .filter((_, index) => mask & (1 << index))
+      .filter((_, index) => Math.floor(mask / 2 ** index) % 2)
       .map(([key, spec]) => [key, shaderDefault(spec)]);
     material.vertexShader = fixUniforms(fixing.sources.vertex, fixed);
     material.fragmentShader = wrapFragment(fixUniforms(fixing.sources.fragment, fixed));
@@ -2713,6 +2719,8 @@ export class Visualizer {
       // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
       const values = { ...this.lastSmoothed, ...layer.own };
       if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
+      // The final pass puts the material on the whole picture then, layers too: not twice.
+      if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
       this.fixDefaults(layerMaterial, values);
       this.applySmoothedUniforms(layerMaterial, values);
       this.applyAutoDrag(layerMaterial, layer.shaderId, values);
@@ -2751,7 +2759,7 @@ export class Visualizer {
       return source.texture;
     }
     this.liquidTrails ??= new LiquidTrails(this.renderer);
-    return this.liquidTrails.render(source, { melt, shine, clock: this.animPhase, background: this.backgroundColor });
+    return this.liquidTrails.render(source, { melt, shine, glints: values.uSurfShine ?? 1, clock: this.animPhase, background: this.backgroundColor });
   }
 
   render() {
@@ -2803,6 +2811,7 @@ export class Visualizer {
     this.invertColors = invertNow;
     const postFx = (this.postFx ??= {});
     for (const key of POST_KEYS) postFx[key] = smoothed[key] ?? (key === 'uContrast' ? 1 : 0);
+    if (SHADERS[shaderId].surface) postFx.uSurfTexture = 0; // on its own shapes already (src/surface.js)
     this.updateCamera(dt, smoothed);
     this.taps.update(dt, smoothed.uViewTap ?? CAMERA_DEFAULTS.uViewTap, this.calm);
     if (this.frameId === 60) this.spotFinder.warmUp();

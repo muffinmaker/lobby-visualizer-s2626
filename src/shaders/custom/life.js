@@ -69,6 +69,7 @@ export default {
     uniform float uLifeHollow;
     uniform float uLifeGrid;
     uniform float uLifeBevel;
+    uniform float uSurfShine;
     uniform float uLifeFlash;
     uniform float uLifeAgeHue;
     uniform sampler2D uState;
@@ -131,7 +132,7 @@ export default {
         float facing = dot(normalize(f + 1e-4), vec2(-0.7071, 0.7071));
         float shade = 1.0 + uLifeBevel * rim * facing * 0.9;
         float shine = pow(max(0.0, 1.0 - length(f - vec2(-0.14, 0.14)) * 4.5), 2.0);
-        col = col * shade + vec3(shine) * uLifeBevel * shape * max(alive, trail * 0.5) * 0.6;
+        col = col * shade + vec3(shine) * uSurfShine * uLifeBevel * shape * max(alive, trail * 0.5) * 0.6;
       }
       if (uLifeFlash > 0.001) {
         float born = alive * (1.0 - smoothstep(0.0, 0.07, age));

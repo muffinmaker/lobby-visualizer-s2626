@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 
@@ -8,6 +9,7 @@ import { pct } from '../../uniformSpecs.js';
  */
 export default {
   id: 'blocks',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Block Hall',
   uniforms: {
     uBlocksGloss: {
@@ -62,6 +64,7 @@ export default {
     uniform float uBlocksLit;
     uniform float uBlocksChase;
     uniform float uBlocksUneven;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -170,6 +173,16 @@ export default {
       return walls ? vec3(s, 0.0, 0.0) : vec3(0.0, s, 0.0);
     }
 
+    // Which way the surface of a block faces, with the bumps of its material. Each block has its own piece
+    // of it, that moves in and out with the block.
+    vec3 bumped(Hit h, vec3 p, vec3 rd, vec3 n, float gone) {
+      Hit front = h;
+      front.side = 0.0;
+      vec3 q = p - normalOf(front, rd) * h.h;
+      float own = hash(vec3(h.id, h.face + 5.0));
+      return surfBump3(n, q * 8.0 + own * 40.0, surfPx * 9.6 * (h.t + gone) / max(uZoom, 0.3));
+    }
+
     vec3 farLight(vec3 rd) {
       vec3 ink = namedPalette(0.55 + uTime * 0.3, uPalette);
       return ink * (0.1 + 0.25 * uGlow) * smoothstep(0.75, 1.0, abs(rd.z));
@@ -177,6 +190,7 @@ export default {
 
     vec3 shade(Hit h, vec3 ro, vec3 rd, vec3 n, float gone) {
       vec3 p = ro + rd * h.t;
+      if (uSurfTexture > 0.5) n = bumped(h, p, rd, n, gone);
       float fog = exp(-(h.t + gone) * (0.03 + uFog * 0.3));
       float own = hash(vec3(h.id, h.face + 3.0));
       float out01 = h.h / max(gPush, 0.001);
@@ -195,7 +209,8 @@ export default {
       float lit = clamp(dot(lean, l), 0.0, 1.0) / (0.6 + 0.16 * ld * ld);
       float spec = pow(clamp(dot(reflect(rd, lean), l), 0.0, 1.0), 26.0) / (0.5 + 0.12 * ld);
 
-      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss);
+      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss) * uSurfShine;
+      col *= surfTint;
       // Light leaks out from between the blocks, strongest deep down by the wall.
       float deep = exp(-h.over * 7.0);
       col += seamInk * deep * (uGlow * 0.75 + uBloom * 0.12) * (h.side > 0.5 ? 1.0 : 0.55);
@@ -223,6 +238,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       vec3 rd = normalize(vec3(uv * (1.2 / max(uZoom, 0.3)), 1.0));
       rd.yz = rot(clamp(uPanY, -1.3, 1.3)) * rd.yz;
@@ -237,15 +253,17 @@ export default {
       if (hit.face > -0.5) {
         vec3 n = normalOf(hit, rd);
         col = shade(hit, ro, rd, n, 0.0);
-        if (uBlocksGloss > 0.001) {
+        if (uBlocksGloss * uSurfShine > 0.001) {
           float own = hash(vec3(hit.id, hit.face + 3.0));
-          vec3 lean = normalize(n + 0.05 * (vec3(own, fract(own * 7.3), fract(own * 13.7)) - 0.5));
+          vec3 face = n;
+          if (uSurfTexture > 0.5) face = bumped(hit, ro + rd * hit.t, rd, n, 0.0);
+          vec3 lean = normalize(face + 0.05 * (vec3(own, fract(own * 7.3), fract(own * 13.7)) - 0.5));
           vec3 rr = reflect(rd, lean);
           vec3 p = ro + rd * hit.t + n * 0.003;
           Hit second = trace(p, rr);
           vec3 refl = second.face > -0.5 ? shade(second, p, rr, normalOf(second, rr), hit.t) : farLight(rr);
           float fres = 0.3 + 0.7 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
-          col = mix(col, col * 0.45 + refl, uBlocksGloss * fres * exp(-hit.t * 0.05));
+          col = mix(col, col * 0.45 + refl, uBlocksGloss * uSurfShine * fres * exp(-hit.t * 0.05));
         }
       }
       col = col / (1.0 + 0.15 * max(col.r, max(col.g, col.b)));

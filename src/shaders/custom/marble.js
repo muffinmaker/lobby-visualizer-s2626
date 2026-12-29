@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
@@ -6,6 +7,7 @@ import { TAPS_GLSL } from '../../taps.js';
 // full screen of glossy color and drag it into swirls, like marbled paper.
 export default {
   id: 'marble',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Spiro Marble',
   uniforms: {
     uMarbleGold: {
@@ -64,6 +66,7 @@ export default {
     uniform float uMarbleNeon;
     uniform float uMarbleRough;
     ${TAPS_GLSL}
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -132,6 +135,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       gT = uTime * 3.0;
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
       float px = fwidth(p.y);
@@ -179,6 +183,13 @@ export default {
       vec2 dir = grad / max(length(grad), 1e-4);
       vec2 tiltN = -dir * slope * 0.32 * fine * min(length(grad) / uStripes, 1.6);
       tiltN += lensN * lens * 1.1;
+      float relief = 1.0;
+      if (uSurfTexture > 0.5) {
+        vec3 look = surfLook(p * 14.0, px * 14.0);
+        tiltN -= look.xy * 0.5;
+        // Without gloss the paint has no light of its own.
+        relief = mix(surfRelief(look), surfShade(look.z), 0.6 * uGloss);
+      }
       vec3 n = normalize(vec3(tiltN, 1.0));
 
       float light = clamp(dot(n, normalize(vec3(-0.45, 0.6, 0.7))), 0.0, 1.0);
@@ -186,12 +197,13 @@ export default {
       float steep = 1.0 - n.z;
       if (uMarblePearl > 0.001) {
         vec3 pearl = 0.5 + 0.5 * cos(TAU * (n.x * 0.8 + n.y * 0.6 + p.x * 0.4 + vec3(0.0, 0.33, 0.67)) + gT * 0.2);
-        col = mix(col, col * 0.5 + pearl * (0.25 + 0.5 * light), uMarblePearl * 0.7);
+        col = mix(col, col * 0.5 + pearl * (0.25 + 0.5 * light), uMarblePearl * 0.7 * (0.3 + 0.7 * uSurfShine));
       }
       // Reflections of a bright window and a long lamp in the wet surface.
       float room = smoothstep(0.55, 0.95, sin(n.y * 4.6 + n.x * 2.6 + p.x * 0.9 + 0.3 * sin(gT * 0.15)));
       float glint = pow(max(dot(n, normalize(vec3(-0.28, 0.42, 0.95))), 0.0), 70.0);
-      col += (vec3(0.6) + ink * 0.4) * (room * steep * 1.5 + glint * 0.55 * smoothstep(0.01, 0.08, steep)) * uGloss;
+      col += (vec3(0.6) + ink * 0.4) * (room * steep * 1.5 + glint * 0.55 * smoothstep(0.01, 0.08, steep)) * uGloss * uSurfShine;
+      col *= relief;
 
       float seam = 1.0 - smoothstep(0.0, 0.05 + wide, toEdge);
       col *= 1.0 - seam * 0.45 * uGloss * fine;
@@ -206,8 +218,8 @@ export default {
       }
       if (uMarbleBubbles > 0.001) {
         float rim = lens * smoothstep(0.7, 1.0, length(lensN));
-        col += vec3(0.8) * rim * 0.22;
-        col += lens * smoothstep(0.22, 0.05, length(lensN - vec2(-0.38, 0.45)));
+        col += vec3(0.8) * rim * 0.22 * uSurfShine;
+        col += uSurfShine * lens * smoothstep(0.22, 0.05, length(lensN - vec2(-0.38, 0.45)));
       }
 
       col += col * uBloom * 0.18;

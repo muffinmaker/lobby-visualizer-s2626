@@ -28,7 +28,7 @@ import {
   midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
@@ -957,6 +957,7 @@ export class SettingsPanel {
     this.attachPresetOverride(this.depthFolder, '3D Effects');
     this.attachPresetOverride(this.weatherFolder, 'Weather');
     this.attachPresetOverride(this.retroFolder, 'Retro');
+    this.attachPresetOverride(this.surfaceFolder, 'Surface');
     this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.mouseFolder, 'Auto mouse');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
@@ -997,6 +998,7 @@ export class SettingsPanel {
     if (DEPTH_UNIFORMS[key]) return '3D Effects';
     if (WEATHER_UNIFORMS[key]) return 'Weather';
     if (RETRO_UNIFORMS[key]) return 'Retro';
+    if (SURFACE_UNIFORMS[key]) return 'Surface';
     if (POST_UNIFORMS[key]) return 'Post Effects';
     if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (MOUSE_UNIFORMS[key]) return 'Auto mouse';
@@ -1247,7 +1249,7 @@ export class SettingsPanel {
     };
     this.lookFolder = group('Look & Colors', 'Overall Look, Colors');
     this.motionFolder = group('Movement', 'Camera & Motion, Drift Timing');
-    this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV');
+    this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV, Surface & Texture');
     this.wordsFolder = group('Text & Logo', 'Text Overlay, Logo Overlay');
   }
 
@@ -1819,6 +1821,7 @@ export class SettingsPanel {
       this.addUniformRow(this.weatherSharedFolder, key, spec);
     }
     this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
+    this.surfaceFolder = this.buildFinalPassSection('Surface & Texture', SURFACE_UNIFORMS);
   }
 
   /**
@@ -1975,9 +1978,10 @@ export class SettingsPanel {
       [this.weatherFolder, WEATHER_UNIFORMS],
       [this.weatherSharedFolder, WEATHER_SHARED_UNIFORMS],
       [this.retroFolder, RETRO_UNIFORMS],
+      [this.surfaceFolder, SURFACE_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
-      [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS }],
+      [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, asSpecs(DISPLAY_NORMAL)],
       [this.driftFolder, asSpecs(DRIFT_NORMAL)],

@@ -1296,8 +1296,12 @@ try {
     ...[1, 2, 3].map((v) => [`Stand out in 3D ${v}`, { uFx3dBuild: v }]),
     ['Raised surface', { uFx3dRelief: 100 }],
     ['3D glasses', { uFx3dGlasses: 100 }],
+    ['Shine', { uSurfShine: 0 }],
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((v) => [`Texture ${v}`, { uSurfTexture: v }]),
+    ['Bump height', { uSurfTexture: 4, uSurfBump: 0 }],
+    ['Texture size', { uSurfTexture: 4, uSurfSize: 100 }],
   ];
-  const defaults = { uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
+  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   const unchanged = [];
   const seen = new Map();
   for (const [name, values] of looks) {
@@ -1415,6 +1419,25 @@ try {
   const rippleErrors = takeErrors();
   check('Ripple options show on a click, fade away, and follow a drag only when on', rippleProblems.length === 0 && rippleErrors.length === 0, `${rippleProblems.join(', ')} ${rippleErrors.slice(0, 2).join(' | ')}`);
 
+  // Surface & Texture on a visual that puts it on its own shapes instead of on the finished picture.
+  const surfaceProblems = [];
+  await qa(() => window.__lobbyQA.setShader('knot'));
+  for (const [key, value] of Object.entries(stillLook)) await set(key, value);
+  const smooth = await settled();
+  for (const [name, key, value] of [['Shine', 'uSurfShine', 0], ['Texture', 'uSurfTexture', 4]]) {
+    await set(key, value);
+    if (difference(smooth, await settled()) < 0.1) surfaceProblems.push(`${name} does nothing`);
+    await set(key, defaults[key]);
+  }
+  const smoothAgain = difference(smooth, await settled());
+  if (smoothAgain > 0.1) surfaceProblems.push(`not back to normal (${smoothAgain.toFixed(3)})`);
+  const surfaceErrors = takeErrors();
+  check(
+    'Shine and Texture work on a visual with its own surfaces',
+    surfaceProblems.length === 0 && surfaceErrors.length === 0,
+    `${surfaceProblems.join(', ')} ${surfaceErrors.slice(0, 2).join(' | ')}`,
+  );
+  await qa(() => window.__lobbyQA.setShader('mandala'));
   for (const [key, value] of Object.entries(before3d)) await set(key, value);
 
   // Clicks inside a visual (src/taps.js): they land on the spot that is shown there, whatever the camera and the

@@ -1,9 +1,11 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
   id: 'knot',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Spiro Knot',
   uniforms: {
@@ -63,6 +65,7 @@ export default {
     uniform float uKnotBeads;
     uniform float uKnotCage;
     uniform float uKnotDust;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -129,6 +132,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       float t = uTime * 3.0;
       gT = t;
       gLoops = floor(clamp(uLoops, 1.0, 12.0) + 0.5);
@@ -179,6 +183,7 @@ export default {
         if (cover > 0.001) {
           vec3 p = ro + rd * at;
           vec3 n = normalAt(p);
+          if (uSurfTexture > 0.5) n = surfBump3(n, p * 9.0, surfPx * 5.6 * at / max(uZoom, 0.25));
           float ang = atan(p.z, p.x);
           float major = 1.0 + uPetalDepth * 0.32 * cos(ang * gLoops + gT * 0.35);
           vec2 q = vec2(length(p.xz) - major, p.y);
@@ -195,16 +200,18 @@ export default {
           rv.xz = rv.xz * turn; rv.yz = rv.yz * tilt;
           float facing = clamp(dot(n, -rd), 0.0, 1.0);
           float light = clamp(dot(nv, normalize(vec3(0.45, 0.75, -0.6))), 0.0, 1.0);
+          light = mix(0.12 + 0.68 * light, light, uSurfShine); // matte: light spreads over the shape
           float inner = smoothstep(0.1, 1.0, length(q) / (gMinor + uCord)); // darker inside the coil
           float depth = mix(0.45, 1.0, smoothstep(6.4, 4.0, at));
           vec3 body = ink * (0.10 + 0.95 * light) * mix(0.35, 1.0, inner);
           float fres = pow(1.0 - facing, 3.0);
-          body += ink * fres * 0.55;
+          body += ink * fres * 0.55 * (0.1 + 0.9 * uSurfShine);
           if (uKnotOil > 0.001) {
             vec3 oil = 0.5 + 0.5 * cos(TAU * (facing * 1.3 + p.y * 0.5 + vec3(0.0, 0.33, 0.67)) + t * 0.3);
             body = mix(body, body * 0.35 + oil * (0.25 + 0.75 * light), uKnotOil * 0.85);
           }
-          body += (vec3(0.7) + ink * 0.3) * studio(rv) * uGloss * (0.35 + 0.65 * fres + 0.25 * light);
+          body += (vec3(0.7) + ink * 0.3) * studio(rv) * uGloss * uSurfShine * (0.35 + 0.65 * fres + 0.25 * light);
+          body *= surfTint;
           if (uKnotPulse > 0.001) {
             float run = pow(0.5 + 0.5 * sin(ang * 3.0 + mid * 2.0 - t * 1.6), 24.0);
             body += mix(ink, vec3(1.0), 0.6) * run * uKnotPulse * 2.2;
