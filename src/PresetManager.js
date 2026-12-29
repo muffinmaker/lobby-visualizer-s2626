@@ -3599,6 +3599,8 @@ export class PresetManager {
     this.cycleInterval = 45;
     /** Set by main.js: true while a change that is due should wait for the beat. */
     this.holdChange = null;
+    /** Changes the values of the next preset on its way to the picture (src/dayShow.js), else null. */
+    this.dress = null;
     this.transitionDuration = loadFadeLength();
     this.smoothTransitions = loadSmoothTransitionsPreference();
     this.randomizeOnCycle = true;
@@ -3976,6 +3978,7 @@ export class PresetManager {
     if (randomize) {
       values = randomizeUniforms(this.activeShader, values);
     }
+    if (this.dress) values = this.dress(values);
     values.uPanX = 50;
     values.uPanY = 50;
     return {

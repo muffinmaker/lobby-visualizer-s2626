@@ -162,6 +162,7 @@ flowchart TD
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Particles, Landscape, City, Water, Rainy Window, Jellyfish, Clockwork, Code Rain, and Smoke. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
+| `src/dayShow.js` | Follow the time of day: what a show plays from dawn to night (`DAY_PARTS`), the weather of each season, and the preview of a whole day. |
 | `src/lifeCycle.js` | Grow & change: the clock of a life, the story of every visual (`STORIES`), and the shader parts that let things grow. |
 | `src/seed.js` | Seed: other versions of the same look. The slider steps for every visual, and the random numbers the simulations start from. |
 | `src/presetLayers.js` | The layers a preset can hold: reading them from presets, files and links. |
@@ -316,6 +317,23 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 **Invisible hand** (in Movement → Camera & Motion, at the bottom) moves the picture as if someone dragged it with the mouse. Pick a **Pattern**: circle, figure eight, side to side, spiral, flower, loops, star, straight sides, heart, bounce or scribble. Set its speed, size, shape and direction, and turn the whole pattern slowly for spirograph-like drawings. **Speed changes** makes the speed vary in smooth waves, at random, or in stop and go. It can also shake like a real hand, zoom in and out, and tap for ripples. On visuals with trails (Spirograph, Spiro Flow, Flow Field, Star Spin), **Drag the picture** draws the pattern on screen; **Glide the camera** moves the finished picture instead. It works at Speed 0 too. Picking a preset turns it off unless you lock the Invisible hand section.
 
 **Performance (hands-free show)** (the P key, or the button in Visual & Presets) cycles presets on its own, goes on to the next visual after every third one (and to other presets of a visual when it comes round again), and drifts a few sliders, so the picture can run without hands.
+
+**Follow the time of day** (Visual & Presets → Performance & kiosk options, off until you turn it on) gives a show a reason for what it plays and when. Performance, Kiosk and the website background then go by the clock of the computer:
+
+| Time | What it shows |
+| --- | --- |
+| Dawn, from 6 | Everything wakes up: sunrise over water, buds, the first jellyfish. Slow, in soft colors. |
+| Morning, from 9 | Light and calm: marble, lace, coral, a forest that grows. |
+| Midday, from 11:30 | Bright and busy: a city under a blue sky, clockwork, kaleidoscopes. |
+| Afternoon, from 14 | Lively: music bars, candy colors, a little faster. |
+| Evening, from 17:30 | Warm: sunset, lanterns, campfire, fireworks, gold and copper. |
+| Night, from 22 | Stars and galaxies, northern lights and moonlight. The spiral galaxy keeps coming back. |
+
+- In winter the evening starts earlier and in summer later. Outdoor pictures get a little snow in winter, cherry petals in spring, floating lights in summer and leaves in autumn. December has Holiday Lights, and New Year's Eve has fireworks around midnight.
+- The sky of the landscape, the city and the water stands where the sun is at that hour. The other looks wear colors that suit the time of day, and every round and every day has other shapes (Seed).
+- **Preview a whole day** plays it all in two and a half minutes, with the time at the bottom of the screen, and then puts your own look back.
+- For a screen that starts by itself, add `day` to the address: `https://s2626.netlify.app/?kiosk&day` (or `?background&day`).
+- It only plays built-in looks. Presets you saved are never played by it or changed.
 
 **Click effects** (at the bottom of Display & Quality) is the short animation on whatever you press: a glow around the box (the default), blink, sparkles, particle burst, ripple ring, shine, running light, confetti, a random one each time, or Off. **Strength** sets how far it reaches, **Size** how big the pieces are and **Brightness** how see-through it is. Length, number of particles and color (the section's color, white, rainbow or your own) can be changed, and **Try it** shows the result. They are remembered in this browser and are not part of presets or shared links. Calm, or a device set to reduce motion, keeps them gentle: no blinking.
 

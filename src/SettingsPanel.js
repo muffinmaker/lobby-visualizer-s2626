@@ -130,6 +130,7 @@ const RESET_ALL_NORMAL = {
   musicSensitivity: 65,
   musicResponse: 55,
   musicDriveBpm: 0,
+  performanceDay: false,
 };
 const asSpecs = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
@@ -253,6 +254,7 @@ function loadPerformancePrefs() {
     performanceIncludeOverlay: false,
     performanceSkipHeavy: true,
     performanceGrow: true,
+    performanceDay: false,
   };
   try {
     const raw = localStorage.getItem(PERFORMANCE_KEY);
@@ -269,6 +271,7 @@ function savePerformancePrefs(state) {
       performanceIncludeOverlay: state.performanceIncludeOverlay,
       performanceSkipHeavy: state.performanceSkipHeavy,
       performanceGrow: state.performanceGrow,
+      performanceDay: state.performanceDay,
     }));
   } catch {
     /* ignore */
@@ -1448,6 +1451,14 @@ export class SettingsPanel {
       fire('lobby-performance-grow');
     });
     growCtrl.domElement.dataset.help = tipFor('performanceGrow');
+    const dayCtrl = showOptions.add(this.state, 'performanceDay').name('Follow the time of day').onChange(() => {
+      savePerformancePrefs(this.state);
+      fire('lobby-performance-day');
+    });
+    dayCtrl.domElement.dataset.help = tipFor('performanceDay');
+    this.dayPreviewCtrl = showOptions.add({ dayPreview: () => fire('lobby-day-preview') }, 'dayPreview').name('Preview a whole day');
+    this.dayPreviewCtrl.domElement.classList.add('drift-all-wide');
+    this.dayPreviewCtrl.domElement.dataset.help = tipFor('dayPreview');
     this.pauseWhenInactiveCtrl = showOptions
       .add(this.state, 'pauseWhenInactive')
       .name('Pause when not active')

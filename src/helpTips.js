@@ -109,6 +109,8 @@ const TIPS = {
   resolutionScale: 'Render resolution. Lower is lighter.',
   autoQuality: 'Keeps the picture smooth on a slower computer, phone or tablet: it draws a little less sharp when the device can\'t keep up, and sharp again when it can. Resolution is the most it uses, and never moves. FPS lock takes over while that is on.',
   performanceGrow: 'In Performance, Kiosk and the picture behind a website, every visual lives one life while it is on: it grows, blooms and fades before the next one comes. Presets you saved yourself stay as you saved them. Remembered in this browser.',
+  performanceDay: 'Performance and Kiosk choose what to play by the clock: waking up at dawn, light and calm in the morning, lively in the afternoon, warm in the evening, stars and galaxies at night. The season joins in with a little snow, petals, leaves or floating lights, and every day looks a bit different. It only plays built-in looks. Off: all visuals in turn. Remembered in this browser.',
+  dayPreview: 'Shows what a screen that follows the time of day plays from dawn to night, in two and a half minutes. The time is at the bottom of the screen. Press again to stop; your look comes back.',
   lifeNext: 'Goes on to the next stage of its life in a few seconds: growing, blooming, old, resting, and then a new seed. Turns Life cycle on if it was off.',
   lifeAnew: 'Blends over to a new seed right away. Turns Life cycle on if it was off.',
   phoneMotion: 'The picture answers when you tilt, move or shake the phone or tablet. An iPhone asks if this site may use the motion sensors: choose Allow. Remembered on this phone.',

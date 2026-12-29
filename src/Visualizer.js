@@ -2562,7 +2562,7 @@ export class Visualizer {
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
       this.lastAnimSpeed = null;
-      if (this.life.running) this.life.start(this.lifeShow ? SHOW_LIFE_FROM : START_AGE);
+      if (this.life.running) this.life.start(this.lifeShow ? this.lifeShow.from ?? SHOW_LIFE_FROM : START_AGE);
       this.clearTrailBuffers();
       if ((shaderId === 'spiro' || shaderId === 'starspin') && shaderValues.uOrbitCount !== undefined) {
         const pens = Math.min(
@@ -3455,7 +3455,7 @@ export class Visualizer {
     const set = (key) => values[key] ?? shaderDefault(LIFE_UNIFORMS[key]);
     const born = life.update(dt, {
       strength: lifeShow ? Math.max(1, wanted) : wanted,
-      minutes: lifeShow && wanted < 0.001 ? lifeShow.minutes : set('uLifeLength'),
+      minutes: lifeShow && (lifeShow.whole || wanted < 0.001) ? lifeShow.minutes : set('uLifeLength'),
       differ: set('uLifeDiffer'),
       appetite: set('uLifeFeed'),
       visual: this.currentShaderId,
