@@ -1090,8 +1090,9 @@ export function createTextOverlayController() {
     const shiftX = effect === 'ticker' || align === 'center' ? 'translateX(-50%)' : '';
     const shiftY = position === 'center' ? 'translateY(-50%)' : '';
     const lean = options.textShape === 'credits' ? ` perspective(30em) rotateX(${(options.textShapeAmount * 0.65).toFixed(1)}deg)` : '';
-    // Letters with a Look get no shadow in their see-through parts; the copies of the glitch are quicker without one.
-    const bare = options.textLook !== 'none' || effect === 'digital';
+    // Letters with a Look get no shadow in their see-through parts; the copies of the glitch
+    // and the splinters of Shatter (four for each letter) are quicker without one.
+    const bare = options.textLook !== 'none' || effect === 'digital' || shards.length > 0;
     paintStyle(el, 'textShadow', PAINTED_LOOKS.has(options.textLook) ? 'none' : parts.join(', ') || (bare ? 'none' : ''));
     if (halo) {
       const steady = options.textLook === 'neon' ? 0.55 : options.textGlow / 100;

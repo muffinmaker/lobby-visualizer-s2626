@@ -1492,7 +1492,7 @@ export const SHADERS = {
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
 
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },
@@ -1880,7 +1880,7 @@ export const SHADERS = {
         col *= uBrightness;
         col += palette(colorPhase + 0.5) * structure * uBloom * 0.14;
 
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },
@@ -2041,7 +2041,7 @@ export const SHADERS = {
         col = mix(vec3(gray), col, uSaturation);
         col *= uBrightness;
         col += col * uBloom * 0.22;
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },

@@ -12,7 +12,7 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Why it matters | Suggested fix |
 |---|---|---|---|
-| 2 | **Bright colors turn white.** In Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin the brightness goes past the top, and pink, gold or blue ends up pure white, yellow or cyan. | Palettes with careful colors all look the same; a big white area is harsh in a dim lobby. | Let highlights keep their color (Kaleidoscope already does this). It changes how older presets look, so Captain J picks. The fix is ready: before-and-after pictures and `bright-colors.patch` are in the project's files. |
+| – | Nothing open. | | |
 
 ## Open: smaller things
 
@@ -51,6 +51,9 @@ on a real one (marked "speed: to be measured").
 - **Ripple Layers turned nearly white in full bloom.** It keeps its colors now.
 - **Phone:** words under the signs, buttons of thumb height, Help reads out what you tap, a section opened at the bottom moves into sight, the notepad fits when the phone lies on its side, and messages no longer cover the fps line.
 - **Text without words:** switching on Show the text opens the notepad, instead of showing nothing.
+- **Bright colors keep their color** in Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin (Captain J: "Keep it easy on the eyes"). Pink, gold and blue used to end up pure white, yellow or cyan. Saved looks on these five get calmer too.
+- **Mercury Pool** was the only one of 288 presets with a large white area (two thirds of the screen). It is silver now.
+- **The text effect Shatter is lighter:** its splinters have no soft shadow any more, which cost a 4K screen up to 14 pictures a second.
 - **A phone starts on Mandala** (Lotus Mandala) instead of Flow Field, whose dots are large and blurry there. Mandala is sharp, fills an upright screen and is light to draw. Another one: change `PHONE_STARTS_ON` in `src/main.js`; `'flow'` puts back how it was, and Jellyfish (`'jelly'`) looks great too but is heavier. Computers, lobby shows on a big screen and websites still start on Flow Field.
 - **Crystal 2D opens on Window Frost**, which fills the screen with stars within half a minute. Snow Star, one small star on a dark screen, is second now.
 - **Mirror Donut is never black.** The donut has a hole where a young flower stands, so on a donut a life starts half grown.

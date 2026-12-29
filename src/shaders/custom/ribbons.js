@@ -268,7 +268,7 @@ export default {
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation);
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(keepColor(col), 1.0);
     }
   `,
 };

@@ -22,7 +22,19 @@ uniform vec2 uPalFromBend;
 uniform float uPalMix; // how much of it is left; 0 = no fade going on
 `;
 
+export const KEEP_COLOR = /* glsl */ `
+// Too bright a color gets dimmer as a whole, so it stays gold or pink instead of turning white.
+vec3 keepColor(vec3 col) {
+  float peak = max(max(col.r, col.g), col.b);
+  if (peak <= 0.8) return col;
+  float light = 0.8 + 0.2 * (1.0 - exp(-(peak - 0.8) / 0.2));
+  // Only the very hottest spots still glow white.
+  return mix(col * light / peak, vec3(light), 0.7 * smoothstep(1.8, 5.0, peak));
+}
+`;
+
 export const PALETTE_FN = /* glsl */ `
+${KEEP_COLOR}
 vec3 customPalette(float hue) {
   vec3 a = vec3(uPal0R, uPal0G, uPal0B);
   vec3 b = vec3(uPal1R, uPal1G, uPal1B);

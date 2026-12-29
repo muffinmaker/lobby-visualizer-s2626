@@ -1,4 +1,4 @@
-import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { KEEP_COLOR, PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct, roundShapes, toggle } from '../../uniformSpecs.js';
 import { POINT_SHAPE_OPTIONS } from '../../shapeOptions.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
@@ -197,6 +197,7 @@ export default {
       return d;
     }
 
+    ${KEEP_COLOR}
     void main() {
       vec2 uv = gl_PointCoord - 0.5;
       float c = cos(vPenAngle);
@@ -217,7 +218,7 @@ export default {
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
       col += vColor * stamp * uBloom * 0.3;
-      gl_FragColor = vec4(col, clamp(stamp * uTransparency, 0.0, 1.0));
+      gl_FragColor = vec4(keepColor(col), clamp(stamp * uTransparency, 0.0, 1.0));
     }
   `,
 };

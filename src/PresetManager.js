@@ -1000,7 +1000,7 @@ const PRESET_LIST = [
       uSpeed: 11,
       uScale: 11,
       uComplexity: 55,
-      uBrightness: 36,
+      uBrightness: 17,
       uSaturation: 55,
       uBloom: 28,
       uBallCount: 5,
