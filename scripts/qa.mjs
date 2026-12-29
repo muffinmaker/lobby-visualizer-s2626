@@ -644,7 +644,7 @@ try {
   // Every slider, switch and dropdown: move it, put it back.
   await qa(() => window.__lobbyQA.openAllFolders());
   const sweep = await page.evaluate(async () => {
-    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode']);
+    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode', 'audioLinkNew']);
     const wait = () => new Promise((r) => setTimeout(r, 30));
     let moved = 0;
     for (const c of window.__lobbyQA.controllers()) {
@@ -722,6 +722,52 @@ try {
   });
   const colorRowErrors = takeErrors();
   check('Color rows, opening on a preset, and shows without edits', colorAndPreset.length === 0 && colorRowErrors.length === 0, `${colorAndPreset.join(', ')} ${colorRowErrors.slice(0, 2).join(' | ')}`);
+
+  // The menu stays short: only music links that exist, and extra looks behind a button.
+  const shortMenu = await qa(async () => {
+    const q = window.__lobbyQA;
+    const s = q.settings;
+    const problems = [];
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const visualWas = q.shader;
+    const shownWas = s.spareShown;
+    const hidden = (key) => s.uniformControllers.get(key).domElement.classList.contains('is-hidden');
+    const linksWas = { ...s.musicMode.assignments };
+    for (const key of Object.keys(linksWas)) s.musicMode.setAssignment(key, 'off');
+    q.openVisual('orb');
+    if (s.audioLinks.controllers.length !== 1) problems.push(`${s.audioLinks.controllers.length} music rows without a link`);
+    s.audioLinks.controllers.at(-1).setValue('uRim' in s.state ? 'uRim' : s.audioLinks.controllers.at(-1)._values[1]);
+    await wait();
+    if (s.audioLinks.controllers.length !== 2 || Object.keys(s.musicMode.assignments).length !== 1) problems.push('adding a music link did nothing');
+    s.audioLinks.controllers[0].setValue('off');
+    await wait();
+    if (s.audioLinks.controllers.length !== 1 || Object.keys(s.musicMode.assignments).length) problems.push('Off did not remove the music link');
+    for (const [key, channel] of Object.entries(linksWas)) s.musicMode.setAssignment(key, channel);
+    s.rebuildAudioLinks();
+    const visibleWas = s.visible !== false;
+    s.setVisible(true);
+    s.setSpareRows(false, { remember: false });
+    const key = s.spareKeys[0];
+    if (!key || !hidden(key)) problems.push('extra looks are not folded away');
+    const item = s.searchItems().find(({ name, place }) => name === s.uniformControllers.get(key)._name && place.includes('Orb'));
+    if (!item) problems.push('search does not know a folded look');
+    item?.open();
+    if (hidden(key)) problems.push('search did not unfold the look');
+    s.setSpareRows(false, { remember: false });
+    s.setColumns(true);
+    if (hidden(key)) problems.push('the columns menu leaves looks out');
+    s.setColumns(false);
+    const max = s.uniformControllers.get(key)._max;
+    s.markSpareRows({ ...s.state, [key]: max });
+    if (hidden(key)) problems.push('a look that the preset uses is hidden');
+    s.markSpareRows(s.state);
+    s.setSpareRows(shownWas, { remember: false });
+    s.setVisible(visibleWas);
+    q.openVisual(visualWas);
+    return problems;
+  });
+  const shortMenuErrors = takeErrors();
+  check('Short menu: music links and extra looks', shortMenu.length === 0 && shortMenuErrors.length === 0, `${shortMenu.join(', ')} ${shortMenuErrors.slice(0, 2).join(' | ')}`);
 
   // Trails: every overlap choice draws on every visual with trails, and old looks keep their trails.
   const trailShader = await qa(() => window.__lobbyQA.shader);

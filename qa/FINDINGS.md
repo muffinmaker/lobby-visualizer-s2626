@@ -15,7 +15,7 @@ on a real one (marked "speed: to be measured").
 | 1 | **Landscape, City and Water are almost black on their own.** They were made as layers and have no sky. | Someone who picks "City" from the list sees a dark screen and thinks it is broken. | Give each a sky of its own when it is the main visual (dusk colors, a moon, slow clouds), and ship ready-made scenes that stack them, such as Aurora + City + Water. A preset cannot hold layers yet, so that comes first. |
 | 2 | **Bright colors turn white.** In Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin the brightness goes past the top, and pink, gold or blue ends up pure white, yellow or cyan. | Palettes with careful colors all look the same; a big white area is harsh in a dim lobby. | Let highlights keep their color (Kaleidoscope already does this). It changes how older presets look, so Captain J picks. The fix is ready: before-and-after pictures and `bright-colors.patch` are in the project's files. |
 | 3 | **Presets are only colors and numbers, not moments.** Nothing builds, arrives or ends; an hour later the screen looks like the first minute. | "Everything should have a purpose and grow" is the goal. | Looks that develop over minutes, with a start, a high point and a rest. The thread on growing visuals works on this. |
-| 4 | **About 570 rows in the menu**, and about 130 of them are the music links, nearly all "Off". | It takes long to find the few that matter. | Show a link only once it is added ("+ Add a link: this sound moves that setting"). A "Simple / Everything" switch at the top, with the 5 to 8 best sliders of each visual in Simple. |
+| 4 | **The menu is still long.** Music links and unused looks are folded away now, but Look & Colors, Effects and Text & Logo show everything at once. | It takes long to find the few that matter. | See how the short lists feel first; then do the same for the shared effects. |
 | 9 | **The toolbar is only signs.** ∿ ⟳ ↑ and the disk have no words. | You have to hover over each one, and a touch screen has no hovering. | Words under the signs on wide screens, or keep only the five used most and move the rest into the menu. |
 
 ## Open: smaller things
@@ -27,6 +27,8 @@ on a real one (marked "speed: to be measured").
 | 16 | The fps line shows to everyone, on phones over the picture too. | Off until someone turns it on, or only while the menu is open. |
 | 17 | Moving far left, right, up or down can lose the picture altogether, most easily on the Orb. | Stop at the point where a little of it still shows. |
 | 18 | Metaballs: Edge glow does nothing while the balls fill the whole screen. | Fine with small balls; say so in its help text, or leave it. |
+| 19 | Negative Threads is very dark. | Brighten it, as Lobby Safe was. |
+| 20 | The heart and diamond presets of Flow Field don't read as a heart or a diamond. | More and smaller dots for the shapes. |
 
 ## Done in this round
 
@@ -56,3 +58,4 @@ on a real one (marked "speed: to be measured").
 - Spectrum's flat line, Seed drops, Bursts, Lightning and shooting stars show as "nothing" in the measurement, because they depend on sound or on the moment.
 - Crystal 3D starts small and grows; it fills the screen after about half a minute.
 - Tunnel's Living walls do nothing while Wormhole is at 100, because the wormhole covers them. Both rows are dimmed then.
+- **Shorter menu:** *What the music moves* shows only the links you added (it had about 130 rows, nearly all Off), and each visual starts with the sliders its preset uses; **Show … more looks** unfolds the rest.

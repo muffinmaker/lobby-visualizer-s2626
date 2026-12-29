@@ -1984,6 +1984,7 @@ async function start() {
       shaderIds: SHADER_IDS,
       visualizer, // for scripts/frame-time.mjs, which draws the frames itself
       presetManager,
+      settings,
       setShader: (id) => settings.setShader(id),
       openVisual: (id) => settings.openVisual(id),
       label: (id) => getShaderLabel(id),

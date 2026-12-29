@@ -157,6 +157,7 @@ function isColorKey(key) {
   return COLOR_KEYS.has(key) || key.startsWith('uPal');
 }
 
+const MORE_LOOKS_KEY = 'lobby-more-looks';
 const PRESET_OVERRIDE_KEY = 'lobby-preset-folder-overrides';
 
 const DISPLAY_PRESET_KEYS = new Set(['motionTrails', 'trailsNeverDecay', 'resolutionScale']);
@@ -394,6 +395,7 @@ export class SettingsPanel {
     onOpenNotepad,
   }) {
     this.presetManager = presetManager;
+    this.spareShown = localStorage.getItem(MORE_LOOKS_KEY) === 'true';
     this.leftPresets = new Map(); // visual -> the preset it was on when someone switched away
     this.visualizer = visualizer;
     this.driftManager = driftManager;
@@ -538,6 +540,8 @@ export class SettingsPanel {
     watchControls((controller, before) => this.noteChange(controller, before));
 
     this.presetManager.subscribe((event, detail) => {
+      const look = event === 'preset' ? detail?.values : event === 'transitionStart' ? detail?.toState?.values : null;
+      if (look) this.markSpareRows(look);
       if (event === 'activeShaderChanged') {
         this.refreshPresetDropdown();
       }
@@ -2241,7 +2245,7 @@ export class SettingsPanel {
       if (folder === this.midiMapFolder) return;
       for (const child of folder.children) {
         const el = child.domElement;
-        if (child._hidden || el.style.display === 'none' || el.classList.contains('is-hidden')) continue;
+        if (child._hidden || el.style.display === 'none' || (el.classList.contains('is-hidden') && !el.classList.contains('is-spare'))) continue;
         if (folder.folders.includes(child)) {
           items.push({ name: child._title, place: ['Section', ...path].join(' › '), help: child.$title.title, open: () => show(child) });
           walk(child, [...path, child._title]);
@@ -2809,6 +2813,41 @@ export class SettingsPanel {
     }
   }
 
+  /**
+   * A visual's extra looks that the preset doesn't use wait behind "Show … more looks", so the list
+   * starts short. Search, a MIDI knob and the menu in columns (N) unfold them.
+   */
+  addSpareRowsButton(specs) {
+    this.spareSpecs = Object.entries(specs).filter(([key, spec]) => spec.extra && this.uniformControllers.has(key));
+    this.spareCtrl = null;
+    if (!this.spareSpecs.length) return;
+    this.spareCtrl = this.shaderFolder.add({ more: () => { this.setSpareRows(!this.spareShown); this.markSpareRows(this.state); } }, 'more');
+    this.spareCtrl.domElement.dataset.help = 'Extra looks of this visual that the preset does not use. They are all off until you move them.';
+    this.markSpareRows(this.state);
+  }
+
+  /** Which extra looks does this look use? Those stay in sight. */
+  markSpareRows(values) {
+    this.spareKeys = (this.spareSpecs ?? [])
+      .filter(([key, spec]) => (values[key] ?? spec.value) === spec.value && !this.driftManager.isEnabled(key))
+      .map(([key]) => key);
+    this.setSpareRows(this.spareShown, { remember: false });
+  }
+
+  setSpareRows(shown, { remember = true } = {}) {
+    this.spareShown = shown;
+    if (remember) localStorage.setItem(MORE_LOOKS_KEY, String(shown));
+    const spare = new Set(this.spareKeys);
+    for (const [key] of this.spareSpecs ?? []) {
+      const row = this.uniformControllers.get(key)?.domElement;
+      row?.classList.toggle('is-spare', spare.has(key));
+      row?.classList.toggle('is-hidden', spare.has(key) && !shown && !this.beforeColumns);
+    }
+    if (!this.spareCtrl) return;
+    this.spareCtrl.domElement.classList.toggle('is-hidden', !spare.size || Boolean(this.beforeColumns));
+    this.spareCtrl.name(shown ? 'Show fewer looks' : `Show ${spare.size} more look${spare.size === 1 ? '' : 's'}`);
+  }
+
   /** The Smooth changes switch and its Change speed slider, for one section of the menu. */
   addSmoothControls(folder, id) {
     folder.smoothId = id;
@@ -3270,6 +3309,7 @@ export class SettingsPanel {
     this.mixerFaders?.el.after(this.shaderFolder.domElement);
     this.mixerFaders?.update();
     this.addUniformControls(this.shaderFolder, shader.uniforms, 'visual');
+    this.addSpareRowsButton(shader.uniforms);
     this.addModeColorControls(shader.uniforms);
 
     for (const [key] of savedDrift) {
@@ -3782,6 +3822,7 @@ export class SettingsPanel {
       ...around.filter((each) => each._closed),
     ];
     around.forEach((each) => each.open());
+    if (row?.classList.contains('is-spare')) this.setSpareRows(true, { remember: false });
     if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
     else folder.$title.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -3955,24 +3996,45 @@ export class SettingsPanel {
     showGamepadToast(this.describeMidi(row.kind, number));
   }
 
+  /** "What the music moves": one row for every link there is, and a list to add another. */
   rebuildAudioLinks() {
-    if (!this.audioLinks || !this.musicMode) return;
-    [...this.audioLinks.controllers].forEach((controller) => controller.destroy());
-    const specs = getSpecMap(this.state.shader);
+    const folder = this.audioLinks;
+    const mm = this.musicMode;
+    if (!folder || !mm) return;
+    [...folder.controllers].forEach((controller) => controller.destroy());
+    const sounds = Object.fromEntries(Object.entries(AUDIO_FEATURES).map(([name, id]) => [id, name]));
     const choices = { Off: 'off' };
-    for (let i = 0; i < 10; i++) choices[`Channel ${i}`] = String(i);
-    for (const [key, spec] of Object.entries(specs)) {
-      if (spec?.max == null || spec.kind === 'toggle' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'pointShape' || spec.kind === 'stampShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'trailShape' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+    mm.channels.forEach((id, i) => { choices[id && id !== 'off' ? `${sounds[id]} (${i})` : `Channel ${i}`] = String(i); });
+
+    const free = { 'Pick a setting…': '' };
+    // The visual's own settings come first in the list.
+    const all = { ...SHADERS[this.state.shader].uniforms, ...getSpecMap(this.state.shader) };
+    for (const [key, spec] of Object.entries(all)) {
+      if (!canDrift(spec) || spec.max == null) continue;
+      const label = this.labelFor(key, spec);
+      const stored = mm.assignments[key];
+      if (stored == null) {
+        free[label in free ? `${label} (${this.folderForPresetKey(key) ?? key})` : label] = key;
         continue;
       }
-      const stored = this.musicMode.assignments[key];
-      this.state[`audioLink_${key}`] = stored == null ? 'off' : String(stored);
-      const linkCtrl = this.audioLinks
-        .add(this.state, `audioLink_${key}`, choices)
-        .name(this.labelFor(key, spec))
-        .onChange((value) => this.musicMode.setAssignment(key, value));
-      this.stepIfDropdown(this.audioLinks, linkCtrl, this.labelFor(key, spec));
+      this.state[`audioLink_${key}`] = String(stored);
+      const link = folder.add(this.state, `audioLink_${key}`, choices).name(label).onChange((value) => {
+        mm.setAssignment(key, value);
+        // Off takes the row away, once this click is done with it.
+        if (value === 'off') queueMicrotask(() => this.rebuildAudioLinks());
+      });
+      link.domElement.dataset.help = `Which sound moves ${label}. Off removes this link.`;
+      this.stepIfDropdown(folder, link, label);
     }
+
+    this.state.audioLinkNew = '';
+    const add = folder.add(this.state, 'audioLinkNew', free).name('Add a link').onChange((key) => {
+      if (!key) return;
+      const bass = Math.max(0, mm.channels.indexOf('bass'));
+      mm.setAssignment(key, String(bass));
+      queueMicrotask(() => this.rebuildAudioLinks());
+    });
+    add.domElement.dataset.help = 'Pick a setting that should move with the music. It starts on the bass; its new row above chooses another sound.';
   }
 
   refreshMusicMeters() {
@@ -4060,6 +4122,7 @@ export class SettingsPanel {
       if (menuToo && !visible) this.setVisible(false);
     }
     this.gui.domElement.classList.toggle('menu-columns', on);
+    this.setSpareRows(this.spareShown, { remember: false });
     this.gui.$children.scrollTop = 0;
     this.refreshNavigableItems();
   }
