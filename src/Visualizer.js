@@ -16,6 +16,7 @@ import { CyclicSim, LifeSim } from './cellSims.js';
 import { FrostSim, GemSim } from './crystalSims.js';
 import { ParticleSim } from './particleSim.js';
 import { SURFACE_POST_GLSL } from './surface.js';
+import { SurfaceMaps } from './surfaceMaps.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
 
 const SIM_CLASSES = {
@@ -1383,6 +1384,7 @@ export class Visualizer {
       depth: false, // every pass draws with depthTest off, so a depth buffer is never read
       powerPreference: 'high-performance',
     });
+    this.surfaceMaps = new SurfaceMaps(this.renderer);
     this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setClearColor(this.backgroundColor, 1);
     container.appendChild(this.renderer.domElement);
@@ -1453,6 +1455,7 @@ export class Visualizer {
       depthTest: false,
       depthWrite: false,
     });
+    Object.assign(this.compositeMaterial.uniforms, this.surfaceMaps.uniforms);
     this.prepareFixing(
       this.compositeMaterial,
       { vertex: FULLSCREEN_VERT, fragment: PRESENT_FRAG },
@@ -1590,6 +1593,7 @@ export class Visualizer {
 
     const surface = Object.entries(SURFACE_UNIFORMS).filter(([key]) => shader.fragment.includes(key));
     for (const [key, spec] of surface) material.uniforms[key] = { value: shaderDefault(spec) };
+    if (surface.length) Object.assign(material.uniforms, this.surfaceMaps.uniforms);
     const extras = [...Object.entries(shader.uniforms ?? {}), ...surface].filter(
       ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
     );
@@ -1698,6 +1702,7 @@ export class Visualizer {
 
   /** The graphics card forgot everything (see the constructor). */
   startOver() {
+    this.surfaceMaps.forget();
     for (const [id, sim] of Object.entries(this.sims)) {
       sim.dispose();
       delete this.sims[id];
@@ -2809,6 +2814,7 @@ export class Visualizer {
     this.lastPresentedPalette = paletteNow;
     this.lastPresentedInvert = invertNow;
     this.invertColors = invertNow;
+    this.surfaceMaps.show(smoothed.uSurfTexture, this.liteMode);
     const postFx = (this.postFx ??= {});
     for (const key of POST_KEYS) postFx[key] = smoothed[key] ?? (key === 'uContrast' ? 1 : 0);
     if (SHADERS[shaderId].surface) postFx.uSurfTexture = 0; // on its own shapes already (src/surface.js)

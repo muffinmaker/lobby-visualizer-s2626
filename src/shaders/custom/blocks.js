@@ -209,8 +209,8 @@ export default {
       float lit = clamp(dot(lean, l), 0.0, 1.0) / (0.6 + 0.16 * ld * ld);
       float spec = pow(clamp(dot(reflect(rd, lean), l), 0.0, 1.0), 26.0) / (0.5 + 0.12 * ld);
 
-      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss) * uSurfShine;
-      col *= surfTint;
+      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss) * surfShine;
+      col = surfPaint(col);
       // Light leaks out from between the blocks, strongest deep down by the wall.
       float deep = exp(-h.over * 7.0);
       col += seamInk * deep * (uGlow * 0.75 + uBloom * 0.12) * (h.side > 0.5 ? 1.0 : 0.55);
@@ -253,7 +253,7 @@ export default {
       if (hit.face > -0.5) {
         vec3 n = normalOf(hit, rd);
         col = shade(hit, ro, rd, n, 0.0);
-        if (uBlocksGloss * uSurfShine > 0.001) {
+        if (uBlocksGloss * surfShine > 0.001) {
           float own = hash(vec3(hit.id, hit.face + 3.0));
           vec3 face = n;
           if (uSurfTexture > 0.5) face = bumped(hit, ro + rd * hit.t, rd, n, 0.0);
@@ -263,7 +263,7 @@ export default {
           Hit second = trace(p, rr);
           vec3 refl = second.face > -0.5 ? shade(second, p, rr, normalOf(second, rr), hit.t) : farLight(rr);
           float fres = 0.3 + 0.7 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
-          col = mix(col, col * 0.45 + refl, uBlocksGloss * uSurfShine * fres * exp(-hit.t * 0.05));
+          col = mix(col, col * 0.45 + refl, uBlocksGloss * surfShine * fres * exp(-hit.t * 0.05));
         }
       }
       col = col / (1.0 + 0.15 * max(col.r, max(col.g, col.b)));

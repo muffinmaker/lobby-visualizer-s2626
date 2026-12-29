@@ -151,7 +151,7 @@ export default {
     vec3 plainStone(int gem, vec3 p, vec3 n, vec3 nw, vec3 rd, vec2 screen) {
       float light = clamp(dot(nw, normalize(vec3(-0.5, 0.75, -0.55))), 0.0, 1.0);
       vec3 ink = inkOf(gem, p, screen);
-      return ink * (0.10 + 0.75 * light) + studio(reflect(rd, nw)) * 0.10 * uSurfShine;
+      return ink * (0.10 + 0.75 * light) + studio(reflect(rd, nw)) * 0.10 * surfShine;
     }
 
     void main() {
@@ -269,13 +269,13 @@ export default {
           }
         }
         // A matte stone lets less light through, like glass that was sanded.
-        vec3 stone = mix(solid, inside, uClear * (0.45 + 0.55 * uSurfShine)) + studio(reflect(rd, nw)) * mix(0.12, 1.0, fres) * uSurfShine;
-        stone *= surfTint;
+        vec3 stone = mix(solid, inside, uClear * (0.45 + 0.55 * surfShine)) + studio(reflect(rd, nw)) * mix(0.12, 1.0, fres) * surfShine;
+        stone = surfPaint(stone);
 
         // Edges catch the light.
         float edge = toEdge(hit, q, nA);
         float line = 1.0 - smoothstep(0.004, 0.004 + px * 1.6, edge);
-        stone += (ink * 0.5 + 0.5) * line * (0.22 + 0.3 * uGlow) * (0.3 + 0.7 * uSurfShine) * min(1.0, 0.008 / px);
+        stone += (ink * 0.5 + 0.5) * line * (0.22 + 0.3 * uGlow) * (0.3 + 0.7 * surfShine) * min(1.0, 0.008 / px);
         stone *= mix(0.55, 1.0, smoothstep(5.1, 3.4, tA));
         col = mix(col, stone, cover);
         solidity = max(solidity, cover);

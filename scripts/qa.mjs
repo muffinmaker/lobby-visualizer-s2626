@@ -1300,8 +1300,9 @@ try {
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((v) => [`Texture ${v}`, { uSurfTexture: v }]),
     ['Bump height', { uSurfTexture: 4, uSurfBump: 0 }],
     ['Texture size', { uSurfTexture: 4, uSurfSize: 100 }],
+    ['Wear', { uSurfTexture: 4, uSurfWear: 100 }],
   ];
-  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
+  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uSurfWear: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   const unchanged = [];
   const seen = new Map();
   for (const [name, values] of looks) {

@@ -112,7 +112,7 @@ export default {
       float lamp = pow(max(dot(n, normalize(vec3(-0.5, 0.65, 0.57))), 0.0), 10.0);
       float low = pow(max(dot(n, normalize(vec3(0.7 * cos(t), -0.6, 0.45))), 0.0), 5.0);
       return namedPalette(0.15 + sky * 0.35 + p.y * 0.1, uPalette) * (0.12 + 0.55 * sky)
-        + (vec3(1.0) * lamp * 0.9 + namedPalette(0.72, uPalette) * low * 0.6) * uSurfShine;
+        + (vec3(1.0) * lamp * 0.9 + namedPalette(0.72, uPalette) * low * 0.6) * surfShine;
     }
 
     void main() {
@@ -139,9 +139,8 @@ export default {
       vec2 slope = later / (0.9 + steep) - rim;
       vec2 bump = vec2(0.0);
       if (uSurfTexture > 0.5) {
-        vec3 look = surfLook(p * 14.0, surfPx * 14.0 / max(uZoom, 0.1));
+        vec4 look = surfLook(p * 14.0, surfPx * 14.0 / max(uZoom, 0.1));
         bump = look.xy * 0.4;
-        surfTint = surfRelief(look);
       }
       vec3 n = normalize(vec3(slope * uIceRelief - bump, 0.75));
 
@@ -183,8 +182,8 @@ export default {
         body = mix(body, body * 0.45 + (ink * 0.6 + 0.5) * line, uFrostRings * 0.85);
       }
       float border = smoothstep(0.05, 0.45, length(rim)) * ice;
-      body += (ink * 0.7 + 0.2) * border * (0.12 + 0.35 * uGlow) * (0.3 + 0.7 * uSurfShine);
-      body *= surfTint;
+      body += (ink * 0.7 + 0.2) * border * (0.12 + 0.35 * uGlow) * (0.3 + 0.7 * surfShine);
+      if (uSurfTexture > 0.5) body = surfPaint(body) * surfRelief(bump * 2.5);
       if (uFrostTips > 0.001) {
         body += (ink * 1.1 + 0.25) * exp(-age * 45.0) * uFrostTips;
         col += mist * smoothstep(0.35, 1.0, warm) * 0.25 * uFrostTips * open * fade;

@@ -284,7 +284,7 @@ export const RETRO_UNIFORMS = {
   uFxOldFilm: { ...pct(0, 0, 1), label: 'Old film', help: 'Brown tint, flicker, scratches and dust, like a very old movie. 0 is off.' },
 };
 
-/** Order must match surfHeight() in src/surface.js. Presets store the number, so add new ones at the end. */
+/** Order must match MATERIALS in src/surfaceMaps.js. Presets store the number, so add new ones at the end. */
 const SURFACE_TEXTURES = ['Smooth', 'Stone', 'Hammered metal', 'Brushed metal', 'Leather', 'Wood', 'Cloth', 'Cracked clay', 'Bricks'];
 
 /** "Surface & Texture" section (src/surface.js): shine and bumps, on every visual. `extra`: Randomize and Auto leave them alone. */
@@ -300,6 +300,10 @@ export const SURFACE_UNIFORMS = {
   uSurfBump: {
     ...pct(50, 0.05, 1.35), label: 'Bump height', extra: true,
     help: 'How deep the texture is. Low is a light touch, high is rough. Needs Texture.',
+  },
+  uSurfWear: {
+    ...pct(50, 0, 1), label: 'Wear', extra: true,
+    help: 'How old and used the material is. 0 is brand new. Higher rubs the color off, leaves dirt in the hollows and makes the shine patchy. Needs Texture.',
   },
   uSurfSize: {
     ...center(50, -1.6, 1.6), label: 'Texture size', extra: true,

@@ -136,16 +136,16 @@ export default {
         vec3 raw = mix(vec3(0.72, 0.5, 0.24), vec3(0.62, 0.65, 0.7), step(0.55, fract(rnd.x * 7.0)));
         raw = mix(raw, vec3(0.7, 0.36, 0.22), step(0.8, fract(rnd.y * 5.0)));
         vec3 ink = mix(paint * paint * 0.95, raw, uGearMetal);
-        vec3 col = ink * lathe * (mix(0.62, 0.3 + 0.25 * (1.0 - uSurfShine), uGearMetal) + uGearShine * uSurfShine * mix(0.4, 0.75, uGearMetal) * fan) + vec3(1.0, 0.95, 0.85) * fan * fan * 0.2 * uGearShine * uSurfShine;
+        vec3 col = ink * lathe * (mix(0.62, 0.3 + 0.25 * (1.0 - surfShine), uGearMetal) + uGearShine * surfShine * mix(0.4, 0.75, uGearMetal) * fan) + vec3(1.0, 0.95, 0.85) * fan * fan * 0.2 * uGearShine * surfShine;
         col *= 1.0 - groove * 0.45;
-        col += (ink * 0.6 + 0.25) * bevel * face * 0.75 * (0.4 + 0.6 * uSurfShine);
+        col += (ink * 0.6 + 0.25) * bevel * face * 0.75 * (0.4 + 0.6 * surfShine);
         if (uSurfTexture > 0.5) {
           // The material turns with the gear, the light stays where it is.
           float cr = cos(rot), sr = sin(rot);
           mat2 turn = mat2(cr, sr, -sr, cr);
-          vec3 look = surfLook((d * turn + rnd * 9.0) * 14.0, px * 14.0);
+          vec4 look = surfLook((d * turn + rnd * 9.0) * 14.0, px * 14.0);
           look.xy = turn * look.xy;
-          col *= surfRelief(look);
+          col = surfPaint(col) * surfRelief(look.xy);
         }
         if (uGearsEngrave > 0.001) {
           float cut = sin(r * 95.0 + 3.0 * sin((a - rot) * 12.0)) * sin(r * 95.0 - 3.0 * sin((a - rot) * 12.0));

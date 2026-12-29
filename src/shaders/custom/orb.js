@@ -175,13 +175,13 @@ export default {
         vec3 smoothN = n;
         if (uSurfTexture > 0.5) n = fromOrbSpace(surfBump3(orbSpace(n), orbSpace(p) * 9.0, surfPx * 7.8 * t));
         float light = clamp(dot(n, lamp), 0.0, 1.0);
-        light = mix(0.12 + 0.68 * light, light, uSurfShine); // matte: light spreads over the shape
+        light = mix(0.12 + 0.68 * light, light, surfShine); // matte: light spreads over the shape
         // The light along the outline follows the shape, not every bump.
         float rim = pow(1.0 - clamp(dot(smoothN, -rd), 0.0, 1.0), 2.2);
         float hue = colorLook(smoothN.y, p.xy, uTime * 0.1, 0.15 + smoothN.y * 0.35 + uTime * 0.05);
         vec3 ink = namedPalette(hue, uPalette);
-        col = ink * (0.18 + light * 0.9) + ink * rim * (0.25 + uGlow) * (0.12 + 0.88 * uSurfShine);
-        col += namedPalette(hue + 0.2, uPalette) * uBloom * rim * (0.2 + uGlow * 0.45) * uSurfShine;
+        col = ink * (0.18 + light * 0.9) + ink * rim * (0.25 + uGlow) * (0.12 + 0.88 * surfShine);
+        col += namedPalette(hue + 0.2, uPalette) * uBloom * rim * (0.2 + uGlow * 0.45) * surfShine;
 
         float pat = floor(uOrbPattern + 0.5);
         if (pat > 0.5) {
@@ -195,7 +195,7 @@ export default {
           if (pat > 3.5) col = col * 0.35 + patInk * m * 1.6 + vec3(1.0, 0.6, 0.2) * m * m * 0.4;
           else col = mix(col * 0.35, col * 1.1 + patInk * 0.35, m);
         }
-        col *= surfTint;
+        col = surfPaint(col);
         if (uOrbPulse > 0.001) col *= 1.0 + uOrbPulse * orbBeat() * 0.6;
       }
 
