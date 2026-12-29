@@ -731,22 +731,23 @@ try {
     q.openVisual('reaction');
     const go = (name) => q.presetManager.goToByName(name, { shader: 'reaction', immediate: true, randomize: false });
     go('Chemical Waves');
-    await wait(3000);
+    await wait(7000); // until the waves have filled the screen
     go('Coral Growth');
-    await wait(3000);
+    await wait(6000);
     const contrast = await new Promise((done) => {
       requestAnimationFrame(() => {
         const g = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d');
         g.drawImage(q.canvas, 0, 0, 64, 36);
         const { data } = g.getImageData(0, 0, 64, 36);
         const light = Array.from({ length: 2304 }, (_, i) => data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]);
-        done(Math.max(...light) - Math.min(...light));
+        const mean = light.reduce((sum, v) => sum + v, 0) / light.length;
+        done(Math.round(Math.sqrt(light.reduce((sum, v) => sum + (v - mean) ** 2, 0) / light.length))); // one lonely spot is not enough
       });
     });
     q.openVisual(was);
     return contrast;
   });
-  check('Reaction grows again after Chemical Waves', afterWaves > 60, `contrast ${afterWaves}`);
+  check('Reaction grows again after Chemical Waves', afterWaves > 120, `contrast ${afterWaves}`);
 
   // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
   const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
