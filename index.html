@@ -1623,11 +1623,11 @@
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .drift-all-btn {
-        flex: 2.6 1 0;
+        flex: 2.3 1 0;
       }
 
       .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .reset-btn {
-        flex: 1.9 1 0;
+        flex: 2.4 1 0;
       }
 
       /* N: the whole menu in columns over the full width, every section unfolded. */
@@ -1934,10 +1934,16 @@
         --title-background-color: rgb(17 17 17 / var(--solid-alpha));
       }
 
-      /* The narrowest phones: saving and loading a preset are in the menu too. */
-      @media (max-width: 359px) {
-        .lil-gui.phone-bar .title.gui-title-row .transport-btn.save-btn,
+      /* Phones have no room for every button. Loading a preset is in the menu too, and on the narrowest
+         ones saving is as well. */
+      @media (max-width: 430px) {
         .lil-gui.phone-bar .title.gui-title-row .transport-btn.upload-btn {
+          display: none;
+        }
+      }
+
+      @media (max-width: 359px) {
+        .lil-gui.phone-bar .title.gui-title-row .transport-btn.save-btn {
           display: none;
         }
 

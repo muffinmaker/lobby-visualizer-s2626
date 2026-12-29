@@ -101,7 +101,7 @@ const TIPS = {
   driftAll: 'Every slider slowly wanders on its own. Press again to stop.',
   resetAll: 'Everything back to how the visualizer starts: the look, Auto, layers, display, logo, text style and more. Locked sections, your saved presets, your words and MIDI stay. Ctrl+Z (⌘Z on a Mac) brings it all back.',
   shareLook: 'Copies a web link that opens this exact mode, preset and slider settings on any computer or phone. Add ?kiosk before the # to start that screen in Kiosk mode.',
-  calm: 'For lobbies where people stand still a long time: keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static and ripple flashes, keeps ripples slow and few, and slows camera spin, sway and Auto mouse. Your sliders stay as they are; turn Calm off to get them back. Open the site with ?calm to start this way.',
+  calm: 'For lobbies where people stand still a long time: keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static and ripple flashes, keeps ripples slow and few, slows camera spin, sway and Auto mouse, and keeps its own sound soft. Your sliders stay as they are; turn Calm off to get them back. Open the site with ?calm to start this way.',
   fullscreen: 'Fills the whole screen, and again to leave (same as F). iPhones can only do this from the Home Screen: the button shows how.',
   kiosk: 'One switch for a lobby screen: fullscreen, Performance mode, menu hidden, never pauses, screen stays awake. Press K again to leave. Open the site with ?kiosk to start this way.',
   pauseWhenInactive: 'Stops drawing while this window is in the background, to save battery and fans. Turn off for a second screen or lobby display.',

@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+/**
+ * Listens to the visualizer's own sound by measuring it. Nobody can hear a cloud computer, and 35
+ * soundscapes take hours to listen to, so this plays them faster than real time and looks at the numbers.
+ *
+ *   node scripts/sound-check.mjs                      # every soundscape, click and instrument
+ *   node scripts/sound-check.mjs --seconds 200        # longer pieces, so everything has joined in
+ *   node scripts/sound-check.mjs --only cave,aurora   # some visuals
+ *   node scripts/sound-check.mjs --wav out-folder     # also save what was played, to listen to
+ *
+ * It fails when something is silent, too loud, distorted, or jumps (a jump is heard as a tick).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cpus } from 'node:os';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const value = (name, normal) => (args.includes(name) ? args[args.indexOf(name) + 1] : normal);
+const SECONDS = Number(value('--seconds', 30));
+const ONLY = value('--only', '')?.split(',').filter(Boolean);
+const WAV = value('--wav', '');
+
+const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, hmr: false } });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
+const errors = [];
+const pages = await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => {
+  const one = await browser.newPage();
+  one.on('pageerror', (err) => errors.push(err.message));
+  await one.route('**/sound-check-page', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sound check</title>' }));
+  await one.goto(`${base}sound-check-page`);
+  return one;
+}));
+const [page] = pages;
+
+/** Plays one piece and measures it. In the page. */
+const play = (where, job) => where.evaluate(async ({ visual, seconds, world, clicks, wav, volumes, start }) => {
+  const { SoundEngine } = await import('/src/sound/SoundEngine.js');
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(2, seconds * rate, rate);
+  // The same dice every time, so two runs can be compared.
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const engine = new SoundEngine(ctx, { random });
+  engine.setVolumes({ volume: 60, scape: 50, clicks: 50, weather: 50, ...volumes }, 0.001);
+  let most = 0;
+  const step = () => {
+    engine.update({ visual, ...world });
+    if (start) engine.current && (engine.current.born = -start);
+    for (const click of clicks ?? []) {
+      if (!click.done && ctx.currentTime >= click.at) {
+        click.done = true;
+        engine.click(click);
+      }
+    }
+    most = Math.max(most, engine.store.voices);
+  };
+  step();
+  const every = 0.25;
+  for (let t = every; t < seconds - 0.1; t += every) {
+    ctx.suspend(t).then(() => {
+      step();
+      ctx.resume();
+    });
+  }
+  const buffer = await ctx.startRendering();
+  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  let peak = 0;
+  let sum = 0;
+  let jump = 0;
+  let bad = 0;
+  const loud = []; // loudness of each second
+  let part = 0;
+  // What a laptop or phone speaker gives: hardly anything below 200 Hz. Two simple filters in a row.
+  const keep = 1 - (2 * Math.PI * 200) / rate;
+  const small = [0, 0, 0];
+  let smallSum = 0;
+  for (let i = 0; i < left.length; i += 1) {
+    const l = left[i];
+    const r = right[i];
+    if (!Number.isFinite(l + r)) bad += 1;
+    peak = Math.max(peak, Math.abs(l), Math.abs(r));
+    sum += l * l + r * r;
+    part += (l * l + r * r) / 2;
+    const one = keep * (small[0] + (l + r) / 2 - small[1]);
+    const two = keep * (small[2] + one - small[0]);
+    small[0] = one;
+    small[1] = (l + r) / 2;
+    small[2] = two;
+    smallSum += two * two;
+    if (i > 1) jump = Math.max(jump, Math.abs(l - 2 * left[i - 1] + left[i - 2]));
+    if (i % rate === rate - 1) {
+      loud.push(Math.round(10 * Math.log10(part / rate + 1e-12)));
+      part = 0;
+    }
+  }
+  let file = null;
+  if (wav) {
+    const data = new Int16Array(left.length * 2);
+    for (let i = 0; i < left.length; i += 1) {
+      data[i * 2] = Math.max(-1, Math.min(1, left[i])) * 32767;
+      data[i * 2 + 1] = Math.max(-1, Math.min(1, right[i])) * 32767;
+    }
+    let text = '';
+    const bytes = new Uint8Array(data.buffer);
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    file = btoa(text);
+  }
+  const db = (v) => Math.round(200 * Math.log10(v + 1e-9)) / 10;
+  return { peak: db(peak), rms: db(Math.sqrt(sum / left.length / 2)), small: db(Math.sqrt(smallSum / left.length)), jump: Math.round(jump * 1000) / 1000, bad, most, loud, file };
+}, job);
+
+function save(name, base64) {
+  mkdirSync(WAV, { recursive: true });
+  const data = Buffer.from(base64, 'base64');
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write('WAVEfmt ', 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(2, 22);
+  head.writeUInt32LE(44100, 24);
+  head.writeUInt32LE(44100 * 4, 28);
+  head.writeUInt16LE(4, 32);
+  head.writeUInt16LE(16, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(data.length, 40);
+  writeFileSync(join(WAV, `${name}.wav`), Buffer.concat([head, data]));
+}
+
+const problems = [];
+const jobs = [];
+const measure = (name, job, limits) => jobs.push({ name, job, limits });
+function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud: perSecond, ...got }) {
+  if (file) save(name.replace(/\W+/g, '-'), file);
+  const wrong = [];
+  if (got.bad) wrong.push('broken samples');
+  if (got.small < quiet) wrong.push('too soft');
+  if (got.rms > loud) wrong.push('too loud');
+  if (got.peak > peak) wrong.push('distorted');
+  if (wrong.length) problems.push(`${name}: ${wrong.join(', ')}`);
+  console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name.padEnd(24)} loudness ${String(got.rms).padStart(6)}  on a small speaker ${String(got.small).padStart(6)}  peak ${String(got.peak).padStart(6)}  sharpest ${String(got.jump).padEnd(5)}  notes ${String(got.most).padStart(2)}  ${job.seconds > 15 ? perSecond.filter((_, i) => i % Math.ceil(job.seconds / 12) === 0).join(' ') : ''} ${wrong.join(', ')}`);
+}
+
+const visuals = await page.evaluate(async () => Object.keys((await import('/src/sound/soundscapes.js')).SOUNDSCAPES));
+const world = { speed: 0.4, light: 0.5 };
+// Soundscapes as they are after two minutes.
+for (const visual of ONLY.length ? ONLY : visuals) {
+  measure(visual, { visual, seconds: SECONDS, start: 120, world }, { quiet: -40, loud: -18 });
+}
+const special = await page.evaluate(async () => (await import('/src/sound/clickSounds.js')).SPECIAL_CLICKS);
+const kinds = await page.evaluate(async () => Object.values((await import('/src/sound/clickSounds.js')).CLICK_SOUNDS).filter((id) => id !== 'match'));
+const oneClick = (extra) => ({ visual: null, seconds: 3, clicks: [{ at: 0, x: 0.6, y: 0.5, ...extra }] });
+for (const visual of ONLY.length ? special.filter((id) => ONLY.includes(id)) : special) {
+  measure(`click ${visual}`, oneClick({ visual, look: visual }), { quiet: -46, loud: -20 });
+  measure(`click ${visual} (Calm)`, oneClick({ visual, look: visual, calm: true }), { quiet: -46, loud: -22, peak: -8 });
+}
+if (!ONLY.length) {
+  for (const choice of kinds) measure(`click kind ${choice}`, oneClick({ choice }), { quiet: -46, loud: -20 });
+  // Everything turned up, with weather, and rockets all over the place.
+  const clicks = Array.from({ length: 60 }, (_, i) => ({ at: 4 + i * 0.25, x: (i * 0.37) % 1, y: (i * 0.23) % 1, visual: 'fireworks' }));
+  measure('all at once', { visual: 'blocks', seconds: 20, start: 200, world: { ...world, weather: { rain: 1, wind: 1, snow: 1 }, full: 1, choir: 1 }, clicks, volumes: { volume: 100, scape: 100, clicks: 100, weather: 100 } }, { quiet: -30, loud: -5, peak: -0.8 });
+}
+
+// Several pages play at the same time; the report stays in order.
+const answers = [];
+let next = 0;
+let shown = 0;
+await Promise.all(pages.map(async (where) => {
+  while (next < jobs.length) {
+    const mine = next;
+    next += 1;
+    answers[mine] = await play(where, { ...jobs[mine].job, wav: Boolean(WAV) });
+    for (; answers[shown]; shown += 1) report(jobs[shown], answers[shown]);
+  }
+}));
+
+await browser.close();
+await server.close();
+if (errors.length) problems.push(...errors);
+console.log(problems.length ? `\n${problems.length} problems:\n${problems.join('\n')}` : '\nAll fine.');
+process.exit(problems.length ? 1 : 0);

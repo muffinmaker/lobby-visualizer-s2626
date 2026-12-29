@@ -11,6 +11,7 @@ const KEYS = [
   ['?', 'Open or close the tutorial'],
   ['I', 'Instrument mode on or off: letters and numbers play presets (see below)'],
   ['F', 'Fullscreen'],
+  ['S', 'Sound on or off: the visualizer plays its own music and answers your clicks'],
   ['H', 'Hide the menu and the fps line. H again brings them back with a history of your latest changes, and once more hides the history'],
   ['N', 'The whole menu in columns, with every section open (N again puts it back)'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
@@ -37,7 +38,7 @@ const MENU_KEYS = [
 ];
 
 const POINTER = [
-  ['Click / tap', 'Set something off at that spot: a rocket in Fireworks, a seed bomb in Life… and a ripple (Camera & Motion → Clicks & ripples)'],
+  ['Click / tap', 'Set something off at that spot: a rocket in Fireworks, a seed bomb in Life… and a ripple (Camera & Motion → Clicks & ripples). With Sound on it plays a note: higher up is higher'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
   ['Drag with the mouse', 'Move the picture (how far: Mouse sensitivity in Camera & Motion)'],

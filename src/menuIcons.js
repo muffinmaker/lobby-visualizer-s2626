@@ -17,6 +17,9 @@ export const ICONS = {
   upload: line('<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>'),
   info: line('<circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.5M12 7.5v.01"/>'),
   help: line('<circle cx="12" cy="12" r="8.8"/><path d="M9.3 9.6a2.75 2.75 0 1 1 4 2.45c-.9.5-1.3 1-1.3 1.9M12 17v.01"/>'),
+  // A loudspeaker: with waves when it plays, crossed out when it is silent.
+  sound: line('<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
+  soundOff: line('<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/>'),
   // A phone leaning over, with a small arc on each side.
   tilt: line('<rect x="8" y="4" width="8" height="16" rx="1.8" transform="rotate(18 12 12)"/><path d="M3.2 9.5a10 10 0 0 0 0 5M20.8 9.5a10 10 0 0 1 0 5"/>'),
 };

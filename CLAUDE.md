@@ -44,6 +44,16 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change.
 
+**Sound** (`src/sound/`) is what the visualizer plays itself; Music Mode is the picture listening to something else.
+- A page starts silent, always: the switch is not remembered. Until someone turns it on there is no AudioContext and no timer. `?background` never has sound.
+- Its settings live outside `settings.state` (like click effects), so presets, share links, Randomize, drift and Pause never see them.
+- Everything plays from the seven white piano keys, and tunes and clicks from five of them (`src/sound/notes.js`), so no two sounds clash. A new sound takes its pitch from there.
+- A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and a line in `src/sound/spokenLines.js`.
+- While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
+- Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).
+- No sound files and no voices from the internet: words on a lobby screen stay on the device.
+- After a change run `node scripts/sound-check.mjs`: it finds what is silent, too loud or distorted.
+
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
 
 **Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.
@@ -57,7 +67,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
 **Keys**
-- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M N P R V X Y Z. Check `src/main.js` before adding one.
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F H I K M N P R S V X Y Z. Check `src/main.js` before adding one.
 - H has three steps: everything hidden, back with the history (`src/hudHistory.js`: what a person changed, never drift, music or shows), history hidden. N shows the menu in columns (`setColumns`) and puts back what was open.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
 - Keys do nothing while someone types in a text box.

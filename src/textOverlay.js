@@ -152,7 +152,7 @@ export const TEXT_OPTIONS = {
   textTilt: { group: 'place', label: 'Tilt', value: 50, min: 0, max: 100, step: 1, help: 'Turns the text. 50 is straight, the ends are 45 degrees.' },
   textShape: { group: 'place', label: 'Shape', value: 'none', choices: TEXT_SHAPES, help: 'Bends the line of text along a shape. Very long texts (over 600 letters) stay straight.' },
   textShapeAmount: { group: 'place', label: 'Shape amount', value: 50, min: 0, max: 100, step: 1, help: 'How strong the bend is. For Circle: how wide the ring is. Needs a Shape.' },
-  textReact: { group: 'music', label: 'Animation follows', value: 'off', choices: REACT_CHOICES, help: 'Which part of the music drives the Animation. Needs Music Mode (in Music Reactive) to be on; without music the text keeps its own time.' },
+  textReact: { group: 'music', label: 'Animation follows', value: 'off', choices: REACT_CHOICES, help: 'Which part of the music drives the Animation. Needs Music Mode (in Music & Sound) to be on; without music the text keeps its own time.' },
   textReactAmount: { group: 'music', label: 'Music strength', value: 70, min: 0, max: 100, step: 1, help: 'Low: the animation hardly cares about the music. High: quiet music makes it stand still, loud music makes it wild. Needs Animation follows.' },
   textMusicGlow: { group: 'music', label: 'Glow with the music', value: 0, min: 0, max: 100, step: 1, help: 'The halo flares up when the music gets loud. 0 is off. The color is Glow color.' },
   textMusicColor: { group: 'music', label: 'Color with the music', value: 0, min: 0, max: 100, step: 1, help: 'The music turns the colors around. White and black text have no color to turn. 0 is off.' },
@@ -1466,6 +1466,8 @@ export function createTextOverlayController() {
     closeNotepad,
     getEnabled: () => enabled,
     getContent: () => content,
+    /** The words on the screen now: one message, with the time filled in. Empty when the text is off. */
+    getShownText: () => (enabled ? shownText() : ''),
     getSize: () => size,
     getOpacity: () => opacity,
     getColor: () => color,

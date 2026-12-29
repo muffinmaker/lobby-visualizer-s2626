@@ -143,6 +143,9 @@ export function mountMobileBar(handlers) {
   const motion = handlers.onMotionToggle
     ? createBtn(ICONS.tilt, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
     : null;
+  const sound = createBtn(ICONS.soundOff, 'Sound: the visualizer plays its own music and answers taps', 'transport-btn sound-btn', { html: true });
+  sound.setAttribute('aria-pressed', 'false');
+  bindBtn(sound, handlers.onSoundToggle);
   const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
   const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
   const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
@@ -168,7 +171,7 @@ export function mountMobileBar(handlers) {
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
   if (motion) bindBtn(motion, handlers.onMotionToggle);
-  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, undo, save, upload, info, help, playPause, hideBtn]) {
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, sound, motion, undo, save, upload, info, help, playPause, hideBtn]) {
     if (!btn) continue;
     btn.classList.add('phone-action');
   }
@@ -180,7 +183,7 @@ export function mountMobileBar(handlers) {
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, ...(motion ? [motion] : []), actions);
+  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, sound, ...(motion ? [motion] : []), actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -214,6 +217,7 @@ export function mountMobileBar(handlers) {
     driftAll,
     smoothTransitions: smooth,
     autocycle,
+    sound,
     undo,
     save,
     upload,
@@ -261,6 +265,10 @@ export function mountMobileBar(handlers) {
     },
     setAutocycleActive(active) {
       setPressed(autocycle, active);
+    },
+    setSoundActive(active) {
+      sound.innerHTML = active ? ICONS.sound : ICONS.soundOff;
+      setPressed(sound, active);
     },
     setMotionActive(active) {
       if (motion) setPressed(motion, active);

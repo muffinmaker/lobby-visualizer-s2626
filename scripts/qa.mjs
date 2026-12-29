@@ -1216,6 +1216,109 @@ try {
     `${clickFx.count} effects ${clickFx.problems.slice(0, 6).join(', ')} ${clickErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // Its own sound: silent and absent until somebody turns it on, then the soundscape follows the visual, clicks
+  // are heard and remembered, and it steps back for Music Mode, Pause and Calm. How it sounds is up to
+  // scripts/sound-check.mjs.
+  const soundProblems = [];
+  const sound = () => qa(() => {
+    const own = window.__lobbyQA.ownSound;
+    const { engine } = own;
+    return {
+      on: own.on,
+      made: Boolean(engine),
+      playing: own.playing,
+      clock: engine?.ctx.currentTime ?? 0,
+      plays: engine?.current?.visual,
+      airs: [...(engine?.airs.running.keys() ?? [])],
+      weather: [...(engine?.weather.running.keys() ?? [])],
+      played: engine?.memory.notes.length ?? 0,
+      scape: engine?.parts.scape.dry.gain.value,
+      clicks: engine?.parts.clicks.dry.gain.value,
+      pressed: document.querySelector('.lil-gui.root:not(.phone-bar) .sound-btn').getAttribute('aria-pressed'),
+    };
+  });
+  /** Wait until it is so: a slow machine takes longer to get there. */
+  const soundIs = async (what, test) => {
+    let now;
+    for (let i = 0; i < 40; i += 1) {
+      now = await sound();
+      if (test(now)) return;
+      await sleep(150);
+    }
+    soundProblems.push(`${what}: ${JSON.stringify(now)}`);
+  };
+  const soundVisual = await qa(() => window.__lobbyQA.shader);
+  await qa(() => {
+    const own = window.__lobbyQA.ownSound;
+    own.setOn(false); // the menu sweep above flipped the switch
+    window.__lobbyQA.openVisual('fireworks');
+  });
+  const fresh = await context.newPage();
+  await fresh.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await fresh.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  if (await fresh.evaluate(() => window.__lobbyQA.ownSound.on || window.__lobbyQA.ownSound.engine)) soundProblems.push('a new page is not silent');
+  await fresh.goto(`${base}/?qa&background&sound`, { waitUntil: 'load' });
+  await fresh.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  if (await fresh.evaluate(() => window.__lobbyQA.ownSound)) soundProblems.push('?background has sound');
+  await fresh.close();
+  await page.bringToFront();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('KeyS');
+  await soundIs('S turns it on', (s) => s.on && s.playing && s.plays === 'fireworks' && s.airs.includes('crickets') && s.pressed === 'true' && s.scape > 0.5);
+  const playedBefore = (await sound()).played;
+  await page.mouse.click(640, 300);
+  await soundIs('a click is heard and remembered', (s) => s.played === playedBefore + 1);
+  await qa(() => { window.__lobbyQA.openVisual('cave'); window.__lobbyQA.setValue('uFxRain', 80); });
+  await soundIs('it follows the visual and the weather', (s) => s.plays === 'cave' && s.weather.includes('rain'));
+  await qa(() => window.__lobbyQA.setValue('uFxRain', 0));
+  // Music Mode with a microphone: silent. Listening to itself: it plays, and the picture hears it.
+  await qa(() => Object.assign(window.__lobbyQA.musicMode, { enabled: true, source: 'mic' }));
+  await soundIs('silent while Music Mode listens to the room', (s) => s.scape < 0.02 && s.clicks < 0.02);
+  await qa(async () => {
+    const { musicMode } = window.__lobbyQA;
+    musicMode.enabled = false;
+    musicMode.source = 'own';
+    await musicMode.setEnabled(true, () => window.__lobbyQA.values());
+  });
+  await soundIs('it plays while the picture listens to it', (s) => s.scape > 0.5);
+  let heardItself = 0;
+  for (let i = 0; i < 40 && heardItself === 0; i += 1) {
+    await sleep(150);
+    heardItself = await qa(() => window.__lobbyQA.musicMode.level);
+  }
+  if (!heardItself) soundProblems.push('the picture does not hear its own sound');
+  await qa(async () => {
+    const { musicMode } = window.__lobbyQA;
+    await musicMode.setEnabled(false, () => window.__lobbyQA.values());
+    musicMode.source = 'mic';
+  });
+  // Pause stops the audio clock, Play starts it again.
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(300);
+  await page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn').click();
+  await soundIs('Pause is silent', (s) => s.on && !s.playing);
+  await page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn').click();
+  await soundIs('Play brings it back', (s) => s.playing);
+  const calmLife = await qa(() => {
+    const { engine } = window.__lobbyQA.ownSound;
+    return engine.current.life(engine.ctx.currentTime + 9999, { full: 1, calm: true });
+  });
+  if (calmLife > 0.5) soundProblems.push(`Calm lets it get as busy as ${calmLife}`);
+  // Every visual has a recipe, and none of the settings end up in a look.
+  const noRecipe = await qa(() => {
+    const { shaderIds, ownSound, state, label } = window.__lobbyQA;
+    const moods = ownSound.moods();
+    const leaked = Object.keys(ownSound.settings).filter((key) => key in state);
+    return [...shaderIds.filter((id) => !moods.includes(id)).map(label), ...leaked.map((key) => `${key} leaked`)];
+  });
+  if (noRecipe.length) soundProblems.push(`no soundscape: ${noRecipe.join(', ')}`);
+  await page.locator('.lil-gui.root:not(.phone-bar) .sound-btn').click();
+  await soundIs('the button turns it off', (s) => !s.on && !s.playing && !s.plays && s.pressed === 'false');
+  await qa((id) => window.__lobbyQA.openVisual(id), soundVisual);
+  await sleep(300);
+  const soundErrors = takeErrors();
+  check('Sound: silent until turned on, follows the picture, answers clicks, steps back for music and Pause', soundProblems.length === 0 && soundErrors.length === 0, `${soundProblems.join(' ; ')} ${soundErrors.slice(0, 2).join(' | ')}`);
+
   // Smooth changes: sliders glide, palettes mix and choices blend; off and Change speed 100 are at once.
   const smoothProblems = await page.evaluate(async () => {
     const q = window.__lobbyQA;

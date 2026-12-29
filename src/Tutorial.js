@@ -17,7 +17,7 @@ const SECTIONS = [
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
         <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Clicks &amp; ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
         <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, cube, donut, blocks, shiny floor, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles, with Depth and a folder of settings for each), <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film) and <em>Surface &amp; Texture</em> (less shine, or stone, leather, wood and more).</li>
-        <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
+        <li><strong>Music &amp; Sound</strong> <em>Own sound &amp; voices</em>: music, click sounds and a voice that the visualizer makes itself. <em>Listen to music</em>: the picture follows your music.</li>
         <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
       </ul>
       <p><strong>Can't find something?</strong> Type part of its name, such as snow or neon, in <strong>Find a setting</strong> at the top of the menu. It finds settings, visuals and presets.</p>
@@ -90,6 +90,7 @@ const SECTIONS = [
       <ul class="tutorial-keys">
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
+        <li><kbd>S</kbd> Sound on or off</li>
         <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
         <li><kbd>H</kbd> Hide the menu and the fps line. H again brings them back with a <strong>history</strong> of your latest changes under the fps line; once more hides the history</li>
@@ -136,11 +137,23 @@ const SECTIONS = [
     `,
   },
   {
-    title: 'Music Reactive',
+    title: 'Sound: its own music, clicks and voices',
     body: `
-      <p><strong>Music Reactive</strong> (Music Mode) listens to audio and drives Speed, Brightness, Bloom, Scale, and other sliders in real time.</p>
+      <p>Press <kbd>S</kbd> or the loudspeaker button and the visualizer makes its own sound. A page always starts silent. To start a screen with sound, add <strong>?sound</strong> to its address; most browsers then wait for the first click or key.</p>
+      <p><strong>Every visual has its own soundscape</strong>: crickets and distant bangs under Fireworks, waves under Water, drops in Crystal Cave. It starts with a few notes and grows for some minutes, and it is never the same twice. Speed and Brightness change it too, and rain, wind and lightning from Weather &amp; Sparkle can be heard.</p>
+      <p><strong>Play it:</strong> click or tap the picture. Higher up is a higher note, left and right are left and right, and every note fits. In many visuals the click sounds like what it does: a rocket, a stone in the water, cracking ice. What people play is remembered for a while and comes back in the music.</p>
+      <p><strong>Voices:</strong> <strong>Singing</strong> sets how much a choir joins in. <strong>Spoken voice</strong> can welcome visitors, say the name of the visual, read your text, or tell the time. It is off until you pick something.</p>
+      <p>All of it is in <strong>Music &amp; Sound → Own sound &amp; voices</strong>. Calm keeps it soft: no bangs, thunder or beats. On an iPhone, the switch or button that mutes the phone mutes this too.</p>
+    `,
+  },
+  {
+    title: 'Listen to music',
+    body: `
+      <p><strong>Listen to music</strong> in Music &amp; Sound (Music Mode) listens to audio and drives Speed, Brightness, Bloom, Scale, and other sliders in real time.</p>
       <p><strong>Microphone</strong> (default) — picks up room / PA sound. Allow mic access when prompted.</p>
       <p><strong>Tab / screen audio</strong> — share a browser tab playing music and enable <em>Share tab audio</em> in the picker.</p>
+      <p><strong>Its own sound</strong>: the picture moves to the music it makes itself. Needs no microphone.</p>
+      <p>While it listens to your music its own sound is silent, so it doesn't hear itself. <strong>While it listens</strong> changes that.</p>
     `,
   },
   {

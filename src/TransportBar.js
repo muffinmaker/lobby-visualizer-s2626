@@ -185,6 +185,10 @@ export function mountTransportBar(guiElement, handlers) {
   autocycle.setAttribute('aria-pressed', 'false');
   bindBtn(autocycle, handlers.onAutoCycleToggle);
 
+  const sound = createBtn(ICONS.soundOff, 'Sound: the visualizer plays its own music and answers clicks (S)', 'transport-btn sound-btn', { html: true });
+  sound.setAttribute('aria-pressed', 'false');
+  bindBtn(sound, handlers.onSoundToggle);
+
   const reset = createBtn(
     'Reset',
     'Reset to defaults: every setting of this picture back to normal (Ctrl+Z brings them back)',
@@ -209,7 +213,7 @@ export function mountTransportBar(guiElement, handlers) {
   actions.append(save, upload, info, help);
   const rowBreak = document.createElement('div');
   rowBreak.className = 'toolbar-row-break';
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, smoothTransitions, autocycle, actions);
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, smoothTransitions, autocycle, sound, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -235,6 +239,12 @@ export function mountTransportBar(guiElement, handlers) {
   function setDriftAllActive(active) {
     driftAll.classList.toggle('is-active', active);
     driftAll.setAttribute('aria-pressed', String(active));
+  }
+
+  function setSoundActive(active) {
+    sound.innerHTML = active ? ICONS.sound : ICONS.soundOff;
+    sound.classList.toggle('is-active', active);
+    sound.setAttribute('aria-pressed', String(active));
   }
 
   setAutocycleActive(Boolean(handlers.getAutoCycle?.()));
@@ -264,6 +274,7 @@ export function mountTransportBar(guiElement, handlers) {
     driftAll,
     smoothTransitions,
     autocycle,
+    sound,
     reset,
     undo,
     save,
@@ -283,6 +294,7 @@ export function mountTransportBar(guiElement, handlers) {
     setAutocycleActive,
     setSmoothTransitionsActive,
     setDriftAllActive,
+    setSoundActive,
     setPaused: (paused) => showPlayPause(playPause, paused),
     setShaderLabel,
     setPresetLabel,

@@ -50,7 +50,7 @@ export const LOGO_OPTIONS = {
   logoFx: { label: 'Effect', value: 'auto', choices: LOGO_EFFECTS, help: 'What happens to the drawing itself. Works together with Movement, and on your own image too.' },
   logoFxAmount: { label: 'Amount', value: 50, min: 0, max: 100, step: 1, help: 'How big the movement and the effect are.' },
   logoFxSpeed: { label: 'Speed', value: 45, min: 0, max: 100, step: 1, help: 'How fast it moves, and how often it jumps or breaks when no music is heard.' },
-  logoReact: { label: 'Follows', value: 'beat', choices: REACT_CHOICES, help: 'Which part of the music drives the logo. Needs Music Mode (in Music Reactive) to be on; without music the logo keeps its own time.' },
+  logoReact: { label: 'Follows', value: 'beat', choices: REACT_CHOICES, help: 'Which part of the music drives the logo. Needs Music Mode (in Music & Sound) to be on; without music the logo keeps its own time.' },
   logoReactAmount: { label: 'Music strength', value: 70, min: 0, max: 100, step: 1, help: 'How much the music matters. Low moves evenly, high stands still in quiet parts and goes wild in loud ones.' },
   logoCopies: { label: 'How many', value: 1, min: 1, max: 12, step: 1, help: 'More logos at once, each a bit smaller and moving in its own way.' },
   logoMix: { label: 'Mix the pack', value: true, help: 'With more than one: show different logos of the pack instead of the same one. Needs a pack and How many above 1.' },
