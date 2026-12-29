@@ -1,6 +1,7 @@
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { center, pct } from '../../uniformSpecs.js';
+import { center, count, pct } from '../../uniformSpecs.js';
+import { GALAXY_ROLE_GLSL } from '../../galaxies.js';
 import { GRAIN_GLSL, MOST, particleCount, SIDE } from '../../particleSim.js';
 
 // Particles: thousands of real particles that remember where they were. src/particleSim.js moves
@@ -20,11 +21,39 @@ export default {
   label: 'Particles',
   simulation: 'particles',
   particles: buildGeometry,
-  fed: ['uWhere', 'uMove', 'uYaw', 'uPitch', 'uFit'],
+  fed: ['uWhere', 'uMove', 'uYaw', 'uPitch', 'uRoll', 'uFit', 'uMids', 'uHeart', 'uJets', 'uDusty'],
   frame(u, _step, geometry, lite) {
     geometry.instanceCount = particleCount(u.uGrains.value, lite);
   },
   uniforms: {
+    uParticlesArms: {
+      ...count(3, 1, 8), label: 'Arms',
+      help: 'Galaxy: how many arms it has. A Barred spiral has 2, 4, 6 or 8; Feathery gets more feathers and Wheel more spokes.',
+    },
+    uParticlesWind: {
+      ...center(50, 0.3, 1.7), label: 'Winding',
+      help: 'Galaxy: how tightly the arms are rolled up. Low is wide open, high goes round and round.',
+    },
+    uParticlesView: {
+      ...center(50, -1, 1), label: 'Seen from',
+      help: 'Galaxy: low looks straight down on it, high sees it from the side, as a thin line. 50 = as this galaxy looks best.',
+    },
+    uParticlesNatural: {
+      ...pct(0, 0, 1), label: 'Real star colors',
+      help: 'Galaxy: old golden stars in the middle and young blue ones in the arms, as in photos from space. 0 = the colors of the palette.',
+    },
+    uParticlesClouds: {
+      ...pct(0, 0, 1), label: 'Glowing clouds',
+      help: 'Galaxy: soft clouds in the arms, where new stars are born. Pink with Real star colors. 0 = none.',
+    },
+    uParticlesDust: {
+      ...pct(0, 0, 1), label: 'Dark dust',
+      help: 'Galaxy: dark lanes of dust along the arms that hide the stars behind them. 0 = none. A Star ball has no dust.',
+    },
+    uParticlesFar: {
+      ...pct(0, 0, 1), label: 'Far stars',
+      help: 'A still sky of tiny stars and other galaxies, far away behind the particles. 0 = plain black.',
+    },
     uParticlesTwinkle: {
       ...pct(0, 0, 1), label: 'Twinkle',
       help: 'Each particle gets brighter and darker on its own. 0 = steady light.',
@@ -57,6 +86,13 @@ export default {
     uniform sampler2D uMove;
     uniform float uYaw;
     uniform float uPitch;
+    uniform float uRoll;
+    uniform vec4 uMids;
+    uniform float uHeart;
+    uniform float uJets;
+    uniform float uDusty; // 0 in a Star ball
+    uniform float uParticlesNatural;
+    uniform float uParticlesFar;
     uniform float uFit;
     uniform float uTime;
     uniform float uZoom;
@@ -78,8 +114,9 @@ export default {
     ${PALETTE_FN}
     ${LIFE_GLSL}
     ${GRAIN_GLSL}
+    ${GALAXY_ROLE_GLSL}
 
-    varying vec4 vInk;  // color, and how sharp the edge is
+    varying vec4 vInk;  // color, and how sharp the edge is (below 0: dark dust)
     varying vec4 vSpot; // where in the particle, half its length, how far the glow reaches (all in radii)
 
     void main() {
@@ -93,6 +130,13 @@ export default {
       vec4 r2 = grainRandom(aId, 1.0);
 
       float shine = 1.0;
+      bool galaxy = uDance > 0.5 && uDance < 1.5;
+      vec4 q = vec4(0.5);
+      float role = 0.0;
+      if (galaxy || uParticlesFar > 0.001) q = grainRandom(aId, 2.0);
+      if (galaxy) role = galaxyRole(q);
+      bool distant = q.z < 0.12 * uParticlesFar;
+      if (distant) role = 0.0;
       if (uLifeOn > 0.5) {
         // Life cycle: a pinch of dust in the middle that flies apart. In the end they sink and settle.
         float out1 = lifeBorn(0.9 * r2.y);
@@ -102,13 +146,20 @@ export default {
         shine = 1.0 - 0.25 * down;
       }
 
-      mat3 turn = viewTurn(vec2(uYaw, uPitch));
+      mat3 turn = viewStand(vec3(uYaw, uPitch, uRoll));
       vec3 turned = turn * where.xyz;
-      if (turned.z > 2.0) return;
+      if (turned.z > 2.0 && !distant) return;
       vec3 head = onScreen(turned);
+      if (distant) { // hangs still, whatever the galaxy does, and hardly moves with zoom and pan
+        vec2 at = (r2.yx - 0.5) * vec2(uAspect, 1.0) * 1.3 * pow(max(uZoom, 0.1), -0.75);
+        head = vec3((at - vec2(uPanX, uPanY) * 0.04) / uFit, 0.8);
+        turned = vec3(0.0);
+        move = vec4(0.0);
+      }
 
       // Particles that come and go (Currents, Fountain, Tornado) fade in and out.
-      if (uDance < 0.5 || (uDance > 1.5 && uDance < 3.5)) shine *= smoothstep(0.0, 0.1, where.w) * smoothstep(1.0, 0.75, where.w);
+      if (!distant && (uDance < 0.5 || (uDance > 1.5 && uDance < 3.5))) shine *= smoothstep(0.0, 0.1, where.w) * smoothstep(1.0, 0.75, where.w);
+      if (uJets > 0.001 && role < 0.5 && r.z > 0.8 && !distant) shine *= mix(1.0, 2.2 * smoothstep(0.0, 0.05, where.w) * smoothstep(1.0, 0.3, where.w), uJets);
       // Farther ones are darker, and no two are equally bright: that keeps depth in a thick crowd.
       shine *= clamp(pow(head.z, 3.5), 0.12, 1.6) * (0.4 + 0.75 * r2.w) * (1.0 + 0.8 * move.w);
       if (uParticlesTwinkle > 0.001) {
@@ -119,6 +170,17 @@ export default {
       // Most are small and a few are big; Big and small says how much they differ.
       float real = uGrainSize * mix(1.0, 0.45 + 2.6 * pow(r2.z, 5.0), uGrainMix) * head.z;
       float soft = 1.0;
+      if (role > 1.5) { // dust: big, soft and dark
+        real = (0.009 + 0.013 * r2.z) * head.z;
+        shine = uDusty;
+        soft = 0.15;
+        // Seen from the side, only the dust in front of the middle is in the way.
+        shine *= mix(1.0, smoothstep(-0.1, 0.04, turned.z), smoothstep(0.88, 0.97, cos(uPitch)));
+      } else if (role > 0.5) { // clouds
+        real = (0.012 + 0.022 * r2.z) * head.z;
+        shine *= 0.17;
+        soft = 0.1;
+      }
       if (uParticlesBlur > 0.001) {
         float out1 = 1.0 + 26.0 * uParticlesBlur * max(abs(turned.z) - 0.06, 0.0) * (0.004 / max(uGrainSize, 0.002));
         real *= out1;
@@ -133,8 +195,15 @@ export default {
 
       // Stretched from where it is back to where it was a moment ago.
       vec2 way = head.xy - onScreen(turn * (where.xyz - move.xyz * uGrainTail * 0.3)).xy;
-      float len = uGrainLook < 0.5 ? min(length(way), 0.3) : 0.0;
+      float len = uGrainLook < 0.5 && role < 0.5 && !distant ? min(length(way), 0.3) : 0.0;
       way = len > pixel ? normalize(way) : vec2(1.0, 0.0);
+      if (distant && r2.z > 0.93) { // another galaxy, very far away
+        real = drawn = 0.0022 + 0.003 * r2.w;
+        shine = 0.35;
+        soft = 0.1;
+        way = vec2(cos(r.x * 6.2831853), sin(r.x * 6.2831853));
+        len = 3.0 * drawn * r.y;
+      }
       float half1 = len * 0.5 / drawn;
       float reach = 1.0 + min(uGlow * 2.6, 0.012 / drawn);
       vec2 spot = position.xy * vec2(half1 + reach, reach);
@@ -147,12 +216,30 @@ export default {
         + (way * spot.x + vec2(-way.y, way.x) * spot.y) * drawn;
       gl_Position = vec4((p * uFit + vec2(uPanX, uPanY) * 0.05) * zoom / vec2(uAspect, 1.0) * 2.0, 0.0, 1.0);
 
+      float out2 = length(where.xyz); // from the middle (Two meeting: from the nearest of the two)
+      if (galaxy) out2 = min(length(where.xyz - vec3(uMids.x, 0.0, uMids.y)), length(where.xyz - vec3(uMids.z, 0.0, uMids.w)));
       float T = uTime * 4.0;
-      float hue = colorLook(r.x, head.xy, T * 0.05, r2.y * (uDance > 3.5 ? 0.07 : 0.18) + length(where.xyz) * (uDance > 0.5 && uDance < 1.5 ? 0.9 : 0.45) + where.y * 0.35 + T * 0.012);
+      float hue = colorLook(r.x, head.xy, T * 0.05, r2.y * (uDance > 3.5 ? 0.07 : 0.18) + out2 * (galaxy ? 0.9 : 0.45) + where.y * 0.35 + T * 0.012);
       if (uParticlesHeat > 0.001) hue += uParticlesHeat * (0.9 * min(length(move.xyz), 1.2) + 0.3 * move.w);
       vec3 ink = namedPalette(hue, uPalette);
       ink = mix(ink, vec3(1.0), clamp(0.3 * move.w + 0.3 * step(0.94, r2.z), 0.0, 0.6));
-      if (uDance > 0.5 && uDance < 1.5) ink = mix(ink, vec3(1.0, 0.93, 0.84), 0.75 * exp(-dot(where.xyz, where.xyz) * 70.0)); // the bright heart of the galaxy
+      if (galaxy) {
+        if (role > 0.5) ink = mix(ink, namedPalette(hue + 0.35, uPalette), 0.7);
+        if (uParticlesNatural > 0.001) {
+          bool young = q.y < 0.4;
+          vec3 real1 = mix(vec3(1.0, 0.74, 0.42), young ? vec3(0.42, 0.62, 1.0) : vec3(0.9, 0.86, 0.88), smoothstep(0.06, young ? 0.2 : 0.42, out2));
+          real1 = mix(real1, young ? vec3(0.72, 0.85, 1.0) : vec3(1.0, 0.62, 0.4), 0.5 * r2.y);
+          if (role > 0.5) real1 = mix(vec3(1.0, 0.24, 0.42), vec3(0.75, 0.35, 1.0), 0.5 * r2.y);
+          ink = mix(ink, real1, uParticlesNatural);
+        }
+        if (role < 0.5) ink = mix(ink, vec3(1.0, 0.93, 0.84), uHeart * exp(-out2 * out2 * 70.0)); // the bright heart of the galaxy
+      }
+      if (uJets > 0.001 && role < 0.5 && r.z > 0.8) ink = mix(ink, vec3(0.55, 0.75, 1.0), 0.7 * uJets);
+      if (distant) ink = mix(ink, vec3(0.85, 0.9, 1.0), 0.6);
+      if (role > 1.5) {
+        ink = vec3(0.10, 0.045, 0.02) * 0.4;
+        soft = -soft;
+      }
       vInk = vec4(ink * shine, soft);
       vSpot = vec4(spot, half1, reach);
     }
@@ -188,7 +275,20 @@ export default {
         float k = abs(fract(a * 0.7957747 + 0.5) - 0.5) * 2.0;
         shape = d / mix(1.0, 0.42, k);
       }
-      float m = smoothstep(1.0 + 0.35 * vInk.a, 1.0 - 0.6 * vInk.a, shape);
+      if (vInk.a < 0.0) { // dust only takes light away
+        float thick = 1.0 - min(d, 1.0);
+        gl_FragColor = vec4(vInk.rgb * uBrightness, 1.0) * thick * thick * 0.62 * clamp(vInk.r * 25.0, 0.0, 1.0);
+        return;
+      }
+      if (vInk.a < 0.12) { // clouds: only a soft glow that lets the stars through
+        float thick = 1.0 - min(d, 1.0);
+        vec3 glow = vInk.rgb * thick * thick * (1.0 + 0.18 * uBloom);
+        glow = max(mix(vec3(dot(glow, vec3(0.299, 0.587, 0.114))), glow, uSaturation), 0.0) * uBrightness;
+        gl_FragColor = vec4(glow, max(glow.r, max(glow.g, glow.b)) * 0.8);
+        return;
+      }
+      float sharp = vInk.a;
+      float m = smoothstep(1.0 + 0.35 * sharp, 1.0 - 0.6 * sharp, shape);
       if (uGrainLook > 1.5 && uGrainLook < 2.5) m += 0.14 * smoothstep(0.9, 0.6, d) + 0.6 * smoothstep(0.2, 0.05, length(q - vec2(-0.3, 0.35)));
       float halo = max(1.0 - d / vSpot.w, 0.0);
       m = (m + 0.3 * uGlow * halo * halo) * along;

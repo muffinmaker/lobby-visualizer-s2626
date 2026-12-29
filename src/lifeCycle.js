@@ -113,6 +113,7 @@ export const LIFE_OFF = { uLifeOn: 0, uLifeGrow: 1, uLifeOld: 0, uLifeBloom: 0, 
  * most this many steps ('any' picks from the whole list, [1, 4] only from these); they change between
  * two lives, and never to nearly the same as in the life before. A setting that changes the layout in
  * jumps (a number of petals, of bars) belongs there. uPalette is a list of palettes that suit the story.
+ * keeps: genes that this look holds on to.
  */
 export const STORIES = {
   mandala: {
@@ -328,7 +329,8 @@ export const STORIES = {
     small: { uGrains: -26, uGrainHold: 25 },
     bloom: { uGlow: 14, uParticlesHeat: 50, uGrainTail: 20, uGrainSwirl: 18 },
     old: { uGrainHold: -35, uGrainSize: -3, uParticlesTwinkle: 45, uGlow: -12 },
-    genes: { uPalette: [35, 34, 31, 51, 53, 33], uDance: 'any', uGrainForm: 'any', uGrainMix: 35, uGrainLook: 'any' },
+    genes: { uPalette: [35, 34, 31, 51, 53, 33], uDance: 'any', uGalaxy: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], uGrainForm: 'any', uGrainMix: 35, uGrainLook: 'any' },
+    keeps: (ui) => (ui.uGalaxy > 0 && ui.uDance === 1 ? ['uDance', 'uGrainLook'] : []), // one of the newer galaxies becomes another galaxy, not a fountain
   },
   rain: {
     is: 'Drizzle becomes a downpour in a busy street, and then the glass clears.',
@@ -684,7 +686,7 @@ export class LifeCycle {
     const genes = { ...story.genes, uPalette: colors.uPalette, uGlobalHue: colors.uGlobalHue, uColorPhase: colors.uColorPhase };
     for (const [key, reach] of Object.entries(genes)) {
       const spec = specs[key];
-      if (!spec || !reach) continue;
+      if (!spec || !reach || story.keeps?.(ui).includes(key)) continue;
       const now = Number(ui[key] ?? spec.value);
       const r = this.vary(key);
       if (key === 'uPalette') {

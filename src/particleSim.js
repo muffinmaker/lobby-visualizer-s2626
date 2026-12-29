@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BALL, GALAXIES, GALAXY_GLSL, galaxyOf, JETS, middles, PAIR, pitchFrom, TAKING_TURNS, TURNS } from './galaxies.js';
 
 /**
  * The moving part of the visual Particles. Every particle has one pixel in two small pictures that
@@ -18,7 +19,7 @@ const MOST_LITE = 16384;
 export const CURRENTS = 0, GALAXY = 1, FOUNTAIN = 2, TORNADO = 3, SHAPES = 4, SEA = 5;
 /** How far the view looks down on each, and whether it turns all the way round or only sways. fit: smaller on an upright phone, so its sides stay in the picture. */
 const VIEW = [
-  { pitch: 0, sway: 0.2 }, { pitch: 0.95, fit: true }, { pitch: 0.14 }, { pitch: 0.16, fit: true },
+  { pitch: 0, sway: 0.2 }, { fit: true } /* the galaxies have their own */, { pitch: 0.14 }, { pitch: 0.16, fit: true },
   { pitch: 0.22, fit: true }, { pitch: 0.36, sway: 0.16 },
 ];
 const FORMS = 5;
@@ -51,6 +52,11 @@ mat3 viewTurn(vec2 view) {
   float cy = cos(view.x), sy = sin(view.x), cp = cos(view.y), sp = sin(view.y);
   return mat3(cy, sp * sy, -cp * sy, 0.0, cp, sp, sy, -sp * cy, cp * cy);
 }
+// The same, leaning over to one side by view.z.
+mat3 viewStand(vec3 view) {
+  float c = cos(view.z), s = sin(view.z);
+  return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0) * viewTurn(view.xy);
+}
 // Where it is on the screen (in screen heights from the middle), and how much bigger near things look.
 vec3 onScreen(vec3 turned) {
   float near = 2.4 / max(2.4 - turned.z, 0.25);
@@ -82,7 +88,7 @@ uniform float uHold;
 uniform float uFresh;    // 1: put everything in its place
 uniform float uCoarse;   // 1: the pictures store half precision
 uniform float uTick;     // a new number every step
-uniform vec2 uView;
+uniform vec3 uView;
 uniform vec4 uPokes[${POKES}]; // where (xy), how strong, how wide
 uniform vec3 uPointer;   // where (xy), how strong; below 0 pushes away
 ${GRAIN_GLSL}
@@ -95,6 +101,8 @@ vec3 stream(vec3 p, float t) {
     + 0.45 * vec3(sin(b.x - t * 0.53) + cos(b.z), sin(b.y + t * 0.47) + cos(b.x), sin(b.z + t * 0.43) + cos(b.y));
 }
 
+vec3 rotated(vec3 p, float a) { return vec3(cos(a) * p.x - sin(a) * p.z, p.y, sin(a) * p.x + cos(a) * p.z); }
+${GALAXY_GLSL}
 vec3 formAt(float form, vec4 r) {
   float a = r.x * TAU;
   if (form < 0.5) { // ball
@@ -131,14 +139,12 @@ float lifeTime(vec4 r) {
 }
 
 // Where a particle belongs right now (Galaxy, Tornado, Shapes and Sea).
-vec3 homeAt(vec4 r, float age) {
+vec3 homeAt(float id, vec4 r, float age) {
+  drift = vec3(0.0);
   if (uDance < 1.5) {
-    float far = 0.015 - 0.23 * log(1.0 - 0.965 * r.x);
-    float loose = (r.y + r.z - 1.0) * (0.5 + 0.35 * far);
-    float arm = floor(r.w * 3.0) / 3.0 * TAU;
-    float a = arm + loose * 1.6 + log(far) * 2.3 + uTurned * 0.2;
-    float thick = 0.13 * exp(-far * 5.0) + 0.012;
-    return vec3(cos(a) * far, (fract(r.y * 7.0 + r.z * 3.0) - 0.5) * 2.0 * thick, sin(a) * far);
+    vec4 q = grainRandom(id, 2.0);
+    float kind = fract(r.z * 61.0) * 0.999 < uGalaxyShare ? uGalaxyNew : uGalaxyOld;
+    return galaxyAt(kind, r, q, galaxyRole(q), age);
   }
   if (uDance < 3.5) {
     float wide = (0.035 + 0.34 * pow(age, 1.7)) * (0.72 + 0.4 * r.x);
@@ -177,7 +183,7 @@ void main() {
     age = q.w;
     heat = 0.0;
     v = vec3(0.0);
-    if (springs) p = homeAt(r, age);
+    if (springs) p = homeAt(id, r, age);
     else if (uDance < 0.5) p = (q.xyz - 0.5) * room;
     else {
       float t = age * lives;
@@ -197,7 +203,7 @@ void main() {
     vec4 q = grainRandom(id, 10.0 + mod(uTick, 4000.0));
     if (uDance < 0.5) { p = (q.xyz - 0.5) * room; v = vec3(0.0); heat = 0.0; }
     else if (uDance > 1.5 && uDance < 2.5) { p = vec3((q.xy - 0.5) * 0.012, 0.0).xzy + vec3(0.0, -0.45, 0.0); v = jet(q); heat = 0.0; }
-    else if (uDance > 2.5 && uDance < 3.5) { p = homeAt(r, age); v = vec3(0.0); heat = 0.0; }
+    else if ((uDance > 2.5 && uDance < 3.5) || (uDance < 1.5 && uGalaxyNew > 8.5 && uGalaxyNew < 9.5 && r.z > 0.8 && galaxyRole(grainRandom(id, 2.0)) < 0.5)) { p = homeAt(id, r, age); v = vec3(0.0); heat = 0.0; }
   }
 
   vec3 flow = stream(p, uClock);
@@ -211,11 +217,12 @@ void main() {
     if (p.y < -0.45 && v.y < 0.0) { v.y *= -0.38; v.xz *= 0.7; p.y = -0.45; }
   } else {
     float pull = 2.5 + 34.0 * uHold * uHold;
-    v += ((homeAt(r, age) - p) * pull + flow * uSwirl * 1.1) * uStep;
-    v *= exp(-uStep * 1.5 * sqrt(pull));
+    v += ((homeAt(id, r, age) - p) * pull + flow * uSwirl * 1.1) * uStep;
+    // Slowed down to the speed of its place: what circles fast would lag behind otherwise.
+    v = drift + (v - drift) * exp(-uStep * 1.5 * sqrt(pull));
   }
 
-  mat3 turn = viewTurn(uView);
+  mat3 turn = viewStand(uView);
   vec3 seen = onScreen(turn * p);
   for (int i = 0; i < ${POKES}; i++) {
     vec4 poke = uPokes[i];
@@ -256,6 +263,10 @@ export class ParticleSim {
     this.yaw = 0;
     this.pitch = null;
     this.form = { old: 0, now: 0, share: 1, wait: 6 };
+    this.galaxy = null;
+    this.roll = 0;
+    this.mids = new THREE.Vector4();
+    this.midsSeen = new THREE.Vector4();
     this.burstWait = 1;
     this.beatHigh = false;
     const fine = renderer.extensions.has('EXT_color_buffer_float');
@@ -271,8 +282,10 @@ export class ParticleSim {
     this.uniforms = Object.fromEntries([
       'uWhere', 'uMove', 'uStep', 'uClock', 'uTurned', 'uAspect', 'uDance', 'uFormOld', 'uFormNew', 'uFormShare',
       'uForce', 'uSwirl', 'uHold', 'uFresh', 'uCoarse', 'uTick',
+      'uGalaxyOld', 'uGalaxyNew', 'uGalaxyShare', 'uParticlesArms', 'uParticlesWind', 'uParticlesClouds', 'uParticlesDust',
     ].map((key) => [key, { value: start[key] ?? (key === 'uWhere' || key === 'uMove' ? null : 0) }]));
-    this.uniforms.uView = { value: new THREE.Vector2() };
+    this.uniforms.uView = { value: new THREE.Vector3() };
+    this.uniforms.uMids = { value: this.mids };
     this.uniforms.uPointer = { value: new THREE.Vector3() };
     this.uniforms.uPokes = { value: Array.from({ length: POKES }, () => new THREE.Vector4()) };
     this.material = new THREE.ShaderMaterial({
@@ -320,6 +333,29 @@ export class ParticleSim {
     form.wait = 9;
   }
 
+  /** Galaxy: which one they make now, which one they come from, and how the camera stands for it. */
+  updateGalaxy(dt, choice) {
+    const wanted = galaxyOf(choice);
+    const turns = choice === TAKING_TURNS;
+    if (!this.galaxy) {
+      const first = turns ? TURNS[0] : wanted;
+      this.galaxy = { old: first, now: first, share: 1, wait: 14 };
+    }
+    const galaxy = this.galaxy;
+    galaxy.share = Math.min(1, galaxy.share + dt / 2.5);
+    let next = galaxy.now;
+    if (!turns) next = wanted;
+    else if ((galaxy.wait -= dt) <= 0) next = TURNS[(TURNS.indexOf(galaxy.now) + 1) % TURNS.length];
+    if (next === galaxy.now || galaxy.share < 1) return;
+    Object.assign(galaxy, { old: galaxy.now, now: next, share: 0, wait: 16 });
+  }
+
+  /** How much of the stars is in galaxy `kind` right now. */
+  shareOf(kind) {
+    const { old, now, share } = this.galaxy;
+    return (now === kind ? share : 0) + (old === kind ? 1 - share : 0);
+  }
+
   step(dt, { uniforms: u, aspect, beat = 0, lite, calm, pointer }, frameId) {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
@@ -331,8 +367,19 @@ export class ParticleSim {
     this.clock = (this.clock + time) % LAP;
     this.turned = (this.turned + time * force) % LAP;
 
+    // Everyone starts in the galaxy that was asked for, and doesn't fly there from another one.
+    if (this.uniforms.uFresh.value || dance !== GALAXY) this.galaxy = null;
+    this.updateGalaxy(time, Math.round(u.uGalaxy.value));
     const view = VIEW[dance] ?? VIEW[0];
-    this.pitch = this.pitch === null ? view.pitch : this.pitch + (view.pitch - this.pitch) * (1 - Math.exp(-dt * 2.5));
+    const stand = GALAXIES[this.galaxy.now];
+    const pitch = dance === GALAXY ? pitchFrom(stand.pitch, u.uParticlesView.value) : view.pitch;
+    const roll = dance === GALAXY ? stand.roll : 0;
+    const ease = 1 - Math.exp(-dt * (dance === GALAXY ? 1.4 : 2.5));
+    if (this.pitch === null) [this.pitch, this.roll] = [pitch, roll];
+    this.pitch += (pitch - this.pitch) * ease;
+    this.roll += (roll - this.roll) * ease;
+    middles(this.turned, this.mids);
+    this.midsSeen.copy(this.mids).multiplyScalar(dance === GALAXY ? this.shareOf(PAIR) : 0);
     const fit = view.fit ? Math.max(0.35, Math.min(1, aspect * 1.05)) : 1;
     this.fit = this.fit === undefined ? fit : this.fit + (fit - this.fit) * (1 - Math.exp(-dt * 2.5));
     // Sway or full turn: the short way from one to the other.
@@ -375,12 +422,16 @@ export class ParticleSim {
     set('uFormOld', this.form.old);
     set('uFormNew', this.form.now);
     set('uFormShare', this.form.share);
+    set('uGalaxyOld', this.galaxy.old);
+    set('uGalaxyNew', this.galaxy.now);
+    set('uGalaxyShare', this.galaxy.share);
+    for (const key of ['uParticlesArms', 'uParticlesWind', 'uParticlesClouds', 'uParticlesDust']) set(key, u[key].value);
     set('uForce', force);
     set('uSwirl', u.uGrainSwirl.value);
     set('uHold', u.uGrainHold.value);
     set('uClock', this.clock);
     set('uTurned', this.turned);
-    this.uniforms.uView.value.set(this.yaw, this.pitch);
+    this.uniforms.uView.value.set(this.yaw, this.pitch, this.roll);
 
     const { renderer } = this;
     const before = renderer.getRenderTarget();
@@ -414,6 +465,13 @@ export class ParticleSim {
     u.uFit.value = this.fit ?? 1;
     u.uYaw.value = this.yaw;
     u.uPitch.value = this.pitch ?? 0;
+    u.uRoll.value = this.roll;
+    u.uMids.value = this.midsSeen;
+    if (!this.galaxy) return;
+    const { old, now: kind, share } = this.galaxy;
+    u.uHeart.value = GALAXIES[old].heart * (1 - share) + GALAXIES[kind].heart * share;
+    u.uJets.value = this.shareOf(JETS);
+    u.uDusty.value = 1 - this.shareOf(BALL);
   }
 
   dispose() {
