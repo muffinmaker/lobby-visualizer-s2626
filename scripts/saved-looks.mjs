@@ -12,6 +12,7 @@
  *
  *   --only spiro,kaleido   only these visuals        --more 8         looks with other settings per visual (3)
  *   --extremes             instead: each of a visual's own sliders at both ends, and the pairs in PAIRS
+ *   --weather              instead: 60 looks with weather, each effect in turn and its settings anywhere
  *   --part 1/4             a quarter of the looks    --pictures DIR   save the ones that differ
  *
  * Star Spin starts 40 seconds further on since Dec 2026, so what goes by the clock there (Twinkle, Rainbow,
@@ -30,6 +31,7 @@ const only = option('only')?.split(',');
 const dir = option('pictures');
 if (dir) mkdirSync(dir, { recursive: true });
 const extremes = args.includes('--extremes');
+const weather = args.includes('--weather');
 /** Settings that only show a difference together. On top of the first preset, like the single ones. */
 const PAIRS = {
   tunnel: [
@@ -98,11 +100,30 @@ for (const port of ports) {
 }
 
 /** The old version's presets, and some of them with half of the visual's own settings changed. */
-const looks = (await pages[0].evaluate(({ more, extremes, pairs }) => {
+const looks = (await pages[0].evaluate(({ more, extremes, weather, pairs }) => {
   const { shaderIds, presetManager } = window.__lobbyQA;
   const maps = Object.fromEntries(shaderIds.map((id) => [id, window.maps.getSpecMap(id)]));
   let seed = 5;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  if (weather) {
+    const effects = ['uFxSnow', 'uFxRain', 'uFxConfetti', 'uFxSparkle', 'uFxBokeh', 'uFxLeak'];
+    return Array.from({ length: 60 }, (_, n) => {
+      const shader = shaderIds[(n * 7) % shaderIds.length];
+      presetManager.setActiveShader(shader);
+      const first = presetManager.getPresetsForShader(shader)[0];
+      const changes = { [effects[n % 6]]: 80, uFxWind: Math.round(random() * 100) };
+      if (n >= 6) { // the first six are the plain effects
+        for (const [key, spec] of Object.entries(maps[shader])) {
+          if (!/^u(Wx|Snow|Rain|Conf|Twinkle|Lights|Leak)[A-Z]/.test(key) || spec.min === undefined || random() < 0.5) continue;
+          changes[key] = Math.round(spec.min + random() * (spec.max - spec.min));
+        }
+      }
+      return {
+        name: `${shader}: weather ${n + 1}`, shader, changes,
+        values: { ...presetManager.mergePresetValues(first.values, presetManager.defaultValues()), ...changes },
+      };
+    });
+  }
   return shaderIds.flatMap((shader) => {
     presetManager.setActiveShader(shader);
     const normal = presetManager.defaultValues();
@@ -130,7 +151,7 @@ const looks = (await pages[0].evaluate(({ more, extremes, pairs }) => {
     });
     return [...presets, ...changed];
   });
-}, { more: R, extremes, pairs: PAIRS })).filter((look) => !only || only.includes(look.shader)).filter((_, i) => i % ps === p - 1);
+}, { more: R, extremes, weather, pairs: PAIRS })).filter((look) => !only || only.includes(look.shader)).filter((_, i) => i % ps === p - 1);
 
 async function save({ w, h, data }, name) {
   const url = await pages[0].evaluate(({ w, h, data }) => {
