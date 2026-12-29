@@ -106,7 +106,10 @@ for (const { url } of servers) {
     viz.renderer.debug.checkShaderErrors = true;
     const gl = viz.renderer.getContext();
     const pixel = new Uint8Array(4);
-    const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    const wait = () => {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); // Frost Garden leaves its own there
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    };
     window.__start = ({ shader, preset, values = {} }) => {
       window.__seed(7);
       presetManager.setActiveShader(shader);
@@ -140,6 +143,7 @@ for (const { url } of servers) {
       viz.render();
       const { drawingBufferWidth: w, drawingBufferHeight: h } = gl;
       const bytes = new Uint8Array(w * h * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); // Frost Garden leaves its own there
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
       return { w, h, bytes };
     };
