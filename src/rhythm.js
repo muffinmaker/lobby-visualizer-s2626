@@ -17,6 +17,7 @@ const HIT_GAP = 0.24;
 
 export class Rhythm {
   constructor() {
+    this.onStrike = null; // told of every hit, with its number (for the sound)
     this.restart();
   }
 
@@ -73,5 +74,6 @@ export class Rhythm {
     this.age = 0;
     this.count += 1;
     if (this.count % 4 === 1) this.barAge = 0;
+    this.onStrike?.(this.count);
   }
 }

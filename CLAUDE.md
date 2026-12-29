@@ -69,6 +69,9 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A new visual gets a recipe in `SOUNDSCAPES` (`src/sound/soundscapes.js`). If it does something on a click it also gets a sound in `SPECIAL` (`src/sound/clickSounds.js`) and two lines in `src/sound/spokenLines.js`.
 - No two soundscapes may sound alike, and all are equally loud: give a new one its own register (`high`, `under`), instruments and `roll`, then set its line in `LOUDER` from what `sound-check.mjs` measures.
 - When a visual lives a life (`visualizer.life`), its growth sets how full the music is, and being born, blooming and getting old are heard (`lived` in `src/sound/soundscapes.js`). Without it, a soundscape grows by the clock.
+- Things that happen on top are in `src/sound/momentSounds.js`: a new weather effect gets a line in `SKY` or `AIRS`, a new text or logo movement that hits, breaks or types one in `MOVES` under its own name (smooth ones stay silent). They wear off when they repeat all day.
+- With layers, only the main visual makes music. Layers bring the sounds of their place and share its chords (`hostGuests`), so a scene is no louder than one visual.
+- The voice talks about what people see at that moment: `IN_BLOOM` for a new visual, `MOMENTS` for the rest (`src/sound/spokenLines.js`).
 - While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
 - Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.

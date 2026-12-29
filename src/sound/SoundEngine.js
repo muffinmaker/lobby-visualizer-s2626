@@ -6,6 +6,7 @@ import { CALM_SOUND } from '../calmMode.js';
 import { Kit, SoundStore } from './instruments.js';
 import { Airs, Memory, Soundscape, recipeFor } from './soundscapes.js';
 import { playClick } from './clickSounds.js';
+import { Moves, Sky, passing } from './momentSounds.js';
 
 /** Our ears hear loudness in steps, so a slider's 50 is a quarter of the strength. */
 const curve = (percent) => (Math.max(0, Math.min(100, percent)) / 100) ** 2;
@@ -18,7 +19,7 @@ const roundOff = (v) => Math.sign(v) * (Math.abs(v) < 0.6 ? Math.abs(v) : 0.6 + 
 export const STILL_WORLD = {
   visual: 'spocks', // the soundscape that plays
   layers: [], // [{ visual, level }]: visuals on top add the sound of their place
-  weather: { rain: 0, snow: 0, wind: 0 },
+  weather: { rain: 0, snow: 0, wind: 0, confetti: 0, twinkle: 0, lights: 0, leak: 0 },
   speed: 0.5,
   light: 0.5,
   grown: null, // 0–1 while the visual lives a life (src/lifeCycle.js); null: it grows by the clock
@@ -62,11 +63,19 @@ export class SoundEngine {
       echo.connect(this.room);
       return { dry, echo };
     };
-    this.parts = { scape: part(), clicks: part(), weather: part() };
+    this.parts = { scape: part(), clicks: part(), weather: part(), moments: part() };
     this.clicks = new Kit(ctx, this.store, this.parts.clicks.dry, this.parts.clicks.echo);
     this.airs = new Airs(new Kit(ctx, this.store, this.parts.scape.dry, this.parts.scape.echo));
     this.weather = new Airs(new Kit(ctx, this.store, this.parts.weather.dry, this.parts.weather.echo));
     this.weatherKit = this.weather.kit;
+    this.sky = new Sky(this.weatherKit);
+    this.passes = new Kit(ctx, this.store, this.parts.moments.dry, this.parts.moments.echo);
+    // Text and logos have a loudness of their own, which goes down when they repeat themselves.
+    const own = [gain(1), this.parts.moments.echo];
+    own[0].connect(this.parts.moments.dry);
+    this.moves = new Moves(new Kit(ctx, this.store, ...own));
+    this.lastPass = -9;
+    this.loud = {}; // how loud each part is on its way to be (a browser does not say so of a part that is silent)
     this.memory = new Memory();
     this.scapes = [];
     this.world = STILL_WORLD;
@@ -79,8 +88,10 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     const glide = (param, value) => param.setTargetAtTime(value, now, seconds);
     glide(this.volume.gain, curve(volume) * 3);
-    for (const [name, percent] of Object.entries({ scape, clicks, weather })) {
+    // Changes, texts and logos go with the soundscape.
+    for (const [name, percent] of Object.entries({ scape, clicks, weather, moments: scape })) {
       const loud = curve(percent) * 4 * duck; // 50 is as it was made
+      this.loud[name] = loud;
       glide(this.parts[name].dry.gain, loud);
       glide(this.parts[name].echo.gain, loud);
     }
@@ -116,8 +127,13 @@ export class SoundEngine {
       add(recipeFor(visual).air, 1);
       for (const layer of layers) add(recipeFor(layer.visual).air, 0.8 * layer.level);
     }
+    // Several places at once share the room, or two or three visuals would be one big rustle.
+    const total = Object.values(place).reduce((sum, level) => sum + level, 0);
+    if (total > 1) for (const name of Object.keys(place)) place[name] /= Math.sqrt(total);
     this.airs.update(place, now);
-    this.weather.update({ rain: weather.rain, wind: Math.max(weather.wind, weather.snow * 0.45) }, now);
+    const { rain = 0, snow = 0, wind = 0, confetti = 0 } = weather;
+    this.weather.update({ rain: rain * (1 - 0.6 * (place.rain ?? 0)), wind: Math.max(wind, snow * 0.25), snow, confetti }, now);
+    this.sky.update(weather, now);
   }
 
   arrive(visual, now) {
@@ -139,9 +155,23 @@ export class SoundEngine {
   }
 
   /** The life of the visual has news: 'born', or a 'stage' such as blooming (src/lifeCycle.js). */
-  lived({ type, stage }) {
-    // The clicks that feed it ('fed', 'planted') are heard already.
+  lived({ type, stage, x = 0.5, y = 0.5 }) {
+    // A click that feeds it ('fed') is heard already.
+    if (type === 'planted') this.current?.sprout(this.ctx.currentTime, { x, y, calm: this.world.calm });
     if (type === 'born' || type === 'stage') this.current?.lived(type === 'born' ? 'born' : stage, this.ctx.currentTime, this.world);
+  }
+
+  /** Another preset, or another visual, comes on. Quick rows of them pass in silence, but the music follows. */
+  changed({ visual = false } = {}) {
+    const now = this.ctx.currentTime;
+    if (!visual) this.current?.turnPage(now, this.world);
+    if (now - this.lastPass > (visual ? 0.6 : 1.5)) passing(this.passes, { visual, calm: this.world.calm });
+    this.lastPass = now;
+  }
+
+  /** Text or a logo breaks, hops, types… kind: a name from MOVES in momentSounds.js. */
+  move(kind, about = {}) {
+    this.moves.play(kind, about);
   }
 
   thunder(about) {

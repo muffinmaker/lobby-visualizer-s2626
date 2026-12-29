@@ -48,6 +48,66 @@ export const invitationFor = (visual, turn = 0) => {
   return lines[turn % lines.length];
 };
 
+/** When its life (src/lifeCycle.js) is at its best: what there is to see. */
+const IN_BLOOM = {
+  spocks: 'Look, the drawing is complete. Now it starts over, a little different.',
+  spiro: 'All the pens are drawing now.',
+  knot: 'The knot is closed. There is no end to find any more.',
+  lace: 'The last thread is in. Look how fine it is.',
+  ribbons: 'The ribbons are at their brightest now.',
+  starspin: 'All the stars are dancing.',
+  flow: 'The whole swarm is here.',
+  kaleido: 'The crystal picture is complete. It only looks like this once.',
+  mandala: 'The flower is open. This is a good moment to look.',
+  layers: 'All the sheets are in place. See the pattern they make together?',
+  fractals: 'This is as rich as the shape gets.',
+  illusions: 'The trick is at its strongest. Look at one spot, and see what happens around it.',
+  coderain: 'The machine is running at full speed.',
+  wormhole: 'The tunnel is wide open.',
+  tunnel: 'Everything in here is alive now.',
+  mirrors: 'All the lanterns are lit.',
+  blocks: 'The whole wall is awake.',
+  cave: 'The cave is full of light now.',
+  aurora: 'This is what people travel all the way north for.',
+  fireworks: 'Here comes the finale.',
+  particles: 'A pinch of dust, and look at it now.',
+  rain: 'It is really pouring out there.',
+  jelly: 'They are all grown up. Say hello.',
+  smoke: 'Look at the shapes in the smoke.',
+  landscape: 'The lights are on in the cabins. Somebody is home.',
+  city: 'The whole city is awake.',
+  water: 'The lake is at its most beautiful now.',
+  metaballs: 'So many drops, and once it was only one.',
+  marble: 'All the colors are in. It is finished, for a moment.',
+  reaction: 'A few spots, and now a whole coral.',
+  life: 'Look how many there are. They all come from a few.',
+  cyclic: 'Great spirals. Nobody planned them.',
+  orb: 'It has become a world of its own.',
+  gears: 'Every wheel is in its place, and the machine runs.',
+  frost: 'The window is full of ice flowers.',
+  gem: 'The crystal is at its brightest now.',
+  spectrum: 'Everything is on. This is the high point of the concert.',
+};
+
+/** What the voice says when something happens, so it is about what people see and hear at that moment. */
+const MOMENTS = {
+  old: ['It is getting old. That is part of it.', 'It is slowing down now. A tap keeps it going a little longer.', 'Look now, before it goes.'],
+  born: ['And here is a new one. No two are the same.', 'It starts all over again. Watch it grow.', 'A new one begins. Tap to help it along.'],
+  rain: ['Here comes the rain.', 'Did you bring an umbrella?'],
+  snow: ['It is snowing.', 'Snow. Everything sounds softer now.'],
+  confetti: ['Somebody has something to celebrate.', 'Congratulations, to whoever it is.'],
+  storm: ['Did you see that? Count until the thunder comes.', 'The storm is out there. You are in here.'],
+  visitor: ['Hello there. Every tap is a note: high up is high, low down is low.', 'Hello. Go on, it likes to be touched.'],
+  player: ['That was a nice tune. I will remember it.', 'You play well. Listen, it is coming back in the music.'],
+};
+
+/** turn: how many lines it has said already. Null when there is nothing to say about it. */
+export function momentLine(what, visual, turn = 0) {
+  if (what === 'blooming') return IN_BLOOM[visual] ?? null;
+  const lines = MOMENTS[what];
+  return lines ? lines[turn % lines.length] : null;
+}
+
 export function greeting(hour) {
   if (hour >= 5 && hour < 11) return 'Good morning, and welcome.';
   if (hour >= 11 && hour < 17) return 'Hello, and welcome.';

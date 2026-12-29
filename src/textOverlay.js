@@ -98,6 +98,8 @@ export const TEXT_EFFECTS = {
 
 /** Animations that move each letter by itself (src/pieceMoves.js has most of them). */
 const LETTER_EFFECTS = new Set(['letterwave', 'typewriter', 'shatter', 'jiggle', 'equalizer', 'dance', 'flip', 'whirl', 'fall', 'ripple', 'nervous', 'scramble']);
+/** Animations that don't wait for the hits of the rhythm. */
+const OWN_CLOCK = new Set(['bounce', 'glitch', 'flicker', 'typewriter']);
 /** Animations made with copies of the text. */
 const GHOSTS = { digital: 7, echo: 4 };
 /** Longer texts keep whole letters: hundreds of splinters would make a phone stutter. */
@@ -549,6 +551,17 @@ export function createTextOverlayController() {
   let music = null;
   let calm = false;
   const rhythm = new Rhythm();
+  let onMove = null; // for the sound: told what the text does, when it does it
+  let step = 0; // which hop, glitch, dip or letter it is at, for the animations that keep their own time
+  rhythm.onStrike = (count) => {
+    if (!OWN_CLOCK.has(effect)) onMove?.(effect, count);
+  };
+  /** Tell it once, when the number changes. */
+  const stepTo = (next, tell = true) => {
+    if (next === step) return;
+    step = next;
+    if (tell) onMove?.(effect, step);
+  };
   const move = {};
   let renderedKey = '';
   let box = { width: 0, height: 0, left: 0, right: 0, top: 0, bottom: 0, pageX: 0, pageY: 0 };
@@ -1005,7 +1018,10 @@ export function createTextOverlayController() {
       sc *= 1 + 0.14 * amp * Math.sin(t * 4);
       op *= 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 4));
     }
-    if (effect === 'bounce') ty -= Math.abs(Math.sin(t * 3.1)) * 36 * amp;
+    if (effect === 'bounce') {
+      ty -= Math.abs(Math.sin(t * 3.1)) * 36 * amp;
+      stepTo(Math.floor((t * 3.1) / Math.PI));
+    }
     if (effect === 'shake') {
       tx += Math.sin(t * 47) * 7 * amp;
       ty += Math.cos(t * 53) * 5 * amp;
@@ -1017,6 +1033,7 @@ export function createTextOverlayController() {
       tx += Math.cos(t * (0.6 + amp)) * 48 * amp;
       ty += Math.sin(t * (0.6 + amp)) * 32 * amp;
     }
+    if (effect === 'glitch') stepTo(Math.floor((t * 9 - 0.8) / (2 * Math.PI)));
     if (effect === 'glitch' && Math.sin(t * 9) > 0.72) {
       tx += Math.sin(t * 80) * 16 * amp;
       parts.splice(0, parts.length, `${6 * amp}px 0 0 #f3c`, `${-6 * amp}px 0 0 #3cf`);
@@ -1038,6 +1055,7 @@ export function createTextOverlayController() {
     if (effect === 'flicker') {
       // Mostly steady, with short uneven dips like a tired neon tube.
       const dip = Math.sin(t * 2.3) + Math.sin(t * 3.7) > 1.5 && Math.sin(t * 23) > 0;
+      stepTo(dip ? 1 : 0, dip);
       if (dip) op *= Math.max(0.2, 1 - 0.8 * Math.min(1, amp * 1.6));
     }
     if (effect === 'letterwave') {
@@ -1060,6 +1078,7 @@ export function createTextOverlayController() {
     if (MOVING_LOOKS.has(options.textLook)) paintLook();
     if (effect === 'typewriter' && letters.length) {
       const shown = Math.floor((t * 9) % (letters.length + 24));
+      stepTo(Math.min(shown, letters.length), shown > 0 && shown <= letters.length);
       letters.forEach((letter, i) => {
         const want = i < shown ? '' : 'hidden';
         if (letter.style.visibility !== want) letter.style.visibility = want;
@@ -1466,6 +1485,8 @@ export function createTextOverlayController() {
     closeNotepad,
     getEnabled: () => enabled,
     getContent: () => content,
+    /** fn(kind, count): the text hops, breaks, types… (src/sound/momentSounds.js). */
+    setOnMove: (fn) => { onMove = fn; },
     /** The words on the screen now: one message, with the time filled in. Empty when the text is off. */
     getShownText: () => (enabled ? shownText() : ''),
     getSize: () => size,

@@ -1958,17 +1958,17 @@ export class SettingsPanel {
     this.soundCtrl.domElement.dataset.help = 'The visualizer plays music of its own that fits the picture, and answers your clicks. Nothing is a recording: it makes everything up as it goes. A page always starts silent. S or the loudspeaker button does the same, and an address with ?sound starts with it on. Its volume, soundscape, mood, singing, clicks and spoken voice appear here once it is on.';
     this.soundCtrl._defaultValue = false;
     add(folder, 'soundVolume', 'Volume', 'How loud all of it is. Clicks, soundscape and weather have their own sliders below.', 0, 100, 1);
-    add(folder, 'soundScape', 'Soundscape', 'The music and the sounds of the place that belong to each visual: waves at the lake, crickets under the fireworks, drops in the cave. It starts with one deep note and grows for a few minutes. Faster pictures play faster, brighter ones sound brighter. 0 leaves it out.', 0, 100, 1);
+    add(folder, 'soundScape', 'Soundscape', 'The music and the sounds of the place that belong to each visual: waves at the lake, crickets under the fireworks, drops in the cave. It starts with one deep note and grows for a few minutes. Faster pictures play faster, brighter ones sound brighter. Text and logos that break, hop or type, and changes from one look to the next, go along with it. 0 leaves it out.', 0, 100, 1);
     add(folder, 'soundMood', 'Mood', 'Match the visual changes the music with the picture. Pick one to keep it whatever is on the screen.', MOOD_CHOICES);
     add(folder, 'soundFull', 'Liveliness', 'Low is a few long notes with a lot of room, high is full of little tunes. Calm keeps it low.', 0, 100, 1);
     add(folder, 'soundChoir', 'Singing', 'How often and how loudly voices join in with the music. 0 is no singing.', 0, 100, 1);
     add(folder, 'soundClicks', 'Clicks', 'How loud clicks and taps on the picture are. Higher on the screen is a higher note, so you can play it. The soundscape remembers what people play and works it into its tunes. 0 is silent.', 0, 100, 1);
     add(folder, 'soundClickKind', 'Clicks sound like', 'Match the visual sounds like what the click does: a rocket, a stone in the water, ice that cracks. The others are always the same instrument. Calm plays only soft notes.', CLICK_SOUNDS);
-    add(folder, 'soundWeather', 'Weather', 'Rain, wind and thunder, when Weather & Sparkle has them on the picture. 0 leaves them out.', 0, 100, 1);
+    add(folder, 'soundWeather', 'Weather', 'Rain, wind, thunder, snow, confetti, twinkles and floating lights, when Weather & Sparkle has them on the picture. 0 leaves them out.', 0, 100, 1);
     add(folder, 'soundWithMusic', 'While it listens', 'What its own sound does while Listen to music is on. Be silent is normal: the microphone would hear it, and the picture would move to that instead of to the music.', WITH_MUSIC);
 
     const voice = folder.addFolder('Spoken voice');
-    add(voice, 'speakWhat', 'It says', 'A voice that speaks now and then, when Sound is on. Welcome & invitations tells visitors what they can do with the picture. My text on the picture reads the words of the Text Overlay. The lines are in English.', SPEAK_CHOICES);
+    add(voice, 'speakWhat', 'It says', 'A voice that speaks now and then, when Sound is on. Welcome & invitations tells visitors what they can do with the picture, and talks about what they see: a visual in full bloom, the first rain, a tune somebody played. What is happening is only the last part. My text on the picture reads the words of the Text Overlay. The lines are in English.', SPEAK_CHOICES);
     add(voice, 'speakEvery', 'Minutes apart', 'How long it waits before it speaks again. The name of the visual and new words come at once.', 1, 60, 1);
     add(voice, 'speakVolume', 'Voice volume', 'How loud the voice is next to the music. The music steps back while it speaks.', 0, 100, 1);
     add(voice, 'speakVoice', 'Voice', 'The voices of this computer or phone. Voices that send the words over the internet are left out.', { 'The best one here': 'auto' });
