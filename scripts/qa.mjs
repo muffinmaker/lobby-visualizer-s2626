@@ -1291,12 +1291,13 @@ try {
     ['Other side', { uFxMirror: 1, uMirFlip: 1 }],
     ...[0, 1, 2].map((v) => [`Repeat style ${v}`, { uFxTile: 3, uFxTileStyle: v }]),
     ...[1, 2, 3].map((v) => [`Past the edges ${v}`, { uFxBorder: v }]),
-    ...[1, 2, 3, 4].map((v) => [`3D shape ${v}`, { uFx3dShape: v }]),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((v) => [`3D shape ${v}`, { uFx3dShape: v }]),
     ['Tilt', { uFx3dTiltX: 75, uFx3dTiltY: 30 }],
+    ...[1, 2, 3].map((v) => [`Stand out in 3D ${v}`, { uFx3dBuild: v }]),
     ['Raised surface', { uFx3dRelief: 100 }],
     ['3D glasses', { uFx3dGlasses: 100 }],
   ];
-  const defaults = { uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0 };
+  const defaults = { uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   const unchanged = [];
   const seen = new Map();
   for (const [name, values] of looks) {

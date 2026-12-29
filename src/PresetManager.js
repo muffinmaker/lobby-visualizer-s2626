@@ -2396,6 +2396,39 @@ const PRESET_LIST = [
       uFxTile: 3, uFxTileStyle: 0, uFxGlow: 30,
     },
   },
+  {
+    name: 'Gear Canyon',
+    shader: 'gears',
+    values: { uSpeed: 13, uFx3dBuild: 2, uFx3dHeight: 55, uViewOrbit: 25 },
+  },
+  {
+    name: 'Mandala Blocks',
+    shader: 'mandala',
+    values: {
+      uSpeed: 11, uBrightness: 60, uSaturation: 84, uBloom: 30,
+      uPetals: 8, uRings: 5, uSpin: 24, uDetail: 50, uGlow: 45, uWarp: 25, uLineWidth: 28, uZoom: 50,
+      uFx3dBuild: 1, uFx3dHeight: 55, uFx3dBlock: 35,
+    },
+  },
+  {
+    name: 'Mirror Donut',
+    shader: 'mandala',
+    values: {
+      uSpeed: 13, uBrightness: 62, uSaturation: 88, uBloom: 34,
+      uPetals: 12, uRings: 6, uSpin: 24, uDetail: 65, uGlow: 45, uWarp: 25, uLineWidth: 28, uZoom: 58,
+      uFx3dShape: 6, uFx3dTravel: 64, uFx3dFloor: 45,
+    },
+  },
+  {
+    name: 'Marble Cube',
+    shader: 'marble',
+    values: { uSpeed: 12, uFx3dShape: 5, uFx3dShade: 80, uFx3dFloor: 45 },
+  },
+  {
+    name: 'Silk Banner',
+    shader: 'lace',
+    values: { uSpeed: 12, uFx3dCloth: 65, uFx3dShade: 85 },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -2593,6 +2626,11 @@ const PRESET_COLOR_PROFILES = {
   'Silk Under Water': { uPalette: 33 },
   'Fisheye Mosaic': { uPalette: 11 },
   'Orb Choir': { uPalette: 9 },
+  'Gear Canyon': { uPalette: 48 },
+  'Mandala Blocks': { uPalette: 39 },
+  'Mirror Donut': { uPalette: 44 },
+  'Marble Cube': { uPalette: 42 },
+  'Silk Banner': { uPalette: 33 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {

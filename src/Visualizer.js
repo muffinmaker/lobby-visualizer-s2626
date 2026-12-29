@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
@@ -88,8 +88,8 @@ void main() {
 
 // Final pass, run once a frame on the finished picture (after any mixer layers).
 // 1. camera: where to read from (zoom, angle, spin, pulse, orbit, sway, pointer, ripples)
-// 2. lens: fisheye, 3D tilt, wave warp, 3D shape, repeat, mirror, glitch slices, pixelate
-// 3. color: 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
+// 2. lens: fisheye, shiny floor, 3D tilt, waving cloth, wave warp, 3D shape, repeat, mirror, glitch slices, pixelate
+// 3. color: stand out in 3D, 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
 // Every effect at 0 leaves the picture untouched, and the heavier ones are skipped then.
 const POST_GLSL = `
 uniform float uVignette;
@@ -116,8 +116,15 @@ uniform float uFx3dShape;
 uniform float uFx3dShade;
 uniform float uFx3dRelief;
 uniform float uFx3dGlasses;
+uniform float uFx3dBuild;
+uniform float uFx3dHeight;
+uniform float uFx3dBlock;
+uniform float uFx3dCloth;
+uniform float uFx3dFloor;
 uniform vec2 uTilt;
 uniform float uTravel;
+uniform vec2 uEye;
+uniform float uSwing;
 uniform float uFxPixelate;
 uniform float uFxHalftone;
 uniform float uFxWarp;
@@ -201,11 +208,141 @@ vec2 tiltPlane(vec2 p) {
   return vec2(dot(hit, u), dot(hit, v));
 }
 
-// Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling.
+// Waving cloth: the picture hangs like a flag. High folds come closer and catch the light.
+vec2 clothWave(vec2 p) {
+  float a = p.x * 5.0 + p.y * 1.6 - uSwing * 3.0;
+  float b = p.x * 2.3 - p.y * 3.4 + uSwing * 2.0;
+  float height = 0.6 * sin(a) + 0.4 * sin(b);
+  vec2 slope = 0.6 * cos(a) * vec2(5.0, 1.6) + 0.4 * cos(b) * vec2(2.3, -3.4);
+  gShade *= clamp(1.0 + uFx3dCloth * uFx3dShade * 0.3 * dot(slope, vec2(-0.7, 0.7)), 0.15, 1.7);
+  return p * (1.0 - 0.2 * uFx3dCloth * height) - slope * uFx3dCloth * 0.016;
+}
+
+// Shiny floor: the whole scene moves up to make room, and the floor below it mirrors it.
+vec2 shinyFloor(vec2 p) {
+  float top = -0.5 + 0.4 * uFx3dFloor;
+  float room = 0.5 - top;
+  vec2 q = vec2(p.x, p.y - 0.5 * (top + 0.5)) / room;
+  if (p.y < top) {
+    float down = 2.1 * (-0.5 - q.y); // seen at a flat angle, so the mirror image is squeezed
+    q.y = -0.5 + down;
+    q.x += 0.012 * sin(down * 60.0 / (0.4 + down) + uSwing * 5.0) * smoothstep(0.0, 0.1, down);
+    gShade *= mix(0.62, 0.12, smoothstep(0.0, 1.1, down)) * smoothstep(0.0, 0.016, down);
+  }
+  return q;
+}
+
+mat3 turnXY(float x, float y) {
+  float cx = cos(x);
+  float sx = sin(x);
+  float cy = cos(y);
+  float sy = sin(y);
+  return mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy) * mat3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
+}
+
+// The solid shapes: a ray from the eye meets 5 a cube, 6 a donut, 7 a diamond, 8 the inside of a room.
+// The turning ones use whole multiples of uTravel, which starts over after a full turn.
+vec2 solidShape(vec2 p, out float cover, out float light) {
+  const vec3 SUN = vec3(-0.42, 0.66, 0.62);
+  cover = 1.0;
+  if (uFx3dShape > 7.5) {
+    vec3 rd = turnXY(0.16 * sin(uSwing), 2.0 * uTravel) * vec3(p * 1.7, -1.0);
+    vec3 size = vec3(uAspect, 1.0, uAspect);
+    vec3 far = size / max(abs(rd), 1e-4);
+    float t = min(far.x, min(far.y, far.z));
+    vec3 hit = rd * t;
+    vec3 gap = size - abs(hit);
+    vec2 at;
+    float corner;
+    if (far.y <= t) {
+      at = hit.xz;
+      corner = min(gap.x, gap.z);
+      light = rd.y > 0.0 ? 0.9 : 0.6;
+    } else if (far.x <= t) {
+      at = vec2(hit.z * sign(rd.x), hit.y);
+      corner = min(gap.y, gap.z);
+      light = 0.8;
+    } else {
+      at = vec2(-hit.x * sign(rd.z), hit.y);
+      corner = min(gap.y, gap.x);
+      light = 1.0;
+    }
+    light *= mix(0.25, 1.0, smoothstep(0.0, 0.45, corner));
+    return at * 0.5;
+  }
+  if (uFx3dShape > 5.5 && uFx3dShape < 6.5) {
+    mat3 m = turnXY(0.95 + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
+    vec3 ro = vec3(0.0, 0.0, 4.0) * m;
+    vec3 rd = normalize(vec3(p * 0.82, -1.0)) * m;
+    float t = 2.2;
+    float near = 1.0;
+    vec3 at = ro;
+    for (int i = 0; i < 36; i++) {
+      at = ro + rd * t;
+      float d = length(vec2(length(at.xy) - 1.0, at.z)) - 0.45;
+      near = min(near, d / t);
+      if (d < 0.001 || t > 6.0) break;
+      t += d;
+    }
+    cover = smoothstep(0.0025, 0.0005, near);
+    vec2 ring = normalize(at.xy + 1e-5);
+    vec2 tube = vec2(length(at.xy) - 1.0, at.z);
+    vec3 n = normalize(vec3(ring * tube.x, tube.y));
+    light = 0.16 + 0.84 * max(dot(n, SUN * m), 0.0);
+    return vec2(atan(at.y, at.x) / 3.1415927 * uAspect + uTravel, atan(tube.y, tube.x) / 3.1415927);
+  }
+  bool cube = uFx3dShape < 5.5;
+  mat3 m = turnXY(cube ? 0.5 + 0.2 * sin(uSwing) : 0.18 * sin(uSwing), 3.0 * uTravel);
+  // turnXY turns the eye around the shape; the light stays with the eye.
+  vec3 ro = m * vec3(0.0, 0.0, 4.2);
+  vec3 rd = m * normalize(vec3(p * 0.97, -1.0));
+  vec3 sun = m * SUN;
+  float tIn = -1e4;
+  float tOut = 1e4;
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 side;
+    float size = 1.0;
+    if (cube) {
+      if (i > 2) break;
+      side = i == 0 ? vec3(1.0, 0.0, 0.0) : i == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    } else {
+      side = i == 0 ? vec3(0.56, 0.45, 0.56) : i == 1 ? vec3(-0.56, 0.45, 0.56) : i == 2 ? vec3(0.56, 0.45, -0.56) : vec3(-0.56, 0.45, -0.56);
+      size = 0.72;
+    }
+    float along = dot(rd, side);
+    along = abs(along) < 1e-5 ? 1e-5 : along;
+    float from = dot(ro, side);
+    float a = (-size * sign(along) - from) / along;
+    float b = (size * sign(along) - from) / along;
+    if (a > tIn) {
+      tIn = a;
+      n = -side * sign(along);
+    }
+    tOut = min(tOut, b);
+  }
+  cover = smoothstep(0.0, 0.03, tOut - tIn);
+  vec3 hit = ro + rd * tIn;
+  light = 0.22 + 0.78 * max(dot(normalize(n), sun), 0.0);
+  vec2 at;
+  if (cube) {
+    if (abs(n.x) > 0.5) at = vec2(-hit.z * n.x, hit.y);
+    else if (abs(n.y) > 0.5) at = vec2(hit.x, -hit.z * n.y);
+    else at = vec2(hit.x * n.z, hit.y);
+    light *= mix(0.45, 1.0, smoothstep(0.0, 0.035, 1.0 - max(abs(at.x), abs(at.y))));
+  } else {
+    at = vec2(dot(hit.xz, normalize(vec2(n.z, -n.x))), hit.y * 0.8);
+  }
+  return at * 0.5;
+}
+
+// Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling, 5 and up see solidShape.
 vec2 wrapShape(vec2 p) {
   float cover = 1.0;
   float light = 1.0;
-  if (uFx3dShape < 1.5) {
+  if (uFx3dShape > 4.5) {
+    p = solidShape(p, cover, light);
+  } else if (uFx3dShape < 1.5) {
     vec2 g = p / 0.46;
     float r2 = dot(g, g);
     float z = sqrt(max(1.0 - r2, 0.0));
@@ -338,6 +475,7 @@ vec2 cameraUv(vec2 uv) {
       }
     }
   }
+  if (uFx3dFloor > 0.001) p = shinyFloor(p);
   if (abs(uTilt.x) + abs(uTilt.y) > 0.0005) p = tiltPlane(p);
   // Camera: angle + spin, zoom (+ pulse), offset (orbit, sway, pointer).
   float c = cos(uCamAngle);
@@ -345,6 +483,7 @@ vec2 cameraUv(vec2 uv) {
   p = mat2(c, s, -s, c) * p;
   p /= max(uCamZoom, 0.05);
   p += uCamOffset * vec2(uAspect, 1.0);
+  if (uFx3dCloth > 0.001) p = clothWave(p);
   // Wave warp: gentle sideways and up-down waves.
   if (uFxWarp > 0.001) {
     p += uFxWarp * 0.045 * vec2(sin(p.y * 9.0 + uClock * 1.3), sin(p.x * 7.0 - uClock * 1.1));
@@ -381,6 +520,110 @@ vec3 sampleFold(sampler2D tex, vec2 uv) {
     vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
     color *= inside.x * inside.y;
   }
+  return color;
+}
+
+// ---- Stand out in 3D: bright parts of the picture come forward, seen from an eye at uEye. ----
+
+float brightness(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+// One block's own color: a few spots of the picture inside it, so thin lines don't make it flicker.
+vec3 blockColor(sampler2D tex, vec2 mid, float size, vec2 wide) {
+  float o = size * 0.25;
+  return 0.25 * (
+    sampleFold(tex, (mid + vec2(o, o)) / wide + 0.5) + sampleFold(tex, (mid + vec2(-o, o)) / wide + 0.5) +
+    sampleFold(tex, (mid + vec2(o, -o)) / wide + 0.5) + sampleFold(tex, (mid - vec2(o, o)) / wide + 0.5));
+}
+
+// 1 blocks, 2 thick shapes, 3 paper layers. Moves q to the spot of the picture that this pixel ends up seeing.
+vec3 standOut(sampler2D tex, inout vec2 q, vec2 eye) {
+  vec2 wide = vec2(uAspect, 1.0);
+  vec2 p = (q - 0.5) * wide;
+  vec2 lean = (p - eye) * min(1.0, 1.3 / max(length(p - eye), 1e-3));
+  if (uFx3dBuild > 1.5 && uFx3dBuild < 2.5) {
+    // Thick shapes: look through copies that lie further and further back, up to the first bright spot.
+    vec3 front = sampleFold(tex, q);
+    float covered = smoothstep(0.1, 0.4, brightness(front));
+    vec3 color = front * covered;
+    // Each pixel starts a little deeper or less deep, so the copies melt together instead of showing as steps.
+    float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 28; i++) {
+      if (covered > 0.98) break;
+      float back = (float(i) + start) / 28.0;
+      vec3 c = sampleFold(tex, (p + lean * back * uFx3dHeight * 1.6) / wide + 0.5);
+      float solid = smoothstep(0.1, 0.4, brightness(c)) * (1.0 - covered);
+      color += c * solid * mix(0.6, 0.08, back);
+      covered += solid;
+    }
+    return color + front * (1.0 - covered);
+  }
+  // Look down from the greatest height to the ground: t runs from 0 (top) to 1 (ground).
+  vec2 path = lean * uFx3dHeight;
+  if (uFx3dBuild > 2.5) {
+    // Paper layers: seven sheets, each cut out where the picture is brighter than the sheet below.
+    // Look from the top one down, and let each sheet drop a soft shadow on the next.
+    vec3 color = vec3(0.0);
+    float seen = 1.0;
+    float shadow = 0.0;
+    vec2 spot = p;
+    for (int i = 6; i >= 0; i--) {
+      float high = float(i) / 6.0;
+      vec2 at = p - path * high * 0.7;
+      vec3 c = sampleFold(tex, at / wide + 0.5);
+      float cut = 0.06 + 0.115 * float(i);
+      float paper = i == 0 ? 1.0 : smoothstep(cut - 0.012, cut + 0.012, brightness(c));
+      if (i < 6) shadow = smoothstep(cut + 0.055, cut + 0.175, brightness(sampleFold(tex, (at + vec2(-0.009, 0.011)) / wide + 0.5)));
+      if (paper * seen > 0.5) spot = at;
+      color += c * paper * seen * (0.8 + 0.35 * high) * (1.0 - 0.6 * shadow);
+      seen *= 1.0 - paper;
+      if (seen < 0.01) break;
+    }
+    q = spot / wide + 0.5;
+    return color;
+  }
+  float size = uFx3dBlock;
+  path *= min(1.0, 9.0 * size / max(length(path), 1e-4));
+  path += vec2(1e-5, 1.3e-5);
+  vec2 from = p - path;
+  vec2 id = floor(from / size);
+  vec2 way = sign(path);
+  way += vec2(equal(way, vec2(0.0)));
+  vec2 every = size / max(abs(path), vec2(1e-6));
+  vec2 edge = ((id + max(way, 0.0)) * size - from) / (way * max(abs(path), vec2(1e-6)));
+  float t = 0.0;
+  float wall = 0.0;
+  vec3 color = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    vec3 own = blockColor(tex, (id + 0.5) * size, size, wide);
+    float high = 0.98 * sqrt(clamp(brightness(own), 0.0, 1.0));
+    float leave = min(edge.x, edge.y);
+    if (high >= 1.0 - t) {
+      // The side of a block, darker toward the ground.
+      color = own * wall * mix(0.35, 1.0, (1.0 - t) / max(high, 0.01));
+      break;
+    }
+    if (high >= 1.0 - leave || i == 15) {
+      t = 1.0 - high;
+      vec2 spot = from + path * t;
+      vec2 in01 = abs(spot / size - id - 0.5);
+      color = mix(sampleFold(tex, spot / wide + 0.5), own, 0.65);
+      color *= (0.85 + 0.35 * high) * (1.0 - 0.4 * smoothstep(0.43, 0.5, max(in01.x, in01.y)));
+      break;
+    }
+    t = leave;
+    if (edge.x < edge.y) {
+      id.x += way.x;
+      edge.x += every.x;
+      wall = way.x > 0.0 ? 0.62 : 0.4;
+    } else {
+      id.y += way.y;
+      edge.y += every.y;
+      wall = way.y > 0.0 ? 0.28 : 0.75;
+    }
+  }
+  q = (from + path * t) / wide + 0.5;
   return color;
 }
 
@@ -679,7 +922,8 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
   float shown = (uFxCrt > 0.001 || uFxVhs > 0.001) ? retroBend(uv) : 1.0;
   vec2 q = cameraUv(uv);
   vec2 c = uv - 0.5;
-  vec3 color = sampleFold(tex, q);
+  vec2 flatQ = q;
+  vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : sampleFold(tex, q);
   // Video tape: colors smear sideways a little.
   if (uFxVhs > 0.001) {
     vec2 bleed = vec2(0.0035 * uFxVhs, 0.0);
@@ -691,7 +935,14 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
   // Red/blue 3D glasses: red from a little to one side, green and blue from the other.
   if (uFx3dGlasses > 0.0001) {
     vec2 eye = vec2(uFx3dGlasses, 0.0);
-    color = vec3(sampleFold(tex, q - eye).r, sampleFold(tex, q + eye).gb);
+    if (uFx3dBuild > 0.5) {
+      // Each eye looks from its own place, so heights are really seen in depth.
+      vec2 left = flatQ - eye;
+      vec2 right = flatQ + eye;
+      color = vec3(standOut(tex, left, uEye - eye * 6.0).r, standOut(tex, right, uEye + eye * 6.0).gb);
+    } else {
+      color = vec3(sampleFold(tex, q - eye).r, sampleFold(tex, q + eye).gb);
+    }
   }
   // Ripple glow: the ripples light up the picture as they pass.
   vec3 rippleLight = vec3(0.2);
@@ -895,7 +1146,11 @@ function isTrailBlended(shaderId, points) {
 // the slider rebuilds that one shader with the value live (a short pause the first time; three.js
 // keeps built programs, so going back and forth later is quick).
 
-const POST_EXTRAS = { ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor };
+// At most 31 keys: fixDefaults keeps one bit for each.
+const POST_EXTRAS = {
+  ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
+  ...Object.fromEntries(['uFx3dShape', 'uFx3dBuild', 'uFx3dCloth', 'uFx3dFloor'].map((key) => [key, DEPTH_UNIFORMS[key]])),
+};
 const shaderDefaults = new WeakMap();
 
 /**
@@ -1168,6 +1423,8 @@ export class Visualizer {
         uCamOffset: { value: new THREE.Vector2(0, 0) },
         uTilt: { value: new THREE.Vector2(0, 0) },
         uTravel: { value: 0 },
+        uEye: { value: new THREE.Vector2(0, 0) },
+        uSwing: { value: 0 },
         uCamZoom: { value: 1 },
         uCamAngle: { value: 0 },
         uRipple: { value: 0.35 },
@@ -1917,6 +2174,13 @@ export class Visualizer {
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
       uniforms.uTravel.value = cam.travel;
+      // The eye that looks at the raised picture: it wanders a little, and leans along with the tilt.
+      uniforms.uEye.value.set(
+        0.16 * Math.sin(cam.clock * 0.23) + 0.6 * Math.sin(cam.tiltY),
+        0.1 * Math.sin(cam.clock * 0.19 + 1) - 0.6 * Math.sin(cam.tiltX),
+      );
+      // One slow round for cloth, floor and shapes. They use whole multiples, so starting over never shows.
+      uniforms.uSwing.value = (cam.clock * 0.35) % (Math.PI * 2);
       uniforms.uRipple.value = cam.rippleLight ? 0 : cam.ripple;
       uniforms.uRippleStyle.value = cam.rippleStyle;
       uniforms.uRippleSize.value = cam.rippleSize;
@@ -2005,9 +2269,10 @@ export class Visualizer {
       cam.tiltY += phone.leanY;
     }
     // Motion over a 3D shape. The folded picture repeats every 2 heights (tunnel, floor)
-    // or 2 widths (globe, column), so wrapping there never shows a jump.
+    // or 2 widths (globe, column, donut). The cube, diamond and room turn, so theirs is a full turn.
     const shape = smoothed.uFx3dShape ?? 0;
-    const period = shape > 2.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
+    const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
+      : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
   }
 

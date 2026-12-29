@@ -16,7 +16,7 @@ const SECTIONS = [
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
         <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
-        <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, tunnel, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>
+        <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, cube, donut, blocks, shiny floor, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles) and <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film).</li>
         <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
         <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
       </ul>
