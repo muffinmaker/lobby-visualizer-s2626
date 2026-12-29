@@ -109,11 +109,16 @@ export default {
         float slow = T * 0.022 + fi * 2.1;
         float foot = -0.2 + fi * 0.075 + uSkyDance * (0.12 * sin(fold * 1.4 + slow) + 0.05 * sin(fold * 2.9 - slow * 1.6));
         float up = a.y - foot;
+        float line = up / (0.02 + foggy * 0.7);
+        if (line < -2.6) continue; // below this curtain: no light, so no work
         float tall = uCurtainHeight * (0.75 + 0.6 * noise1(fold * 1.4 + 3.0 + slow * 0.4));
         float body = smoothstep(-foggy, foggy * 0.7 + 0.02, up) * exp(-max(up, 0.0) / tall);
-        // Rays lean a little, so the curtain seems to hang in space. Blending widens and mixes them.
-        float along = fold * mix(13.0, 5.5, uSkyBlend) + up * 1.8 * sin(fold * 1.1);
-        float rays = noise1(along + T * 0.07) * 0.65 + noise1(along * 2.3 - T * 0.1) * 0.35;
+        // Rays lean a little, so the curtain seems to hang in space. Blending fades from fine rays to
+        // wide ones; stretching one pattern instead would make it race past while the slider moves.
+        float lean = up * 1.8 * sin(fold * 1.1);
+        float fine = noise1(fold * 13.0 + lean + T * 0.07);
+        float rays = mix(fine * 0.65 + noise1(fold * 29.0 + lean * 2.0 - T * 0.1) * 0.35,
+          noise1(fold * 5.0 + lean * 0.7 + T * 0.04) * 0.75 + fine * 0.25, uSkyBlend);
         rays = mix(0.5, rays * rays * 2.1, uCurtainRays * (1.0 - 0.55 * uSkyBlend));
         float wide = 0.3 + 0.7 * noise1(fold * 0.8 - slow * 0.7);
         float high = up / tall;
@@ -122,7 +127,6 @@ export default {
         vec3 ink = namedPalette(hue, uPalette);
         vec3 rim = namedPalette(hue + 0.3, uPalette);
         light += here * ink * body * rays * wide * (0.35 + uGlow * 0.6);
-        float line = up / (0.02 + foggy * 0.7);
         light += here * rim * exp(-line * line) * rays * wide * 0.16 * uGlow;
       }
       // Many curtains on top of each other stay colored instead of turning white.
