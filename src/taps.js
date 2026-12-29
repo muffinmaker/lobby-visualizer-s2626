@@ -39,6 +39,8 @@ const TAP_ACTIONS = {
   Water: 'throws a stone in',
   'Rainy Window': 'puts a big drop on the glass',
   Jellyfish: 'blows bubbles and scares them a little',
+  'Code Rain': 'sends a wave of light through the letters',
+  Smoke: 'blows a puff of smoke',
 };
 export const TAP_HELP = `What a click or tap sets off in the visual itself. ${
   Object.entries(TAP_ACTIONS).map(([name, does]) => `${name} ${does}`).join(', ')

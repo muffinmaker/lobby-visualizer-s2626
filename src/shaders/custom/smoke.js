@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
 
 // Colored smoke: noise that is bent by more noise, so it folds and curls like a slow fluid.
 export default {
@@ -51,6 +52,7 @@ export default {
     uniform float uSmokeEmbers;
     uniform float uSmokeSecond;
     uniform float uSmokeEdges;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -114,6 +116,18 @@ export default {
         room = smoothstep(0.55, -0.35, p.y + 0.12 * soft(vec2(p.x * 1.5 + T * 0.1, 1.0)));
       }
 
+      // A click blows a puff there, which swells, climbs and thins out.
+      float puff = 0.0;
+      for (int i = 0; i < ${MAX_TAPS}; i++) {
+        if (i >= uTapCount) break;
+        vec4 tap = uTaps[i];
+        vec2 away = (s - tap.xy - vec2(0.0, tap.z * 0.06)) / (0.05 + 0.13 * sqrt(tap.z) * uTapSize);
+        float one = exp(-dot(away, away)) * smoothstep(0.0, 0.25, tap.z) * smoothstep(6.0, 1.0, tap.z) * tap.w;
+        q -= away * one * 0.22;
+        puff += one;
+      }
+      puff = min(puff, 1.0);
+
       vec2 bend1 = vec2(soft(q + vec2(0.0, T * 0.10)), soft(q + vec2(5.2, 1.3 - T * 0.08))) - 0.5;
       vec2 bend2 = vec2(
         soft(q + bend1 * 3.2 * uCurl + vec2(1.7, 9.2) + T * 0.07),
@@ -121,7 +135,7 @@ export default {
       vec2 folded = q + bend2 * 4.0 * uCurl;
       float raw = puffs(folded);
       float cut = mix(0.6, 0.12, uThickness) - (kind > 0.5 ? 0.08 : 0.0);
-      float body = smoothstep(cut, cut + 0.42, raw) * room;
+      float body = smoothstep(cut, cut + 0.42, raw + puff * 0.35) * max(room, puff);
 
       // Light from the upper left: compare with a spot a little closer to the lamp.
       float lit = clamp(0.5 + (raw - puffs(folded + vec2(-0.16, 0.2))) * 3.2, 0.0, 1.0);

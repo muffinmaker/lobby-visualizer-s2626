@@ -74,7 +74,7 @@ function sectionControls(settings, folder) {
     }
     const controller = byElement.get(el);
     // The section's own Auto, Smooth changes and Change speed are not settings of the look.
-    if (!controller || controller._hidden || el.classList.contains('drift-check') || el.dataset.knob === 'off') continue;
+    if (!controller || controller._hidden || el.classList.contains('drift-check') || el.classList.contains('is-hidden') || el.dataset.knob === 'off') continue;
     const control = knobControl(controller);
     if (control) found.push(control);
   }

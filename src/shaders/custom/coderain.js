@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
 
 // Columns of made-up letters that light up from the top down, like the computer screens in old films.
 export default {
@@ -52,11 +53,13 @@ export default {
     uniform float uCoderainSparks;
     uniform float uCoderainRows;
     uniform float uCoderainColumns;
+    ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
     varying vec2 vUv;
     float PX; // one screen pixel, in picture units
+    float gShock = 0.0; // how hard a click's wave hits this spot
 
     float hash(vec2 p) {
       vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -124,6 +127,8 @@ export default {
         float line = 0.75 - mod(T * 0.12, 1.5);
         light += uCoderainRows * 0.45 * exp(-abs(p.y - line) * 14.0);
       }
+      light += gShock * 0.9;
+      head = max(head, gShock * 0.6);
       if (light < 0.004) return vec4(0.0);
       // Letters change now and then, each at its own moment.
       float beat = floor(T * uLetterChange * (0.4 + hash(cell + 17.0)) + hash(cell + 29.0) * 8.0);
@@ -141,6 +146,17 @@ export default {
       float T = uTime * 4.0;
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
       PX = fwidth(p.y);
+      // A click: a wave runs out from there, lights every letter it meets and shoves it aside.
+      for (int i = 0; i < ${MAX_TAPS}; i++) {
+        if (i >= uTapCount) break;
+        vec4 tap = uTaps[i];
+        vec2 away = p - tap.xy / max(uZoom, 0.1) + vec2(uPanX, uPanY) * 0.05;
+        float far = length(away);
+        float front = (far - tap.z * 0.6) / (0.06 + 0.04 * tap.z);
+        float hit = exp(-front * front) * exp(-tap.z * 0.9) * smoothstep(7.0, 5.0, tap.z) * tap.w * min(uTapSize, 1.6);
+        gShock += hit;
+        p -= away / max(far, 0.02) * hit * 0.05;
+      }
       vec3 col = vec3(0.0);
       float heads = 0.0;
       for (int i = 0; i < 4; i++) {

@@ -14,7 +14,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Presets**
 - Opening a visual starts on its first preset, or on the one it was on before (`openVisual` in `src/SettingsPanel.js`), so the name in the menu is always the look on screen. The first preset is what people judge a visual by: put its best one there.
-- Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, auto mouse, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
+- Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, Invisible hand, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
 - A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
@@ -25,6 +25,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Sliders run 0–100, with less on the left and more on the right (Quality too: Full is 100), and must do something visible over the whole range. Counts and colors keep their own units.
 - A choice list has `kind: 'options'`: one click is the next choice, a double-click is the normal value, ↕ opens the list. The visual's name in the toolbar works the same way (it has no normal value). Choices have nothing in between, so they jump and never drift; with Smooth changes on, the palette mixes in the shader and other choices blend over from a still of the old picture.
 - Menu rows share fixed columns: name, box (drift square, checkbox or ◀), slider or choice, value. Section headers have one column for ↻ and one for 🔒, left empty when a section lacks one. Sizes come from the variables on `.lil-gui` in `index.html` (`--check-size`, `--value-width`, `--head-icon`, `--menu-width`), so Menu size scales them. Names that don't fit go on to a second line, never cut off. A section inside a section is indented by `--folder-indent`. Icons come from `src/menuIcons.js`, all `--icon-size` big, and a menu row that does the same as a toolbar button has the same icon.
+- A color is three settings (red, green, blue) underneath and one row with a color picker in the menu; ▸ unfolds the three. A new trio is one line in `ROWS` in `src/colorRows.js`.
 - At the start only Visual Settings & Layers is open, and Menu opacity is 30.
 - The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
 - Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).

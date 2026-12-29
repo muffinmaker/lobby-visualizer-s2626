@@ -60,7 +60,7 @@ const MENU_BUTTONS = [
   ['Copy link to this look', 'A web link that opens exactly what you see now'],
   ['Auto', 'Every slider slowly wanders on its own'],
   ['Smooth transitions', 'Fade between presets instead of jumping'],
-  ['Auto-play presets', 'Change presets on a timer'],
+  ['Slideshow', 'Change presets on a timer'],
   ['Performance', 'Hands-free show (same as P)'],
   ['Full screen', 'Fill the whole screen (same as F). On an iPhone it shows how to do it from the Home Screen'],
   ['Kiosk', 'Lobby screen mode (same as K)'],

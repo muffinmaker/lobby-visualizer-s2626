@@ -134,7 +134,7 @@ export function mountMobileBar(handlers) {
   );
   const autocycle = createBtn(
     ICONS.autoplay,
-    'Auto-cycle presets — toggle autoplay',
+    'Slideshow: change presets on a timer',
     'transport-btn autocycle-btn',
     { html: true },
   );

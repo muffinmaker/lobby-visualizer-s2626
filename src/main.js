@@ -780,6 +780,7 @@ async function start() {
     if (on === performance.on) return;
     performance.on = on;
     settings.performanceLive = on;
+    presetManager.playOriginals = on;
     if (on) {
       setUserPaused(false);
       performance.autoCycle = presetManager.autoCycle;

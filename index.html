@@ -615,6 +615,33 @@
         gap: var(--inline-gap);
       }
 
+      /* A color: ▸ in the box column, the color where the slider would be, its code in the value column. */
+      .lil-gui .controller.color-row .widget { gap: var(--inline-gap); }
+
+      .lil-gui .controller.color-row .color-unfold {
+        flex: 0 0 auto;
+        width: var(--check-size);
+        align-self: stretch;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--text-color);
+        font: inherit;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .lil-gui .controller.color-row .display { flex: 1 1 auto; width: auto; }
+
+      .lil-gui .controller.color-row input[type=text] {
+        width: calc(var(--value-width) + 1.1rem);
+        flex: 0 0 auto;
+        margin: 0;
+        padding: 0 2px;
+      }
+
+      .lil-gui .controller.color-part > .name { padding-left: 1em; opacity: 0.8; }
+
       /* No drift square on this row: keep its place empty, so the slider still starts and ends
          where the others do. */
       .lil-gui .controller.number.hasSlider:not(.param-row) .slider {

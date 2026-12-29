@@ -581,7 +581,7 @@ try {
   await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
   await buttonCheck('Auto', () => window.__lobbyQA.driftAll, changed, { again: true });
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
-  await buttonCheck('Auto-play presets', () => window.__lobbyQA.autoCycle, changed, { again: true });
+  await buttonCheck('Slideshow', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
   await buttonCheck('Tutorial: how it works', () => window.__lobbyQA.tutorialOpen, (a, b) => !a && b);
   await page.keyboard.press('Escape');

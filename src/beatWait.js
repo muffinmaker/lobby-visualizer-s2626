@@ -1,4 +1,4 @@
-// "Change on the beat" in Auto-play Presets: when the time for a preset is up while music plays,
+// "Change on the beat" in Slideshow: when the time for a preset is up while music plays,
 // the change waits for the start of the next group of 8 beats. Without a rhythm it doesn't wait.
 
 const STORAGE_KEY = 'lobby-cycle-on-beat';

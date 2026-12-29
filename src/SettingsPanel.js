@@ -75,6 +75,7 @@ import { styleValues } from './textLooks.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { markIdle } from './idleRows.js';
+import { addColorRows } from './colorRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
 import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
 
@@ -890,9 +891,9 @@ export class SettingsPanel {
       this.rebuildAudioLinks();
     }
 
-    const cycle = this.menuFolder.addFolder('Auto-play Presets');
+    const cycle = this.menuFolder.addFolder('Slideshow');
     this.cycleFolder = cycle;
-    this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Auto-play').onChange((v) => {
+    this.autoCycleCtrl = cycle.add(this.state, 'autoCycle').name('Run the slideshow').onChange((v) => {
       pm.setAutoCycle(v);
     });
     cycle.add(this.state, 'cycleInterval', 10, 180, 1).name('Seconds per preset').onChange((v) => {
@@ -1345,7 +1346,7 @@ export class SettingsPanel {
     driftAllBtn.domElement.dataset.help = tipFor('driftAll');
     const smoothCtrl = menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
     this.addFadeLength(menu, 'Fade length (s)');
-    const autoplayCtrl = menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Auto-play presets');
+    const autoplayCtrl = menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Slideshow');
     this.performanceCtrl = menu.add({ performance: () => fire('lobby-performance') }, 'performance').name('Performance (hands-free show)');
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
     const fullscreenCtrl = menu.add({ fullscreen: () => fire('lobby-fullscreen') }, 'fullscreen').name('Full screen');
@@ -1818,7 +1819,7 @@ export class SettingsPanel {
     drift.add(this.state, 'driftDuration', 10, 180, 1).name('Each drift lasts (s)').onChange((v) => {
       dm.duration = v;
     });
-    drift.add(this.state, 'driftSpeedAuto').name('Auto drift speed').onChange((v) => {
+    drift.add(this.state, 'driftSpeedAuto').name('Drift speed from the music').onChange((v) => {
       dm.speedAuto = v;
       this.driftSpeedCtrl.disable(v);
     });
@@ -1923,7 +1924,7 @@ export class SettingsPanel {
     for (const [key, spec] of Object.entries(CAMERA_UNIFORMS)) {
       if (isRipple(key)) this.addUniformRow(ripples, key, spec);
     }
-    this.mouseFolder = camera.addFolder('Auto mouse (moves by itself)');
+    this.mouseFolder = camera.addFolder('Invisible hand (moves the picture)');
     for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
       this.addUniformRow(this.mouseFolder, key, spec);
     }
@@ -1964,6 +1965,32 @@ export class SettingsPanel {
         this.addUniformRow(this.colorFolder, key, spec);
       }
     }
+    this.addColorRows();
+  }
+
+  /** One row with a color picker for every red, green, blue trio. */
+  addColorRows() {
+    return addColorRows({
+      folder: this.colorFolder,
+      state: this.state,
+      sliders: this.uniformControllers,
+      onPick: (parts, name) => {
+        // A drag through the color picker is one step to undo.
+        const now = window.performance.now();
+        if (!this.undoing && !(this.lastPick?.name === name && now - this.lastPick.at < 1500)) {
+          const before = Object.fromEntries(Object.keys(parts).map((key) => [key, this.state[key]]));
+          this.undoStack.push({ shader: this.state.shader, values: before, label: name });
+          if (this.undoStack.length > 30) this.undoStack.shift();
+        }
+        this.lastPick = { name, at: now };
+        Object.assign(this.state, parts);
+        for (const [key, value] of Object.entries(parts)) {
+          this.driftManager.resetFrom(key, value);
+          this.uniformControllers.get(key)?.updateDisplay();
+        }
+        this.handleValueChange();
+      },
+    });
   }
 
   placeMenuOrder() {
@@ -2090,7 +2117,7 @@ export class SettingsPanel {
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',
       cycleInterval: 'Seconds between automatic preset changes.',
-      cycleOnBeat: 'With Music Reactive on, a change that is due waits up to 8 seconds for the start of the next 8 beats. Calm does not wait. Needs Auto-play or Performance.',
+      cycleOnBeat: 'With Music Reactive on, a change that is due waits up to 8 seconds for the start of the next 8 beats. Calm does not wait. Needs Slideshow or Performance.',
       smoothTransitions: 'Cross-fade between presets.',
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',
@@ -2103,7 +2130,7 @@ export class SettingsPanel {
       easeSeconds: 'How long sliders take to glide to a new value.',
       driftInterval: 'Pause between drift moves.',
       driftDuration: 'How long a drift move takes.',
-      driftSpeed: 'Drift speed when Speed Auto is off.',
+      driftSpeed: 'How fast values wander while Drift speed from the music is off.',
       driftSpeedAuto: 'Let Music Mode set the drift speed.',
       driftMode: 'Random, left to right, right to left, or ping-pong.',
       driftLimit: 'How far drift stays from the ends of a slider.',
@@ -3107,6 +3134,7 @@ export class SettingsPanel {
       this.modeColorControllers.push(ctrl);
       if (anchor) parent.insertBefore(ctrl.domElement, anchor);
     }
+    this.modeColorControllers.push(...this.addColorRows());
     this.ensureInvertRow();
   }
 
@@ -3328,6 +3356,7 @@ export class SettingsPanel {
     for (const key of atOnce ?? []) this.visualizer.jumpTo(key);
     this.pushOverlay();
     for (const controller of this.uniformControllers.values()) markIdle(controller, this.state);
+    for (const row of this.colorFolder?.controllers ?? []) row.repaint?.();
     this.onChange?.({ shader: this.state.shader, values, rebuild });
   }
 

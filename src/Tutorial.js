@@ -11,11 +11,11 @@ const SECTIONS = [
     title: 'The menu, section by section',
     body: `
       <ul class="tutorial-keys">
-        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Auto-play Presets</em> changes presets on a timer.</li>
+        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. <em>Slideshow</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and panning. <em>Colors</em>: palettes and color tweaks.</li>
-        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Clicks &amp; ripples</strong> (what a click does) and <strong>Auto mouse</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
+        <li><strong>Movement</strong> <em>Camera &amp; Motion</em>: zoom, turn, spin, sway, Mouse sensitivity, <strong>Clicks &amp; ripples</strong> (what a click does) and <strong>Invisible hand</strong> (the picture moves by itself in circles, stars, flowers and more). <em>Drift Timing</em>: how slowly drifting sliders wander.</li>
         <li><strong>Effects</strong> Work on every visual. <em>Mirroring &amp; Pattern</em>, <em>3D Effects</em> (globe, cube, donut, blocks, shiny floor, tilt), <em>Post Effects</em> (glow, pixelate, warp, glitch), <em>Weather &amp; Sparkle</em> (snow, rain, confetti, twinkles, with Depth and a folder of settings for each), <em>Retro &amp; TV</em> (Game Boy colors, old TV, old film) and <em>Surface &amp; Texture</em> (less shine, or stone, leather, wood and more).</li>
         <li><strong>Music Reactive</strong> Makes the picture follow sound.</li>
         <li><strong>Text &amp; Logo</strong> Your own words, a clock, or a logo on top of the picture.</li>
@@ -76,12 +76,12 @@ const SECTIONS = [
     `,
   },
   {
-    title: 'Auto-play presets',
+    title: 'Slideshow',
     body: `
-      <p>When <strong>⟳</strong> (toolbar) or <strong>Auto-play Presets → Auto-play</strong> is on, the app automatically moves through presets on a timer.</p>
+      <p>When <strong>⟳</strong> (toolbar) or <strong>Slideshow → Run the slideshow</strong> is on, the app automatically moves through presets on a timer.</p>
       <p>It is <strong>off by default</strong> — presets only change when you pick one or tap the preset number on the transport bar.</p>
       <p>Turn it on if you want unattended lobby playback. Adjust <strong>Seconds per preset</strong> and <strong>Fade length</strong>. <strong>Randomize each preset</strong> randomizes values each time it cycles.</p>
-      <p><strong>∿ Smooth transitions</strong> (toolbar, before ⟳) or <strong>Auto-play Presets → Smooth transitions</strong> fades from one preset or visual to the next. It is on to begin with; turn it off and presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
+      <p><strong>∿ Smooth transitions</strong> (toolbar, before ⟳) or <strong>Slideshow → Smooth transitions</strong> fades from one preset or visual to the next. It is on to begin with; turn it off and presets switch at once. Calm and Performance always fade. <strong>Fade length (s)</strong>, right under it in Visual &amp; Presets, sets how long a change takes, from half a second to 30.</p>
     `,
   },
   {
@@ -103,7 +103,7 @@ const SECTIONS = [
         <li><strong>Pause / Play</strong> (toolbar, after the preset number) Freeze the picture, or start it again. Changing a setting also starts it again</li>
         <li><strong>Auto</strong> (toolbar) Toggle slow random drift on every slider (global + visual)</li>
         <li><strong>∿ Smooth transitions</strong> (toolbar) Toggle preset cross-fade vs instant</li>
-        <li><strong>⟳ Auto-cycle</strong> (toolbar, end) Toggle auto-cycling presets</li>
+        <li><strong>⟳ Slideshow</strong> (toolbar) Presets change on a timer, on or off</li>
         <li><kbd>Z</kbd> Random <em>motion</em> on current preset (speed, bloom, trails…)</li>
         <li><kbd>C</kbd> Random <em>colors</em> on current preset (palette, tints, hues…)</li>
         <li><kbd>X</kbd> Random <em>shapes</em> (segments, morph, pen stamps…)</li>
@@ -152,7 +152,7 @@ const SECTIONS = [
       <p><strong>Trails</strong> are the marks that Spirograph, Spiro Flow, Flow Field and Star Spin leave behind. In the settings of the visual, <strong>Trails stay for</strong> goes from gone in a moment (0) to forever (100), and <strong>When trails overlap</strong> picks what happens where a new mark crosses an older one: Glow, Color shift, Deepen, Invert, Lighten or Multiply. <strong>Faint leftovers</strong> keeps a faint shadow of faded marks. In Display, <strong>Motion trails</strong> at 0 turns all trails off and <strong>Trails always stay</strong> keeps them forever.</p>
       <p>For weak lobby GPUs running <strong>Spirograph</strong>, pick the built-in <strong>Lobby Safe</strong> preset: it lowers iterations, turns motion trails off, sets Resolution % to 75, and uses conservative speed and brightness.</p>
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
-      <p>The toolbar has <strong>◀ ▶</strong> around the visual name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + visual); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles auto-cycle. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
+      <p>The toolbar has <strong>◀ ▶</strong> around the visual name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + visual); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles the slideshow. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
       <p><strong>Background Red / Green / Blue</strong> (Look &amp; Colors → Colors) sets the color behind the picture, which trails fade into. The palette stays as it is.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride, Music or Pixel Arcade). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo. <strong>Movement &amp; Music</strong> makes it bounce, jiggle, glitch or shatter to the beat.</p>
       <p><strong>Text</strong> — pick a <strong>Ready-made style</strong> for a whole look in one click, then change what you like. <strong>Move with the Music</strong> picks which part of the music drives it (turn on Listen to music first).</p>

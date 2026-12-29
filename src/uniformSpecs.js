@@ -416,7 +416,7 @@ export const POST_UNIFORMS = {
 export const CAMERA_UNIFORMS = {
   uViewZoom: { value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.2, shaderMax: 1.2, label: 'Camera zoom' },
   uViewRotate: { ...center(50, -3.1416, 3.1416), label: 'Camera angle' },
-  uViewSpin: { ...center(50, -0.6, 0.6), label: 'Auto spin' },
+  uViewSpin: { ...center(50, -0.6, 0.6), label: 'Keep turning' },
   uViewPulse: { ...pct(0, 0, 0.22), label: 'Zoom pulse' },
   uViewOrbit: { ...pct(0, 0, 0.12), label: 'Orbit drift' },
   uViewSway: { ...pct(0, 0, 0.35), label: 'Sway' },
@@ -433,7 +433,7 @@ export const CAMERA_UNIFORMS = {
   uViewRippleSize: { ...pct(50, 0.4, 1.6), label: 'Ripple size' },
   uViewRippleGlow: { ...pct(0, 0, 1), label: 'Ripple glow' },
   uViewRippleAuto: {
-    value: 0, min: 0, max: 3, step: 1, kind: 'options', label: 'Auto ripples',
+    value: 0, min: 0, max: 3, step: 1, kind: 'options', label: 'Ripples by themselves',
     options: { Off: 0, 'On the beat': 1, Rain: 2, 'Beat, from the middle': 3 },
   },
   // More ripple options. 50 on the first two and on Rain amount is ×1, so the defaults change nothing.
@@ -466,7 +466,7 @@ export const CAMERA_UNIFORMS = {
   },
   uViewRippleRain: {
     value: 50, min: 0, max: 100, step: 1, kind: 'zoom', shaderMin: -1.5, shaderMax: 1.5, label: 'Rain amount',
-    help: 'How many ripples fall when Auto ripples is set to Rain. 50 is normal.',
+    help: 'How many ripples fall when Ripples by themselves is set to Rain. 50 is normal.',
   },
 };
 

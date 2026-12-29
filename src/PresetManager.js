@@ -3365,7 +3365,9 @@ export class PresetManager {
   buildState(preset, randomize = false) {
     const live = this.getLiveValues?.() ?? {};
     // Reset everything to defaults first, then lay the preset on top.
-    let values = this.mergePresetValues(preset.values, { ...live, ...this.defaultValues() });
+    // A hands-free show plays the presets as they were made, without anyone's half-finished changes.
+    const source = (this.playOriginals && this.getBuiltinOriginal(preset.name, preset.shader)) || preset;
+    let values = this.mergePresetValues(source.values, { ...live, ...this.defaultValues() });
     if (randomize) {
       values = randomizeUniforms(this.activeShader, values);
     }
@@ -3374,7 +3376,7 @@ export class PresetManager {
     return {
       shader: this.activeShader,
       values,
-      display: preset.display ? { ...preset.display } : undefined,
+      display: source.display ? { ...source.display } : undefined,
     };
   }
 
