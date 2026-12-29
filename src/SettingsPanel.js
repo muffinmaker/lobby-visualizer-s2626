@@ -15,7 +15,7 @@ import {
   groupVisualList,
   getShaderLabel,
 } from './shaders/index.js';
-import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue } from './uniformMap.js';
+import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue, upgradeSavedLook } from './uniformMap.js';
 import {
   MIDI_LAYER_LABEL,
   MIDI_LAYER_TARGET,
@@ -1469,7 +1469,7 @@ export class SettingsPanel {
 
   /** Give a layer every setting of its visual, keeping the ones it has. */
   fillLayerValues(slot) {
-    slot.values = { ...this.layerStartValues(slot.shader), ...slot.values };
+    slot.values = { ...this.layerStartValues(slot.shader), ...upgradeSavedLook(slot.values) };
   }
 
   /** The layer's own sliders, under its Visual and Blend rows. */
@@ -2927,7 +2927,7 @@ export class SettingsPanel {
     this.spareCtrl = null;
     if (!this.spareSpecs.length) return;
     this.spareCtrl = this.shaderFolder.add({ more: () => { this.setSpareRows(!this.spareShown); this.markSpareRows(this.state); } }, 'more');
-    this.spareCtrl.domElement.dataset.help = 'Extra looks of this visual that the preset does not use. They are all off until you move them.';
+    this.spareCtrl.domElement.dataset.help = 'Extra looks of this visual that the preset does not use. They do nothing extra until you move them.';
     this.markSpareRows(this.state);
   }
 

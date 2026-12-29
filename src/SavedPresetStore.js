@@ -1,5 +1,5 @@
 import projectPresetFile from '../presets/saved-presets.json';
-import { upgradeTrailValues } from './uniformMap.js';
+import { upgradeSavedLook } from './uniformMap.js';
 import { cleanScene } from './presetLayers.js';
 
 // Saved presets live in two places:
@@ -98,7 +98,7 @@ export function presetsFromImport(data) {
     .map((entry) => ({
       name: typeof entry.name === 'string' ? entry.name.trim() : '',
       shader: typeof entry.shader === 'string' ? entry.shader : '',
-      values: entry.values && typeof entry.values === 'object' ? upgradeTrailValues({ ...entry.values }) : null,
+      values: entry.values && typeof entry.values === 'object' ? upgradeSavedLook({ ...entry.values }) : null,
       scene: cleanScene(entry),
     }))
     .filter((entry) => entry.name && entry.shader && entry.values);

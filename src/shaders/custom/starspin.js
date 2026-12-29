@@ -1,5 +1,5 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { pct, toggle } from '../../uniformSpecs.js';
+import { pct, roundShapes, toggle } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
@@ -7,6 +7,7 @@ export default {
   label: 'Star Spin',
   points: true,
   uniforms: {
+    uRoundShapes: roundShapes(),
     uStarspinTwinkle: {
       ...pct(0, 0, 1), label: 'Twinkle',
       help: 'Makes each star flicker brighter and dimmer on its own, like real stars. 0 = steady.',
@@ -51,6 +52,7 @@ export default {
     uniform float uArms;
     uniform float uMotion;
     uniform float uAspect;
+    uniform float uRoundShapes;
     uniform float uZoom;
     uniform float uPanX;
     uniform float uPanY;
@@ -82,7 +84,8 @@ export default {
         gl_PointSize = 0.0;
         return;
       }
-      float t = uTime + aPhase * 0.2;
+      // The stars start in one clump and spread as time goes by: begin where they are spread already.
+      float t = uTime + 40.0 + aPhase * 0.2;
       float lane = (orbit + 0.5) / orbitCount;
       float motion = floor(uMotion + 0.5);
       float arms = max(uArms, 3.0);
@@ -124,7 +127,8 @@ export default {
       }
       float distFrac = length(pos) / max(uScale * 0.85 * clamp(uPointSize, 0.2, 3.2), 0.02);
       pos *= mix(0.12, 1.0, part);
-      pos.x /= max(uAspect, 0.75);
+      pos.x /= mix(max(uAspect, 0.75), 1.0, uRoundShapes);
+      pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), uRoundShapes); // phones held upright: fit the width
       pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
       float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 * uColorSpread / 1.11 + t * uColorSpeed * 0.4 + uHueShift); // 1.11 is the normal spread

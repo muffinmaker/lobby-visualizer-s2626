@@ -1,5 +1,5 @@
 import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
-import { center, choice, count, pct, tagModeExtras, toggle } from '../uniformSpecs.js';
+import { center, choice, count, pct, roundShapes, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
 import { TAPS_GLSL } from '../taps.js';
 import { LIFE_GLSL, PLANTS_GLSL } from '../lifeCycle.js';
@@ -342,6 +342,7 @@ export const SHADERS = {
       uSpiroMelt: { ...pct(0, 0, 1), label: 'Melt together', help: 'Trails run into each other like drops of liquid, with smooth rounded edges. 0 = separate marks.' },
       uSpiroShine: { ...pct(0, 0, 1), label: 'Wet shine', help: 'Lights the trails so they look like glossy, wet paint with reflections. 0 = flat color.' },
       uSpiroFlow: { ...pct(0, 0, 1), label: 'Flowing trails', help: 'Trails drift and curl away like ink in water. Needs Motion trails above 0 and When trails overlap on Normal. 0 = trails stay put.' },
+      uRoundShapes: roundShapes(),
       uSpiroTint: { ...pct(32, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
       uSpiroHollow: { ...toggle(0), label: 'Hollow pens', help: 'On draws each pen shape as an outline only, so the trails look like lace. Off = solid pens.' },
     },
@@ -371,6 +372,7 @@ export const SHADERS = {
       uniform float uMotion;
       uniform float uSpiroSpin;
       uniform float uSpiroTint;
+      uniform float uRoundShapes;
       uniform float uSpiroWobble;
       uniform float uSpiroSizePulse;
       uniform float uSpiroColorCycle;
@@ -475,9 +477,10 @@ export const SHADERS = {
         pos += gdir * uGravity * sin(a) * 0.22;
         pos *= mix(0.12, 1.0, part);
         float radial = clamp(length(pos) / max(uScale * 0.45, 0.12), 0.0, 1.35);
-        // Plain pens are squeezed sideways on wide screens; melted ones make full round loops.
-        pos.x /= mix(max(uAspect, 0.75), 1.0, uSpiroMelt);
-        pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), uSpiroMelt); // phones held upright: fit the width
+        // Older looks are squeezed sideways on wide screens; round and melted ones make full round loops.
+        float rounded = max(uRoundShapes, uSpiroMelt);
+        pos.x /= mix(max(uAspect, 0.75), 1.0, rounded);
+        pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), rounded); // phones held upright: fit the width
         pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
         pos -= vec2(uPanX, uPanY);
 
@@ -1025,31 +1028,26 @@ export const SHADERS = {
         return p * (m / max(length(p), 1e-4));
       }
 
-      vec2 toPolygon(vec2 p, float sides) {
+      // turn: where the middle of a flat side is.
+      vec2 toPolygon(vec2 p, float sides, float turn) {
         vec2 d = squareToDisk(p);
-        float ang = atan(d.y, d.x);
+        float ang = atan(d.y, d.x) - turn;
         float sector = 6.2831853 / sides;
         float local = mod(ang + sector * 0.5, sector) - sector * 0.5;
         float edge = cos(3.14159265 / sides) / max(cos(local), 0.08);
         return d * edge;
       }
 
-      float heartRadius(float a) {
-        float s = -sin(a);
-        float c = cos(a);
-        return 0.25 * (2.0 - 2.0 * s + s * sqrt(abs(c)) / (s + 1.4));
-      }
-
       vec2 fieldShape(vec2 seed, float shapeId) {
         float id = floor(shapeId + 0.5);
         if (id < 0.5) return seed;
         if (id < 1.5) return squareToDisk(seed);
-        if (id < 2.5) return toPolygon(seed, 3.0);
-        if (id < 3.5) return toPolygon(seed, 4.0);
-        if (id < 4.5) return toPolygon(seed, 6.0);
+        if (id < 2.5) return toPolygon(seed, 3.0, -1.5707963) - vec2(0.0, 0.2);
+        if (id < 3.5) return toPolygon(seed, 4.0, 0.7853982);
+        if (id < 4.5) return toPolygon(seed, 6.0, 0.0);
         if (id < 5.5) {
           vec2 d = squareToDisk(seed);
-          float ang = atan(d.y, d.x);
+          float ang = atan(d.x, d.y);
           float sector = 6.2831853 / 5.0;
           float spoke = abs(fract(ang / sector + 0.5) - 0.5) * 2.0;
           return d * mix(1.0, 0.42, spoke);
@@ -1061,9 +1059,7 @@ export const SHADERS = {
         }
         if (id < 7.5) {
           vec2 d = squareToDisk(seed);
-          float a = atan(d.y, d.x);
-          float hr = heartRadius(a) / max(heartRadius(1.5707963), 0.05);
-          return normalize(d + vec2(1e-4, 1e-4)) * length(d) * hr;
+          return vec2(d.x, d.y * 0.9 + 0.85 * sqrt(abs(d.x)) - 0.42); // a disk, lifted at both sides
         }
         vec2 a = abs(seed);
         vec2 c = seed;

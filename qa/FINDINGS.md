@@ -15,15 +15,12 @@ on a real one (marked "speed: to be measured").
 | 2 | **Bright colors turn white.** In Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin the brightness goes past the top, and pink, gold or blue ends up pure white, yellow or cyan. | Palettes with careful colors all look the same; a big white area is harsh in a dim lobby. | Let highlights keep their color (Kaleidoscope already does this). It changes how older presets look, so Captain J picks. The fix is ready: before-and-after pictures and `bright-colors.patch` are in the project's files. |
 | 3 | **Only eight presets live, and lives are off in all others.** Shows play one life per visual, but someone who picks a preset by hand never sees Grow & change. | It is the most exciting thing here, and hidden in a menu section. | Let Captain J judge the eight first; then turn it on in more presets, or offer it once in the welcome hint. |
 | 4 | **The menu is still long.** Music links and unused looks are folded away now, but Look & Colors, Effects and Text & Logo show everything at once. | It takes long to find the few that matter. | See how the short lists feel first; then do the same for the shared effects. |
-| 9 | **The toolbar is only signs.** ∿ ⟳ ↑ and the disk have no words. | You have to hover over each one, and a touch screen has no hovering. | Words under the signs on wide screens, or keep only the five used most and move the rest into the menu. |
 
 ## Open: smaller things
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
-| 14 | Star Spin and Spiro Flow squash their shapes sideways on wide screens. | Same fix as Flow Field got, but it changes older looks, so show pictures first. |
 | 18 | Metaballs: Edge glow does nothing while the balls fill the whole screen. | Fine with small balls; say so in its help text, or leave it. |
-| 20 | The heart and diamond presets of Flow Field don't read as a heart or a diamond. | More and smaller dots for the shapes. |
 
 ## Done in this round
 
@@ -60,3 +57,7 @@ on a real one (marked "speed: to be measured").
 - **The fps line fades** after 6 seconds without a move, touch or key. A lobby screen stays clean without Kiosk.
 - **The Orb, Spiro Knot, Mandala, Crystal 3D and Spiro Lace can't be dragged off the screen**; a part always stays in sight. The Pan sliders still go all the way.
 - **Tint strength** (Spiro Flow, Wormhole) makes Tint as strong as you like; it was always weak.
+- **The toolbar has words** under its signs: Undo, Sound, Slides, Smooth, Save, Load, Tutorial, Help.
+- **Spiro Flow and Star Spin are round on wide screens.** Looks you saved keep their squeezed shapes; move the new **Round shapes** to 100 to round them.
+- **Flow Field's shapes are what their names say.** The heart was upside down, the star lay on its side, the triangle too, and Diamond was a square. Ink Field is a heart now and Neon Dust a star.
+- **Star Spin starts well.** All stars began in one clump in a corner; now they are spread out from the first second, further from the camera, and it opens on Hexagon Lights.

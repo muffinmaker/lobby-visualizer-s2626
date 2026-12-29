@@ -59,6 +59,16 @@ export function upgradeTrailValues(values) {
   return { ...values, uTrailBlend: 0, uTrailGhost: forever ? 0 : 1, uTrailDecay: forever ? 100 : values.uTrailDecay };
 }
 
+/**
+ * Spiro Flow and Star Spin used to squeeze their shapes sideways on wide screens. A look that was saved
+ * then doesn't know Round shapes, and keeps the squeezed shapes that its maker saw.
+ */
+export function upgradeSavedLook(values) {
+  const upgraded = upgradeTrailValues(values);
+  if (!upgraded || upgraded.uOrbitCount === undefined || upgraded.uRoundShapes !== undefined) return upgraded;
+  return { ...upgraded, uRoundShapes: 0 };
+}
+
 function uiToT(ui, spec) {
   let t = (ui - spec.min) / (spec.max - spec.min || 1);
   t = clamp(t, 0, 1);

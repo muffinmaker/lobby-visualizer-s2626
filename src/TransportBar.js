@@ -213,7 +213,10 @@ export function mountTransportBar(guiElement, handlers) {
   actions.append(save, upload, info, help);
   const rowBreak = document.createElement('div');
   rowBreak.className = 'toolbar-row-break';
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, smoothTransitions, autocycle, sound, actions);
+  // Each sign has its word under it (index.html shows data-word).
+  const words = [[undo, 'Undo'], [sound, 'Sound'], [autocycle, 'Slides'], [smoothTransitions, 'Smooth'], [save, 'Save'], [upload, 'Load'], [info, 'Tutorial'], [help, 'Help']];
+  for (const [btn, word] of words) btn.dataset.word = word;
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, sound, autocycle, rowBreak.cloneNode(), smoothTransitions, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());

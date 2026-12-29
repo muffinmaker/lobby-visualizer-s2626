@@ -1,6 +1,6 @@
 import { randomizeSpecs, getSpecsForScope, randomBetween } from './randomize.js';
 import { getKeysForChaosMode } from './chaosModes.js';
-import { getSpecMap, upgradeTrailValues } from './uniformMap.js';
+import { getSpecMap, upgradeSavedLook, upgradeTrailValues } from './uniformMap.js';
 import { BACKGROUND_UNIFORMS } from './uniformSpecs.js';
 import { SHADERS, SHADER_IDS, SHOW_IDS, GLOBAL_UNIFORMS } from './shaders/index.js';
 import { takePresetName } from './presetNames.js';
@@ -1225,9 +1225,9 @@ const PRESET_LIST = [
     name: 'Ink Field',
     shader: 'flow',
     values: {
-      uSpeed: 13, uScale: 16, uComplexity: 42, uBrightness: 48, uSaturation: 42, uBloom: 18,
-      uParticleCount: 22, uFieldScale: 60, uNoiseScale: 18, uTrailAlpha: 36, uPointSize: 16,
-      uFieldShape: 7, uMotion: 1, uShapeSize: 70,
+      uSpeed: 13, uScale: 16, uComplexity: 15, uBrightness: 62, uSaturation: 42, uBloom: 18,
+      uParticleCount: 45, uFieldScale: 60, uNoiseScale: 18, uTrailAlpha: 36, uPointSize: 10,
+      uFieldShape: 7, uMotion: 0, uShapeSize: 20,
       uZoom: 42,
     },
   },
@@ -1235,9 +1235,9 @@ const PRESET_LIST = [
     name: 'Neon Dust',
     shader: 'flow',
     values: {
-      uSpeed: 18, uScale: 14, uComplexity: 70, uBrightness: 70, uSaturation: 92, uBloom: 48,
+      uSpeed: 18, uScale: 14, uComplexity: 5, uBrightness: 70, uSaturation: 92, uBloom: 48,
       uParticleCount: 40, uFieldScale: 30, uNoiseScale: 55, uTrailAlpha: 14, uPointSize: 14,
-      uFieldShape: 5, uMotion: 7, uShapeSize: 75,
+      uFieldShape: 5, uMotion: 1, uShapeSize: 60,
       uZoom: 42,
       uFlowDotShape: 2,
     },
@@ -1583,39 +1583,48 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Hexagon Lights',
+    shader: 'starspin',
+    values: {
+      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 60, uSaturation: 85, uBloom: 34,
+      uPointShape: 5, uMotion: 5, uSpin: 40, uWobble: 25, uArms: 55, uOrbitCount: 26, uTwist: 35, uPulse: 20, uZoom: 42,
+      uTrailDecay: 80, uPointSize: 54, uObjectScale: 50, uPalette: 34, uTrailBlend: 5,
+    },
+  },
+  {
     name: 'Star Garden',
     shader: 'starspin',
     values: {
-      uSpeed: 14, uScale: 16, uComplexity: 40, uBrightness: 70, uSaturation: 80, uBloom: 40,
+      uSpeed: 14, uScale: 16, uComplexity: 40, uBrightness: 54, uSaturation: 80, uBloom: 40,
       uPointShape: 4, uMotion: 1, uSpin: 42, uWobble: 28, uArms: 70, uOrbitCount: 56,
-      uTwist: 30, uPulse: 22, uZoom: 58, uTrailDecay: 100, uPointSize: 52,
+      uTwist: 30, uPulse: 22, uZoom: 44, uTrailDecay: 82, uTrailBlend: 0, uPointSize: 52,
     },
   },
   {
     name: 'Spiral Stars',
     shader: 'starspin',
     values: {
-      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 66, uSaturation: 74, uBloom: 36,
+      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 54, uSaturation: 74, uBloom: 36,
       uPointShape: 4, uMotion: 4, uSpin: 55, uWobble: 18, uArms: 50, uOrbitCount: 72,
-      uTwist: 40, uPulse: 16, uZoom: 58, uTrailDecay: 100, uPointSize: 40,
+      uTwist: 40, uPulse: 16, uZoom: 41, uTrailDecay: 82, uTrailBlend: 0, uPointSize: 40,
     },
   },
   {
     name: 'Rose Drift',
     shader: 'starspin',
     values: {
-      uSpeed: 13, uScale: 20, uComplexity: 32, uBrightness: 72, uSaturation: 68, uBloom: 44,
+      uSpeed: 13, uScale: 20, uComplexity: 32, uBrightness: 56, uSaturation: 68, uBloom: 44,
       uPointShape: 4, uMotion: 5, uSpin: 28, uWobble: 22, uArms: 78, uOrbitCount: 40,
-      uTwist: 18, uPulse: 15, uZoom: 58, uTrailDecay: 100, uPointSize: 58,
+      uTwist: 18, uPulse: 15, uZoom: 44, uTrailDecay: 84, uTrailBlend: 0, uPointSize: 58,
     },
   },
   {
     name: 'Lissajous Stars',
     shader: 'starspin',
     values: {
-      uSpeed: 17, uScale: 14, uComplexity: 55, uBrightness: 64, uSaturation: 88, uBloom: 52,
+      uSpeed: 17, uScale: 14, uComplexity: 55, uBrightness: 54, uSaturation: 88, uBloom: 52,
       uPointShape: 4, uMotion: 2, uSpin: 70, uWobble: 55, uArms: 40, uOrbitCount: 36,
-      uTwist: 62, uPulse: 48, uZoom: 50, uTrailDecay: 92, uPointSize: 46,
+      uTwist: 62, uPulse: 48, uZoom: 40, uTrailDecay: 76, uTrailBlend: 0, uPointSize: 46,
     },
   },
   {
@@ -2813,15 +2822,6 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Hexagon Lights',
-    shader: 'starspin',
-    values: {
-      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 60, uSaturation: 85, uBloom: 34,
-      uPointShape: 5, uMotion: 5, uSpin: 40, uWobble: 25, uArms: 55, uOrbitCount: 26, uTwist: 35, uPulse: 20, uZoom: 42,
-      uTrailDecay: 80, uPointSize: 54, uObjectScale: 50, uPalette: 34, uTrailBlend: 5,
-    },
-  },
-  {
     name: 'Printed Ink',
     shader: 'spiro',
     values: {
@@ -3194,7 +3194,7 @@ export class PresetManager {
         id: entry.id ?? `saved-${entry.name}`,
         name: entry.name,
         shader: entry.shader,
-        values: upgradeTrailValues({ ...entry.values }),
+        values: upgradeSavedLook({ ...entry.values }),
         ...cleanScene(entry),
         custom: true,
         saved: true,

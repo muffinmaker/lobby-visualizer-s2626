@@ -1605,7 +1605,7 @@
         letter-spacing: 0.02em;
       }
 
-      /* Desktop toolbar: two rows of buttons, exactly as tall and with the same text as the
+      /* Desktop toolbar: the first row exactly as tall and with the same text as the
          buttons in the menu below, at every menu size. (The phone bar keeps its own sizes.) */
       .lil-gui.root:not(.phone-bar) .transport-cluster {
         flex-wrap: wrap;
@@ -1666,12 +1666,25 @@
         flex: 0 0 calc(var(--widget-height) * 2);
       }
 
-      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .drift-all-btn {
-        flex: 2.3 1 0;
+      /* The rows under the visual's name: five buttons each, and every sign with its word under it. */
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .toolbar-row-break ~ .transport-btn,
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .title-actions .transport-btn {
+        flex-direction: column;
+        gap: 0;
+        height: calc(var(--widget-height) * 1.45);
+        font-family: inherit;
+        font-style: normal;
       }
 
-      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .reset-btn {
-        flex: 2.4 1 0;
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-btn[data-word] svg {
+        width: calc(var(--widget-height) * 0.7);
+        height: calc(var(--widget-height) * 0.7);
+      }
+
+      .lil-gui.root:not(.phone-bar) .title.gui-title-row .transport-cluster .transport-btn[data-word]::before {
+        content: attr(data-word);
+        order: 1;
+        font: 500 calc(var(--font-size) * 0.82) / 1.2 var(--font-family);
       }
 
       /* N: the whole menu in columns over the full width, every section unfolded. */

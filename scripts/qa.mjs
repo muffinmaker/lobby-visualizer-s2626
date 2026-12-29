@@ -723,6 +723,21 @@ try {
   const colorRowErrors = takeErrors();
   check('Color rows, opening on a preset, and shows without edits', colorAndPreset.length === 0 && colorRowErrors.length === 0, `${colorAndPreset.join(', ')} ${colorRowErrors.slice(0, 2).join(' | ')}`);
 
+  // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
+  const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
+  await oldContext.addInitScript(() => localStorage.setItem('lobby-visualizer-saved-presets', JSON.stringify([{ name: 'QA old stars', shader: 'starspin', values: { uOrbitCount: 30, uZoom: 44 } }])));
+  const oldPage = await oldContext.newPage();
+  await oldPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await oldPage.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  const roundness = await oldPage.evaluate(() => ['QA old stars', 'Star Garden'].map((name) => {
+    const q = window.__lobbyQA;
+    q.openVisual('starspin');
+    q.presetManager.goToByName(name, { shader: 'starspin', immediate: true, randomize: false });
+    return q.values().uRoundShapes;
+  }).join());
+  await oldContext.close();
+  check('Older saved looks open as they were saved', roundness === '0,100', `Round shapes ${roundness}`);
+
   // The menu stays short: only music links that exist, and extra looks behind a button.
   const shortMenu = await qa(async () => {
     const q = window.__lobbyQA;
