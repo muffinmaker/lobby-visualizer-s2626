@@ -297,12 +297,12 @@ export default {
       float graze = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
       float room = 0.5 + 0.5 * sin(m.y * 4.6 + m.x * 3.1 + 0.6);
       col += ink * max(dot(n, exitDir), 0.0) * 0.6 * body;
-      float wet = (0.25 + 0.75 * uTunnelShine) * uSurfShine;
+      float wet = (0.25 + 0.75 * uTunnelShine) * surfShine;
       col += (hot * 0.6 + 0.08) * room * room * room * (0.16 + 0.5 * graze) * wet;
       float glint = max(dot(m, normalize(vec3(-0.45, 0.65, 0.62))), 0.0);
       col += vec3(0.92, 0.97, 1.0) * (pow(glint, 70.0) * 1.0 + pow(glint, 14.0) * 0.12) * wet;
 
-      col += mix(hot, vec3(1.0), 0.3) * thread * (0.15 + uGlow * 0.4) * (0.3 + 0.7 * uSurfShine);
+      col += mix(hot, vec3(1.0), 0.3) * thread * (0.15 + uGlow * 0.4) * (0.3 + 0.7 * surfShine);
 
       // Stars streak past in the dark gaps between the streams.
       vec2 cell = vec2(at.x * 120.0, at.y * 0.55);
@@ -365,7 +365,7 @@ export default {
         gloss += mix(deep, ink, facing) * graze * 0.45;
         float spec = max(0.0, dot(n, normalize(l - rd)));
         gloss += vec3(1.0, 0.97, 0.92) * (pow(spec, 90.0) * 1.1 + pow(spec, 18.0) * 0.22);
-        col = mix(col, col * 0.72 + gloss * uSurfShine, uTunnelShine);
+        col = mix(col, col * 0.72 + gloss * surfShine, uTunnelShine);
       }
       // Far away the walls fade into a soft glow of their own color, not into black.
       // Ease very bright walls down so they keep their color and shading instead of going flat.
@@ -430,7 +430,7 @@ export default {
         if (alive > 0.001 && uTunnelWormhole < 0.999) col = mix(col, aliveWall(wall, atan(wall.y, wall.x), rd, n, t, fog, hue, ink), smoothstep(0.0, 0.25, alive));
         if (uTunnelWormhole > 0.001) col = mix(col, wormholeWall(wall, atan(wall.y, wall.x), rd, n, t, hue, ink), uTunnelWormhole);
 
-        col *= mix(1.0, surfTint, exp(-t * 0.25)); // not on the light at the far end
+        col = mix(col, surfPaint(col), exp(-t * 0.25)); // not on the light at the far end
 
         if (uTunnelLights + uTunnelGrid + uTunnelStreaks + uTunnelStripes > 0.001) {
           vec3 q = tunnelSpace(p);

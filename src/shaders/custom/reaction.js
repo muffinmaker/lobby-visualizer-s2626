@@ -106,13 +106,12 @@ export default {
       float dy = sampleV(uv + vec2(0.0, e.y)) - sampleV(uv - vec2(0.0, e.y));
       vec2 bump = vec2(0.0);
       if (uSurfTexture > 0.5) {
-        vec3 look = surfLook(uv * vec2(uAspect, 1.0) * 14.0, surfPx * 14.0 / zoom);
+        vec4 look = surfLook(uv * vec2(uAspect, 1.0) * 14.0, surfPx * 14.0 / zoom);
         bump = look.xy * 0.07;
-        surfTint = surfShade(look.z);
       }
       vec3 n = normalize(vec3(-dx * 6.0 * uRelief - bump.x, -dy * 6.0 * uRelief - bump.y, 0.12));
       float light = clamp(dot(n, normalize(vec3(-0.4, 0.55, 0.75))), 0.0, 1.0);
-      float spec = pow(light, 24.0) * uRelief * uSurfShine;
+      float spec = pow(light, 24.0) * uRelief * surfShine;
 
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
       float hue = colorLook(t, p, uTime * 0.05, t * 0.55 + uTime * 0.01);
@@ -120,22 +119,22 @@ export default {
       vec3 ink = namedPalette(hue, uPalette);
       vec3 deep = namedPalette(hue + 0.5, uPalette) * (0.08 + 0.42 * uReactionBack);
       vec3 col = mix(deep, ink, t) * (0.55 + 0.6 * light);
-      if (uSurfTexture > 0.5) col *= surfRelief(vec3(bump * 8.0, 0.6));
+      if (uSurfTexture > 0.5) col *= surfRelief(bump * 12.0);
       float rim = 1.0 - abs(t - 0.5) * 2.0;
       if (uReactionHollow > 0.001) {
         col = mix(col, mix(deep, ink * 1.3, rim), uReactionHollow);
       }
-      col += ink * rim * uGlow * 0.5 * (0.35 + 0.65 * uSurfShine);
+      col += ink * rim * uGlow * 0.5 * (0.35 + 0.65 * surfShine);
       col += vec3(spec) * 0.5;
       if (uReactionMetal > 0.001) {
         // Fake chrome: bands of a bright sky and dark ground mirrored in the slopes.
         vec3 nm = normalize(vec3(-dx * 9.0 - bump.x, -dy * 9.0 - bump.y, 0.12));
         float sky = 0.5 + 0.5 * sin(nm.y * 5.0 + nm.x * 2.5 + 0.6);
         vec3 chrome = mix(ink * 0.25, vec3(1.0) * 0.6 + ink * 0.5, sky * sky);
-        chrome += vec3(pow(max(0.0, dot(nm, normalize(vec3(-0.4, 0.55, 0.75)))), 40.0)) * uSurfShine;
-        col = mix(col, chrome, uReactionMetal * t * (0.25 + 0.75 * uSurfShine));
+        chrome += vec3(pow(max(0.0, dot(nm, normalize(vec3(-0.4, 0.55, 0.75)))), 40.0)) * surfShine;
+        col = mix(col, chrome, uReactionMetal * t * (0.25 + 0.75 * surfShine));
       }
-      col *= surfTint;
+      col = surfPaint(col);
       if (uReactionContours > 0.001) {
         float band = abs(fract(v * 14.0) - 0.5);
         float line = smoothstep(0.38, 0.48, band) * smoothstep(0.02, 0.08, v);

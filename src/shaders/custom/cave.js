@@ -240,8 +240,8 @@ export default {
         float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + id * 9.0);
         float shine = pow(clamp(dot(reflect(rd, n), normalize(vec3(0.3, 0.8, -0.5))), 0.0, 1.0), 12.0);
         col = ink * (0.22 + 0.55 * facing + 0.5 * clamp(tall, 0.0, 1.0)) * pulse * (0.55 + 0.75 * uGlow);
-        col += mix(ink, vec3(1.0), 0.6) * (pow(1.0 - facing, 3.0) * 0.5 + shine * 0.8) * uSurfShine;
-        col *= surfTint;
+        col += mix(ink, vec3(1.0), 0.6) * (pow(1.0 - facing, 3.0) * 0.5 + shine * 0.8) * surfShine;
+        col = surfPaint(col);
       } else {
         // Rock: lit by the nearest crystals, a little light on top edges, and a wet shine.
         vec3 stone = mix(namedPalette(0.62 + p.y * 0.12 + uTime * 0.2, uPalette), vec3(0.6), 0.3);
@@ -249,8 +249,8 @@ export default {
         col = stone * (0.05 + 0.13 * facing + 0.16 * rim * (0.5 + 0.5 * uBloom));
         col += stone * 0.1 * clamp(-n.y, 0.0, 1.0) * exp(-(p.y - LAKE) * 1.2);
         col += crystalLight(p, n) * (0.25 + 0.85 * uGlow);
-        col += vec3(0.8, 0.9, 1.0) * pow(clamp(dot(reflect(rd, n), normalize(vec3(-0.3, 0.6, -0.7))), 0.0, 1.0), 24.0) * 0.22 * uSurfShine;
-        col *= surfTint;
+        col += vec3(0.8, 0.9, 1.0) * pow(clamp(dot(reflect(rd, n), normalize(vec3(-0.3, 0.6, -0.7))), 0.0, 1.0), 24.0) * 0.22 * surfShine;
+        col = surfPaint(col);
         if (uShimmer > 0.001) {
           // Light thrown up from the moving water.
           vec2 c = p.xz * 3.2 + p.y * 1.4;
@@ -300,7 +300,7 @@ export default {
         vec3 refl = t2 < 7.0 ? shade(p + rr * t2, rr, toLake + t2) : air;
         refl = mix(air, refl, exp(-t2 * thick)) + halo2 * (uGlow * 1.5 + uBloom * 0.4);
         float fres = 0.35 + 0.65 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 3.0);
-        col = dark * 0.025 + refl * fres * (0.25 + 0.75 * uSurfShine);
+        col = dark * 0.025 + refl * fres * (0.25 + 0.75 * surfShine);
       } else {
         col = t < FAR ? shade(ro + rd * t, rd, t) : air;
       }
