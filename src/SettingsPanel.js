@@ -28,7 +28,7 @@ import {
   midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
@@ -1857,11 +1857,17 @@ export class SettingsPanel {
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
     this.postFolder = this.buildFinalPassSection('Post Effects', FILTER_UNIFORMS);
-    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', WEATHER_EFFECT_UNIFORMS);
-    this.weatherSharedFolder = this.weatherFolder.addFolder('Settings for all of them');
-    for (const [key, spec] of Object.entries(WEATHER_SHARED_UNIFORMS)) {
-      this.addUniformRow(this.weatherSharedFolder, key, spec);
-    }
+    const { uWxDepth, ...shared } = WEATHER_SHARED_UNIFORMS;
+    this.weatherFolder = this.buildFinalPassSection('Weather & Sparkle', { ...WEATHER_EFFECT_UNIFORMS, uWxDepth });
+    const settingsFolder = (title, specs) => {
+      const folder = this.weatherFolder.addFolder(title);
+      for (const [key, spec] of Object.entries(specs)) this.addUniformRow(folder, key, spec);
+      return [folder, specs];
+    };
+    this.weatherSubfolders = [
+      settingsFolder('Settings for all of them', shared),
+      ...WEATHER_OWN_SECTIONS.map(({ title, specs }) => settingsFolder(title, specs)),
+    ];
     this.retroFolder = this.buildFinalPassSection('Retro & TV', RETRO_UNIFORMS);
     this.surfaceFolder = this.buildFinalPassSection('Surface & Texture', SURFACE_UNIFORMS);
   }
@@ -2018,7 +2024,7 @@ export class SettingsPanel {
       [this.depthFolder, DEPTH_UNIFORMS],
       [this.postFolder, FILTER_UNIFORMS],
       [this.weatherFolder, WEATHER_UNIFORMS],
-      [this.weatherSharedFolder, WEATHER_SHARED_UNIFORMS],
+      ...this.weatherSubfolders,
       [this.retroFolder, RETRO_UNIFORMS],
       [this.surfaceFolder, SURFACE_UNIFORMS],
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],

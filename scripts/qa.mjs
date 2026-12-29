@@ -857,6 +857,38 @@ try {
   const newSquareErrors = takeErrors();
   check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
 
+  // Life and Cyclic: the end of the Zoom slider is a real close-up, looks up to 75 keep their size,
+  // Calm changes the big cells less often.
+  const closeUps = [];
+  for (const id of ['life', 'cyclic']) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    const zooms = [];
+    for (const at of [50, 75, 76, 100]) {
+      await page.evaluate((v) => window.__lobbyQA.setValue('uZoom', v), at);
+      await sleep(100);
+      zooms.push(await qa(() => window.__lobbyQA.sent('uZoom')));
+    }
+    if (Math.abs(zooms[0] - 1.5) > 0.01 || Math.abs(zooms[1] - 3.122) > 0.01) closeUps.push(`${id}: 50 and 75 gave ${zooms.slice(0, 2)}`);
+    if (!(zooms[2] > zooms[1] && zooms[2] < zooms[1] * 1.15) || Math.abs(zooms[3] - 30) > 0.01) closeUps.push(`${id}: 76 and 100 gave ${zooms.slice(2)}`);
+    await sleep(1500);
+    if ((await imageContrast(await page.screenshot({ clip: { x: 0, y: 100, width: 640, height: 500 } }))) < BLANK_CONTRAST) closeUps.push(`${id}: nothing to see at 100`);
+    const pace = await page.evaluate((s) => {
+      const sim = window.__lobbyQA.sims[s];
+      const real = sim.runSteps;
+      const seen = [];
+      sim.runSteps = (dt, perSecond) => seen.push(perSecond);
+      const params = { speed: 0.07, aspect: 1.7, uniforms: { uZoom: { value: 30 } } };
+      sim.step(0, { ...params, calm: false }, 'qa1');
+      sim.step(0, { ...params, calm: true }, 'qa2');
+      sim.runSteps = real;
+      return seen[1] / seen[0];
+    }, id);
+    if (Math.abs(pace - 1 / 6) > 0.01) closeUps.push(`${id}: Calm runs at ${pace} of the pace up close`);
+    await qa(() => window.__lobbyQA.setValue('uZoom', 50));
+  }
+  const closeUpErrors = takeErrors();
+  check('Life and Cyclic: the Zoom slider ends in a close-up, and Calm keeps it slow', closeUps.length === 0 && closeUpErrors.length === 0, `${closeUps.join(', ')} ${closeUpErrors.slice(0, 2).join(' | ')}`);
+
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
   await sleep(200);
@@ -1423,6 +1455,7 @@ try {
 
   // Weather: the settings all effects share each change still snow, and do nothing without weather.
   const shared = {
+    uWxDepth: [0, 100],
     uWxDirection: [50, 75], uWxSize: [50, 100], uWxCount: [50, 100], uWxRandom: [50, 0], uWxSoft: [50, 0],
     uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2],
   };
@@ -1446,11 +1479,61 @@ try {
   }
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
-  await set('uFxSnow', 0);
+  // Wind right of the middle blows to the right, as its help text says: the wind's own clock runs down.
   await set('uWxSpeed', 50);
+  const blown = async (value) => {
+    await set('uFxWind', value);
+    await sleep(1200);
+    return page.evaluate(() => window.__lobbyQA.windCarried);
+  };
+  const still = await blown(50);
+  const right = await blown(100);
+  const left = await blown(0);
+  if (!(right < still - 0.1 && left > right)) weatherProblems.push(`wind blows the wrong way (${still}, ${right}, ${left})`);
+  await set('uFxWind', 50);
+  await set('uFxSnow', 0);
   await settled();
   const weatherErrors = takeErrors();
   check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
+
+  // Each effect's own settings change that effect and nothing else.
+  const own = {
+    uFxSnow: { uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100], uSnowGround: [0, 60] },
+    uFxRain: { uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100], uFxWind: [50, 90] },
+    uFxConfetti: { uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
+    uFxSparkle: { uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
+    uFxBokeh: { uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },
+    uFxLeak: { uLeakSize: [50, 0], uLeakColors: [0, 1], uLeakRays: [0, 100] },
+  };
+  const ownProblems = [];
+  await set('uWxSpeed', 0);
+  for (const settings of Object.values(own)) for (const [key, [, value]] of Object.entries(settings)) await set(key, value);
+  if (difference(plain, await settled()) > 0.1) ownProblems.push('changed the picture with no weather on');
+  for (const settings of Object.values(own)) for (const [key, [normal]] of Object.entries(settings)) await set(key, normal);
+  for (const [effect, settings] of Object.entries(own)) {
+    await set(effect, 80);
+    await sleep(3000);
+    const before = await settled();
+    if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
+    for (const [key, [normal, value]] of Object.entries(settings)) {
+      await set(key, value);
+      const changed = difference(before, await settled());
+      if (changed < 0.03) ownProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
+      await set(key, normal);
+    }
+    // Sliders ease in for a few seconds, and the last bit is too slow for settled() to notice.
+    let back = Infinity;
+    for (let i = 0; i < 12 && back > 0.1; i += 1) {
+      await sleep(1000);
+      back = difference(before, await grab());
+    }
+    if (back > 0.1) ownProblems.push(`normal values did not bring ${effect} back (${back.toFixed(2)})`);
+    await set(effect, 0);
+  }
+  await set('uWxSpeed', 50);
+  await settled();
+  const ownErrors = takeErrors();
+  check('Each weather effect has settings of its own that change it', ownProblems.length === 0 && ownErrors.length === 0, `${ownProblems.join(', ')} ${ownErrors.slice(0, 2).join(' | ')}`);
 
   // Auto mouse: moves this still picture, and Off brings it back to where it was.
   const mouseProblems = [];

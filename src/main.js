@@ -1992,6 +1992,9 @@ async function start() {
       get taps() {
         return visualizer.taps.list;
       },
+      get windCarried() {
+        return visualizer.camera?.weatherTimes[0].y;
+      },
       sent: (key) => visualizer.uniformSmoother?.targets?.[key],
       straighten: () => visualizer.straighten(),
       calmSpeedSent: () => visualizer.uniformSmoother?.targets?.uSpeed,

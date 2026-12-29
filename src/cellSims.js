@@ -267,6 +267,15 @@ function cyclicPace(speed) {
   return Math.pow(10, -below * below);
 }
 
+/** Zoomed in further than this, cells are so big on screen that Calm slows them down. */
+const CALM_CLOSE = 5;
+
+/** Calm: the bigger the cells on screen, the fewer changes a second, so big squares never flicker. */
+function calmPace(params) {
+  if (!params.calm) return 1;
+  return Math.min(1, CALM_CLOSE / Math.max(params.uniforms?.uZoom?.value ?? 1, 0.3));
+}
+
 /* ------------------------------ Shared base ---------------------------- */
 
 class CellSim {
@@ -516,7 +525,7 @@ export class LifeSim extends CellSim {
     }
     const speed = Math.max(0, params.speed ?? 0);
     if (speed < 0.002 && !tap) return;
-    this.runSteps(dt, 3 + speed * 60, params.lite ? 2 : 4);
+    this.runSteps(dt, (3 + speed * 60) * calmPace(params), params.lite ? 2 : 4);
   }
 }
 
@@ -561,7 +570,7 @@ export class CyclicSim extends CellSim {
 
     this.overlap = clamp01((params.smoother ?? 0) * 3);
     const speed = Math.max(0, params.speed ?? 0);
-    const pace = cyclicPace(speed);
+    const pace = cyclicPace(speed) * calmPace(params);
     // Drops slow down with the rest, and wait for the next step so none gets lost.
     if (!u.uSeedOn.value) {
       const choice = Math.round(params.dropShape ?? 0);
