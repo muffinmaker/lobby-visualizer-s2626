@@ -2444,6 +2444,93 @@ const PRESET_LIST = [
       uFxGlow: 65, uViewOrbit: 40,
     },
   },
+
+  // One look for each way that trails can overlap (When trails overlap), which other presets leave on Normal.
+  {
+    name: 'Light Painting',
+    shader: 'spiro',
+    values: {
+      uSpeed: 18, uScale: 20, uComplexity: 70, uBrightness: 40, uSaturation: 85, uBloom: 30,
+      uMotion: 0, uPointSize: 46, uPointShape: 0, uTransparency: 60, uTrailDecay: 78, uOrbitCount: 10, uTwist: 30, uPulse: 10,
+      uZoom: 46, uPalette: 35, uHueShift: 30, uColorSpread: 80, uObjectScale: 34, uTrailBlend: 1,
+    },
+  },
+  {
+    name: 'Rainbow Thread',
+    shader: 'spocks',
+    values: {
+      uSpeed: 12, uScale: 12, uComplexity: 40, uBrightness: 55, uSaturation: 85, uBloom: 35,
+      uUp: 50, uDown: 50, uScaleY: 50, uScaleZ: 50, uWidth: 44, uHeight: 40, uRotate: 60, uMyTime: 45, uZoom: 50,
+      uLineWidth: 34, uIterations: 40, uWidthRand: 0, uHeightRand: 0, uPalette: 8, uTrailDecay: 80, uTrailBlend: 2,
+    },
+  },
+  {
+    name: 'Deep Velvet',
+    shader: 'spiro',
+    values: {
+      uSpeed: 14, uScale: 24, uComplexity: 66, uBrightness: 66, uSaturation: 80, uBloom: 24,
+      uMotion: 2, uPointSize: 56, uPointShape: 9, uTransparency: 40, uTrailDecay: 82, uOrbitCount: 8, uTwist: 24, uPulse: 8,
+      uZoom: 46, uPalette: 38, uHueShift: 20, uColorSpread: 60, uObjectScale: 60, uTrailBlend: 3,
+    },
+  },
+  {
+    name: 'Negative Threads',
+    shader: 'spiro',
+    values: {
+      uSpeed: 15, uScale: 22, uComplexity: 66, uBrightness: 62, uSaturation: 85, uBloom: 26,
+      uMotion: 0, uPointSize: 54, uPointShape: 4, uTransparency: 8, uTrailDecay: 80, uOrbitCount: 9, uTwist: 26, uPulse: 8,
+      uZoom: 46, uPalette: 40, uHueShift: 50, uColorSpread: 90, uObjectScale: 56, uTrailBlend: 4,
+    },
+  },
+  {
+    name: 'Hexagon Lights',
+    shader: 'starspin',
+    values: {
+      uSpeed: 15, uScale: 18, uComplexity: 44, uBrightness: 60, uSaturation: 85, uBloom: 34,
+      uPointShape: 5, uMotion: 5, uSpin: 40, uWobble: 25, uArms: 55, uOrbitCount: 26, uTwist: 35, uPulse: 20, uZoom: 42,
+      uTrailDecay: 80, uPointSize: 54, uObjectScale: 50, uPalette: 34, uTrailBlend: 5,
+    },
+  },
+  {
+    name: 'Printed Ink',
+    shader: 'spiro',
+    values: {
+      uSpeed: 13, uScale: 22, uComplexity: 60, uBrightness: 70, uSaturation: 80, uBloom: 14,
+      uMotion: 0, uPointSize: 52, uPointShape: 5, uTransparency: 30, uTrailDecay: 84, uOrbitCount: 7, uTwist: 18, uPulse: 6,
+      uZoom: 46, uPalette: 31, uHueShift: 40, uColorSpread: 90, uObjectScale: 50, uTrailBlend: 6,
+    },
+  },
+
+  // These show extra sliders that the normal zoom or brightness hides: the Orb's rings and moons, the Ribbons' shimmer.
+  {
+    name: 'Ringed Planet',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 12, uComplexity: 25, uBrightness: 58, uSaturation: 74, uBloom: 30,
+      uSpin: 30, uDetail: 10, uGlow: 45, uWarp: 8, uZoom: 30, uPalette: 38,
+      uOrbRings: 85, uOrbMoons: 3, uOrbPattern: 1, uOrbSparkles: 60, uOrbHalo: 30, uOrbTurnY: 50,
+    },
+  },
+  {
+    name: 'Lava World',
+    shader: 'orb',
+    values: {
+      uSpeed: 14, uScale: 14, uComplexity: 40, uBrightness: 60, uSaturation: 85, uBloom: 45,
+      uSpin: 25, uDetail: 40, uGlow: 70, uWarp: 20, uZoom: 34, uPalette: 5,
+      uOrbMoons: 2, uOrbPattern: 4, uOrbSparkles: 45, uOrbHalo: 75,
+    },
+  },
+  {
+    name: 'Moonlight Silk',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 12, uScale: 16, uComplexity: 40, uBrightness: 34, uSaturation: 70, uBloom: 15,
+      uRibbonCount: 3, uThickness: 10, uTwistAmount: 25, uZoom: 56, uRibbonShape: 8, uSpinPattern: 0,
+      uWave: 50, uGlow: 14, uSpread: 28, uAngle: 30, uNoise: 5,
+      uShapeWaves: 40, uShapeSharp: 0, uShapeCurl: 55, uShapeTaper: 20, uShapeVariety: 35, uPalette: 33,
+      uRibbonsShimmer: 90, uRibbonsSparkle: 85,
+    },
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
