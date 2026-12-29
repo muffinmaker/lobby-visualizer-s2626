@@ -184,12 +184,12 @@ export default {
         if (uLifeOn > 0.5 && young.z <= 0.0 && near > 0.6) part = max(part, 0.05); // eggs wait at the bottom
         gLong = uTentacleLength * mix(0.15, 1.0, part * part) + 0.001;
         if (part <= 0.001) continue;
-        float r1 = hash1(fi + 1.7), r2 = hash1(fi * 2.3 + 5.1);
+        float r1 = hash1(fi + 1.7 + uLifeKind), r2 = hash1(fi * 2.3 + 5.1 + uLifeKind);
         float size = uBellSize * mix(0.42, 1.0, near) * mix(0.16, 1.0, part);
         float beat = T * (0.9 + 0.35 * r2) + fi * 2.1;
         // They rise and sink slowly and never leave the picture. Every push lifts them a little.
-        float y = 0.1 + 0.36 * sin(T * 0.035 * (0.8 + 0.5 * r1) + 0.4 + fi * 2.4) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
-        float x = (fract(fi * 0.754877 + 0.42) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
+        float y = 0.1 + 0.36 * sin(T * 0.035 * (0.8 + 0.5 * r1) + 0.4 + fi * 2.4 + uLifeKind * 1.7) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
+        float x = (fract(fi * 0.754877 + 0.42 + uLifeKind * 0.381) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
         if (uLifeOn > 0.5 && young.z > 0.0) {
           vec2 from = young.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
           x = from.x + 0.05 * sin(T * 0.11 + fi);

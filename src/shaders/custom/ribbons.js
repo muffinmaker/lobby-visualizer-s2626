@@ -206,7 +206,7 @@ export default {
         }
         p = rot(ang) * p;
         p *= breathe;
-        p.x += sin(t * 0.55 + fi) * 0.22 * (spinMode < 2.5 ? 1.0 : 0.35);
+        p.x += sin(t * 0.55 + fi + uLifeKind) * 0.22 * (spinMode < 2.5 ? 1.0 : 0.35);
         p.y += (fi - (count + 1.0) * 0.5) * uSpread * 0.16;
         // Variety gives each ribbon its own wave count, height and curl.
         float freqMul = 1.0;

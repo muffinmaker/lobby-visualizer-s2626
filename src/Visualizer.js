@@ -3201,6 +3201,7 @@ export class Visualizer {
       trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
+      life: this.life.growth(),
       lite: this.liteMode,
       calm: this.calm,
       pointer: this.camera,

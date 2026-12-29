@@ -2938,6 +2938,285 @@ const PRESET_LIST = [
       { shader: 'water', values: { uShoreLevel: 55, uShoreMirror: 90, uShoreWaves: 45, uShoreWaveSize: 50, uShoreBlur: 30, uWaterSparkle: 45 } },
     ],
   },
+  // Every visual has at least one preset that lives. These go through their whole story in 2 to 4 minutes.
+  {
+    name: 'Ring by Ring',
+    shader: 'spocks',
+    values: {
+      uSpeed: 12, uScale: 6, uBrightness: 50, uSaturation: 74, uBloom: 34, uUp: 50, uDown: 50, uScaleY: 49, uScaleZ: 51, uWidth: 41, uHeight: 41, uStampShape: 1, uRotate: 58, uMyTime: 45, uLineWidth: 30, uIterations: 70, uSpocksGlow: 20, uTrailDecay: 50, uPalette: 44,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Pen after Pen',
+    shader: 'spiro',
+    values: {
+      uSpeed: 16, uScale: 24, uComplexity: 66, uBrightness: 60, uSaturation: 74, uBloom: 34, uPointSize: 34, uPointShape: 0, uTrailDecay: 88, uOrbitCount: 24, uTwist: 34, uPulse: 16, uZoom: 47, uObjectScale: 62, uSpiroMelt: 60, uSpiroShine: 60, uPalette: 34,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Tied and Untied',
+    shader: 'knot',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 72, uLoops: 2, uWinds: 5, uCord: 40, uGloss: 75, uGlow: 40, uZoom: 52, uPalette: 31,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'The Weaver',
+    shader: 'lace',
+    values: {
+      uSpeed: 14, uBrightness: 48, uSaturation: 74, uWeavePetals: 9, uWeaveRings: 4, uThreads: 6, uThreadWidth: 36, uGlow: 45, uZoom: 50, uPalette: 27,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Ribbons Unrolled',
+    shader: 'ribbons',
+    values: {
+      uSpeed: 13, uScale: 16, uBrightness: 32, uSaturation: 78, uBloom: 8, uRibbonCount: 5, uRibbonShape: 8, uThickness: 12, uTwistAmount: 30, uGlow: 8, uSpread: 26, uShapeVariety: 50, uShapeTaper: 20, uZoom: 54, uPalette: 32,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Star Dance',
+    shader: 'starspin',
+    values: {
+      uSpeed: 14, uScale: 18, uBrightness: 54, uSaturation: 80, uBloom: 30, uPointShape: 4, uMotion: 1, uArms: 60, uOrbitCount: 40, uTwist: 34, uPulse: 20, uZoom: 50, uTrailDecay: 70, uPointSize: 22, uObjectScale: 50, uPalette: 51,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Swarm at Dawn',
+    shader: 'flow',
+    values: {
+      uSpeed: 12, uScale: 10, uComplexity: 50, uBrightness: 56, uSaturation: 80, uBloom: 34, uParticleCount: 22, uPointSize: 12, uTrailAlpha: 55, uTrailDecay: 55, uFlowTwinkle: 25, uFieldShape: 1, uMotion: 0, uSizeSpread: 60, uZoom: 62, uPalette: 32,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Growing Crystal',
+    shader: 'kaleido',
+    values: {
+      uSpeed: 11, uScale: 18, uComplexity: 72, uBrightness: 54, uSaturation: 80, uBloom: 26, uSegments: 6, uRingCount: 8, uWarp: 58, uNoise: 25, uCenterShape: 4, uCenterSize: 26, uShapeCount: 3, uShape2: 5, uLineWidth: 5, uPalette: 40,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Sheet over Sheet',
+    shader: 'layers',
+    values: {
+      uSpeed: 12, uScale: 14, uBrightness: 40, uSaturation: 74, uBloom: 26, uPatternA: 5, uPatternB: 3, uPatternC: 1, uLayerCount: 5, uMix: 40, uZoom: 48, uLayersSpin: 15, uPalette: 31,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Wild Fractal',
+    shader: 'fractals',
+    values: {
+      uSpeed: 12, uBrightness: 56, uSaturation: 80, uBloom: 30, uFractal: 3, uArms: 5, uDive: 30, uMorph: 45, uBands: 45, uGlow: 38, uZoom: 50, uPalette: 39,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Magic Trick',
+    shader: 'illusions',
+    values: {
+      uSpeed: 12, uBrightness: 50, uSaturation: 75, uBloom: 26, uIllusion: 3, uTrick: 100, uDensity: 35, uTint: 75, uPalette: 45,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Machine Wakes Up',
+    shader: 'coderain',
+    values: {
+      uSpeed: 18, uBrightness: 54, uSaturation: 74, uBloom: 34, uLetterSize: 46, uStreams: 72, uStreamLength: 55, uRainLayers: 3, uHeadLight: 65, uGlow: 50, uPalette: 49,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'A Star Opens',
+    shader: 'wormhole',
+    values: {
+      uSpeed: 13, uScale: 12, uBrightness: 56, uSaturation: 80, uBloom: 48, uChevrons: 7, uRingSize: 55, uRingWidth: 36, uTunnelDepth: 60, uSwirl: 52, uHorizonGlow: 60, uChevronGlow: 55, uTrailShape: 1, uZoom: 13, uPalette: 35,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Light in the Tunnel',
+    shader: 'tunnel',
+    values: {
+      uSpeed: 20, uScale: 18, uBrightness: 62, uSaturation: 80, uBloom: 36, uTwist: 32, uDetail: 45, uZoom: 54, uTunnelShape: 0, uTunnelShine: 50, uTunnelLights: 20, uPalette: 40,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Lantern Festival',
+    shader: 'mirrors',
+    values: {
+      uSpeed: 14, uBrightness: 56, uSaturation: 76, uBloom: 38, uLampShape: 1, uLampCount: 8, uLampSize: 40, uFrames: 10, uGlow: 52, uFog: 25, uMirrorsWater: 60, uMirrorsStrings: 50, uZoom: 42, uPalette: 26,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Waking Walls',
+    shader: 'blocks',
+    values: {
+      uSpeed: 14, uBrightness: 58, uSaturation: 74, uBloom: 38, uBlockMove: 2, uBlockPush: 62, uBlockSize: 30, uHallWidth: 48, uGlow: 52, uFog: 24, uBlocksGloss: 55, uZoom: 42, uPalette: 53,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'One Night in the North',
+    shader: 'aurora',
+    values: {
+      uSpeed: 15, uBrightness: 54, uSaturation: 74, uBloom: 34, uCurtains: 4, uCurtainHeight: 56, uCurtainRays: 60, uSkyBlend: 45, uSkyDance: 55, uStarCount: 45, uGlow: 55, uPalette: 34,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Stardust',
+    shader: 'particles',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 74, uBloom: 38, uDance: 1, uGrains: 62, uGrainSize: 18, uGrainMix: 60, uGrainTail: 25, uGrainForce: 50, uGrainHold: 55, uGlow: 44, uPalette: 35,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'From Spark to Smoke',
+    shader: 'smoke',
+    values: {
+      uSpeed: 15, uBrightness: 54, uSaturation: 74, uBloom: 34, uSmokeKind: 0, uPuffSize: 42, uThickness: 64, uCurl: 58, uWisps: 50, uGlow: 50, uSmokeSecond: 50, uPalette: 26,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Forest from Seed',
+    shader: 'landscape',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 66, uBloom: 20, uRidges: 4, uRidgeHeight: 46, uRidgeRough: 28, uRidgeLevel: 46, uRidgeMist: 40, uRidgeTint: 50, uLandscapeTrees: 38, uLandscapeCabins: 15, uOwnSky: 100, uOwnSkyHour: 42, uPalette: 36,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'A City Is Born',
+    shader: 'city',
+    values: {
+      uSpeed: 14, uBrightness: 52, uSaturation: 66, uBloom: 22, uSkylineHeight: 62, uSkylineWidth: 36, uSkylineLevel: 14, uSkylineWindows: 62, uSkylineTint: 40, uSkylineHaze: 38, uCityTowers: 30, uOwnSky: 100, uOwnSkyHour: 24, uPalette: 47,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'A Day at the Lake',
+    shader: 'water',
+    values: {
+      uSpeed: 15, uBrightness: 52, uSaturation: 68, uBloom: 22, uShoreLevel: 42, uShoreMirror: 80, uShoreWaves: 38, uShoreWaveSize: 44, uShoreBlur: 30, uOwnSky: 100, uOwnSkyHour: 46, uPalette: 26,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Drops of Paint',
+    shader: 'marble',
+    values: {
+      uSpeed: 15, uBrightness: 48, uSaturation: 74, uBloom: 22, uPaint: 0, uStirrers: 8, uStir: 56, uStirSize: 40, uStripes: 40, uGloss: 70, uZoom: 48, uPalette: 39,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'From Spot to Bone',
+    shader: 'reaction',
+    values: {
+      uSpeed: 20, uBrightness: 60, uSaturation: 80, uBloom: 32, uPattern: 1, uMorph: 30, uSeeds: 35, uRelief: 62, uGlow: 36, uPalette: 31,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'A Few Cells',
+    shader: 'life',
+    values: {
+      uSpeed: 22, uBrightness: 58, uSaturation: 80, uBloom: 32, uRule: 0, uPopulation: 50, uSeeds: 55, uCellSize: 58, uTrail: 62, uGlow: 45, uLifeShape: 0, uPalette: 33,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Waves to Stone',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 26, uBrightness: 58, uSaturation: 84, uBloom: 34, uStyle: 0, uPopulation: 50, uSeeds: 12, uCellSize: 66, uTrail: 58, uGlow: 44, uCyclicSmoother: 60, uPalette: 39,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Winter Window',
+    shader: 'frost',
+    values: {
+      uSpeed: 18, uBrightness: 52, uSaturation: 70, uBloom: 34, uIceArms: 6, uIceSeeds: 7, uIceBranch: 54, uIceSharp: 60, uIceTwigs: 18, uIceGrow: 45, uIceRelief: 64, uGlow: 48, uFrostTips: 30, uPalette: 55,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'Stone to Gem',
+    shader: 'gem',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 76, uBloom: 36, uMineral: 1, uStoneCount: 10, uLength: 50, uFan: 74, uVariety: 60, uClear: 68, uGlow: 50, uPalette: 53,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+    },
+  },
+  {
+    name: 'The Concert',
+    shader: 'spectrum',
+    values: {
+      uSpeed: 14, uBrightness: 62, uSaturation: 82, uBloom: 40, uLayout: 1, uBarCount: 44, uGap: 28, uGain: 58, uGlow: 58, uRound: 60, uSpectrumWave: 30, uPalette: 44,
+      uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
+    },
+  },
+  // Living scenes: all layers share one life.
+  {
+    name: 'City under Northern Lights',
+    shader: 'aurora',
+    values: {
+      uSpeed: 14, uPalette: 34, uGlow: 55, uCurtains: 3, uCurtainHeight: 62, uCurtainRays: 60, uStarCount: 45, uZoom: 50,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 60,
+    },
+    layers: [
+      { shader: 'city', values: { uSkylineLevel: 30, uSkylineHeight: 56, uSkylineWindows: 60, uSkylineHaze: 30, uCityTowers: 30 } },
+      { shader: 'water', values: { uShoreLevel: 30, uShoreMirror: 85, uShoreWaves: 26, uShoreBlur: 30 } },
+    ],
+  },
+  {
+    name: 'Fire in the Woods',
+    shader: 'smoke',
+    values: {
+      uSpeed: 14, uPalette: 26, uSmokeKind: 1, uPuffSize: 46, uThickness: 66, uCurl: 48, uGlow: 45, uBrightness: 46, uZoom: 50,
+      uLifeAmount: 100, uLifeLength: 44, uLifeDiffer: 60,
+    },
+    layers: [
+      { shader: 'landscape', values: { uRidgeLevel: 30, uRidges: 3, uRidgeHeight: 36, uRidgeMist: 40, uRidgeSky: 15, uLandscapeTrees: 40, uLandscapeCabins: 15 } },
+    ],
+  },
+  {
+    name: 'World over the Sea',
+    shader: 'orb',
+    values: {
+      uSpeed: 12, uPalette: 33, uDetail: 20, uWarp: 6, uGlow: 50, uZoom: 38, uOrbHalo: 30,
+      uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 60,
+    },
+    layers: [
+      { shader: 'water', values: { uShoreLevel: 26, uShoreMirror: 88, uShoreWaves: 30, uShoreBlur: 30, uWaterSparkle: 25 } },
+    ],
+  },
+  {
+    name: 'Fireworks over the Hills',
+    shader: 'fireworks',
+    values: {
+      uSpeed: 14, uPalette: 32, uShells: 5, uBurstSize: 52, uFireworksSmoke: 15, uZoom: 50,
+      uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 60,
+    },
+    layers: [
+      { shader: 'landscape', values: { uRidgeLevel: 26, uRidges: 4, uRidgeHeight: 40, uRidgeSky: 20, uLandscapeTrees: 35, uLandscapeCabins: 40 } },
+    ],
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -3397,6 +3676,11 @@ export class PresetManager {
   /** True for a preset you saved yourself (only those can be renamed or deleted). */
   isSaved(name) {
     return this.presets.some((p) => p.name === name && p.custom && p.saved);
+  }
+
+  /** Does this preset of the visual on screen live: grow, bloom, get old (src/lifeCycle.js)? */
+  lives(name, shader = this.activeShader) {
+    return this.presets.some((p) => p.name === name && p.shader === shader && p.values.uLifeAmount > 0);
   }
 
   /** Rename one of your saved presets. Returns { error } with a reason the menu can show, or { preset }. */

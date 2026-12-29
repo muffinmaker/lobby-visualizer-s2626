@@ -2120,6 +2120,7 @@ async function start() {
       },
       state: settings.state,
       presetNames: (shader) => presetManager.getPresetNames(shader),
+      lives: (name, shader) => presetManager.lives(name, shader),
       defaultValues: () => presetManager.defaultValues(),
       // Set one menu value the way a slider or dropdown would.
       setValue: (key, value) => {

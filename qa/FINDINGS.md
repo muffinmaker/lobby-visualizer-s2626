@@ -13,7 +13,6 @@ on a real one (marked "speed: to be measured").
 | # | What is wrong | Why it matters | Suggested fix |
 |---|---|---|---|
 | 2 | **Bright colors turn white.** In Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin the brightness goes past the top, and pink, gold or blue ends up pure white, yellow or cyan. | Palettes with careful colors all look the same; a big white area is harsh in a dim lobby. | Let highlights keep their color (Kaleidoscope already does this). It changes how older presets look, so Captain J picks. The fix is ready: before-and-after pictures and `bright-colors.patch` are in the project's files. |
-| 3 | **Only eight presets live, and lives are off in all others.** Shows play one life per visual, but someone who picks a preset by hand never sees Grow & change. | It is the most exciting thing here, and hidden in a menu section. | Let Captain J judge the eight first; then turn it on in more presets, or offer it once in the welcome hint. |
 | 4 | **The menu is still long.** Music links and unused looks are folded away now, but Look & Colors, Effects and Text & Logo show everything at once. | It takes long to find the few that matter. | See how the short lists feel first; then do the same for the shared effects. |
 
 ## Open: smaller things
@@ -53,6 +52,7 @@ on a real one (marked "speed: to be measured").
 - **Shorter menu:** *What the music moves* shows only the links you added (it had about 130 rows, nearly all Off), and each visual starts with the sliders its preset uses; **Show … more looks** unfolds the rest.
 - **Landscape, City and Water** have a sky of their own, presets can hold layers, and there are six scenes.
 - **Grow & change:** every visual can live a life, Code Rain and Smoke included.
+- **Every visual has a preset that lives**, marked 🌱 in the list (41 with the scenes; there were eight). New lives no longer look like the one before: other colors that fit the story and another layout. Dull stages have something to see: smoke climbs from an ember, light comes through the tunnel, bars join in from the middle, dust flies apart from one pinch.
 - **Better first looks:** Orb opens on Ringed Planet, Ribbons on Moonlight Silk, Spectrum on Sound Wave, Life on Petri Dish, Ripple Layers on Ice Spokes; they were flat cyan, yellow or a grid of dots. Ice Threads and Ocean Spiral have the colors in their names (both were yellow), and Negative Threads is brighter.
 - **The fps line fades** after 6 seconds without a move, touch or key. A lobby screen stays clean without Kiosk.
 - **The Orb, Spiro Knot, Mandala, Crystal 3D and Spiro Lace can't be dragged off the screen**; a part always stays in sight. The Pan sliders still go all the way.

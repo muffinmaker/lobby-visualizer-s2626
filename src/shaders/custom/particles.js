@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, pct } from '../../uniformSpecs.js';
 import { GRAIN_GLSL, MOST, particleCount, SIDE } from '../../particleSim.js';
@@ -75,6 +76,7 @@ export default {
     uniform float uParticlesBlur;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
     ${GRAIN_GLSL}
 
     varying vec4 vInk;  // color, and how sharp the edge is
@@ -90,14 +92,23 @@ export default {
       vec4 r = grainRandom(aId, 0.0);
       vec4 r2 = grainRandom(aId, 1.0);
 
+      float shine = 1.0;
+      if (uLifeOn > 0.5) {
+        // Life cycle: a pinch of dust in the middle that flies apart. In the end they sink and settle.
+        float out1 = lifeBorn(0.9 * r2.y);
+        where.xyz = mix(where.xyz / (0.15 + length(where.xyz)) * (0.03 + 0.14 * r2.w), where.xyz, out1 * out1);
+        float down = lifeGone(r2.x);
+        where.y = mix(where.y, -0.4 + 0.05 * r2.y * r2.y, down * down);
+        shine = 1.0 - 0.25 * down;
+      }
+
       mat3 turn = viewTurn(vec2(uYaw, uPitch));
       vec3 turned = turn * where.xyz;
       if (turned.z > 2.0) return;
       vec3 head = onScreen(turned);
 
       // Particles that come and go (Currents, Fountain, Tornado) fade in and out.
-      float shine = 1.0;
-      if (uDance < 0.5 || (uDance > 1.5 && uDance < 3.5)) shine = smoothstep(0.0, 0.1, where.w) * smoothstep(1.0, 0.75, where.w);
+      if (uDance < 0.5 || (uDance > 1.5 && uDance < 3.5)) shine *= smoothstep(0.0, 0.1, where.w) * smoothstep(1.0, 0.75, where.w);
       // Farther ones are darker, and no two are equally bright: that keeps depth in a thick crowd.
       shine *= clamp(pow(head.z, 3.5), 0.12, 1.6) * (0.4 + 0.75 * r2.w) * (1.0 + 0.8 * move.w);
       if (uParticlesTwinkle > 0.001) {

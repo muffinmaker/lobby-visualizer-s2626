@@ -290,7 +290,7 @@ export class FrostSim {
     this.wait = 0;
   }
 
-  step(dt, { uniforms: u, lite, aspect }, frameId) {
+  step(dt, { uniforms: u, lite, aspect, life = null }, frameId) {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
     const settings = {
@@ -308,8 +308,15 @@ export class FrostSim {
 
     const pace = hurry(u.uSpeed.value);
     const s = this.simMaterial.uniforms;
+    if (life && (this.phase !== 'grow' || life.old > 0)) {
+      // Life cycle: it stays while it is in bloom, and thaws as slowly as that life gets old.
+      this.phase = 'melt';
+      this.shown = this.clock * (1.03 - life.old);
+      return;
+    }
     if (this.phase === 'grow') {
-      const perSecond = u.uIceGrow.value * pace * (lite ? 0.65 : 1);
+      let perSecond = u.uIceGrow.value * pace * (lite ? 0.65 : 1);
+      if (life && pace > 0) perSecond = Math.max(perSecond, 5000 / (0.4 * life.seconds)); // ready when it blooms
       const rush = pace > 0 && this.clock < HEAD_START;
       this.carry = Math.min(this.carry + (rush ? 1600 : perSecond) * dt, lite ? 12 : 26);
       const steps = Math.floor(this.carry);
@@ -451,13 +458,19 @@ export class GemSim {
     this.root = new THREE.Vector3();
   }
 
-  step(dt, { uniforms: u }, frameId) {
+  step(dt, { uniforms: u, life = null }, frameId) {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
     const pace = hurry(u.uSpeed.value);
     this.angle = (this.angle + dt * pace * u.uSpin.value) % (Math.PI * 2);
     this.sway = (this.sway + dt * pace * 0.17) % (Math.PI * 2);
-    if (this.phase === 'grow') {
+    if (life) {
+      // Life cycle: as big as this life says. It gets there gently, also when it was just switched on.
+      const wanted = Math.max(0.1, life.grow * (1 - 0.9 * life.old));
+      this.grown += Math.max(-dt * 0.3, Math.min(dt * 0.3, wanted - this.grown));
+      this.phase = 'stay';
+      this.wait = 0;
+    } else if (this.phase === 'grow') {
       this.grown = Math.min(1, this.grown + (dt * pace) / u.uGrowTime.value);
       if (this.grown >= 1) { this.phase = 'stay'; this.wait = 0; }
     } else if (this.phase === 'stay') {

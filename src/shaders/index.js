@@ -284,7 +284,8 @@ export const SHADERS = {
           }
           float layerDepth = i / iterDenom;
           if (uSpocksFade > 0.001) { float keep = 1.0 - layerDepth * uSpocksFade * 0.95; layerEdge *= keep * keep; }
-          layerEdge *= lifePart(layerDepth, 1.0 - layerDepth); // life cycle: from the inside out, and back
+          float inward = sx.x > 1.0 ? layerDepth : 1.0 - layerDepth;
+          layerEdge *= max(lifePart(inward, 1.0 - inward), 0.85 * smoothstep(0.55, 0.3, inward)); // life cycle: from the inside out, and back to its core
           if (layerEdge < 0.001) continue;
 
           float localRadial = clamp(length(local) / scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
@@ -929,7 +930,7 @@ export const SHADERS = {
         if (uLifeOn > 0.5) {
           // Life cycle: it crystallizes out of the middle, along its own pattern, and melts back.
           float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) - 0.22 * intensity;
-          float reach = 0.12 + 1.15 * uLifeGrow * (1.0 - 0.95 * uLifeOld);
+          float reach = 0.12 + 1.15 * uLifeGrow * mix(0.35, 1.0, uLifeGrow) * (1.0 - 0.95 * uLifeOld);
           col *= smoothstep(reach, reach - 0.05, far);
           col += palette(hue + 0.3) * exp(-abs(far - reach) * 45.0) * 0.8 * (1.0 - uLifeGrow * (1.0 - uLifeOld)) * uBrightness;
         }
@@ -1378,6 +1379,7 @@ export const SHADERS = {
         uv -= vec2(uPanX, uPanY);
         float t = uTime;
 
+        t += uLifeKind * 7.3; // life cycle: every life they start out in another formation
         float ballSize = uSoftness * exp2(uMetaballsSize * (uMetaballsSize < 0.0 ? 6.0 : 1.5));
         float field = 0.0;
         float core = 0.0;
@@ -1392,7 +1394,13 @@ export const SHADERS = {
           center += vec2(sin(t * 1.3 + fi * 1.3), cos(t * 1.1 + fi)) * (0.16 + uWarp * 0.2) * uComplexity;
           center += vec2(sin(fi * 9.1 + t * 2.2), cos(fi * 6.3 - t * 1.7)) * uNoise * 0.28;
           float part = 1.0;
-          if (i < 0.5) mother = center;
+          if (i < 0.5) {
+            // Life cycle: at first and at the end there is one drop, big and in the middle.
+            float alone = uLifeOn < 0.5 ? 0.0 : 1.0 - smoothstep(0.0, 0.7, uLifeGrow * (1.0 - uLifeOld));
+            center *= 1.0 - 0.8 * alone;
+            part += 1.6 * alone;
+            mother = center;
+          }
           else {
             // Life cycle: every ball splits off from the first one, and goes back into it.
             part = lifePart(0.1 + 0.9 * (i - 1.0) / uBallCount, 1.0 - i / uBallCount);

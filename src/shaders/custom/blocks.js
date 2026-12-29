@@ -103,7 +103,7 @@ export default {
     float liftFull(vec2 id, float face) {
       vec2 p = id * gSize;
       float f = 0.6 + uComplexity * 0.75;
-      float now = uTime * 13.0;
+      float now = uTime * 13.0 + uLifeKind * 5.0;
       float mode = floor(uBlockMove + 0.5);
       if (mode < 0.5) {
         // Swell: two soft waves crossing

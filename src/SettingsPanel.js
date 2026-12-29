@@ -84,6 +84,7 @@ import { addColorRows } from './colorRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
 import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
 
+const LIVES = '🌱'; // in front of presets with a life cycle
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
 
 /** Left to right on the Quality slider, which stands at 0, 50 or 100. */
@@ -2289,7 +2290,7 @@ export class SettingsPanel {
       transitionDuration: 'How long a preset cross-fade takes.',
       randomizeOnCycle: 'Shuffle preset values when auto cycle advances.',
       shader: 'Main shader. The ◀ ▶ beside it (or ← → while hovering) step the list.',
-      preset: 'Saved look for the current visual.',
+      preset: 'Ready-made looks for this visual. 🌱 is one that lives: it grows from a seed, blooms, gets old and starts again as a new one (Movement → Grow & change). ★ is one you saved yourself.',
       textEnabled: 'Show or hide notepad text on the picture.',
       logoPack: 'Logo pack. None hides the pack.',
       fpsLock: 'Lower resolution when the frame rate drops.',
@@ -2354,7 +2355,7 @@ export class SettingsPanel {
     for (const preset of pm.presets) {
       items.push({
         name: preset.name,
-        place: `Preset of ${getShaderLabel(preset.shader)}`,
+        place: `Preset of ${getShaderLabel(preset.shader)}${preset.values.uLifeAmount > 0 ? ` ${LIVES} it lives and grows` : ''}`,
         open: () => {
           this.rememberLook(`back from ${preset.name}`);
           if (preset.shader !== this.state.shader) openVisual(preset.shader);
@@ -2864,9 +2865,10 @@ export class SettingsPanel {
   refreshPresetDropdown() {
     if (!this.presetController) return;
     const names = this.presetManager.getPresetNames(this.state.shader);
-    // Your own saved presets show with a star; the value stays the plain name.
+    // Your own saved presets show with a star and living ones with a seedling; the value stays the plain name.
     const labelled = {};
-    for (const name of names) labelled[this.presetManager.isSaved(name) ? `★ ${name}` : name] = name;
+    const pm = this.presetManager;
+    for (const name of names) labelled[`${pm.isSaved(name) ? '★ ' : ''}${pm.lives(name, this.state.shader) ? `${LIVES} ` : ''}${name}`] = name;
     this.presetController.options(labelled);
     if (names.length && !names.includes(this.state.preset)) {
       this.state.preset = names[0];

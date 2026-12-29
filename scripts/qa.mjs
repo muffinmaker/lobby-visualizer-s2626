@@ -2266,6 +2266,11 @@ try {
     const uniform = (key) => visualizer.materials[api.shader].uniforms[key]?.value;
     const untold = api.shaderIds.filter((id) => !(life.story(id)?.is && life.story(id).stages?.length === 5));
     if (untold.length) problems.push(`no story: ${untold.join(', ')}`);
+    // Someone who picks presets by hand meets a living one in every visual, and can see which it is.
+    const lifeless = api.shaderIds.filter((id) => !api.presetNames(id).some((name) => api.lives(name, id)));
+    if (lifeless.length) problems.push(`no living preset: ${lifeless.join(', ')}`);
+    const signs = [...document.querySelectorAll('.lil-gui option')].filter((option) => option.textContent.startsWith('🌱')).map((option) => option.textContent.slice(3));
+    if (!signs.length || signs.some((name) => !api.lives(name, api.shader))) problems.push(`marked as living: ${signs.join(', ') || 'none'}`);
     for (const id of api.shaderIds) {
       const specs = visualizer.specsOf(id);
       const unknown = life.moves(id).filter((key) => !specs[key]);
@@ -2297,6 +2302,14 @@ try {
     await until(() => life.generation > generation, 3000);
     if (life.generation !== generation + 1 || !events.includes('born')) problems.push('no new life after the old one');
     if (life.plants.length) problems.push('old plants in a new life');
+    // Lives that follow each other never look alike.
+    const looks = [2, 3, 4, 5, 6].map((number) => {
+      life.generation = number;
+      const { uPalette = 0, uGlobalHue = 0 } = life.steps(api.shader, visualizer.specsOf(api.shader), api.values());
+      return `${uPalette} ${Math.round(uGlobalHue)}`;
+    });
+    if (looks.some((look, i) => look === looks[i + 1])) problems.push(`two lives alike: ${looks.join(' | ')}`);
+    if (!(uniform('uLifeKind') > 0)) problems.push('a new life with the old layout');
     api.setValue('uLifeAmount', 0);
     if (!(await until(() => !life.running))) problems.push('did not stop');
     await frames(3);

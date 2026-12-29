@@ -87,14 +87,14 @@ export default {
         if (here <= 0.0) break;
         // 0 = farthest and palest, 1 = nearest and darkest
         float near = (fi + 1.0) / ceil(n);
-        float x = p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near) + fi * 5.3;
+        float x = p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near) + fi * 5.3 + uLifeKind * 3.7;
         float top = uRidgeLevel - 0.055 * fi + uRidgeHeight * (1.0 - 0.55 * near) * ridge(x, 4.0 + fi * 7.0);
         float ground = top;
         if (i == int(ceil(n)) - 1) {
           if (uLandscapeTrees > 0.001) {
             float grid = 0.03;
             float gx = (p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near)) / grid;
-            float id = floor(gx);
+            float id = floor(gx) + uLifeKind * 7.0;
             float tall = (0.02 + 0.045 * hash1(id)) * uLandscapeTrees * step(0.25, hash1(id + 5.0));
             tall *= lifePart(hash1(id + 9.0), hash1(id + 13.0));
             top += tall * max(1.0 - abs(fract(gx) - 0.5) * 2.6, 0.0);
@@ -108,7 +108,7 @@ export default {
         if (uLandscapeCabins > 0.001 && i == int(ceil(n)) - 1) {
           float grid = 0.27;
           float gx = (p.x * (0.8 + 0.35 * fi) + uLandscapeRun * (0.25 + near)) / grid;
-          float id = floor(gx);
+          float id = floor(gx) + uLifeKind * 5.0;
           vec2 d = vec2((fract(gx) - 0.3 - 0.4 * hash1(id + 2.0)) * grid, ground - p.y - 0.03 - 0.03 * hash1(id + 7.0));
           float home = lifePart(0.5 + 0.5 * hash1(id + 3.0), 0.7 * hash1(id + 6.0)) * step(hash1(id + 11.0), 0.2 + 0.8 * uLandscapeCabins);
           float window = smoothstep(0.0055, 0.0035, max(abs(d.x), abs(d.y)));

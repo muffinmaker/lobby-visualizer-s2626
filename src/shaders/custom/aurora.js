@@ -114,7 +114,7 @@ export default {
         if (part <= 0.0) continue;
         here *= smoothstep(0.0, 0.6, part);
         // Long slow folds; each curtain runs a little faster than the one behind it.
-        float fold = a.x * (0.8 + fi * 0.16) - uAuroraRun * (0.75 + fi * 0.2) + fi * 7.3;
+        float fold = a.x * (0.8 + fi * 0.16) - uAuroraRun * (0.75 + fi * 0.2) + fi * 7.3 + uLifeKind * 3.1;
         float slow = T * 0.022 + fi * 2.1;
         float foot = -0.2 + fi * 0.075 + uSkyDance * (0.12 * sin(fold * 1.4 + slow) + 0.05 * sin(fold * 2.9 - slow * 1.6));
         float up = a.y - foot;
@@ -137,6 +137,11 @@ export default {
         vec3 rim = namedPalette(hue + 0.3, uPalette);
         light += here * ink * body * rays * wide * (0.35 + uGlow * 0.6);
         light += here * rim * exp(-line * line) * rays * wide * 0.16 * uGlow;
+      }
+      if (uLifeOn > 0.5) {
+        // Life cycle: before the first curtain and after the last one, a glow stands low in the north.
+        float dawn = (1.0 - uLifeGrow * (1.0 - uLifeOld)) * exp(-pow(p.x - 0.25 * sin(uLifeKind * 2.4), 2.0) * 3.0);
+        light += namedPalette(0.05, uPalette) * dawn * exp(-max(p.y + 0.42, 0.0) * 5.5) * (0.35 + 0.5 * uGlow);
       }
       // Many curtains on top of each other stay colored instead of turning white.
       float strong = max(light.r, max(light.g, light.b));

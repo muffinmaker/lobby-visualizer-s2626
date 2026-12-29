@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct, toggle } from '../../uniformSpecs.js';
 
@@ -72,6 +73,7 @@ export default {
     uniform float uPeaks[64];
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -104,6 +106,13 @@ export default {
       return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     }
 
+    // Life cycle: the bars join in one after another, from the middle, and leave from the sides.
+    float barLife(float bx, float sampleX, float mirrorBands) {
+      if (uLifeOn < 0.5) return 1.0;
+      float order = mirrorBands > 0.5 ? sampleX : abs(bx * 2.0 - 1.0);
+      return lifePart(0.95 * order, 1.0 - order);
+    }
+
     // One bar column: x01 across the row, y measured up from the baseline.
     // Returns (fill, glow, cap, barX) for a row of n bars.
     vec4 barColumn(float x01, float y, float n, float maxH, float mirrorBands) {
@@ -112,8 +121,9 @@ export default {
       float bx = (idx + 0.5) / n;
       float sampleX = mirrorBands > 0.5 ? abs(bx * 2.0 - 1.0) : bx;
       float roll = rollAt(sampleX) * maxH;
-      float h = max(bandAt(sampleX) * maxH + roll, 0.004);
-      float pk = peakAt(sampleX) * maxH + roll;
+      float part = barLife(bx, sampleX, mirrorBands);
+      float h = max((bandAt(sampleX) * maxH + roll) * part, 0.004);
+      float pk = (peakAt(sampleX) * maxH + roll) * part;
       float cellW = 1.0 / n;
       float halfW = cellW * 0.5 * (1.0 - uGap);
       vec2 p = vec2((fract(cell) - 0.5) * cellW, y - h * 0.5);
@@ -156,7 +166,7 @@ export default {
       float idx = floor(cell);
       float bx = (idx + 0.5) / n;
       float sampleX = mirrorBands > 0.5 ? abs(bx * 2.0 - 1.0) : bx;
-      float h = max(bandAt(sampleX) * maxH + rollAt(sampleX) * maxH, 0.004);
+      float h = max((bandAt(sampleX) + rollAt(sampleX)) * maxH * barLife(bx, sampleX, mirrorBands), 0.004);
       float cellW = 1.0 / n;
       float px = (fract(cell) - 0.5) * cellW;
       float rad = clamp(cellW * 0.22, 0.003, 0.012);
@@ -195,7 +205,7 @@ export default {
         float y = (sy - uPanY * 0.06 - base) / zoom;
         float maxH = 0.78 * uGain;
         if (lay > 2.5) {
-          float h = bandAt(x01) * maxH + rollAt(x01) * maxH;
+          float h = (bandAt(x01) + rollAt(x01)) * maxH * barLife(x01, x01, 0.0);
           float d = y - h;
           float aa = fwidth(d) + 1e-4;
           float area = (1.0 - smoothstep(-aa, aa, d)) * step(0.0, y) * smoothstep(0.0, 0.5, h - d * 0.2);
@@ -204,7 +214,7 @@ export default {
           col = ink * (area * 0.35 * (0.4 + y / max(h, 0.02)) + line * (0.9 + uGlow));
           col += ink * exp(-abs(d) * 22.0) * uGlow * 0.35;
           if (uSpectrumFloor > 0.001 && y < 0.0) {
-            float hm = bandAt(x01) * maxH + rollAt(x01) * maxH;
+            float hm = h;
             float dm = -y - hm;
             float aam = fwidth(dm) + 1e-4;
             float areaM = (1.0 - smoothstep(-aam, aam, dm)) * 0.35 + exp(-abs(dm) * 140.0);

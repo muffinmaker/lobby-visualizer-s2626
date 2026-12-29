@@ -300,6 +300,8 @@ More ripple options, all at today's normal look until you move them:
 
 **Grow & change** (in Movement) gives every visual a life instead of the same motion for ever. **Life cycle** above 0 turns it on: the visual starts as a seed, grows, blooms, gets old, rests, and a new one starts that looks a little different. Each visual has its own story: a mandala opens ring by ring and drops its petals, a city is built house by house and goes to sleep, a machine is put together and rusts, drizzle becomes a downpour and clears up. The line at the bottom of the section tells what is happening now.
 
+Presets with a 🌱 in front of their name live. Every visual has at least one, such as **Bud to Seed** (Mandala), **From Spark to Smoke** (Smoke) or **Winter Window** (Crystal 2D), and there are living scenes: **City under Northern Lights**, **Fire in the Woods**, **World over the Sea** and **Fireworks over the Hills**. Every new life has other colors and another layout than the one before; **New each time** sets how much.
+
 - **Length of a life**: half a minute to half an hour, 4 minutes at 50. **New each time**: how different the next one is (the first is always the look you picked).
 - **Clicks feed it**: young ones grow faster and old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water and Spiro Marble something new grows where you click: a jellyfish egg, a drop, a star, a water lily, a drop of paint. It stays until that life ends.
 - **Go to the next stage** and **Start a new life** save you the waiting.

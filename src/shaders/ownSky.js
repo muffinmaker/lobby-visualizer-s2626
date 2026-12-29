@@ -14,7 +14,7 @@ export const OWN_SKY_UNIFORMS = {
   },
 };
 
-/** Needs PALETTE_FN, uAspect and hash1(). p: the place in the picture; horizon: how high the sky begins. */
+/** Needs PALETTE_FN, LIFE_GLSL, uAspect and hash1(). p: the place in the picture; horizon: how high the sky begins. */
 export const OWN_SKY_GLSL = /* glsl */ `
     uniform float uOwnSky;
     uniform float uOwnSkyHour;
@@ -31,10 +31,12 @@ export const OWN_SKY_GLSL = /* glsl */ `
       vec3 ink = namedPalette(0.12 + 0.1 * uColorPhase, uPalette);
       return mix(low, ink * dot(low, vec3(0.45)), 0.35);
     }
+    // Life cycle: in every other life the moon and the sun change sides.
+    float skySide() { return mod(uLifeKind, 2.0) < 0.5 ? 1.0 : -1.0; }
     /** x: where the moon or the sun stands; yzw: its light on the water. */
     vec4 skyLamp() {
       float dusk = smoothstep(0.05, 0.45, uOwnSkyHour);
-      return dusk > 0.5 ? vec4(-0.2 * uAspect, vec3(1.0, 0.72, 0.42) * (dusk - 0.5) * 1.6) : vec4(0.27 * uAspect, vec3(0.6, 0.7, 0.95) * (0.5 - dusk) * 1.6);
+      return dusk > 0.5 ? vec4(-0.2 * uAspect * skySide(), vec3(1.0, 0.72, 0.42) * (dusk - 0.5) * 1.6) : vec4(0.27 * uAspect * skySide(), vec3(0.6, 0.7, 0.95) * (0.5 - dusk) * 1.6);
     }
     vec3 ownSky(vec2 p, float horizon, float T) {
       float up = max(p.y - horizon, 0.0);
@@ -59,16 +61,18 @@ export const OWN_SKY_GLSL = /* glsl */ `
         }
       }
       // The moon at night; the sun goes down behind the horizon and is higher by day.
-      vec2 moon = p - vec2(0.27 * uAspect, 0.29);
+      vec2 moon = p - vec2(0.27 * uAspect * skySide(), 0.29);
       float away = length(moon);
       float disk = smoothstep(0.046, 0.043, away) * (0.82 + 0.18 * skyNoise(moon * 60.0 + 9.0));
-      col += dark * (vec3(0.86, 0.9, 1.0) * disk * 0.85 + vec3(0.3, 0.38, 0.6) * exp(-away * 9.0) * 0.35);
-      vec2 sun = p - vec2(-0.2 * uAspect, horizon + mix(-0.02, 0.62, smoothstep(0.35, 1.0, uOwnSkyHour)));
+      // Life cycle: day and night take turns, so the moon is gone before the sun is up.
+      float moonUp = uLifeOn < 0.5 ? 1.0 : 1.0 - smoothstep(0.12, 0.25, uOwnSkyHour);
+      col += dark * moonUp * (vec3(0.86, 0.9, 1.0) * disk * 0.85 + vec3(0.3, 0.38, 0.6) * exp(-away * 9.0) * 0.35);
+      vec2 sun = p - vec2(-0.2 * uAspect * skySide(), horizon + mix(-0.02, 0.62, smoothstep(0.35, 1.0, uOwnSkyHour)) - 0.12 * uLifeOn * (1.0 - smoothstep(0.15, 0.36, uOwnSkyHour)));
       away = length(sun);
       vec3 warm = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.95, 0.82), day);
       col += dusk * warm * (smoothstep(0.062, 0.056, away) * 0.75 + exp(-away * 6.0) * 0.38);
       // Long clouds that drift slowly, with light on their lower side.
-      vec2 c = vec2(p.x * 1.6 + T * 0.004, up * 7.0);
+      vec2 c = vec2(p.x * 1.6 + T * 0.004 + uLifeKind * 5.3, up * 7.0);
       float cloud = skyNoise(c) * 0.55 + skyNoise(c * 2.3 + vec2(T * 0.003, 4.0)) * 0.3 + skyNoise(c * 5.1 + 11.0) * 0.15;
       cloud = smoothstep(0.52, 0.78, cloud) * smoothstep(0.03, 0.16, up) * (1.0 - smoothstep(0.45, 0.9, up));
       col = mix(col, mix(low * 0.75 + warm * 0.12 * dusk, vec3(0.95), day * 0.75), cloud * 0.5);

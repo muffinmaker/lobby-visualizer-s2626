@@ -112,7 +112,7 @@ export default {
       if (p.y < lowest - 0.12) d = min(d, lowest - p.y);
       else if (uStone > 0.001) {
         vec2 cell = floor(p.xz / 0.62);
-        vec3 r = hash3(cell + 11.0);
+        vec3 r = hash3(cell + 11.0 + uLifeKind);
         vec2 c = p.xz - (cell + 0.3 + 0.4 * r.xy) * 0.62;
         float tip = 1.15 - (0.25 + 0.75 * r.z * r.z) * uStone;
         float up = p.y - tip;
@@ -221,7 +221,7 @@ export default {
         if (t >= most) break;
         vec3 p = ro + rd * t;
         vec2 cell = floor(p.xz / 1.1);
-        vec3 r = hash3(cell);
+        vec3 r = hash3(cell + uLifeKind);
         vec2 home = (cell + 0.35 + 0.3 * r.xy) * 1.1;
         // To the next patch, and a hair into it.
         vec2 room = ((on + cell) * 1.1 - p.xz) * slope;
@@ -265,7 +265,7 @@ export default {
       vec2 mine = floor(p.xz / 1.1);
       for (int i = 0; i < 9; i++) {
         vec2 cell = mine + vec2(float(i - (i / 3) * 3) - 1.0, float(i / 3) - 1.0);
-        vec3 r = hash3(cell);
+        vec3 r = hash3(cell + uLifeKind);
         vec2 home = (cell + 0.35 + 0.3 * r.xy) * 1.1;
         if (r.z > uCrystals || abs(home.x) < 0.42) continue;
         vec3 l = vec3(home.x, LAKE + 0.3 * gSize, home.y) - p;

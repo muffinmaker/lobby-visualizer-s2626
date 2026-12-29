@@ -64,7 +64,7 @@ export default {
         float fi = float(i);
         float grid = uSkylineWidth * (1.0 - fi * 0.17);
         float gx = p.x / grid + fi * 0.37;
-        float id = floor(gx) + fi * 71.0;
+        float id = floor(gx) + fi * 71.0 + uLifeKind * 3.0;
         float x = fract(gx);
         float at = (floor(gx) + 0.5 - fi * 0.37) * grid;
         float middle = exp(-at * at * 1.6);

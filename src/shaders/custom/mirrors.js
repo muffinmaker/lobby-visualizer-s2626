@@ -21,13 +21,14 @@ export default {
     const time = u.uTime.value;
     const swing = u.uSwing.value;
     const radius = Math.min(Math.max(u.uLampSize.value * (Math.max(u.uScale.value, 0.05) / 1.0678) ** 0.35, 0.02), 0.42);
+    const kind = u.uLifeKind?.value ?? 0; // life cycle: every life hangs them elsewhere
     // Around the middle, where the camera is, on a sunflower pattern.
     for (let k = 0; k < LAMPS; k++) {
-      const a = k * 2.39996 + 0.6;
+      const a = k * 2.39996 + 0.6 + kind * 1.1;
       const r = 0.8 + 0.3 * ((k * 0.618) % 1);
       const spot = [
         Math.cos(a) * r + swing * 0.16 * Math.sin(time * 7 + k * 1.7),
-        0.62 * Math.sin(k * 2.1 + 0.4) + swing * 0.1 * Math.sin(time * 5 + k * 2.3),
+        0.62 * Math.sin(k * 2.1 + 0.4 + kind) + swing * 0.1 * Math.sin(time * 5 + k * 2.3),
         Math.sin(a) * r + swing * 0.16 * Math.cos(time * 6 + k),
       ];
       spots.set([spot[0], spot[2]], k * 2);

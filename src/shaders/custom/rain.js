@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
@@ -56,6 +57,7 @@ export default {
     ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -80,9 +82,9 @@ export default {
           // A lamp sits in the middle half of its cell: most cells around are too far away to matter.
           vec2 gap = max(abs(g - cell - 0.5) - 0.25, 0.0);
           if (dot(gap, gap) > most * most) continue;
-          vec2 r = hash2(cell + seed * 19.0);
+          vec2 r = hash2(cell + seed * 19.0 + uLifeKind);
           if (r.x > uLightCount) continue;
-          vec2 r2 = hash2(cell.yx + seed * 7.0 + 3.0);
+          vec2 r2 = hash2(cell.yx + seed * 7.0 + 3.0 + uLifeKind);
           float size = uLightSize * (0.55 + 0.6 * r2.x);
           float d = length(g - cell - 0.25 - 0.5 * r2);
           if (d >= size) continue;
@@ -116,8 +118,11 @@ export default {
         }
       }
       if (uRainNeon > 0.001) {
-        vec2 a = q - vec2(-0.42, 0.2);
-        vec2 b = q - vec2(0.45, 0.16);
+        // Every life is another street: its signs hang elsewhere.
+        float turned = mod(uLifeKind, 2.0) < 0.5 ? 1.0 : -1.0;
+        float shift = 0.13 * sin(uLifeKind * 1.7);
+        vec2 a = q - vec2(turned * -0.42 + shift, 0.2 + shift * 0.5);
+        vec2 b = q - vec2(turned * 0.45 + shift, 0.16 - shift * 0.4);
         float ring = exp(-pow((length(a) - 0.12) * (34.0 - soft * 14.0), 2.0));
         vec2 k = abs(b) - vec2(0.16, 0.055);
         float box = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0);

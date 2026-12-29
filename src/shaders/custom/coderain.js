@@ -99,7 +99,7 @@ export default {
       vec2 g = p / vec2(size * 0.82, size);
       vec2 cell = floor(g);
       vec2 f = fract(g) - 0.5;
-      float col = cell.x + layer * 71.0;
+      float col = cell.x + layer * 71.0 + uLifeKind;
       float rowsTall = 1.3 / size;
       float light = 0.0;
       float head = 0.0;

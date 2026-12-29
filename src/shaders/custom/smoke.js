@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
@@ -55,6 +56,7 @@ export default {
     ${TAPS_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -116,6 +118,22 @@ export default {
         room = smoothstep(0.55, -0.35, p.y + 0.12 * soft(vec2(p.x * 1.5 + T * 0.1, 1.0)));
       }
 
+      // Life cycle: a wisp climbs from an ember, widens and fills the room. In the end it clears from the outside.
+      float ember = 0.0;
+      float wisp = 0.0;
+      if (uLifeOn > 0.5) {
+        q += vec2(3.7, 8.3) * uLifeKind;
+        float how = uLifeGrow * (1.0 - 0.72 * uLifeOld);
+        vec2 from = s - vec2(0.3 * sin(uLifeKind * 2.4), -0.44);
+        float up = max(from.y, 0.0);
+        from.x -= (soft(vec2(up * 2.6 - T * 0.5, 7.0 + uLifeKind)) - 0.5) * min(up * 1.4, 0.5) * (1.0 - how);
+        float x = from.x / (0.035 + 0.24 * up + 5.0 * pow(how, 5.0));
+        room *= exp(-x * x) * smoothstep(0.45 + 1.8 * how, 0.1 + 1.1 * how, up) * smoothstep(-0.02 - how, 0.05, from.y);
+        wisp = room * (1.0 - smoothstep(0.25, 0.75, how));
+        ember = exp(-dot(from, from) * 900.0) + 0.3 * exp(-dot(from, from) * 60.0);
+        ember *= 1.0 - smoothstep(0.35, 0.8, how);
+      }
+
       // A click blows a puff there, which swells, climbs and thins out.
       float puff = 0.0;
       for (int i = 0; i < ${MAX_TAPS}; i++) {
@@ -136,6 +154,7 @@ export default {
       float raw = puffs(folded);
       float cut = mix(0.6, 0.12, uThickness) - (kind > 0.5 ? 0.08 : 0.0);
       float body = smoothstep(cut, cut + 0.42, raw + puff * 0.35) * max(room, puff);
+      if (uLifeOn > 0.5) body = max(body, wisp * smoothstep(0.2, 0.7, raw) * 0.85);
 
       // Light from the upper left: compare with a spot a little closer to the lamp.
       float lit = clamp(0.5 + (raw - puffs(folded + vec2(-0.16, 0.2))) * 3.2, 0.0, 1.0);
@@ -148,6 +167,8 @@ export default {
       vec3 col = ink * body * (0.22 + 0.95 * lit * lit + 0.35 * uGlow * body);
 
       col += mix(ink, vec3(1.0), 0.4) * puff * (0.1 + 0.8 * raw * lit);
+
+      if (uLifeOn > 0.5) col += ink * wisp * raw * 0.55 + mix(ink, vec3(1.0, 0.5, 0.18), 0.75) * ember * (1.1 + 0.2 * sin(T * 1.7));
 
       if (uSmokeEdges > 0.001) {
         float fold = 1.0 - abs(2.0 * fract(raw * 5.0 + bend2.y * 1.5) - 1.0);

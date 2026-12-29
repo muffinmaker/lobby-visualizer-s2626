@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
@@ -93,6 +94,7 @@ export default {
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -482,6 +484,13 @@ export default {
             col += mix(ink, vec3(1.0), 0.6) * across * dash * uTunnelStreaks * 1.8 * (0.3 + fog);
           }
         }
+      }
+      if (uLifeOn > 0.5) {
+        // Life cycle: a light far away comes nearer until the whole tunnel is lit, and goes back again.
+        float open = uLifeGrow * mix(0.5, 1.0, uLifeGrow) * (1.0 - 0.9 * uLifeOld);
+        float from = 12.0 * (1.0 - open) - 0.5;
+        col *= mix(0.05 + 0.2 * open, 1.0, smoothstep(from - 5.0, from + 0.5, t));
+        col += namedPalette(uTime * 0.03 + 0.5, uPalette) * (exp(-length(rd.xy) * 9.0) * 0.8 + exp(-length(rd.xy) * 60.0)) * (1.0 - open);
       }
       if (uTunnelEnd > 0.001) {
         float far = smoothstep(2.5, 12.0, t);

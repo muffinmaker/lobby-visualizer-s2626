@@ -161,8 +161,8 @@ export default {
       for (int i = 0; i < 12; i++) {
         float fi = float(i);
         // Each stick has its own spirograph loop: a big circle with a small one on top.
-        float a = gT * uSpin * (0.22 + 0.025 * fi) + fi * 2.399963;
-        float big = 0.16 + 0.46 * fract(fi * 0.618034 + 0.25);
+        float a = gT * uSpin * (0.22 + 0.025 * fi) + fi * 2.399963 + uLifeKind * (1.7 + 0.4 * fi);
+        float big = 0.16 + 0.46 * fract(fi * 0.618034 + 0.25 + uLifeKind * 0.21);
         float k = 2.0 + mod(fi, 3.0);
         pens[i] = big * vec2(cos(a) * 1.35, sin(a)) + 0.13 * vec2(cos(k * a), -sin(k * a));
       }
@@ -229,7 +229,7 @@ export default {
       float paint = 1.0;
       if (uLifeOn > 0.5) {
         // Life cycle: it starts as one drop on dark water that spreads out. Old colors sink one by one.
-        float edge = uLifeGrow * uLifeGrow * 2.4 + 0.03;
+        float edge = uLifeGrow * uLifeGrow * 2.4 + 0.07;
         paint = smoothstep(edge, edge - px * 2.0 - 0.004, out1);
         paint *= 1.0 - lifeGone(fract(id * 0.754877 + uLifeSeed));
       }
