@@ -154,6 +154,7 @@ flowchart TD
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Particles, Landscape, City, Water, Rainy Window, Jellyfish, and Clockwork. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
 | `src/lifeCycle.js` | Grow & change: the clock of a life, the story of every visual (`STORIES`), and the shader parts that let things grow. |
+| `src/presetLayers.js` | The layers a preset can hold: reading them from presets, files and links. |
 | `src/crystalSims.js` | How the crystals grow: freezing water for Crystal 2D, mineral faces for Crystal 3D. |
 | `src/particleSim.js` | How the particles of Particles move, and how a push reaches them. |
 | `src/textOverlay.js` | Your words on the picture. The looks and ready-made styles are in `src/textLooks.js`, the bent lines in `src/textShapes.js`. |
@@ -251,6 +252,10 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Clockwork**: gear wheels that really mesh, each turning the next, in metal or bright toy colors.
 
 **Scenery to put on top**: **Landscape** (quiet hills), **City** (a skyline with lit windows) and **Water** (mirrors the picture above it). They are see-through where there is nothing, so they are meant as layers: open Visual Settings & Layers, press **+ Add a layer** and pick one as its Visual. Put Water last, so it mirrors the other layers too. Performance and random picks leave them out.
+
+On their own they stand before a sky of their own: **Own sky** turns it on, and **Time of day** goes from deep night with a moon, through sunset, to a clear day. As a layer they start without it, because the picture below is their sky.
+
+**Scenes**: a preset can bring its own layers. Lights over the City and Cabin by the Lake (Aurora), Harbor Fireworks (Fireworks), Fireflies in the Valley (Particles), Giant Planet Rising (Orb) and Flower Sun at Sea (Mandala) are ready-made. **Save as my own preset** keeps the layers you have on, and so do a preset file and **Copy link to this look**. The next preset without layers puts your own layers back as they were. Presets you saved before this have none and leave your layers alone.
 
 The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
 

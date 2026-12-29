@@ -12,6 +12,7 @@ import {
   CAN_SAVE_TO_PROJECT,
   projectFileIsBehind,
 } from './SavedPresetStore.js';
+import { cleanScene } from './presetLayers.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -1912,6 +1913,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 60, uBloom: 20,
       uRidges: 3, uRidgeHeight: 40, uRidgeRough: 20, uRidgeLevel: 30, uRidgeMist: 35, uRidgeTint: 45, uRidgeSky: 35, uZoom: 50,
+      uOwnSky: 100, uOwnSkyHour: 42,
     },
   },
   {
@@ -1920,6 +1922,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 55, uBloom: 20,
       uRidges: 4, uRidgeHeight: 65, uRidgeRough: 60, uRidgeLevel: 32, uRidgeMist: 55, uRidgeTint: 35, uRidgeSky: 40, uZoom: 50, uLandscapeTrees: 60, uLandscapeCabins: 35,
+      uOwnSky: 100, uOwnSkyHour: 18,
     },
   },
   {
@@ -1928,6 +1931,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 60, uBloom: 20,
       uSkylineHeight: 40, uSkylineWidth: 40, uSkylineLevel: 25, uSkylineWindows: 40, uSkylineTint: 35, uSkylineHaze: 35, uZoom: 50,
+      uOwnSky: 100, uOwnSkyHour: 22,
     },
   },
   {
@@ -1936,6 +1940,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 66, uBloom: 25,
       uSkylineHeight: 75, uSkylineWidth: 30, uSkylineLevel: 15, uSkylineWindows: 70, uSkylineTint: 55, uSkylineHaze: 50, uZoom: 50, uCityTowers: 60,
+      uOwnSky: 100, uOwnSkyHour: 46,
     },
   },
   {
@@ -1944,6 +1949,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 62, uBloom: 20,
       uShoreLevel: 35, uShoreMirror: 65, uShoreWaves: 30, uShoreWaveSize: 40, uShoreBlur: 35, uShoreTint: 45, uZoom: 50,
+      uOwnSky: 100, uOwnSkyHour: 45,
     },
   },
   {
@@ -1952,6 +1958,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 20, uBrightness: 50, uSaturation: 62, uBloom: 25,
       uShoreLevel: 45, uShoreMirror: 75, uShoreWaves: 55, uShoreWaveSize: 55, uShoreBlur: 45, uShoreTint: 60, uZoom: 50, uWaterSparkle: 60,
+      uOwnSky: 100, uOwnSkyHour: 8,
     },
   },
   {
@@ -2538,6 +2545,58 @@ const PRESET_LIST = [
     shader: 'metaballs',
     values: { uSpeed: 13, uScale: 13, uSaturation: 85, uBallCount: 9, uSoftness: 30, uZoom: 45, uLifeAmount: 100, uLifeLength: 40, uLifeFeed: 70 },
   },
+  // Scenes: presets that bring their own layers (src/presetLayers.js). The first layer lies lowest.
+  {
+    name: 'Lights over the City',
+    shader: 'aurora',
+    values: { uSpeed: 14, uPalette: 34, uGlow: 55, uCurtains: 3, uCurtainHeight: 60, uStarCount: 40, uZoom: 50 },
+    layers: [
+      { shader: 'city', values: { uSkylineLevel: 34, uSkylineHeight: 48, uSkylineWindows: 55, uSkylineHaze: 30, uCityTowers: 45 } },
+      { shader: 'water', values: { uShoreLevel: 34, uShoreMirror: 85, uShoreWaves: 28, uShoreBlur: 30 } },
+    ],
+  },
+  {
+    name: 'Cabin by the Lake',
+    shader: 'aurora',
+    values: { uSpeed: 13, uPalette: 22, uGlow: 50, uCurtains: 2, uCurtainRays: 60, uStarCount: 55, uAuroraMeteors: 35, uZoom: 50 },
+    layers: [
+      { shader: 'landscape', values: { uRidgeLevel: 66, uRidges: 4, uRidgeHeight: 34, uLandscapeTrees: 75, uLandscapeCabins: 55, uRidgeSky: 15 } },
+      { shader: 'water', values: { uShoreLevel: 30, uShoreMirror: 80, uShoreWaves: 20, uShoreBlur: 30 } },
+    ],
+  },
+  {
+    name: 'Harbor Fireworks',
+    shader: 'fireworks',
+    values: { uSpeed: 14, uPalette: 8, uShells: 6, uBurstSize: 55, uFireworksSmoke: 25, uZoom: 50 },
+    layers: [
+      { shader: 'city', values: { uSkylineLevel: 38, uSkylineHeight: 34, uSkylineWindows: 60, uSkylineHaze: 40 } },
+      { shader: 'water', values: { uShoreLevel: 38, uShoreMirror: 90, uShoreWaves: 40, uShoreBlur: 40 } },
+    ],
+  },
+  {
+    name: 'Fireflies in the Valley',
+    shader: 'particles',
+    values: { uSpeed: 11, uPalette: 38, uGrains: 14, uGrainSize: 30, uGrainTail: 12, uGrainForce: 25, uParticlesTwinkle: 80, uGlow: 55, uZoom: 50 },
+    layers: [
+      { shader: 'landscape', values: { uRidgeLevel: 38, uRidges: 5, uRidgeHeight: 45, uRidgeMist: 55, uRidgeSky: 70, uLandscapeTrees: 80, uLandscapeCabins: 30 } },
+    ],
+  },
+  {
+    name: 'Giant Planet Rising',
+    shader: 'orb',
+    values: { uSpeed: 11, uPalette: 9, uDetail: 0, uWarp: 0, uGlow: 35, uBrightness: 40, uZoom: 58, uOrbPattern: 1, uOrbRings: 80, uOrbSparkles: 50, uOrbHalo: 40 },
+    layers: [
+      { shader: 'landscape', values: { uRidgeLevel: 32, uRidges: 3, uRidgeHeight: 60, uRidgeRough: 70, uRidgeSky: 45, uRidgeMist: 60 } },
+    ],
+  },
+  {
+    name: 'Flower Sun at Sea',
+    shader: 'mandala',
+    values: { uSpeed: 12, uPalette: 5, uPetals: 14, uRings: 3, uSpin: 18, uGlow: 60, uLineWidth: 24, uZoom: 34 },
+    layers: [
+      { shader: 'water', values: { uShoreLevel: 55, uShoreMirror: 90, uShoreWaves: 45, uShoreWaveSize: 50, uShoreBlur: 30, uWaterSparkle: 45 } },
+    ],
+  },
 ];
 
 /** One obvious palette per preset so cycling looks different. */
@@ -2792,6 +2851,7 @@ export class PresetManager {
         name: entry.name,
         shader: entry.shader,
         values: upgradeTrailValues({ ...entry.values }),
+        ...cleanScene(entry),
         custom: true,
         saved: true,
         savedAt: entry.savedAt,
@@ -2886,6 +2946,7 @@ export class PresetManager {
         values: originalValues,
         display: preset.display,
         shader: this.activeShader,
+        reset: true,
       });
       return true;
     }
@@ -2944,7 +3005,8 @@ export class PresetManager {
     return takePresetName(this.allNames());
   }
 
-  saveCurrent({ name, shader, values, overwrite = false }) {
+  /** scene: the layers that belong to it, from cleanScene, or null. */
+  saveCurrent({ name, shader, values, scene = null, overwrite = false }) {
     const presetName = (name ?? '').trim();
     if (!presetName) return null;
 
@@ -2968,6 +3030,7 @@ export class PresetManager {
       name: presetName,
       shader,
       values: { ...values },
+      ...scene,
       custom: true,
       saved: true,
       savedAt: Date.now(),

@@ -2037,6 +2037,67 @@ try {
   const lifeErrors = takeErrors();
   check('Grow & change: every visual has a story, clicks plant, and a life ends in a new one', lifeProblems.length === 0 && lifeErrors.length === 0, `${lifeProblems.join(', ')} ${lifeErrors.slice(0, 2).join(' | ')}`);
 
+  // Scenes: a preset brings its own layers, and takes them along when the next one comes.
+  const sceneProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer, presetManager: pm } = api;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const layers = () => [...api.mixerSnapshot()].map((layer) => layer.shader).join('+');
+    const go = (name, shader) => {
+      api.openVisual(shader);
+      pm.goToByName(name, { shader, immediate: true, randomize: false });
+    };
+    const remembered = () => JSON.parse(localStorage.getItem('lobby-overlay') || '{}').mixers ?? [];
+    api.restoreMixer([]);
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `a plain preset brought ${layers()}`);
+    go('Lights over the City', 'aurora');
+    expect(layers() === 'city+water', `the scene has ${layers()}`);
+    const [city] = api.mixerSnapshot();
+    expect(city?.values.uSkylineLevel === 34 && city.values.uOwnSky === 0, 'the city lost its settings');
+    expect(remembered().length === 0, 'the layers of a preset were remembered as your own');
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `${layers()} stayed after the scene`);
+    // Layers made by hand: a plain preset leaves them, a scene gives them back.
+    api.addLayer('kaleido');
+    go('Green Fire', 'aurora');
+    expect(layers() === 'kaleido', `a plain preset changed your layer to ${layers()}`);
+    go('Harbor Fireworks', 'fireworks');
+    expect(layers() === 'city+water', `the second scene has ${layers()}`);
+    go('New Year', 'fireworks');
+    expect(layers() === 'kaleido', `your layer came back as ${layers()}`);
+    // Saved with its layers, and an older one without.
+    const saved = api.savePreset('QA scene');
+    expect(saved.layers?.length === 1 && saved.layers[0].shader === 'kaleido', 'saving lost the layer');
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `${layers()} stayed after your own scene`);
+    go('QA scene', 'fireworks');
+    expect(layers() === 'kaleido', `your own scene has ${layers()}`);
+    go('Lapland Night', 'aurora');
+    api.restoreMixer([]);
+    pm.deleteSaved('QA scene');
+    // Scenery on its own is not dark.
+    for (const id of ['landscape', 'city', 'water']) {
+      api.openVisual(id);
+      expect(api.values().uOwnSky === 100, `${id} opens without a sky`);
+    }
+    visualizer.endSmoothChanges({ pictureToo: true });
+    return problems;
+  });
+  // One Ctrl+Z takes a scene away again, with its layers.
+  const sceneLayers = () => qa(() => [...window.__lobbyQA.mixerSnapshot()].map((layer) => layer.shader).join('+'));
+  const beforeScene = await sceneLayers();
+  await find('harbor fireworks');
+  await sleep(1500);
+  if ((await sceneLayers()) !== 'city+water') sceneProblems.push(`searching for a scene gave ${await sceneLayers()}`);
+  await page.mouse.click(640, 360);
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(600);
+  if ((await sceneLayers()) !== beforeScene) sceneProblems.push(`after undo the layers are ${await sceneLayers()}`);
+  const sceneErrors = takeErrors();
+  check('Scenes: a preset brings its layers and gives yours back', sceneProblems.length === 0 && sceneErrors.length === 0, `${sceneProblems.join(', ')} ${sceneErrors.slice(0, 2).join(' | ')}`);
+
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
   await page.evaluate(() => document.querySelector('.lil-gui.root').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));

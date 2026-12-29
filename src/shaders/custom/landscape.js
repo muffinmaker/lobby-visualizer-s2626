@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Quiet ridges in flat, dark tones, made to lie on top of another visual as a mixer layer.
@@ -12,6 +13,7 @@ export default {
     u.uLandscapeRun.value += step * u.uRidgeTravel.value;
   },
   uniforms: {
+    ...OWN_SKY_UNIFORMS,
     uLandscapeTrees: {
       ...pct(0, 0, 1), label: 'Pine trees',
       help: 'A thin row of dark pine trees on the nearest ridge. Higher = taller. 0 = none.',
@@ -54,6 +56,7 @@ export default {
     varying vec2 vUv;
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    ${OWN_SKY_GLSL}
     float noise1(float x) {
       float i = floor(x), f = fract(x);
       return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
@@ -100,6 +103,7 @@ export default {
         float cover = smoothstep(px, -px, p.y - top) * here;
         float below = top - p.y;
         vec3 ink = air * mix(0.15, 0.016, near) + vec3(0.004, 0.006, 0.011);
+        if (uOwnSky > 0.001) ink += skyLow() * uOwnSky * (0.42 * (1.0 - near) + 0.5 * uRidgeMist * smoothstep(0.0, 0.25, below) * (1.0 - near));
         ink += air * uRidgeMist * 0.13 * smoothstep(0.0, 0.22, below) * (1.0 - 0.75 * near);
         if (uLandscapeCabins > 0.001 && i == int(ceil(n)) - 1) {
           float grid = 0.27;
@@ -112,6 +116,11 @@ export default {
         }
         col = mix(col, ink, cover);
         a = mix(a, 1.0, cover);
+      }
+      if (uOwnSky > 0.001) {
+        // The land takes some light from its sky, the far hills most.
+        col = mix(col, col + ownSky(p, uRidgeLevel, uTime * 4.0) * (1.0 - a) + skyLow() * a * 0.05, uOwnSky);
+        a = max(a, uOwnSky);
       }
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;

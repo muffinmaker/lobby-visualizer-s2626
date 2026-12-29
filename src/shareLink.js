@@ -1,4 +1,5 @@
 import { upgradeTrailValues } from './uniformMap.js';
+import { cleanScene } from './presetLayers.js';
 
 // Share a look as one link: mode, preset name and every slider value, packed into the URL hash
 // (…/#look=…). The hash never reaches the server, so links work on Netlify and offline copies alike.
@@ -31,8 +32,9 @@ function compactValues(values) {
 }
 
 /** Build a full link for the current look, keeping any ?kiosk style options already in the address. */
-export function buildShareUrl({ shader, presetName, values }, base = window.location.href) {
+export function buildShareUrl({ shader, presetName, values, scene }, base = window.location.href) {
   const payload = { s: shader, n: presetName || '', v: compactValues(values) };
+  if (scene) Object.assign(payload, { l: scene.layers.map((layer) => ({ ...layer, values: compactValues(layer.values) })), m: scene.main });
   const url = new URL(base);
   url.searchParams.delete('qa');
   url.hash = `${HASH_KEY}=${toBase64Url(JSON.stringify(payload))}`;
@@ -47,7 +49,7 @@ export function readShareHash(hash = window.location.hash) {
   try {
     const data = JSON.parse(fromBase64Url(packed));
     if (!data || typeof data.s !== 'string' || !data.v || typeof data.v !== 'object') return null;
-    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: upgradeTrailValues(compactValues(data.v)) };
+    return { shader: data.s, presetName: typeof data.n === 'string' ? data.n : '', values: upgradeTrailValues(compactValues(data.v)), scene: cleanScene({ layers: data.l, main: data.m }) };
   } catch {
     return null;
   }

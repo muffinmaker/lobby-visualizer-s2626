@@ -17,6 +17,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - A locked section (🔒) keeps its values. Logo, text overlay, click effects, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.
 - Saved presets go to `presets/saved-presets.json` when running `npm run dev`; on the live site they stay in that browser.
 
+- A preset can hold layers (`layers`, and `main` for the main visual's fader): a scene. `src/presetLayers.js` is the one place that reads them. Such a preset brings its layers and the next preset without layers puts back the ones someone made by hand (`applyScene` in `src/SettingsPanel.js`). A preset without layers never touches layers that a person put there, so older saved presets open as they always did. A locked Visual Settings & Layers keeps its layers.
+
 **Settings**
 - The toolbar's Reset puts every look setting of the current visual to its normal value. It leaves alone what a preset leaves alone (locked sections, logo, text, display), and one Ctrl/⌘+Z brings everything back.
 - **Reset all** (top of the menu, `resetAll` in `src/SettingsPanel.js`) puts everything back to how the visualizer starts, except locked sections, saved presets, typed words, MIDI, Calm, Smooth changes and the menu's place and size. One Ctrl/⌘+Z brings it back. A new setting that isn't part of the look goes in `RESET_ALL_NORMAL`.
@@ -27,7 +29,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - At the start only Visual Settings & Layers is open, and Menu opacity is 30.
 - The menu has 8 top sections, one for each Launchkey pad (`buildGroups` in `src/SettingsPanel.js`). A new section goes inside one of them, not beside them.
 - Every visual is in one family in `VISUAL_GROUPS` (`src/shaders/index.js`).
-- Scenery (`SCENERY` in `src/shaders/index.js`: Landscape, City, Water) lies on top of other visuals as a layer. Shows and random picks use `SHOW_IDS()`, which leaves it out. It writes how solid each pixel is as alpha, with the color already multiplied by it (`ownAlpha: true`), and its slider names are its own, because visuals share values by name.
+- Scenery (`SCENERY` in `src/shaders/index.js`: Landscape, City, Water) lies on top of other visuals as a layer. Shows and random picks use `SHOW_IDS()`, which leaves it out. On its own it stands before its own sky (`src/shaders/ownSky.js`, on in its built-in presets); as a layer that sky starts at 0. It writes how solid each pixel is as alpha, with the color already multiplied by it (`ownAlpha: true`), and its slider names are its own, because visuals share values by name.
 - Particles (`src/particleSim.js`) moves its particles on the graphics card and only remembers them there. Whatever pushes them goes through `poke()`; a click arrives as `tap()`. Speeds that multiply its clocks are whole hundredths, so nothing jumps when a clock starts over.
 - A visual's `frame()` counts along with the clock. Use it for a slider that sets a speed: multiplying `uTime` by a slider makes the picture jump when it moves.
 - Find a setting (`src/menuSearch.js`) reads the menu itself, so new controls are found by their name and help text.

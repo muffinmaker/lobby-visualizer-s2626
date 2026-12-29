@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
 
@@ -10,6 +11,7 @@ export default {
   label: 'Water',
   ownAlpha: true,
   uniforms: {
+    ...OWN_SKY_UNIFORMS,
     uWaterSparkle: {
       ...pct(0, 0, 1), label: 'Glitter',
       help: 'Small glints of light on the waves. 0 = none.',
@@ -48,6 +50,7 @@ export default {
     varying vec2 vUv;
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    ${OWN_SKY_GLSL}
 
     void main() {
       float T = uTime * 4.0;
@@ -58,7 +61,12 @@ export default {
       float px = 0.75 * fwidth(p.y);
       float a = smoothstep(-px, px, deep);
       if (a <= 0.0) {
-        gl_FragColor = vec4(0.0);
+        vec3 sky = vec3(0.0);
+        if (uOwnSky > 0.001) {
+          sky = ownSky(p, uShoreLevel, T) * uOwnSky;
+          sky = mix(vec3(dot(sky, vec3(0.299, 0.587, 0.114))), sky, uSaturation) * uBrightness;
+        }
+        gl_FragColor = vec4(sky, uOwnSky);
         return;
       }
       deep = max(deep, 0.0);
@@ -95,6 +103,18 @@ export default {
         all += w;
       }
       seen /= all;
+      if (uOwnSky > 0.001) {
+        // Its own sky in the mirror, a little drawn out toward you, as on real water.
+        vec3 sky = vec3(0.0);
+        for (int i = -1; i <= 1; i++) sky += ownSky(from + vec2(0.35, 1.0) * float(i) * (blur + 0.008) * 1.4, uShoreLevel, T);
+        // Under the moon or the sun the waves catch its light: a path of glitter toward you.
+        vec4 lamp = skyLamp();
+        float path = (p.x - lamp.x) / (0.03 + 0.22 * deep);
+        float glint = smoothstep(0.35, 1.5, wave + 0.9 * sin(p.x * 60.0 * k + deep * 160.0 * k * far + T * 0.9));
+        sky += lamp.yzw * exp(-path * path) * glint * (0.25 + uShoreWaves) * exp(-deep * 2.2) * 2.4;
+        sky *= uOwnSky / 3.0;
+        seen += mix(vec3(dot(sky, vec3(0.299, 0.587, 0.114))), sky, uSaturation) * uBrightness;
+      }
       vec4 lily = vec4(0.0);
       // Life cycle: a water lily grows where somebody clicked. It lies flat, like the rings.
       for (int i = 0; i < uLifePlantCount; i++) {
@@ -137,7 +157,9 @@ export default {
       own = mix(own, lily.rgb, lily.a);
       float gray = dot(own, vec3(0.299, 0.587, 0.114));
       own = mix(vec3(gray), own, uSaturation) * uBrightness; // what it mirrors has these already
-      gl_FragColor = vec4((col + own) * a, a);
+      vec3 all4 = (col + own) * a;
+      if (uOwnSky > 0.001 && a < 1.0) all4 += seen * (1.0 - a); // the shore line itself
+      gl_FragColor = vec4(all4, max(a, uOwnSky));
     }
   `,
 };

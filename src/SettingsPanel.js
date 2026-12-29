@@ -72,6 +72,7 @@ import {
 import { TEXT_POSITIONS } from './textOverlay.js';
 import { LOGO_FX_DEFAULTS, LOGO_OPTIONS } from './logoFx.js';
 import { styleValues } from './textLooks.js';
+import { MAX_MIXER_SLOTS, cleanScene } from './presetLayers.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
@@ -178,7 +179,6 @@ function savePresetOverrides(overrides) {
 
 const OVERLAY_KEY = 'lobby-overlay';
 
-const MAX_MIXER_SLOTS = 4;
 
 /** Blend choice -> its number in MIX_FRAG. 'Mix' is what See-through replaced: layers saved with it become See-through. */
 const LAYER_BLENDS = { 'See-through': 3, Cover: 0, Add: 1, Multiply: 2 };
@@ -266,14 +266,16 @@ function savePerformancePrefs(state) {
 
 function saveOverlayPrefs(state) {
   try {
-    const first = state.mixers?.[0];
+    // The layers of a preset come with the preset: only your own are remembered.
+    const mixers = state.ownMixers ?? state.mixers;
+    const first = mixers?.[0];
     localStorage.setItem(OVERLAY_KEY, JSON.stringify({
       overlayOn: first ? first.on : state.overlayOn,
       overlayShader: first ? first.shader : state.overlayShader,
       overlayMix: first ? first.mix : state.overlayMix,
       overlayBlend: first ? first.blend : state.overlayBlend,
       overlayAudio: first ? first.audio : state.overlayAudio,
-      mixers: state.mixers,
+      mixers,
     }));
   } catch {
     /* ignore */
@@ -1450,7 +1452,7 @@ export class SettingsPanel {
   /** What a visual's own settings start from as a layer: its first preset, so it looks its best at once. */
   layerStartValues(shaderId) {
     const preset = this.presetManager.getPresetsForShader(shaderId)[0]?.values ?? {};
-    return Object.fromEntries(layerSpecs(shaderId).map(([key, spec]) => [key, preset[key] ?? spec.value]));
+    return Object.fromEntries(layerSpecs(shaderId).map(([key, spec]) => [key, spec.layerStart ?? preset[key] ?? spec.value]));
   }
 
   /** Give a layer every setting of its visual, keeping the ones it has. */
@@ -1638,6 +1640,59 @@ export class SettingsPanel {
     this.paintFolderHeaders?.();
     saveOverlayPrefs(this.state);
     this.pushOverlay();
+  }
+
+  /** True while the layers on screen came with a preset. */
+  get inScene() {
+    return Boolean(this.state.ownMixers);
+  }
+
+  /** What a preset would have to remember of the layers: nothing when none is on. */
+  sceneNow() {
+    const { main, ...rest } = this.getMixerSnapshot();
+    const layers = Object.values(rest).filter((layer) => layer.on && layer.mix > 0).map(({ frozen, ...layer }) => layer);
+    return cleanScene({ layers, main });
+  }
+
+  /**
+   * A preset came on: bring its layers in. When it has none, yours come back as they were before the
+   * scene. A preset without layers after another one without leaves them alone.
+   */
+  applyScene(preset, { again = false } = {}) {
+    if (!preset || (preset === this.scenePreset && !again)) return;
+    this.scenePreset = preset;
+    if (this.isPresetFolderLocked('Overlay')) return;
+    const scene = cleanScene(preset);
+    if (scene) {
+      this.state.ownMixers ??= this.getMixerSnapshot();
+      const layers = scene.layers;
+      layers.main = scene.main;
+      this.restoreMixerSnapshot(layers);
+    } else if (this.inScene) {
+      const own = this.state.ownMixers;
+      this.state.ownMixers = undefined;
+      this.restoreMixerSnapshot(own);
+    }
+  }
+
+  /** A preset was just saved from what is on screen: from now on the layers belong to it. */
+  adoptScene(preset) {
+    if (preset?.layers) {
+      this.state.ownMixers ??= [];
+      saveOverlayPrefs(this.state);
+    }
+    this.scenePreset = preset;
+    return preset;
+  }
+
+  /** The layers someone put there by hand, also while those of a preset are on screen. */
+  getOwnLayers() {
+    return this.state.ownMixers ?? this.getMixerSnapshot();
+  }
+
+  restoreOwnLayers(snapshot) {
+    if (this.inScene) this.state.ownMixers = snapshot;
+    else this.restoreMixerSnapshot(snapshot);
   }
 
   swapOverlayLayers() {
@@ -2236,6 +2291,7 @@ export class SettingsPanel {
       // A preset keeps your slider changes until a reload; undo puts those back too.
       presetValues: { ...preset.values },
       motionTrails: this.state.motionTrails,
+      layers: { mixers: this.getMixerSnapshot(), own: this.state.ownMixers, preset: this.scenePreset },
       label,
     });
     if (this.undoStack.length > 30) this.undoStack.shift();
@@ -2266,11 +2322,19 @@ export class SettingsPanel {
     const index = pm.presets.indexOf(step.preset);
     if (index >= 0) pm.currentIndex = index;
     this.undoPan = { uPanX: step.look.uPanX ?? 50, uPanY: step.look.uPanY ?? 50 };
+    // Layers that came or went with a preset go back too. Others are not part of a look.
+    const { mixers, own, preset: scenePreset } = step.layers;
+    const swapped = scenePreset !== this.scenePreset && (own || this.inScene);
+    this.scenePreset = step.preset;
     pm.transitionToValues(step.look, {
       preset: step.preset,
       immediate: newVisual,
       display: { ...step.preset.display, motionTrails: step.motionTrails },
     });
+    if (swapped) {
+      this.state.ownMixers = own;
+      this.restoreMixerSnapshot(mixers);
+    }
     step.preset.values = { ...step.presetValues };
     Object.assign(this.state, step.others);
     this.undoGestureKeys.clear();
