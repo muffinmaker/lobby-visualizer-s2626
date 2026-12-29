@@ -281,7 +281,7 @@ export const WEATHER_OWN_SECTIONS = {
       ...choice(0, 'What falls', ['Soft dots', 'Ice crystals', 'Petals', 'Leaves', 'Hearts', 'Stars']),
       help: 'What the Snow slider lets fall. Soft dots is the normal snow. Ice crystals have six arms, each a little different; make them bigger with Size to see them well.',
     },
-    uWxSnowPile: { ...pct(0, 0, 1), label: 'Snow on the ground', help: 'Soft hills of snow along the bottom of the screen. 0 is none. Shows only while Snow is on.' },
+    uWxSnowPile: { ...pct(0, 0, 1), label: 'Snowy ground', help: 'Soft hills of snow along the bottom of the screen. 0 is none. Shows only while Snow is on.' },
   }),
   'Rain & lightning settings': ownWeather('Rain', 'raindrops', {
     uWxRainSplash: { ...pct(0, 0, 1), label: 'Splashes', help: 'Rings where the drops land, on a floor along the bottom of the screen. 0 is none. Shows only while Rain is on.' },
