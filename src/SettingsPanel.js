@@ -4527,8 +4527,14 @@ export class SettingsPanel {
     item.controller?.domElement?.classList.remove('gamepad-menu-focus');
   }
 
+  /** Rows come and go (sections open, idle rows fold away), so the lit row is followed by itself, not by its number. */
   refreshNavigableItems() {
+    const row = (item) => item && (item.folder ?? item.fader?.el ?? item.controller);
+    const was = this.navigableItems[this.gamepadFocusIndex];
     this.navigableItems = this.collectNavigableItems();
+    const index = was ? this.navigableItems.findIndex((item) => row(item) === row(was)) : -1;
+    if (index >= 0) this.gamepadFocusIndex = index;
+    else this.clearGamepadFocusItem(was); // it is gone: don't leave it lit for when it comes back
     if (this.gamepadFocusIndex >= this.navigableItems.length) {
       this.gamepadFocusIndex = Math.max(0, this.navigableItems.length - 1);
     }

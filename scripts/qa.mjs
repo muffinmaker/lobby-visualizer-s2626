@@ -996,6 +996,33 @@ try {
     `first "${firstFocus}", then "${movedFocus}", Speed ${speedBefore}→${speedAfter} ${keyErrors2.slice(0, 2).join(' | ')}`,
   );
 
+  // Rows that come and go above the lit one: the light stays on its row, and never on two.
+  const litRows = await qa(() => {
+    const { settings } = window.__lobbyQA;
+    const lit = () => [...document.querySelectorAll('.gamepad-menu-focus')].map((el) => el.textContent.trim().slice(0, 24)).join(' + ');
+    window.__lobbyQA.openMenu();
+    settings.refreshNavigableItems();
+    const last = settings.navigableItems.findLastIndex((item) => item.kind === 'folder');
+    settings.setGamepadFocusIndex(last);
+    const start = lit();
+    const above = settings.navigableItems.slice(0, last).find((item) => item.kind === 'folder' && item.folder._closed).folder;
+    above.open();
+    settings.gamepadNavigate(1);
+    settings.gamepadNavigate(-1);
+    const after = lit();
+    above.close();
+    settings.gamepadNavigate(1);
+    settings.exitGamepadMenu();
+    const end = lit();
+    settings.gui.close();
+    return { start, after, end };
+  });
+  check(
+    'The lit menu row stays the same row when others come and go',
+    litRows.start && litRows.after === litRows.start && !litRows.end,
+    JSON.stringify(litRows),
+  );
+
   // Share link: copy the look from this page, open it in a fresh tab, and it should match.
   const shareShader = await qa(() => window.__lobbyQA.shaderIds.find((id) => id !== window.__lobbyQA.shader));
   await page.evaluate((id) => window.__lobbyQA.setShader(id), shareShader);
