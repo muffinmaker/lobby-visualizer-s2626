@@ -233,6 +233,28 @@
         opacity: 0;
       }
 
+      /* The clock of "Preview a whole day" (src/dayShow.js), where the hint is at the start. */
+      #day-label {
+        position: fixed;
+        bottom: calc(var(--phone-bar-h, 0px) + 1.1rem);
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: baseline;
+        gap: 0.7em;
+        padding: 0.4rem 0.95rem;
+        border-radius: 999px;
+        background: rgba(12, 12, 14, 0.6);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.95rem;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 21;
+      }
+      #day-label[hidden] { display: none; }
+      #day-label strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+      body:has(#day-label:not([hidden])) #hint { opacity: 0; }
+
       :root {
         --menu-bg-alpha: 0.3;
       }

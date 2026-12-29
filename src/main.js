@@ -22,6 +22,7 @@ import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
 import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { DayPlan, PREVIEW_SECONDS, createDayLabel, dress } from './dayShow.js';
 import { wheelRatio } from './mouseSensitivity.js';
 import { WHEEL_SECONDS } from './UniformSmoother.js';
 import { waitForBeat } from './beatWait.js';
@@ -829,12 +830,98 @@ async function start() {
    */
   function updateLifeShow() {
     const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
-    const seconds = SHOW_PRESETS * presetManager.cycleInterval; // a fade counts in this time
-    visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60 } : null;
+    // By the time of day a visual has as many looks as its line says (src/dayShow.js), and one life
+    // for all of them, also in a look with a life of its own. A preview shows it grown.
+    const looks = dayPlan.item && !dayPlan.preview ? dayPlan.item.presets.length : SHOW_PRESETS;
+    const seconds = looks * presetManager.cycleInterval; // a fade counts in this time
+    const day = dayPlan.preview ? { whole: true, from: 0.36, minutes: 0.6 } : { whole: Boolean(dayPlan.item) };
+    visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60, ...day } : null;
   }
   document.addEventListener('lobby-performance-grow', updateLifeShow);
 
+  // ---- A show that follows the time of day (src/dayShow.js) ----
+  const HEAVY = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
+  const skipsHeavy = () => (settings.state.liteMode || settings.state.performancePreset === 'lite')
+    && settings.state.performanceSkipHeavy !== false;
+  const builtinIndex = (visual, name) => presetManager.presets
+    .findIndex((preset) => preset.shader === visual && preset.name === name && !preset.saved);
+  const dayPlan = new DayPlan({
+    playable: (visual, name) => !(skipsHeavy() && HEAVY.has(visual)) && builtinIndex(visual, name) >= 0,
+  });
+  const followsDay = () => Boolean(dayPlan.preview || settings.state.performanceDay);
+
+  /** On to the next look of this time of day. False when there is none: the show then goes on as usual. */
+  function nextDayLook() {
+    const next = dayPlan.next(presetManager.activeShader);
+    if (!next) return false;
+    const interval = dayPlan.preview ? PREVIEW_SECONDS : (settings.state.performanceInterval ?? 18) * next.part.pace;
+    presetManager.cycleInterval = interval;
+    settings.state.cycleInterval = interval;
+    presetManager.dress = (values) => dress(values, next);
+    if (next.visual !== presetManager.activeShader) presetManager.setActiveShader(next.visual);
+    try {
+      presetManager.goTo(builtinIndex(next.visual, next.preset), { immediate: next.first, randomize: false });
+    } finally {
+      presetManager.dress = null;
+    }
+    if (settings.state.performanceIncludeOverlay && !settings.inScene) applyPerformanceOverlay(true);
+    return true;
+  }
+
+  /** Someone turned the switch while a show is running: it takes effect at once. */
+  document.addEventListener('lobby-performance-day', () => {
+    if (!performance.on || dayPlan.preview) return;
+    dayPlan.stop();
+    if (settings.state.performanceDay) {
+      nextDayLook();
+      return;
+    }
+    presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
+    settings.state.cycleInterval = presetManager.cycleInterval;
+    performance.shown = 1;
+    updateLifeShow();
+  });
+
+  const dayLabel = createDayLabel();
+  let preview = null;
+
+  /** A whole day in about two and a half minutes. Afterwards everything is as it was. */
+  function setDayPreview(on) {
+    if (on === Boolean(preview)) return;
+    if (on) {
+      preview = { wasOn: performance.on, undo: null };
+      if (!performance.on) {
+        settings.rememberLook('day preview');
+        preview.undo = settings.undoStack.at(-1);
+      }
+      dayPlan.startPreview();
+      if (performance.on) nextDayLook();
+      else setPerformanceMode(true);
+      preview.timer = setInterval(() => dayLabel.show(dayPlan.previewTime(presetManager.elapsed / PREVIEW_SECONDS)), 200);
+    } else {
+      const { wasOn, undo, timer } = preview;
+      preview = null;
+      clearInterval(timer);
+      dayLabel.hide();
+      dayPlan.stop();
+      if (wasOn && performance.on) {
+        if (!settings.state.performanceDay || !nextDayLook()) {
+          presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
+          settings.state.cycleInterval = presetManager.cycleInterval;
+          updateLifeShow();
+        }
+      } else {
+        setPerformanceMode(false);
+        // Not when they did something else meanwhile that they may want to keep.
+        if (undo && settings.undoStack.at(-1) === undo) settings.undoLastChange();
+      }
+    }
+    settings.setControlActive(settings.dayPreviewCtrl, on);
+  }
+  document.addEventListener('lobby-day-preview', () => setDayPreview(!preview));
+
   function setPerformanceMode(on) {
+    if (!on && preview) setDayPreview(false);
     if (on === performance.on) return;
     performance.on = on;
     queueMicrotask(updateLifeShow); // when the interval below is set
@@ -858,8 +945,10 @@ async function start() {
       if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
-      showGamepadToast('Performance on');
+      if (followsDay()) nextDayLook();
+      if (!dayPlan.preview) showGamepadToast('Performance on');
     } else {
+      dayPlan.stop();
       presetManager.randomizeOnCycle = performance.randomize;
       presetManager.cycleInterval = performance.interval;
       settings.state.cycleInterval = performance.interval;
@@ -1242,13 +1331,10 @@ async function start() {
     phoneBar?.setShaderLabel?.(label);
   }
 
-  /** Performance goes on to the next visual every third preset. */
   /** Goes on to the next visual of the show. False when there is no other one. */
   function nextPerformanceVisual() {
-    const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
-    const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
-    const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
-    const pool = SHOW_IDS().filter((id) => !(skipHeavy && heavy.has(id)));
+    const skipHeavy = skipsHeavy();
+    const pool = SHOW_IDS().filter((id) => !(skipHeavy && HEAVY.has(id)));
     const list = pool.length ? pool : SHADER_IDS;
     const idx = Math.max(0, list.indexOf(presetManager.activeShader));
     const nextId = list[(idx + 1) % list.length];
@@ -1266,7 +1352,17 @@ async function start() {
     return true;
   }
   // Three presets, each for its full time, and on to the next visual instead of a fourth.
-  presetManager.nextInCycle = () => performance.on && performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
+  presetManager.nextInCycle = () => {
+    if (!performance.on) return false;
+    if (followsDay()) {
+      if (nextDayLook()) return true;
+      if (preview) {
+        setDayPreview(false); // the day is over
+        return true;
+      }
+    }
+    return performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
+  };
 
   presetManager.subscribe((event, detail) => {
     if (event === 'autoCycleChanged') {
@@ -1868,6 +1964,7 @@ async function start() {
     kiosk.on = on;
     document.body.classList.toggle('kiosk', on);
     if (on) {
+      setDayPreview(false);
       kiosk.performanceWas = performance.on;
       kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
       setUserPaused(false);
@@ -2087,6 +2184,7 @@ async function start() {
       get performanceOn() {
         return performance.on;
       },
+      dayPlan,
       get midiEnabled() {
         return Boolean(midi?.enabled);
       },
@@ -2221,6 +2319,12 @@ async function start() {
 
   // A shared link (…/#look=…) opens straight on that look.
   const openedShared = applySharedLook(readShareHash());
+
+  // …/?day (also ?kiosk&day and ?background&day): shows follow the time of day.
+  if (new URLSearchParams(window.location.search).has('day')) {
+    settings.state.performanceDay = true;
+    settings.gui?.controllersRecursive?.().find((row) => row.property === 'performanceDay')?.updateDisplay();
+  }
 
   // …/?background is the picture alone, for behind another website. It plays the hands-free show,
   // or stays on one look when the address also has a shared look.

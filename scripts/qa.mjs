@@ -2586,6 +2586,97 @@ try {
   const sceneErrors = takeErrors();
   check('Scenes: a preset brings its layers and gives yours back', sceneProblems.length === 0 && sceneErrors.length === 0, `${sceneProblems.join(', ')} ${sceneErrors.slice(0, 2).join(' | ')}`);
 
+  // A show that follows the time of day (src/dayShow.js): the plan, the switch, the preview, and everything back afterwards.
+  const dayPage = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const dayErrors = [];
+  dayPage.on('pageerror', (error) => dayErrors.push(error.message));
+  await dayPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await dayPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  const dayShow = await dayPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const { presetManager: pm, settings, dayPlan } = q;
+    const problems = [];
+    const row = (name) => settings.gui.controllersRecursive().find((each) => each.property === name);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const at = (month, day, hour, minute = 0) => new Date(2027, month - 1, day, hour, minute);
+    if (settings.state.performanceDay) problems.push('it is on at the start');
+    // Every line of the plan can be played on every kind of day, and no visual follows itself.
+    const parts = new Set();
+    for (const [month, day] of [[1, 1], [4, 20], [7, 20], [10, 20], [12, 10], [12, 31]]) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        dayPlan.stop();
+        dayPlan.now = () => at(month, day, hour, 1);
+        let last = null;
+        for (let i = 0; i < (hour % 4 ? 3 : 45); i += 1) {
+          const next = dayPlan.next(last);
+          if (!next) { problems.push(`nothing to show on ${day}.${month}. at ${hour}`); break; }
+          if (!pm.presets.some((p) => p.shader === next.visual && p.name === next.preset)) problems.push(`there is no ${next.preset}`);
+          if (next.first && next.visual === last) problems.push(`${next.visual} twice in a row at ${hour}`);
+          last = next.visual;
+          parts.add(next.part.id);
+        }
+      }
+    }
+    if (parts.size !== 6) problems.push(`parts of the day: ${[...parts]}`);
+    // The switch while a show is running, and the colors, Seed and weather it brings.
+    q.openVisual('kaleido');
+    q.goToPreset(q.presetNames('kaleido')[0]);
+    dayPlan.stop();
+    dayPlan.now = () => at(1, 15, 23);
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    row('performanceDay').setValue(true);
+    if (q.shader !== 'particles') problems.push(`at night it starts with ${q.shader}`);
+    if (Math.abs(pm.cycleInterval - 18 * 1.4) > 0.01) problems.push(`a look at night stays ${pm.cycleInterval} s`);
+    const inNight = dayPlan.part.palettes.includes(settings.state.uPalette);
+    if (!inNight) problems.push(`palette ${settings.state.uPalette} at night`);
+    dayPlan.now = () => at(1, 16, 8);
+    const seen = [];
+    for (let i = 0; i < 4; i += 1) {
+      pm.elapsed = 999;
+      pm.isTransitioning = false;
+      await wait(250);
+      seen.push(q.shader);
+    }
+    if (seen.join() !== 'particles,particles,water,water') problems.push(`from night to dawn: ${seen}`);
+    if (!(settings.state.uFxSnow > 0)) problems.push('no snow over the water in winter');
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    row('performanceDay').setValue(false);
+    if (dayPlan.item || pm.dress) problems.push('something of the day is left after the show');
+    // The preview goes through the whole day, says what time it is, and puts the old look back.
+    await wait(300);
+    q.openVisual('mandala');
+    q.goToPreset('Temple Mandala');
+    await wait(100);
+    pm.isTransitioning = false;
+    settings.setValue?.('uZoom', 61);
+    const before = { shader: q.shader, preset: q.presetName, interval: pm.cycleInterval, auto: pm.autoCycle, palette: settings.state.uPalette };
+    dayPlan.now = () => at(7, 20, 12);
+    const clocks = [];
+    row('dayPreview').getValue()();
+    for (let i = 0; i < 25 && q.performanceOn; i += 1) {
+      await wait(260);
+      clocks.push(document.getElementById('day-label')?.textContent.slice(0, 5));
+      pm.elapsed = 999;
+      await wait(60);
+    }
+    if (q.performanceOn) problems.push('the preview does not end');
+    if (new Set(clocks).size < 17 || clocks[0] < '05:00' || clocks[0] > '06:00') problems.push(`clock ${clocks}`);
+    if (!document.getElementById('day-label').hidden) problems.push('the clock stays');
+    await wait(400);
+    const after = { shader: q.shader, preset: q.presetName, interval: pm.cycleInterval, auto: pm.autoCycle, palette: settings.state.uPalette };
+    if (JSON.stringify(after) !== JSON.stringify(before)) problems.push(`before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
+    // P during a preview stops everything; a second press of the button stops the preview alone.
+    row('dayPreview').getValue()();
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    if (q.performanceOn || dayPlan.preview) problems.push('P does not stop the preview');
+    return problems;
+  });
+  await dayPage.goto(`${base}/?qa&background&day`, { waitUntil: 'load' });
+  await dayPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  if (!(await dayPage.evaluate(() => window.__lobbyQA.dayPlan.item))) dayShow.push('?background&day does not follow the day');
+  await dayPage.close();
+  check('Follow the time of day: every part has its looks, the switch and the preview work, and everything comes back', dayShow.length === 0 && dayErrors.length === 0, [...dayShow, ...dayErrors].slice(0, 6).join(' | ') || 'dawn to night, four seasons');
+
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
   await page.evaluate(() => document.querySelector('.lil-gui.root').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
