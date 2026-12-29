@@ -554,7 +554,7 @@ const PRESET_LIST = [
       uBrightness: 70,
       uSaturation: 80,
       uBloom: 55,
-      uPointSize: 48,
+      uPointSize: 30,
       uPointShape: 9,
       uTransparency: 14,
       uTrailDecay: 76,
@@ -566,7 +566,8 @@ const PRESET_LIST = [
       uHueShift: 55,
       uColorSpread: 78,
       uGravity: 0,
-      uObjectScale: 66, uSpiroMelt: 100, uSpiroShine: 90, uSpiroFlow: 45,
+      uObjectScale: 66, uSpiroMelt: 0, uSpiroShine: 0, uSpiroFlow: 45,
+      uMotion: 2, uSpiroHalo: 70, uSpiroHollow: 1,
     },
   },
 {
@@ -750,10 +751,10 @@ const PRESET_LIST = [
       uBrightness: 60,
       uSaturation: 80,
       uBloom: 48,
-      uSegments: 12,
-      uRingCount: 8,
+      uSegments: 6,
+      uRingCount: 4,
       uWarp: 35,
-      uLineWidth: 8,
+      uLineWidth: 16,
       uCenterShape: 4,
       uCenterSize: 44,
       uCenterStrength: 75,
@@ -762,6 +763,7 @@ const PRESET_LIST = [
       uShape3: 5,
       uShape4: 3,
       uShapeMorph: 45,
+      uKaleidoTwist: 64, uKaleidoRipple: 35,
     },
   },
 {
@@ -1029,13 +1031,14 @@ const PRESET_LIST = [
       uSpeed: 12,
       uScale: 12,
       uComplexity: 50,
-      uBrightness: 54,
+      uBrightness: 30,
       uSaturation: 75,
       uBloom: 62,
       uBallCount: 7,
       uSoftness: 32,
       uEdgeGlow: 72,
       uZoom: 11,
+      uMetaballsSize: 28, uMetaballsCores: 80, uMetaballsRings: 55, uMetaballsStripes: 10,
     },
   },
 {
@@ -1383,7 +1386,7 @@ const PRESET_LIST = [
     shader: 'mirrors',
     values: {
       uSpeed: 15, uBrightness: 56, uSaturation: 72, uBloom: 40, uZoom: 42, uPanX: 50, uPanY: 50,
-      uLampShape: 0, uLampCount: 7, uLampSize: 34, uSwing: 45, uFrames: 30, uSpin: 35, uGlow: 55, uFog: 22,
+      uLampShape: 0, uLampCount: 3, uLampSize: 72, uSwing: 70, uFrames: 0, uSpin: 35, uGlow: 55, uFog: 22,
     },
   },
   {
@@ -1863,7 +1866,8 @@ const PRESET_LIST = [
     shader: 'fireworks',
     values: {
       uSpeed: 20, uBrightness: 50, uSaturation: 76, uBloom: 40,
-      uFireworkKind: 1, uShells: 3, uClimbSpeed: 60, uBurstSpeed: 55, uBurstSize: 85, uSparkCount: 35, uSparkTail: 50, uSparkFall: 35, uGlow: 55, uZoom: 50, uFireworksSecond: 85, uFireworksThird: 80, uFireworksSmoke: 40,
+      uFireworkKind: 1, uShells: 4, uClimbSpeed: 60, uBurstSpeed: 55, uBurstSize: 60, uSparkCount: 35, uSparkTail: 50, uSparkFall: 35, uGlow: 55, uZoom: 50, uFireworksSecond: 85, uFireworksThird: 80, uFireworksSmoke: 40,
+      uFireworksCrackle: 90,
     },
   },
   {
@@ -2055,7 +2059,7 @@ const PRESET_LIST = [
     shader: 'jelly',
     values: {
       uSpeed: 22, uBrightness: 50, uSaturation: 68, uBloom: 35,
-      uSwarm: 9, uBellSize: 18, uTentacleLength: 20, uFrills: 40, uSwimPulse: 85, uCurrent: 55, uDeepWater: 30, uGlow: 50, uZoom: 50, uJellyBubbles: 80, uJellyRays: 40,
+      uSwarm: 9, uBellSize: 12, uTentacleLength: 20, uFrills: 70, uSwimPulse: 85, uCurrent: 55, uDeepWater: 0, uGlow: 50, uZoom: 50, uJellyBubbles: 80, uJellyRays: 40,
     },
   },
   {
@@ -2071,7 +2075,7 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 16, uBrightness: 48, uSaturation: 70, uBloom: 30,
-      uTeeth: 32, uGearSize: 75, uGearLayers: 3, uGearCount: 60, uGearMetal: 80, uGearShine: 70, uSpin: 30, uGlow: 50, uZoom: 50, uGearsJewels: 100, uGearsEngrave: 60, uGearsTick: 100,
+      uTeeth: 40, uGearSize: 28, uGearLayers: 4, uGearCount: 95, uGearMetal: 80, uGearShine: 70, uSpin: 30, uGlow: 50, uZoom: 50, uGearsJewels: 100, uGearsEngrave: 60, uGearsTick: 100,
     },
   },
   {
@@ -2347,6 +2351,33 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Petri Dish',
+    shader: 'life',
+    values: {
+      uSpeed: 30, uBrightness: 58, uSaturation: 80, uBloom: 34, uPalette: 54,
+      uRule: 4, uPopulation: 65, uSeeds: 70, uCellSize: 38, uTrail: 80, uGlow: 45, uZoom: 50,
+      uLifeShape: 1, uLifeGap: 30, uLifeAgeHue: 60,
+    },
+  },
+  {
+    name: 'Blueprint',
+    shader: 'life',
+    values: {
+      uSpeed: 22, uBrightness: 60, uSaturation: 70, uBloom: 30, uPalette: 55,
+      uRule: 1, uPopulation: 50, uSeeds: 35, uCellSize: 62, uTrail: 65, uRound: 20, uGlow: 40, uZoom: 50,
+      uLifeHollow: 80, uLifeGrid: 45, uLifeFlash: 50,
+    },
+  },
+  {
+    name: 'Copper Colony',
+    shader: 'life',
+    values: {
+      uSpeed: 20, uBrightness: 58, uSaturation: 80, uBloom: 26, uPalette: 52,
+      uRule: 5, uPopulation: 55, uSeeds: 20, uCellSize: 58, uTrail: 50, uRound: 45, uGlow: 25, uZoom: 50,
+      uLifeGap: 20, uLifeBevel: 80, uLifeAgeHue: 25,
+    },
+  },
+  {
     name: 'Spiral Storm',
     shader: 'cyclic',
     values: {
@@ -2360,6 +2391,33 @@ const PRESET_LIST = [
     values: {
       uSpeed: 30, uBrightness: 62, uSaturation: 85, uBloom: 40,
       uStyle: 1, uPopulation: 50, uSeeds: 10, uCellSize: 55, uTrail: 45, uGlow: 40, uZoom: 50,
+    },
+  },
+  {
+    name: 'Silk Spiral',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 22, uBrightness: 60, uSaturation: 80, uBloom: 34, uPalette: 53,
+      uStyle: 0, uPopulation: 50, uSeeds: 8, uCellSize: 62, uTrail: 70, uGlow: 40, uZoom: 50,
+      uCyclicSmooth: 100, uCyclicSmoother: 100, uCyclicStill: 60,
+    },
+  },
+  {
+    name: 'Ember Spirals',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 30, uBrightness: 60, uSaturation: 90, uBloom: 28, uPalette: 36,
+      uStyle: 0, uPopulation: 50, uSeeds: 12, uCellSize: 58, uTrail: 40, uGlow: 25, uZoom: 50,
+      uCyclicStill: 80, uCyclicBorders: 70, uCyclicSmoother: 80,
+    },
+  },
+  {
+    name: 'Mosaic Tide',
+    shader: 'cyclic',
+    values: {
+      uSpeed: 34, uBrightness: 40, uSaturation: 80, uBloom: 26, uPalette: 55,
+      uStyle: 1, uPopulation: 50, uSeeds: 14, uCellSize: 78, uTrail: 55, uGlow: 30, uZoom: 50,
+      uCyclicStill: 35, uCyclicBevel: 85, uCyclicDrop: 6, uCyclicNew: 2,
     },
   },
   {
@@ -2704,8 +2762,9 @@ const PRESET_LIST = [
     shader: 'spocks',
     values: {
       uSpeed: 12, uScale: 12, uComplexity: 40, uBrightness: 55, uSaturation: 85, uBloom: 35,
-      uUp: 50, uDown: 50, uScaleY: 50, uScaleZ: 50, uWidth: 44, uHeight: 40, uRotate: 60, uMyTime: 45, uZoom: 50,
-      uLineWidth: 34, uIterations: 40, uWidthRand: 0, uHeightRand: 0, uPalette: 8, uTrailDecay: 80, uTrailBlend: 2,
+      uUp: 50, uDown: 50, uScaleY: 50, uScaleZ: 50, uWidth: 80, uHeight: 80, uRotate: 56, uMyTime: 45, uZoom: 50,
+      uLineWidth: 34, uIterations: 90, uWidthRand: 0, uHeightRand: 0, uPalette: 8, uTrailDecay: 70, uTrailBlend: 2,
+      uStampShape: 1, uPolygonSides: 3, uSpocksRainbow: 80,
     },
   },
   {
@@ -2740,8 +2799,9 @@ const PRESET_LIST = [
     shader: 'spiro',
     values: {
       uSpeed: 13, uScale: 22, uComplexity: 60, uBrightness: 70, uSaturation: 80, uBloom: 14,
-      uMotion: 0, uPointSize: 52, uPointShape: 5, uTransparency: 30, uTrailDecay: 84, uOrbitCount: 7, uTwist: 18, uPulse: 6,
+      uMotion: 1, uPointSize: 62, uPointShape: 5, uTransparency: 30, uTrailDecay: 84, uOrbitCount: 7, uTwist: 18, uPulse: 6,
       uZoom: 46, uPalette: 31, uHueShift: 40, uObjectScale: 50, uTrailBlend: 6,
+      uSpiroHollow: 1,
     },
   },
   // These show extra sliders that the normal zoom or brightness hides: the Orb's rings and moons, the Ribbons' shimmer.
@@ -2801,7 +2861,7 @@ const PRESET_COLOR_PROFILES = {
   'Dense Weave': { uPalette: 8, uHueShift: 36 },
   'Neon Kaleido': { uPalette: 3, uHueShift: 78, uColorSpeed: 60 },
   'Mirror Six': { uPalette: 6, uHueShift: 18, uColorSpeed: 32 },
-  'Hex Morph': { uPalette: 11, uHueShift: 40, uColorSpeed: 50 },
+  'Hex Morph': { uPalette: 55 },
   'Star Chamber': { uPalette: 14, uHueShift: 66, uColorSpeed: 44 },
   'Prism Drift': { uPalette: 8, uHueShift: 12, uColorSpeed: 70 },
   'Jade Carousel': { uPalette: 29, uHueShift: 30, uColorSpeed: 28 },
@@ -2816,7 +2876,7 @@ const PRESET_COLOR_PROFILES = {
   'Bubble Bath': { uPalette: 16, uHueShift: 62 },
   'Mercury Pool': { uPalette: 7, uHueShift: 8, uSaturation: 35 },
   'Aurora Blobs': { uPalette: 9, uHueShift: 55 },
-  'Solix Pulse': { uPalette: 10, uHueShift: 18 },
+  'Solix Pulse': { uPalette: 53 },
   'Stargate Transit': { uPalette: 3, uHueShift: 48 },
   'Contact Passage': { uPalette: 2, uHueShift: 55 },
   'Dial Home Run': { uPalette: 13, uHueShift: 70 },
@@ -2848,7 +2908,7 @@ const PRESET_COLOR_PROFILES = {
   'Neon Tunnel': { uPalette: 33, uHueShift: 22 },
   'Quiet Tunnel': { uPalette: 34, uHueShift: 22 },
   'Endless Lanterns': { uPalette: 10 },
-  'Mirror Globes': { uPalette: 9 },
+  'Mirror Globes': { uPalette: 53 },
   'Cube Reflections': { uPalette: 44 },
   'Halo Room': { uPalette: 34 },
   'Funhouse': { uPalette: 8 },
@@ -2922,7 +2982,7 @@ const PRESET_COLOR_PROFILES = {
   'Ring Parade': { uPalette: 44 },
   'Falling Hearts': { uPalette: 27 },
   'Crackling Palms': { uPalette: 26 },
-  'Chain Reaction': { uPalette: 11 },
+  'Chain Reaction': { uPalette: 36 },
   'Quiet Hills': { uPalette: 34 },
   'Winter Forest': { uPalette: 35 },
   'Sleeping City': { uPalette: 8 },
@@ -2948,7 +3008,7 @@ const PRESET_COLOR_PROFILES = {
   'The Big One': { uPalette: 37 },
   'Nursery': { uPalette: 46 },
   'Brass Works': { uPalette: 42 },
-  'Fine Watch': { uPalette: 39 },
+  'Fine Watch': { uPalette: 55 },
   'Toy Factory': { uPalette: 46 },
   'Steam Engine': { uPalette: 48 },
   'Neon Machine': { uPalette: 44 },

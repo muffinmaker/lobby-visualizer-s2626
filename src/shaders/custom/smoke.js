@@ -147,6 +147,8 @@ export default {
       }
       vec3 col = ink * body * (0.22 + 0.95 * lit * lit + 0.35 * uGlow * body);
 
+      col += mix(ink, vec3(1.0), 0.4) * puff * (0.1 + 0.8 * raw * lit);
+
       if (uSmokeEdges > 0.001) {
         float fold = 1.0 - abs(2.0 * fract(raw * 5.0 + bend2.y * 1.5) - 1.0);
         col += mix(ink, vec3(1.0), 0.55) * pow(fold, 7.0) * body * uSmokeEdges * 0.75;
