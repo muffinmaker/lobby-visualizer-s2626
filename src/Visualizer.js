@@ -2034,6 +2034,12 @@ const PIXEL_BUDGET = {
   spocks: 5e6,
 };
 
+// Weather with Depth, or that falls towards you or away, is drawn in many layers over every pixel. With enough
+// of it on, every visual has this limit. Snow and confetti are the heavy ones; one light effect alone is no trouble.
+const WEATHER_BUDGET = 5e6;
+const WEATHER_WEIGHT = { uFxSnow: 2, uFxConfetti: 2, uFxRain: 1, uFxSparkle: 1, uFxBokeh: 1 };
+const WEATHER_CALM_SECONDS = 5; // so long after it is over, the picture is sharp again
+
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
 // A lap is a whole number of the tunnel's bends (20000 pi), so they carry on without a jump.
@@ -2080,6 +2086,8 @@ export class Visualizer {
     this.resolutionScale = defaultResolutionScale();
     /** Auto quality (src/autoQuality.js): the part of that resolution this device can keep up with. */
     this.autoScale = 1;
+    this.weatherHeavy = false;
+    this.weatherOver = 0;
     /** Tilt, movement and shaking of a phone (src/phoneMotion.js). null: not in use. */
     this.phoneMotion = null;
     this.liteMode = false;
@@ -2416,9 +2424,26 @@ export class Visualizer {
   }
 
   effectivePixelRatio() {
-    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
+    const budget = Math.min(PIXEL_BUDGET[this.currentShaderId] ?? Infinity, this.weatherHeavy ? WEATHER_BUDGET : Infinity);
     const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1)) * (this.resolutionScale / 100);
     return Math.min(this.fullPixelRatio(), most) * this.autoScale;
+  }
+
+  /**
+   * Fewer pixels while a lot of weather is on (WEATHER_BUDGET). Goes by where the sliders are heading, so it
+   * changes once and not halfway, and waits a little before going back, or a drifting slider would switch it to and fro.
+   */
+  updateWeatherBudget(dt, targets) {
+    const layered = (targets.uWxDepth ?? 0) > 0.001 || (targets.uWxFly ?? 0) > 0.5;
+    const weight = Object.entries(WEATHER_WEIGHT).reduce((sum, [key, each]) => sum + ((targets[key] ?? 0) > 0.001 ? each : 0), 0);
+    const heavy = layered && weight >= 2;
+    this.weatherOver = heavy ? 0 : this.weatherOver + dt;
+    if (heavy === this.weatherHeavy || (!heavy && this.weatherOver < WEATHER_CALM_SECONDS)) return;
+    const before = this.effectivePixelRatio();
+    this.weatherHeavy = heavy;
+    if (this.effectivePixelRatio() === before) return; // a normal screen is under the limit anyway
+    this.dissolve(0.5);
+    this.onResize({ keepPicture: true });
   }
 
   /**
@@ -3669,6 +3694,7 @@ export class Visualizer {
 
     this.updateSmoothChanges(dt);
     this.easeLayers(dt);
+    this.updateWeatherBudget(dt, this.uniformSmoother.targets);
     const smoothed = this.withLife(dt, this.uniformSmoother.update(dt));
     this.lastSmoothed = smoothed;
     this.fixDefaults(material, smoothed);

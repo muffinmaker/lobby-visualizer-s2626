@@ -106,4 +106,6 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Auto quality** (`src/autoQuality.js`) draws fewer pixels on a slow device. Less sharp must be the only difference: sizes in pixels (`gl_PointSize`, line widths) go by `uResolution`, the full size, and dots also by `uPixelScale`. It is off under `?qa`, so the speed check sees the real speed.
 
+**Weather in layers** (Depth, or Falls towards or away from you) limits a 4K picture to 5 million pixels while there is a lot of it (`WEATHER_BUDGET` in `src/Visualizer.js`). A normal screen never notices.
+
 **Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer. To make something lighter, compare it with `scripts/frame-time.mjs`, also at extreme settings (`--cases`), and look at the pictures that differ: the looks must stay the same.
