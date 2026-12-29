@@ -22,6 +22,7 @@ import { createServer } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEED_STEPS } from '../src/seed.js';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -2399,6 +2400,65 @@ try {
   });
   const lifeErrors = takeErrors();
   check('Grow & change: every visual has a story, clicks plant, and a life ends in a new one', lifeProblems.length === 0 && lifeErrors.length === 0, `${lifeProblems.join(', ')} ${lifeErrors.slice(0, 2).join(' | ')}`);
+
+  // The Seed slider: every visual has other versions of itself, the same number gives the same one, 0 is the look as made.
+  const seedProblems = await page.evaluate(async (steps) => {
+    const api = window.__lobbyQA;
+    const { visualizer: viz } = api;
+    const problems = [];
+    const was = api.shader;
+    const frames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r)); };
+    const seedTo = async (seed) => { api.setValue('uVariant', seed); viz.endSmoothChanges(); await frames(3); };
+    for (const id of api.shaderIds) {
+      const specs = viz.specsOf(id);
+      const unknown = Object.keys(steps[id] ?? {}).filter((key) => !specs[key]);
+      if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
+      const inShader = (viz.materials[id]?.fragmentShader ?? '').split('uLifeKind').length + (viz.materials[id]?.vertexShader ?? '').split('uLifeKind').length > 3;
+      if (!steps[id] && !inShader && !viz.sims[id]) {
+        api.openVisual(id); // its simulation was put away
+        await frames(3);
+      }
+      if (!steps[id] && !inShader && !viz.sims[id]?.plant) problems.push(`nothing differs in ${id}`);
+    }
+    api.openVisual('ribbons');
+    await seedTo(0);
+    const uniform = (key) => viz.materials.ribbons.uniforms[key]?.value;
+    const look = () => [uniform('uLifeKind'), uniform('uShapeWaves'), uniform('uShapeCurl')].map((v) => Math.round(v * 1000)).join();
+    const before = look();
+    const sliders = JSON.stringify({ ...api.values(), uVariant: 0 });
+    await seedTo(7);
+    const seven = look();
+    await seedTo(8);
+    const eight = look();
+    if (new Set([before, seven, eight]).size !== 3) problems.push(`versions alike: ${[before, seven, eight].join(' | ')}`);
+    await seedTo(7);
+    if (look() !== seven) problems.push('7 is not the same twice');
+    if (JSON.stringify({ ...api.values(), uVariant: 0 }) !== sliders) problems.push('it moved another slider');
+    await seedTo(0);
+    if (look() !== before) problems.push('0 is not the look as made');
+    // A simulation starts from the seed.
+    const start = async (seed) => {
+      await seedTo(seed);
+      for (let i = 0; i < 60 && !(viz.sims.frost.spots?.length >= 3); i += 1) await frames(1); // the number of crystals glides
+      return viz.sims.frost.spots.slice(0, 3).map((spot) => spot.map((v) => v.toFixed(3))).join(' ');
+    };
+    api.openVisual('frost');
+    api.setValue('uIceSeeds', 9);
+    await frames(3);
+    const [one, two, again] = [await start(1), await start(2), await start(1)];
+    if (one === two || one !== again) problems.push('frost does not start from the seed');
+    // Its row stands with the settings for every visual, not folded away, and a new preset starts at 0.
+    const row = [...document.querySelectorAll('.lil-gui .controller')].find((el) => el.querySelector('.name')?.textContent.trim().startsWith('Seed'));
+    if (!row || row.classList.contains('is-spare')) problems.push('no Seed row in the menu');
+    api.nextPreset();
+    await frames(3);
+    if (api.values().uVariant !== 0) problems.push('the seed stays when a preset is picked');
+    api.openVisual(was);
+    await frames(3);
+    return problems;
+  }, SEED_STEPS);
+  const seedErrors = takeErrors();
+  check('Seed: every visual has other versions, the same number gives the same one, 0 is the look as made', seedProblems.length === 0 && seedErrors.length === 0, `${seedProblems.join(', ')} ${seedErrors.slice(0, 2).join(' | ')}`);
 
   // Scenes: a preset brings its own layers, and takes them along when the next one comes.
   const sceneProblems = await page.evaluate(async () => {

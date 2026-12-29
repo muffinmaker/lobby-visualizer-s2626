@@ -96,8 +96,8 @@ export default {
       float arms = max(uArms, 3.0);
       float spin = 0.35 + uSpin;
       float R = uScale * (0.35 + 0.5 * lane) * clamp(uPointSize, 0.2, 3.2);
-      float a = t * (1.1 + lane * 0.4) * spin;
-      float b = t * (1.6 + uTwist * 0.35) + orbit;
+      float a = t * (1.1 + lane * 0.4) * spin + uLifeKind * (1.7 + orbit * 0.381);
+      float b = t * (1.6 + uTwist * 0.35) + orbit * (1.0 + uLifeKind * 0.618);
       vec2 pos;
       if (motion < 0.5) {
         float r = R * (0.28 + 0.08 * lane);

@@ -44,7 +44,8 @@ export const REBIRTH_BLEND = 2; // seconds
  * uLifeBloom: 1 in full bloom. uLifeTired: old and pale; back to 0 before the end.
  * uLifeSeed: a number of this life alone, to make each one different.
  * uLifeKind: 0 in the first life, a whole number up to 97 in the ones after it. Add it to whatever
- * decides where things stand (a hash, the time), and every new life has another layout.
+ * decides where things stand (a hash, the time), and every new life has another layout. The Seed slider
+ * (src/seed.js) uses it too, also while there is no life cycle.
  * lifePart(born, gone): how much there is of one part of the picture. born 0 comes first and 1 last;
  * gone 0 is lost first and 1 last.
  * lifeBorn and lifeGone are its two halves.
@@ -153,7 +154,7 @@ export const STORIES = {
     small: { uThickness: -10 },
     bloom: { uRibbonsShimmer: 45, uRibbonsSparkle: 35 },
     old: { uRibbonsStripes: 45, uGlow: -12, uThickness: -12 },
-    genes: { uPalette: [32, 34, 44, 26, 53, 31], uRibbonCount: 3, uRibbonShape: [0, 2, 3, 4, 5, 6, 8, 9], uShapeCurl: 30, uShapeWaves: 30 },
+    genes: { uPalette: [32, 34, 44, 26, 53, 31], uRibbonCount: 3, uRibbonShape: [0, 2, 3, 4, 5, 6, 8, 9, 10], uShapeCurl: 30, uShapeWaves: 30 },
   },
   gears: {
     is: 'A machine is put together wheel by wheel, runs, rusts and is taken apart.',
@@ -445,7 +446,7 @@ export function stageAt(age) {
 }
 
 /** Always the same number for the same life and setting: 0-1. */
-function gene(seed, key) {
+export function gene(seed, key) {
   let h = Math.floor(seed * 1e9) >>> 0;
   for (let i = 0; i < key.length; i += 1) h = Math.imul(h ^ key.charCodeAt(i), 2654435761) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;

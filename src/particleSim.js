@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 
 /**
  * The moving part of the visual Particles. Every particle has one pixel in two small pictures that
@@ -41,8 +42,9 @@ uint stir(uint v) {
   v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
   return (v >> 22u) ^ v;
 }
+uniform float uGrainSeed; // the Seed slider: 0 is the particles as they were made
 vec4 grainRandom(float id, float again) {
-  uint a = stir(uint(id) + uint(again) * 65536u);
+  uint a = stir(uint(id) + uint(again) * 65536u + uint(uGrainSeed) * 2654435769u);
   uint b = stir(a), c = stir(b), d = stir(c);
   return vec4(a >> 8u, b >> 8u, c >> 8u, d >> 8u) / 16777216.0;
 }
@@ -249,8 +251,9 @@ export class ParticleSim {
   constructor(renderer) {
     this.renderer = renderer;
     this.lastStep = -1;
-    this.clock = Math.random() * 200;
-    this.turned = Math.random() * 200;
+    this.random = Math.random;
+    this.clock = this.random() * 200;
+    this.turned = this.random() * 200;
     this.tick = 0;
     this.pokes = [];
     this.yaw = 0;
@@ -269,7 +272,7 @@ export class ParticleSim {
     }));
     const start = { uCoarse: fine ? 0 : 1, uFresh: 1 };
     this.uniforms = Object.fromEntries([
-      'uWhere', 'uMove', 'uStep', 'uClock', 'uTurned', 'uAspect', 'uDance', 'uFormOld', 'uFormNew', 'uFormShare',
+      'uWhere', 'uMove', 'uGrainSeed', 'uStep', 'uClock', 'uTurned', 'uAspect', 'uDance', 'uFormOld', 'uFormNew', 'uFormShare',
       'uForce', 'uSwirl', 'uHold', 'uFresh', 'uCoarse', 'uTick',
     ].map((key) => [key, { value: start[key] ?? (key === 'uWhere' || key === 'uMove' ? null : 0) }]));
     this.uniforms.uView = { value: new THREE.Vector2() };
@@ -304,6 +307,16 @@ export class ParticleSim {
   /** The life cycle starts a new life (src/lifeCycle.js): everyone back to their place. */
   rebirth() {
     this.uniforms.uFresh.value = 1;
+  }
+
+  /** The Seed slider (src/seed.js): start over in the currents and the places of this number. */
+  plant(seed) {
+    this.uniforms.uGrainSeed.value = seed;
+    this.random = seededRandom(seed);
+    this.clock = this.random() * 200;
+    this.turned = this.random() * 200;
+    this.tick = 0;
+    this.rebirth();
   }
 
   /** Shapes: which form they make now, and which one they are on their way to. */
@@ -350,8 +363,8 @@ export class ParticleSim {
     if (bursts > 0.001) {
       this.burstWait -= time * (0.25 + bursts);
       if (this.burstWait <= 0) {
-        this.burstWait = 0.8 + Math.random() * 1.2;
-        this.poke(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6, 0.35 + 0.65 * bursts, 0.14 + 0.16 * bursts);
+        this.burstWait = 0.8 + this.random() * 1.2;
+        this.poke(0.2 + this.random() * 0.6, 0.2 + this.random() * 0.6, 0.35 + 0.65 * bursts, 0.14 + 0.16 * bursts);
       }
     }
     const high = beat > 0.6;
@@ -411,6 +424,7 @@ export class ParticleSim {
   apply(u) {
     const [now] = this.targets;
     [u.uWhere.value, u.uMove.value] = now.textures;
+    u.uGrainSeed.value = this.uniforms.uGrainSeed.value;
     u.uFit.value = this.fit ?? 1;
     u.uYaw.value = this.yaw;
     u.uPitch.value = this.pitch ?? 0;

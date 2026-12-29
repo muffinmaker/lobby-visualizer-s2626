@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 
 /**
  * Cellular-automaton simulations (Game of Life and Cyclic) on a small ping-pong
@@ -293,6 +294,7 @@ class CellSim {
     this.beatCooldown = 0;
     this.lastStep = -1;
     this.taps = [];
+    this.random = Math.random;
     /** How far the picture is from the previous step (0) to the newest one (1). */
     this.phase = 1;
     this.frameTime = 1 / 60;
@@ -371,7 +373,8 @@ class CellSim {
 
   reseed() {
     if (!this.targets.length) return;
-    this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
+    this.random = seededRandom(this.seed, this.round);
+    this.initMaterial.uniforms.uSeed.value = this.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
     // All grids get the same cells, so nothing animates in from an old or empty grid.
@@ -385,13 +388,22 @@ class CellSim {
 
   /** The life cycle starts a new life (src/lifeCycle.js). */
   rebirth() {
+    this.round = (this.round ?? 0) + 1;
+    this.reseed();
+  }
+
+  /** The Seed slider (src/seed.js): start over from this number. */
+  plant(seed) {
+    this.seed = seed;
+    this.round = 0;
+    this.seedTimer = 0;
     this.reseed();
   }
 
   dropSeed(radius) {
     const u = this.simMaterial.uniforms;
     u.uSeedOn.value = 1;
-    u.uSeedPos.value.set(Math.random(), Math.random());
+    u.uSeedPos.value.set(this.random(), this.random());
     u.uSeedRadius.value = radius;
   }
 
@@ -423,7 +435,7 @@ class CellSim {
     this.beatCooldown -= dt;
     if (this.seedTimer >= 1) {
       this.seedTimer -= 1;
-      this.dropSeed(radius * (0.7 + Math.random() * 0.6));
+      this.dropSeed(radius * (0.7 + this.random() * 0.6));
     } else if ((params.beat ?? 0) > 0.5 && this.beatCooldown <= 0) {
       this.beatCooldown = 0.3;
       this.dropSeed(radius);
@@ -451,7 +463,7 @@ class CellSim {
       const src = this.targets[0];
       const dst = this.targets[this.targets.length - 1]; // the oldest grid makes room for the new one
       u.uPrev.value = src.texture;
-      u.uRand.value = Math.random() * 100;
+      u.uRand.value = this.random() * 100;
       this.renderer.setRenderTarget(dst);
       this.renderer.render(this.scene, this.camera);
       this.targets.unshift(this.targets.pop());
@@ -538,7 +550,7 @@ export class LifeSim extends CellSim {
   dropInView(uniforms) {
     const zoom = uniforms.uZoom.value;
     const spot = (pan) => {
-      const at = 0.5 + pan * 0.02 + (Math.random() - 0.5) * 0.6 / zoom;
+      const at = 0.5 + pan * 0.02 + (this.random() - 0.5) * 0.6 / zoom;
       return at - Math.floor(at);
     };
     this.dropSeed(0.05);
@@ -635,7 +647,7 @@ export class CyclicSim extends CellSim {
       if (!this.dropTap(radius * 2)) this.updateSeeds(dt, { ...params, seeds: (params.seeds ?? 0) * pace }, radius);
       if (u.uSeedOn.value) {
         u.uSeedShape.value = choice === DROP_MIXED
-          ? Math.floor(Math.random() * DROP_SHAPES)
+          ? Math.floor(this.random() * DROP_SHAPES)
           : Math.max(0, choice - 1);
       }
     }

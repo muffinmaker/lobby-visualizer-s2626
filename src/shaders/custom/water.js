@@ -53,7 +53,7 @@ export default {
     ${OWN_SKY_GLSL}
 
     void main() {
-      float T = uTime * 4.0;
+      float T = uTime * 4.0 + uLifeKind * 9.7;
       float zoom = clamp(uZoom, 0.3, 6.0);
       vec2 pan = vec2(uPanX, uPanY) * 0.05;
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / zoom - pan;

@@ -19,6 +19,7 @@ import { SURFACE_POST_GLSL } from './surface.js';
 import { SurfaceMaps } from './surfaceMaps.js';
 import { LookAhead } from './lookAhead.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
+import { SEED_BLEND, SEED_KEY, seedSteps } from './seed.js';
 import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
 const FX3D_DONUT = 6; // in the list Wrap onto (uFx3dShape)
@@ -1748,7 +1749,7 @@ const PIXEL_BUDGET = {
   mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
   landscape: 3.7e6, city: 3.7e6, water: 3.7e6,
   particles: 3.7e6, smoke: 2.1e6, coderain: 3.7e6,
-  tunnel: 5e6,
+  tunnel: 5e6, ribbons: 5e6,
   spocks: 5e6,
 };
 
@@ -1949,6 +1950,8 @@ export class Visualizer {
     this.taps = new Taps(THREE);
     /** { minutes }: a show lets every visual live one life, also when the look itself doesn't ask for it. */
     this.lifeShow = null;
+    /** What the Seed slider says (src/seed.js). */
+    this.seed = 0;
     this.initPasses();
     // The canvas itself says when its size changed. The window's resize event comes too early when a
     // phone is turned: the page still had its old height then, and the picture came out squashed.
@@ -3118,14 +3121,16 @@ export class Visualizer {
       calm: this.calm,
     });
     life.uploadPlants();
+    const seeded = this.seed;
+    this.showSeed(values[SEED_KEY] ?? 0);
     if (!life.running) {
-      if (was) {
+      if (was || (seeded && !this.seed)) {
         for (const { uniforms } of Object.values(this.materials)) {
           for (const key in LIFE_OFF) if (uniforms[key]) uniforms[key].value = LIFE_OFF[key];
         }
         this.setDotCount(this.currentShaderId, values);
       }
-      return values;
+      if (!this.seed) return values;
     }
     if (born) this.rebirth();
     return this.grown(this.currentShaderId, values, this.values, getSpecMap(this.currentShaderId));
@@ -3135,13 +3140,26 @@ export class Visualizer {
     return getSpecMap(shaderId);
   }
 
-  /** `values` with what the life cycle makes of them. ui: the same settings as slider values. */
+  /** The Seed slider (src/seed.js) moved: another version of the same look, under a still of the old one. */
+  showSeed(seed) {
+    if (seed === this.seed) return;
+    this.seed = seed;
+    this.dissolve(SEED_BLEND);
+    if (this.usesTrails(this.currentShaderId)) this.clearTrailBuffers();
+    for (const sim of Object.values(this.sims)) sim.plant?.(seed);
+    this.spectrum.plant(seed);
+  }
+
+  /** `values` with what the life cycle and the seed make of them. ui: the same settings as slider values. */
   grown(shaderId, values, ui, specs) {
     const out = { ...values, ...this.life.numbers() };
     // The middle of the picture lies in the hole of the donut: something small there would be a black screen.
     if (ui.uFx3dShape === FX3D_DONUT && out.uLifeOn) out.uLifeGrow = 0.5 + 0.5 * out.uLifeGrow;
+    out.uLifeKind += this.seed;
+    const all = seedSteps(shaderId, this.seed, specs, ui);
+    for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui) ?? {})) all[key] = (all[key] ?? 0) + steps;
     const calm = (key, value) => (this.calm ? calmValues({ [key]: value }, shaderId)[key] : value);
-    for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui))) {
+    for (const [key, steps] of Object.entries(all)) {
       const spec = specs[key];
       if (GO_ROUND.has(key)) {
         const size = spec.shaderMax - spec.shaderMin;
@@ -3187,6 +3205,7 @@ export class Visualizer {
     if (!sim) {
       const SimClass = SIM_CLASSES[shader.simulation] ?? ReactionDiffusionSim;
       sim = new SimClass(this.renderer);
+      if (this.seed) sim.plant?.(this.seed);
       this.sims[shaderId] = sim;
     }
     const u = material.uniforms;
@@ -3291,7 +3310,7 @@ export class Visualizer {
       // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
       let values = { ...this.lastSmoothed, ...layer.own };
       if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
-      if (this.life.running) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
+      if (this.life.running || this.seed) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
       // The final pass puts the material on the whole picture then, layers too: not twice.
       if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
       this.fixDefaults(layerMaterial, values);

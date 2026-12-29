@@ -20,7 +20,7 @@ export default {
   label: 'Particles',
   simulation: 'particles',
   particles: buildGeometry,
-  fed: ['uWhere', 'uMove', 'uYaw', 'uPitch', 'uFit'],
+  fed: ['uWhere', 'uMove', 'uGrainSeed', 'uYaw', 'uPitch', 'uFit'],
   frame(u, _step, geometry, lite) {
     geometry.instanceCount = particleCount(u.uGrains.value, lite);
   },

@@ -6,6 +6,18 @@ export default {
   id: 'ribbons',
   label: 'Ribbons',
   uniforms: {
+    uRibbonsSwirl: {
+      ...pct(0, 0, 1), label: 'Swirl',
+      help: 'Slow whirlpools wander through the picture and wind the ribbons up into curls, like silk under water. 0 = no whirlpools.',
+    },
+    uRibbonsSoft: {
+      ...pct(0, 0, 1), label: 'Softness',
+      help: 'Melts the bright thin lines into wide, silky light. 0 = crisp lines.',
+    },
+    uRibbonsRandom: {
+      ...pct(0, 0, 1), label: 'Randomness',
+      help: 'Lets every ribbon go its own way: another path, tilt, width and brightness for each. 0 = they move together in a neat pattern. The Seed slider in Overall Look picks which ways they go.',
+    },
     uRibbonsStripes: {
       ...pct(0, 0, 1), label: 'Stripes',
       help: 'Cuts each ribbon into moving stripes, like a candy cane. More = deeper gaps. 0 = smooth ribbons.',
@@ -66,6 +78,9 @@ export default {
     uniform float uShapeTaper;
     uniform float uShapeSharp;
     uniform float uShapeVariety;
+    uniform float uRibbonsSwirl;
+    uniform float uRibbonsSoft;
+    uniform float uRibbonsRandom;
     uniform float uRibbonsStripes;
     uniform float uRibbonsShimmer;
     uniform float uRibbonsSparkle;
@@ -83,7 +98,34 @@ export default {
       return mat2(c, -s, s, c);
     }
 
+    vec3 hash31(float n) {
+      return fract(sin(n * vec3(127.1, 311.7, 74.7)) * 43758.5453);
+    }
+
+    // Three whirlpools that wander about, and slow curls everywhere.
+    vec2 swirl(vec2 p, float t) {
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        vec3 h = hash31(fk * 5.3 + uLifeKind + 1.7);
+        float way = fk * 2.094 + h.x * 2.5 + t * (0.9 + 0.35 * fk);
+        vec2 c = (0.45 + 0.4 * h.y) * vec2(1.5 * cos(way), 0.8 * sin(way * 1.3 + h.z * 6.28));
+        vec2 d = p - c;
+        float turn = (k == 1 ? -1.0 : 1.0) * (3.2 + 1.2 * sin(t * 2.3 + h.z * 9.0)) * exp(-dot(d, d) * 2.0);
+        p = c + rot(turn * uRibbonsSwirl) * d;
+      }
+      p += uRibbonsSwirl * 0.18 * sin(p.yx * vec2(1.9, 2.3) + t * vec2(3.1, -2.6) + uLifeKind);
+      p += uRibbonsSwirl * 0.07 * sin(p.yx * vec2(4.3, 3.7) + t * vec2(-3.7, 4.3) + uLifeKind * 1.7);
+      return p;
+    }
+
     float strokeW(float d, float w) {
+      if (uRibbonsSoft > 0.001) {
+        // The same light, spread out: no hard line in the middle.
+        float ad = abs(d);
+        float wide = 0.012 + 0.14 * uRibbonsSoft;
+        float silk = w / (ad + 0.002 + 0.07 * uRibbonsSoft) * exp(-ad * 2.5 * uRibbonsSoft);
+        return silk + exp(-ad * ad / (wide * wide)) * (0.2 + uGlow * 0.5);
+      }
       float line = w / (abs(d) + 0.002);
       float glow = exp(-abs(d) * (18.0 + (1.0 - uGlow) * 16.0)) * (0.25 + uGlow * 0.55);
       return line + glow;
@@ -100,7 +142,7 @@ export default {
     }
 
     // Shapes 0-4 are the original drawings and stay exactly as they were.
-    // 5 zigzag, 6 lens, 7 spiral, 8 silk band, 9 braid.
+    // 5 zigzag, 6 lens, 7 spiral, 8 silk band, 9 braid, 10 veil.
     float ribbon(vec2 p, float phase, float t, float shapeId, float freqMul, float ampMul) {
       float freq = 4.0 * uComplexity * uShapeWaves * freqMul;
       float wave = sharpen(sin(p.x * freq + t * 1.6 + phase * 3.0));
@@ -161,6 +203,14 @@ export default {
         float fill = smoothstep(abs(hw) + 0.01, abs(hw) * 0.4, abs(c)) * 0.22;
         return edges + fill;
       }
+      if (shape > 9.5) {
+        // Veil: a wide sheet with one bright hem, that thins out to the other side and hangs in folds.
+        float c = p.y - wave * amp;
+        float wide = (0.16 + uWave * 0.3) * max(uScale, 0.2) * (0.6 + 0.4 * sin(p.x * freq * 0.3 + t * 2.2 + phase));
+        float in1 = max(c, 0.0) / wide;
+        float folds = 0.62 + 0.38 * sin(in1 * 4.0 + p.x * freq * 0.8 - t * 2.6 + phase * 2.0);
+        return strokeW(c, w * 0.45) * 0.55 + smoothstep(-0.015, 0.03, c) * exp(-in1 * 1.5) * folds * 0.75;
+      }
       // Braid: three strands woven around one path.
       float c = p.y - wave * amp * 0.6;
       float bx = p.x * freq * 0.8 + t * 1.2 + phase;
@@ -182,6 +232,7 @@ export default {
       vec3 col = vec3(0.0);
       float count = max(uRibbonCount, 1.0);
       float spinMode = floor(uSpinPattern + 0.5);
+      if (uRibbonsSwirl > 0.001) uv = swirl(uv, t);
 
       for (float i = 0.0; i < 10.0; i++) {
         if (i >= uRibbonCount) break;
@@ -189,6 +240,14 @@ export default {
         float phase = fi * 1.618;
         float spin = t * (0.15 + uTwistAmount * 0.22);
         float ang = (fi - (count + 1.0) * 0.5) * uAngle;
+        vec3 own = vec3(0.5); // what is different about this ribbon
+        if (uRibbonsRandom > 0.001 || uLifeKind > 0.5) own = hash31(fi * 7.1 + uLifeKind * 3.3);
+        if (uLifeKind > 0.5) {
+          // Another seed or life: they start out in other places.
+          phase += own.x * 6.2831853;
+          ang += (own.y - 0.5) * 1.6;
+        }
+        if (uRibbonsRandom > 0.001) ang += uRibbonsRandom * ((own.x - 0.5) * 2.4 + 0.5 * sin(t * (1.2 + 2.0 * own.y) + own.z * 6.28));
         vec2 p = uv;
         float breathe = 1.0;
         if (spinMode < 0.5) {
@@ -213,11 +272,18 @@ export default {
         float ampMul = 1.0;
         float curl = uShapeCurl;
         if (uShapeVariety > 0.0) {
-          float h1 = fract(sin(fi * 12.9898) * 43758.5453) - 0.5;
-          float h2 = fract(sin(fi * 78.233) * 12543.137) - 0.5;
+          float h1 = fract(sin(fi * 12.9898 + uLifeKind) * 43758.5453) - 0.5;
+          float h2 = fract(sin(fi * 78.233 + uLifeKind) * 12543.137) - 0.5;
           freqMul += h1 * uShapeVariety * 1.2;
           ampMul += h2 * uShapeVariety * 1.4;
           curl += h1 * uShapeVariety * 0.8;
+        }
+        if (uRibbonsRandom > 0.001) {
+          freqMul += uRibbonsRandom * (own.x - 0.5) * 0.9;
+          ampMul += uRibbonsRandom * (own.z - 0.5) * 1.1;
+          p.y += uRibbonsRandom * ((own.y - 0.5) * 0.7
+            + 0.28 * sin(p.x * (0.8 + 1.9 * own.z) + t * (2.4 + 2.5 * own.x) + own.y * 6.28)
+            + 0.13 * sin(p.x * (2.7 + 2.0 * own.x) - t * (3.0 + 2.0 * own.y) + own.z * 6.28));
         }
         // Curl bends the ribbon into an arc.
         p.y -= curl * p.x * p.x * 0.6;
@@ -234,6 +300,7 @@ export default {
           grown *= 1.0 + 2.5 * smoothstep(0.1, 0.0, abs(far - reach * 0.9)) * (1.0 - part); // the growing tip is brightest
         }
         float r = ribbon(p, phase, t, uRibbonShape, freqMul, ampMul) * grown;
+        if (uRibbonsRandom > 0.001) r *= mix(1.0, 0.35 + 1.3 * own.z, uRibbonsRandom);
         float hue = colorLook(fi / 10.0, p, t * 0.2, fi * 0.17 + t * 0.16);
         if (uRibbonsRainbow > 0.001) hue += uRibbonsRainbow * (p.x * 0.45 + t * 0.05);
         vec3 ink = namedPalette(hue, uPalette);

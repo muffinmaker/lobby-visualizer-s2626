@@ -105,6 +105,7 @@ export const RIBBON_SHAPE_OPTIONS = {
   Spiral: 7,
   'Silk band': 8,
   Braid: 9,
+  Veil: 10,
 };
 
 export const RIBBON_SPIN_OPTIONS = {

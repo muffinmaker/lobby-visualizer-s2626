@@ -136,7 +136,7 @@ export default {
       float radius = 0.72 * grown;
       if (uOrbPulse > 0.001) radius += uOrbPulse * (0.04 + 0.08 * orbBeat());
       float freq = 3.0 + uWarp * 6.0;
-      float wobble = sin(p.x * freq + uTime) * sin(p.y * freq) * sin(p.z * freq);
+      float wobble = sin(p.x * freq + uTime + uLifeKind * 1.7) * sin(p.y * freq + uLifeKind * 2.9) * sin(p.z * freq + uLifeKind * 0.8);
       wobble += sin(p.x * 13.0 + p.z * 9.0) * uNoise * 0.35;
       return length(p) - radius - wobble * (0.04 + uDetail * 0.16) * grown;
     }
