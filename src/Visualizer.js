@@ -2531,7 +2531,8 @@ export class Visualizer {
     mesh.userData.phase = this.animPhase;
     // Another visual can set the clock differently: a big step is a jump, not time that went by.
     const step = Math.max(0, Math.min(0.1, this.animPhase - last));
-    frame(mesh.material.uniforms, step, mesh.geometry, this.liteMode);
+    // It returns true when its picture changes at once: that is blended.
+    if (frame(mesh.material.uniforms, step, mesh.geometry, this.liteMode) === true) this.dissolve(0.5);
   }
 
   /** Remember a material's own shader text and which keys may be compiled out (see fixUniforms). */

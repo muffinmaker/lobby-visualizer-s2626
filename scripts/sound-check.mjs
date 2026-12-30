@@ -198,6 +198,7 @@ if (!ONLY.length || ONLY.includes('scenes')) {
   // What follows the picture, all of it at once, and the endless zoom at its normal and its highest speed.
   const all = (visual, scene) => ({ visual, seconds: 40, start: 120, world: { ...world, scenes: { [visual]: scene } } });
   measure('scene gears, every kind', all('gears', { planets: 1, ovals: 1, racks: 1, steam: 1, tick: 1 }), { quiet: -36, loud: -18 });
+  measure('scene gears, drawn', all('gears', { planets: 0, ovals: 0, racks: 0, steam: 0, tick: 0, drawing: 1, turning: 0 }), { quiet: -40, loud: -18 });
   measure('scene gardens at night', all('skygarden', { day: 0, night: 1, birds: 0, falls: 1, wind: 1, mill: 1, ships: 1, seeds: 1 }), { quiet: -37, loud: -18 });
   measure('scene town at night', all('gardentown', { day: 0, night: 1, birds: 0, water: 1, balloons: 1, lamps: 1, clouds: 1 }), { quiet: -37, loud: -18 });
   const events = Array.from({ length: 12 }, (_, i) => ({ at: 1 + i * 3, call: 'tower', with: [{ voice: i % 3, up: i % 4 !== 3, seconds: 6, pan: i % 2 ? 0.5 : -0.5 }] }));

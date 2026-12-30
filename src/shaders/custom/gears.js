@@ -44,6 +44,36 @@ const SOFT = 25;
 const CRISP = 1e5;
 /** Saved looks store the number, so a new one goes at the end. */
 const GEAR_STYLES = ['Real gears', 'Plain', 'CAD model', 'CAD drawing', 'Blueprint', 'Ink drawing'];
+// Draws itself (uGearsDraw): one round is a drawing that is made (1), gears that turn (RUNS), and lines that fade (FADES).
+const RUNS = 2;
+const FADES = 0.2;
+const SHEETS = 97; // after this many drawings the first one comes again
+const ease = (x) => { const f = Math.max(0, Math.min(1, x)); return f * f * (3 - 2 * f); };
+
+/** Counts on where the drawing is. Returns true when the picture changes at once, because it starts or stops drawing itself. */
+function drawOn(u, step) {
+  const { uGearsPen: pen, uGearsSheet: sheet, uGearsRun: run } = u;
+  const drawing = u.uGearsDraw.value > 0.0005 && u.uGearsStyle.value > 1.5;
+  const changed = drawing !== Boolean(pen.drawing);
+  pen.drawing = drawing;
+  if (!drawing) {
+    pen.value = 1;
+    sheet.value = 0;
+    run.value = 0;
+    return changed;
+  }
+  if (changed) pen.clock = 0.24; // the first lines are there at once
+  pen.clock += step * (0.1 + 0.5 * u.uGearsDraw.value);
+  if (pen.clock >= 1 + RUNS + FADES) {
+    pen.clock = 0.1; // nothing is drawn much earlier, so the paper is not empty for long
+    run.value = 0;
+    sheet.value = (sheet.value + 1) % SHEETS;
+  }
+  // The same speed as without drawing, once they have got going.
+  run.value += step * 2 * u.uSpin.value * ease((pen.clock - 1) / 0.2);
+  pen.value = pen.clock < 1 + RUNS ? Math.min(pen.clock, 1) : 1 + (pen.clock - 1 - RUNS) / FADES;
+  return changed;
+}
 const MIX_KEYS = ['uGearMix', 'uGearPlanets', 'uGearOvals', 'uGearRacks'];
 
 export default {
@@ -51,15 +81,18 @@ export default {
   surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Clockwork',
-  fed: ['uGearCrisp', 'uFx3dShape'], // Wrap onto: its value comes along with the other settings
+  // Wrap onto (uFx3dShape): its value comes along with the other settings. uGearsPen: 0-1 while it is drawn, 1-2 while
+  // it fades. uGearsSheet: the number of the drawing. uGearsRun: how far the gears have turned in it.
+  fed: ['uGearCrisp', 'uFx3dShape', 'uGearsPen', 'uGearsSheet', 'uGearsRun'],
   fineLines: (values) => values.uGearsStyle > 1.5, // keeps thin lines whole on a 3D shape, see fineLines() in src/Visualizer.js
-  frame(u) {
+  frame(u, step) {
     const crisp = u.uGearCrisp;
     const now = MIX_KEYS.map((key) => u[key].value).join();
     if (!crisp.value) crisp.value = CRISP; // the first picture
     else if (now !== crisp.last) crisp.value = Math.max(crisp.value * 0.8, SOFT);
     else crisp.value = Math.min(crisp.value * 1.1, CRISP);
     crisp.last = now;
+    return drawOn(u, step);
   },
   uniforms: {
     uGearsStyle: {
@@ -73,6 +106,10 @@ export default {
     uGearsNotes: {
       ...pct(50, 0, 1), label: 'Measurements',
       help: 'How many gears have their size written on them, with arrows, like in a real technical drawing. 0 = none.',
+    },
+    uGearsDraw: {
+      ...pct(0, 0, 1), label: 'Draws itself',
+      help: 'The drawing appears line by line, as if someone draws it. Then the gears start to turn, and later a new drawing begins. High draws faster. 0 = the whole drawing is there all the time.',
     },
     uGearsPaper: {
       ...pct(100, 0, 1), label: 'Paper',
@@ -134,6 +171,10 @@ export default {
     uniform float uGearsLines;
     uniform float uGearsNotes;
     uniform float uGearsPaper;
+    uniform float uGearsDraw;
+    uniform float uGearsPen;
+    uniform float uGearsSheet;
+    uniform float uGearsRun;
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
@@ -171,7 +212,7 @@ export default {
       full = 1.0;
       rnd = vec2(0.0);
       if (!special) return;
-      float other = layer * 37.0 + uLifeKind * 3.0;
+      float other = layer * 37.0 + (uLifeKind + uGearsSheet) * 3.0;
       rnd = hash2(block + other + 11.0);
       vec2 pick = hash2(block + other + 53.0);
       float rack = share(uGearRacks, hash1(block.y * 1.37 + other + 5.0));
@@ -195,7 +236,7 @@ export default {
       d = fract(g) - 0.5;
       float odd = mod(cell.x + cell.y, 2.0);
       rot = odd < 0.5 ? gearTurn : -gearTurn + 3.14159 / teeth;
-      rnd = hash2(cell + layer * 37.0 + uLifeKind * 3.0);
+      rnd = hash2(cell + layer * 37.0 + (uLifeKind + uGearsSheet) * 3.0);
       there = step(rnd.x, uGearCount);
     }
 
@@ -220,6 +261,28 @@ export default {
     float pen;       // how thick a line is, in pixels
     float layerTurn; // how far this layer lies turned, so that words on it stand straight
     float layerDeep; // 0 for the layer in front
+
+    // Draws itself. Every wheel has its own time to be drawn: those in the middle come first.
+    #define DRAWING (uGearsDraw > 0.0005 && uGearsStyle > 1.5)
+    float whole; // how far this wheel is drawn, with all that belongs to it: 0 not begun, 1 finished
+    float drawn; // the same for the part of it that is drawn now
+    vec2 sheetAt; // the middle of the sheet, in the places of this layer
+    float sheetScale;
+
+    void beginAt(vec2 at, float pick) {
+      float order = 1.0 - exp(-2.2 * max(length(at - sheetAt) / sheetScale - 0.4, 0.0));
+      whole = clamp((uGearsPen - 0.8 * min(order * 0.92 + 0.08 * pick + layerDeep * 0.05, 1.0)) / 0.2, 0.0, 1.0);
+      drawn = whole;
+    }
+    // Parts of a wheel come one after another. from: how far the whole must be before this one begins.
+    void comes(float from) { if (DRAWING) drawn = clamp((whole - from) / (1.0 - from), 0.0, 1.0); }
+    // Is this spot of a line drawn already? The line is made between these two moments; x: how far along it, 0 to 1.
+    float inked(float from, float to, float x) {
+      if (!DRAWING) return 1.0;
+      return clamp((clamp((drawn - from) / (to - from), 0.0, 1.0) * 1.02 - x) * 50.0, 0.0, 1.0);
+    }
+    // In the end the lines fade, one wheel a bit before another.
+    float unfaded(float pick) { return 1.0 - smoothstep(0.4 * pick, 0.4 * pick + 0.6, uGearsPen - 1.0); }
 
     // The outline of teeth. base: distance to the pitch circle, wave: 1 in the middle of a tooth, -1 between two.
     float teethEdge(float base, float wave) {
@@ -282,17 +345,24 @@ export default {
         vec3 ink = mix(inkFor(rnd.x, hue), rust, 0.7 * uLifeTired);
         float line = stroke(inside - wide * 0.5, wide, px);
         float thin = wide * 0.55;
+        float round1 = fract(a / TAU + rnd.y * 3.0), outline = inked(0.25, 0.65, round1);
+        if (DRAWING) {
+          // Where the pen is now, the line is still wet.
+          float back = (clamp((drawn - 0.25) / 0.4, 0.0, 1.0) * 1.02 - round1) * TAU * r;
+          float wet = back > 0.0 && drawn < 0.65 ? smoothstep(0.22, 0.0, back) : 0.0;
+          line = max(stroke(-edge - wide * 0.5, wide * (1.0 + 1.6 * wet), px) * outline, stroke(hole - wide * 0.5, wide, px) * inked(0.55, 0.8, round1));
+        }
         if (turns) {
-          line = max(line, stroke(axle, wide * 0.8, px));
-          line = max(line, 0.8 * stroke(r - axleSize, thin, px));
-          if (axleSize > 0.05) line = max(line, 0.6 * stroke((u - 0.42) * r / max(u, 0.01), thin, px));
+          line = max(line, stroke(axle, wide * 0.8, px) * inked(0.45, 0.55, round1));
+          line = max(line, 0.8 * stroke(r - axleSize, thin, px) * inked(0.4, 0.5, round1));
+          if (axleSize > 0.05) line = max(line, 0.6 * stroke((u - 0.42) * r / max(u, 0.01), thin, px) * inked(0.6, 0.75, round1));
         }
         // Slanted lines: here the part is shown cut through.
-        if (axle > 0.0 && fract(rnd.x * 23.0 + rnd.y) < 0.3) line = max(line, 0.55 * stroke((fract((g.x + g.y) * 11.0) - 0.5) / 15.6, thin, px));
+        if (axle > 0.0 && fract(rnd.x * 23.0 + rnd.y) < 0.3) line = max(line, 0.55 * stroke((fract((g.x + g.y) * 11.0) - 0.5) / 15.6, thin, px) * inked(0.75, 0.95, round1));
         vec3 fill = paper * 1.12;
         if (turns) fill = mix(fill, gem * (uGearsStyle > 4.5 ? 0.5 : 0.8), uGearsJewels * smoothstep(px, -px, axle));
         // Not quite solid, like tracing paper: what lies behind shines through a little.
-        return vec4(mix(fill, ink, line), body * mix(0.86, 1.0, line));
+        return vec4(mix(fill, ink, line), body * mix(0.86 * outline, 1.0, line));
       }
 
       vec3 mine = namedPalette(hue, uPalette);
@@ -331,7 +401,13 @@ export default {
           line = max(line, stroke(axle, wide * 0.8, px));
         }
         col *= lit;
-        col = mix(col, vec3(0.02, 0.025, 0.035), line);
+        if (DRAWING) {
+          // First only its edges, in light lines, then the color comes in.
+          float solid1 = smoothstep(0.65, 1.0, drawn);
+          line *= inked(0.1, 0.65, fract(a / TAU + rnd.y * 3.0));
+          col = mix(col, mix(vec3(0.5, 0.68, 0.82), vec3(0.02, 0.025, 0.035), solid1), line);
+          body *= max(line, solid1);
+        } else col = mix(col, vec3(0.02, 0.025, 0.035), line);
       }
       if (uSurfTexture > 0.5) {
         float cr = cos(rot), sr = sin(rot);
@@ -370,9 +446,9 @@ export default {
     vec4 marksAt(vec2 d, float r, float a, float pitch, float size, vec2 rnd, float px) {
       float wide = min(pen * px, high * 0.3) * 0.55;
       vec3 ink = markInk();
-      float line = stroke(d.x, wide, px) * dashDot(abs(d.y) / 0.16);
-      line = max(line, stroke(d.y, wide, px) * dashDot(abs(d.x) / 0.16));
-      line = max(line, stroke(r - pitch, wide, px) * dashDot(a / TAU * floor(max(size, 0.25) * 40.0)));
+      float line = stroke(d.x, wide, px) * dashDot(abs(d.y) / 0.16) * inked(0.0, 0.12, 0.5 - 0.4 * d.y / pitch);
+      line = max(line, stroke(d.y, wide, px) * dashDot(abs(d.x) / 0.16) * inked(0.08, 0.2, 0.5 + 0.4 * d.x / pitch));
+      line = max(line, stroke(r - pitch, wide, px) * dashDot(a / TAU * floor(max(size, 0.25) * 40.0)) * inked(0.12, 0.35, fract(a / TAU + rnd.y * 3.0)));
       vec4 marks = vec4(ink, line * 0.75);
       if (size < 0.45 || layerDeep > 1.5 || fract(rnd.x * 31.0 + rnd.y * 17.0) >= uGearsNotes) return marks;
       float way = layerTurn + (rnd.y < 0.5 ? 0.55 : -0.55);
@@ -381,7 +457,8 @@ export default {
       vec3 note = mix(inkFor(0.7, 0.3), ink, 0.25);
       float left = size - abs(q.x); // from the tip of the arrow
       float arrow = stroke(q.y, wide * 1.3, px) * step(0.0, left);
-      if (left < 0.085) arrow = max(arrow, clamp((left * 0.24 - abs(q.y)) / px + 0.5, 0.0, 1.0) * step(0.0, left));
+      arrow *= inked(0.8, 0.9, abs(q.x) / size);
+      if (left < 0.085) arrow = max(arrow, clamp((left * 0.24 - abs(q.y)) / px + 0.5, 0.0, 1.0) * step(0.0, left) * inked(0.88, 0.92, 0.5));
       float tall = size < 0.7 ? 0.085 : 0.12;
       vec2 w = (q - vec2(size * 0.56, tall * 0.95)) / tall;
       w.x -= w.y * 0.2;
@@ -393,7 +470,7 @@ export default {
         float i = clamp(floor(at), 0.0, signs - 1.0);
         float n = i < 0.5 ? -1.0 : mod(floor(number / pow(10.0, signs - 1.0 - i) + 0.001), 10.0);
         float word = stroke(digitFar(vec2((at - i - 0.5) * 0.8, w.y), n), max(wide * 2.0 / tall, 0.1), px / tall);
-        return vec4(mix(paper * 1.12, note, word), 0.94); // on a clean spot
+        return vec4(mix(paper * 1.12, note, word), 0.94 * inked(0.9, 1.0, max(at, 0.0) / signs)); // on a clean spot
       }
       marks.rgb = mix(marks.rgb, note, arrow);
       marks.a = max(marks.a, arrow);
@@ -485,6 +562,7 @@ export default {
       // The little one on this side passes the turning on.
       float side = floor(atan(q.y, q.x) / 1.57079633 + 0.5) * 1.57079633;
       vec2 little = q - 1.25 * vec2(cos(side), sin(side));
+      comes(0.45 + 0.1 * mod(side / 1.57079633 + 4.0, 4.0));
       over(best, wheel(little, 0.25, side - 2.0 * rot - TAU / teeth, 0.0, vec2(fract(rnd.x * 5.3 + 0.4), 0.95), g, layer, px));
       return best;
     }
@@ -504,12 +582,16 @@ export default {
       float at = arms + place;
       vec2 to = vec2(cos(at), sin(at));
       float turned = place + at + 3.14159265 - sun + arms - 3.14159265 / few;
+      comes(0.4 + 0.12 * mod(floor(place / wedge + 0.5) + 4.0, 4.0));
       over(best, wheel(q - 0.75 * to, 0.375, turned, 0.0, vec2(fract(rnd.x * 3.7 + 0.35), 0.62 + 0.2 * rnd.y), g, layer, px));
+      comes(0.3);
       over(best, wheel(q, 0.375, sun, 0.0, vec2(fract(rnd.x * 5.9 + 0.6), 0.9), g, layer, px));
+      comes(0.75);
       vec2 arm = q - to * clamp(dot(q, to), 0.0, 0.75);
       float ar = length(arm);
       over(best, metalAt(arm, ar, atan(arm.y, arm.x), 0.3, at, ar - 0.065, 1.0, 0.0, q, vec2(0.62, 0.3), g, layer, px));
       over(best, metalAt(q, r, a, 0.3, at, r - 0.13, 1.0, 0.07, q, vec2(0.62, 0.3), g, layer, px));
+      comes(0.0);
       if (r > 1.125 - high - px) {
         float inner = few * 3.0 * (a - ring) + few * 3.14159265 + 3.14159265;
         float edge = max(teethEdge(r - 1.5, cos((a - ring) * teeth * 3.0)), teethEdge(1.125 - r, -cos(inner)));
@@ -545,6 +627,7 @@ export default {
       float one = gearTurn * 0.8 * (fract(rnd.x * 17.0) < 0.5 ? 1.0 : -1.0) + rnd.y * TAU;
       float two = 3.14159265 * (1.0 - 1.0 / n) - one - 2.0 / n * atan(e * sin(n * one), 1.0 - e * cos(n * one));
       vec4 best = ovalWheel(q + to, way + one, 0.0, n, e, p, waves, rnd, g, layer, px);
+      comes(0.35);
       over(best, ovalWheel(q - to, way + two, 3.14159265 * (1.0 - 2.0 * teeth * ${num(OVAL_SIZE)} / n), n, e, p, waves, vec2(fract(rnd.x * 5.0 + 0.4), rnd.y), g, layer, px));
       return best;
     }
@@ -557,14 +640,17 @@ export default {
       if (abs(y) < 0.25 + high + px) {
         float x = q.x + x0 - slide;
         float edge = teethEdge(abs(y) - 0.25, cos(2.0 * teeth * x));
+        // The bar is drawn from the middle of the sheet to both ends, in one go.
+        if (DRAWING) beginAt(g - vec2(0.0, q.y), hash1(row * 7.0));
         float hole = length(vec2(max(abs(fract(x) - 0.5) - 0.24, 0.0), y)) - 0.07;
         best = metalAt(vec2(0.0, y), abs(y), 0.9 + (q.x + x0) * 0.9, 0.3, 0.0, edge, hole, 0.0, vec2(fract(x / 40.0) * 40.0, y), vec2(fract(row * 13.0), 0.3), g, layer, px / full);
-        if (uGearsStyle > 2.5) over(best, vec4(markInk(), 0.75 * dashDot(x / 0.16) * stroke(y, min(pen * px / full, high * 0.3) * 0.55, px / full)));
+        if (uGearsStyle > 2.5) over(best, vec4(markInk(), 0.75 * inked(0.0, 0.15, 0.0) * dashDot(x / 0.16) * stroke(y, min(pen * px / full, high * 0.3) * 0.55, px / full)));
       }
       float side = q.x < 0.0 ? -0.75 : 0.75;
       float size = q.y > 0.0 ? 0.5 : (side > 0.0) == (rnd.x < 0.5) ? 0.375 : 0.25;
       float up = q.y > 0.0 ? 1.0 : -1.0;
       vec2 d = (q - vec2(side, up * (0.25 + size))) / full;
+      if (DRAWING) beginAt(g - d, 0.5 + 0.5 * up);
       float phase = 2.0 * teeth * (side + x0 - slide) + 3.14159265;
       float rot = -up * (1.57079633 + phase / (2.0 * size * teeth));
       vec2 own = hash2(vec2(side + x0, up + row * 50.0));
@@ -590,7 +676,13 @@ export default {
         if (what > 0.5) continue;
         float part = gearLife(rnd) * full;
         if (part < 0.02) continue;
-        over(best, wheel((d - step1) / part, 0.5, rot, 0.0, rnd, g, layer, px0 / part));
+        if (DRAWING) {
+          beginAt(g - d + step1, rnd.x);
+          if (whole <= 0.0) continue;
+        }
+        vec4 one = wheel((d - step1) / part, 0.5, rot, 0.0, rnd, g, layer, px0 / part);
+        if (DRAWING) one.a *= unfaded(rnd.y);
+        over(best, one);
       }
       if (!special) return best;
       vec2 block = floor(g / 3.0);
@@ -607,18 +699,33 @@ export default {
         vec2 q = in3 - step3 * 3.0;
         vec2 mid = block + step3;
         if (what > 3.5) {
-          if (k == 0) over(best, rackAndWheels(q, mid.x * 3.0 + 1.5, hash1(mid.y * 2.3 + layer * 7.0), part, rnd, g, layer, px0));
+          if (k > 0) continue;
+          vec4 bar = rackAndWheels(q, mid.x * 3.0 + 1.5, hash1(mid.y * 2.3 + layer * 7.0), part, rnd, g, layer, px0);
+          if (DRAWING) bar.a *= unfaded(0.5);
+          over(best, bar);
           continue;
         }
         q /= part;
         float px = px0 / part;
         // The small gears around this block: all four that touch it have turned this far.
         float rot = mod(mid.x + mid.y, 2.0) < 0.5 ? gearTurn : -gearTurn + 3.14159265 / teeth;
-        if (what < 1.5) over(best, bigAndSmall(q, rot, rnd, g, layer, px));
-        else if (what < 2.5) over(best, planetGears(q, rot, rnd, g, layer, px));
-        else over(best, ovalGears(q, rnd, g, layer, px));
+        if (DRAWING) {
+          beginAt(g - q * part, rnd.x);
+          if (whole <= 0.0) continue;
+        }
+        vec4 one = what < 1.5 ? bigAndSmall(q, rot, rnd, g, layer, px)
+          : what < 2.5 ? planetGears(q, rot, rnd, g, layer, px) : ovalGears(q, rnd, g, layer, px);
+        if (DRAWING) one.a *= unfaded(rnd.y);
+        over(best, one);
       }
       return best;
+    }
+
+    // The shadow of a wheel comes with its color.
+    float shadeAt(vec2 at, vec2 rnd) {
+      if (!DRAWING) return 1.0;
+      beginAt(at, rnd.x);
+      return smoothstep(0.65, 1.0, whole) * unfaded(rnd.y);
     }
 
     // Is there metal here? A cheaper look, for the shadow it throws on the layer below.
@@ -632,24 +739,25 @@ export default {
         blockAt(block, layer, what, full, rnd);
         if (what > 0.5) {
           float part = max(gearLife(rnd) * full, 0.01);
+          float shade = shadeAt(what > 3.5 ? g - vec2(0.0, q.y) : g - q, what > 3.5 ? vec2(0.5) : rnd);
           if (what > 3.5) {
             vec2 c = abs(vec2(abs(q.x) - 0.75, q.y - (q.y > 0.0 ? 0.75 : -0.6)));
-            return max(smoothstep(0.31, 0.2, abs(q.y)), smoothstep(0.56, 0.4, length(c) / (q.y > 0.0 ? 1.0 : 0.7))) * part;
+            return max(smoothstep(0.31, 0.2, abs(q.y)), smoothstep(0.56, 0.4, length(c) / (q.y > 0.0 ? 1.0 : 0.7))) * part * shade;
           }
           q /= part;
           if (what > 2.5) {
             float way = fract(rnd.y * 9.0) < 0.5 ? 0.78539816 : 2.35619449;
-            return smoothstep(0.72, 0.5, length(q - 0.64 * sign(dot(q, vec2(cos(way), sin(way)))) * vec2(cos(way), sin(way))));
+            return smoothstep(0.72, 0.5, length(q - 0.64 * sign(dot(q, vec2(cos(way), sin(way)))) * vec2(cos(way), sin(way)))) * shade;
           }
           float far = length(q);
-          if (what > 1.5) return smoothstep(1.56, 1.42, far) * mix(0.6, 1.0, smoothstep(1.05, 1.17, far));
-          return rnd.x < 0.5 ? smoothstep(1.56, 1.42, far) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.51, far) * step(far, 1.125)) : smoothstep(1.06, 0.92, far);
+          if (what > 1.5) return shade * smoothstep(1.56, 1.42, far) * mix(0.6, 1.0, smoothstep(1.05, 1.17, far));
+          return shade * (rnd.x < 0.5 ? smoothstep(1.56, 1.42, far) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.51, far) * step(far, 1.125)) : smoothstep(1.06, 0.92, far));
         }
       }
       gearAt(g, layer, d, rot, rnd, there);
       float part = gearLife(rnd) * full;
       float r = length(d) / max(part, 0.01);
-      return there * smoothstep(0.56, 0.42, r) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.17, r) * step(r, 0.375));
+      return there * shadeAt(g - d, rnd) * smoothstep(0.56, 0.42, r) * mix(1.0, 0.55, step(rnd.y, 0.55) * step(0.17, r) * step(r, 0.375));
     }
 
     void main() {
@@ -659,7 +767,7 @@ export default {
       teeth = max(4.0 * floor(uTeeth / 4.0 + 0.5), 8.0);
       high = 1.15 / teeth;
       special = uGearMix + uGearPlanets + uGearOvals + uGearRacks > 0.001;
-      float t = T * uSpin * 0.5;
+      float t = DRAWING ? uGearsRun : T * uSpin * 0.5;
       if (uGearsTick > 0.001) {
         float beat = t * 4.0;
         float f = fract(beat);
@@ -703,11 +811,16 @@ export default {
         float ca = cos(fi * 0.55 + 0.2), sa = sin(fi * 0.55 + 0.2);
         vec2 g = mat2(ca, sa, -sa, ca) * p * scale + vec2(fi * 3.37 + 0.5, fi * 5.71 + 0.5);
         gearTurn = t * (fi == 1.0 || fi == 3.0 ? -1.0 : 1.0) * (1.0 + depth * 0.35);
-        if (uGearsStyle < 2.5) col *= 1.0 - (uGearsStyle < 0.5 ? 0.68 : 0.45) * gearShadow(g + vec2(-0.05, 0.08), fi);
+        layerDeep = depth;
+        sheetAt = vec2(fi * 3.37 + 0.5, fi * 5.71 + 0.5);
+        sheetScale = scale;
+        if (uGearsStyle < 2.5) {
+          float shade = uGearsStyle < 0.5 ? 0.68 : 0.45;
+          col *= 1.0 - shade * gearShadow(g + vec2(-0.05, 0.08), fi);
+        }
         float px = max(fwidth(p.y) * scale, 0.0005);
         pen = wide * scale / px;
         layerTurn = fi * 0.55 + 0.2;
-        layerDeep = depth;
         vec4 one = gearLayer(g, fi, px);
         if (uGearsStyle < 0.5) one.rgb *= pow(0.55, depth);
         else one.rgb = mix(uGearsStyle < 2.5 ? paper * 0.6 : paper, one.rgb, pow(0.62, depth));

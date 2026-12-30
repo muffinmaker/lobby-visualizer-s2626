@@ -89,7 +89,7 @@ export const SOUNDSCAPES = {
   cyclic: { mood: 'Color waves', home: 'G', roads: ['G', 'A', 'C', 'F'], chord: 10, pad: 'pad', high: 5, under: 0.4, carpet: 0.6, tune: 'bell', light: 0.8, busy: 1, roll: { what: 'pluck', shape: 'up', step: 0.18, level: 0.9, high: 7 }, air: {}, now: [{ what: 'climb', every: [10, 24] }] },
   // Objects & crystals
   orb: { mood: 'Lonely planet', home: 'A', roads: ['A', 'E', 'F', 'C'], chord: 20, pad: 'pad', under: 1, carpet: 0.6, tune: 'sing', light: 0.4, busy: 1.1, air: { space: 0.7 }, now: [{ what: 'star', every: [20, 50] }] },
-  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'organ', high: 2, under: 0.4, carpet: 0.5, tune: 'bell', light: 0.5, busy: 1.2, roll: { what: 'thumb', shape: 'skip', step: 2, level: 0.7, high: 0 }, air: { machine: 0.6 }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 1.4 }, now: [{ what: 'ratchet', every: [8, 20] }, { what: 'planet', every: [5, 12], by: 'planets' }, { what: 'rack', every: [7, 16], by: 'racks' }, { what: 'steam', every: [6, 14], by: 'steam' }], usual: { planets: 0, racks: 0, steam: 0, ovals: 0, tick: 0 } },
+  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'organ', high: 2, under: 0.4, carpet: 0.5, tune: 'bell', light: 0.5, busy: 1.2, roll: { what: 'thumb', shape: 'skip', step: 2, level: 0.7, high: 0 }, air: { machine: 0.6 }, airBy: { machine: 'turning' }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 1.4 }, now: [{ what: 'pencil', every: [1.2, 3], by: 'drawing' }, { what: 'ratchet', every: [8, 20], by: 'turning' }, { what: 'planet', every: [5, 12], by: 'planets' }, { what: 'rack', every: [7, 16], by: 'racks' }, { what: 'steam', every: [6, 14], by: 'steam' }], usual: { drawing: 0, turning: 1, planets: 0, racks: 0, steam: 0, ovals: 0, tick: 0 } },
   frost: { mood: 'First ice', home: 'E', roads: ['E', 'A', 'C', 'G'], chord: 18, pad: 'glass', high: 12, under: 0, tune: 'bell', light: 0.95, busy: 0.7, air: { wind: 0.5 }, now: [{ what: 'glint', every: [6, 18] }, { what: 'crack', every: [5, 16] }] },
   gem: { mood: 'Inside a crystal', home: 'F', roads: ['F', 'G', 'A', 'C'], chord: 17, pad: 'strings', high: 9, under: 0.3, tune: 'glass', light: 0.8, busy: 1.2, air: {}, now: [{ what: 'glint', every: [4, 12] }] },
   // Music
@@ -360,6 +360,16 @@ const SOUNDS_BY = {
     const count = 7 + Math.floor(random() * 6);
     for (let i = 0; i < count; i += 1) kit.tick({ at: at + i * 0.075 + i * i * 0.004, level: 0.035, freq: 1700 + i * 60, pan, echo: 0.4 });
     kit.wood({ at: at + count * 0.075 + count * count * 0.004 + 0.06, freq: 147, level: 0.05, pan, ring: 0.4 });
+  },
+  // A pencil on paper: a few strokes, now and then a long one along a ruler.
+  pencil: (kit, at, { pan, random }) => {
+    const ruler = random() < 0.35;
+    for (let i = 0, t = 0; i < (ruler ? 1 : 2 + random() * 4); i += 1) {
+      const length = ruler ? 0.7 + random() * 0.6 : 0.1 + random() * 0.2;
+      const from = 1900 + random() * 900;
+      kit.whoosh({ at: at + t, length, from, to: from * (i % 2 ? 0.75 : 1.3), level: ruler ? 0.012 : 0.016, pan: pan * 0.5 - 0.1, panTo: pan * 0.5 + 0.1, narrow: 0.9, echo: 0.15, peak: 0.3 });
+      t += length + 0.05 + random() * 0.12;
+    }
   },
   // Ice that settles.
   crack: (kit, at, { pan, random }) => {
