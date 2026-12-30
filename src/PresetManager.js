@@ -2351,6 +2351,15 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Drawing Board',
+    shader: 'gears',
+    values: {
+      uSpeed: 20, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 4, uGearsNotes: 80, uGearsDraw: 45,
+      uTeeth: 20, uGearSize: 60, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 32, uGlow: 50, uZoom: 50,
+      uGearMix: 60, uGearPlanets: 50, uGearOvals: 35, uGearRacks: 25,
+    },
+  },
+  {
     name: 'Julia Drift',
     shader: 'fractals',
     values: {

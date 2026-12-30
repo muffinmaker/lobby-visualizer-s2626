@@ -2081,6 +2081,17 @@ try {
     change({ uGearPlanets: 100 });
     await until('planet gears', () => engine.world.scenes.gears?.planets > 0.9);
     back();
+    // A drawing that draws itself: a pencil first, then gears that turn, then another drawing.
+    change({ uGearsStyle: 4, uGearsDraw: 100, uSpeed: 50 });
+    const drawing = q.visualizer.meshes.gears.material.uniforms;
+    await until('the pencil', () => engine.world.scenes.gears?.drawing === 1 && drawing.uGearsPen.value < 1);
+    if (drawing.uGearsRun.value) wrong.push('gears that wait until they are drawn');
+    drawing.uGearsPen.clock = 0.99;
+    await until('gears that turn after the pencil', () => engine.world.scenes.gears?.turning === 1 && drawing.uGearsRun.value > 0.01);
+    drawing.uGearsPen.clock = 3.19;
+    await until('a new drawing', () => drawing.uGearsSheet.value === 1 && drawing.uGearsPen.value < 1);
+    back();
+    await until('the whole drawing again', () => drawing.uGearsPen.value === 1 && drawing.uGearsSheet.value === 0);
     q.openVisual('skygarden');
     change({ uDayHour: 5 });
     await until('crickets at night, and no birds', () => engine.airs.running.has('crickets') && engine.world.scenes.skygarden?.birds < 0.05);

@@ -50,7 +50,11 @@ const SCENES = {
     return { day, night, birds: day, water: now('uWaterways') > 0.01 ? 0.3 + 0.9 * now('uWaterways') : 0, balloons: now('uGardentownBalloons'), lamps: night * now('uPathLights'), clouds: now('uGardentownClouds') };
   },
   skycity: (now) => ({ traffic: now('uCityTraffic'), lamps: now('uCityLamps') }),
-  gears: (now) => ({ planets: now('uGearPlanets'), ovals: now('uGearOvals'), racks: now('uGearRacks'), steam: now('uGearsSteam'), tick: now('uGearsTick') }),
+  gears(now) {
+    // Draws itself: a pencil while the lines appear, and the machine is only heard once it turns.
+    const drawing = now('uGearsDraw') > 0.001 && now('uGearsStyle', 5) > 0.3 && now('uGearsPen') < 1 ? 1 : 0;
+    return { planets: now('uGearPlanets'), ovals: now('uGearOvals'), racks: now('uGearRacks'), steam: now('uGearsSteam'), tick: now('uGearsTick'), drawing, turning: 1 - drawing };
+  },
 };
 
 function sceneOf(sound, id, values, visualizer) {

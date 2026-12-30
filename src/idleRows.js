@@ -85,6 +85,7 @@ const WAITING = {
   ...all(['uGearsEngrave'], 'Drawn as on Real gears', (v) => !v.uGearsStyle),
   ...all(['uGearShine'], 'Drawn as on Real gears or CAD model', (v) => !v.uGearsStyle || v.uGearsStyle === 2),
   ...all(['uGearsLines'], 'Drawn as on a CAD model or a drawing', (v) => v.uGearsStyle > 1),
+  ...all(['uGearsDraw'], 'Drawn as on a CAD model or a drawing', (v) => v.uGearsStyle > 1),
   ...all(['uGearsNotes'], 'Drawn as on CAD drawing, Blueprint or Ink drawing', (v) => v.uGearsStyle > 2),
   ...all(['uGearsPaper'], 'Drawn as on anything but Real gears', (v) => v.uGearsStyle > 0),
   ...all(['uWindPower'], 'Homes & windmills', (v) => v.uHomes > 0),
