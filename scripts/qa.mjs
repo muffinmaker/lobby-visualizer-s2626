@@ -412,6 +412,8 @@ try {
   const cursorBack = !(await qa(() => window.__lobbyQA.cursorHidden));
   check('Mouse pointer hides after 3 still seconds and comes back on move', cursorShown && cursorHid && cursorBack);
   const pauseBefore = await qa(() => window.__lobbyQA.state.pauseWhenInactive);
+  await page.keyboard.press('KeyK'); // the questions, with an answer picked
+  const asked = await page.locator('.kiosk-setup').isVisible();
   await page.keyboard.press('KeyK');
   await sleep(400);
   const kioskState = await qa(() => ({
@@ -429,11 +431,34 @@ try {
   }));
   const kioskErrors = takeErrors();
   check(
-    'K turns Kiosk on (Performance on, never pause, menu hidden) and off again',
-    kioskState.on && kioskState.perf && kioskState.pause === false && !kioskState.menu
+    'K asks for the vibe, K again turns Kiosk on (Performance on, never pause, menu hidden) and off again',
+    asked && kioskState.on && kioskState.perf && kioskState.pause === false && !kioskState.menu
       && !kioskAfter.on && !kioskAfter.perf && kioskAfter.pause === pauseBefore && kioskErrors.length === 0,
     `${JSON.stringify(kioskState)} -> ${JSON.stringify(kioskAfter)} ${kioskErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // The moods of a Kiosk show name presets that exist, and what plays a few at a time goes home again.
+  const vibeProblems = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const wrong = q.MOODS.flatMap(({ id, plays }) => plays.flatMap(([visual, names]) => names
+      .filter((name) => !q.presetNames(visual).includes(name)).map((name) => `${id}: no ${visual}/${name}`)));
+    const list = q.vibePlan.playlist({ moods: ['everything'] });
+    if (list.some((line, i) => i && line.visual === list[i - 1].visual)) wrong.push('a visual twice after each other');
+    const before = JSON.stringify(q.values());
+    const few = q.controllers().find((row) => row.property === 'autoFew');
+    few.setValue(true);
+    let most = 0;
+    for (let i = 0; i < 600; i += 1) {
+      const next = q.fewAtATime.update(0.1);
+      if (next) q.settings.applyDrift(next);
+      most = Math.max(most, q.fewAtATime.voices.length);
+    }
+    if (most < 2 || most > 5) wrong.push(`${most} sliders at a time`);
+    few.setValue(false);
+    if (JSON.stringify(q.values()) !== before) wrong.push('the sliders did not go back');
+    return wrong;
+  });
+  check('Kiosk moods play presets that exist, and Auto, a few at a time puts the sliders back', vibeProblems.length === 0, vibeProblems.slice(0, 4).join(', '));
 
   // ---------- MIDI ----------
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-midi-on')));
@@ -2778,7 +2803,7 @@ try {
   if (!played) keyProblems.push('2 did not play the second preset');
   await press('KeyK');
   if (await qa(() => window.__lobbyQA.kioskOn)) keyProblems.push('K started Kiosk while it should play a preset');
-  await qa(() => document.dispatchEvent(new CustomEvent('lobby-kiosk')));
+  await qa(() => window.__lobbyQA.startKiosk(null));
   await sleep(300);
   if (await qa(() => window.__lobbyQA.instrumentOn)) keyProblems.push('Instrument mode stayed on in Kiosk');
   await press('KeyK');
@@ -2931,7 +2956,7 @@ try {
   // The way out of Kiosk without a keyboard, and nothing but the picture until then.
   const exitProblems = [];
   const visible = (selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== 'none', selector);
-  await qa(() => document.dispatchEvent(new CustomEvent('lobby-kiosk')));
+  await qa(() => window.__lobbyQA.startKiosk(null));
   await page.mouse.dblclick(500, 300);
   await sleep(300);
   if (await qa(() => window.__lobbyQA.menuVisible)) exitProblems.push('a double-click opened the menu');
