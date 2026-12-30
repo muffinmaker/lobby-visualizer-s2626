@@ -98,11 +98,11 @@ export function mountMobileBar(handlers) {
     onNext: handlers.onShaderNext,
     onPick: handlers.onShaderPick,
   });
-  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Visual');
   const shaderNav = createNavGroup({
-    label: handlers.getShaderLabel?.() ?? 'Shader',
-    prevTitle: 'Previous shader',
-    nextTitle: 'Next shader',
+    label: handlers.getShaderLabel?.() ?? 'Visual',
+    prevTitle: 'Previous visual',
+    nextTitle: 'Next visual',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
     labelElement: visualPicker.element,
@@ -134,7 +134,7 @@ export function mountMobileBar(handlers) {
   );
   const autocycle = createBtn(
     ICONS.autoplay,
-    'Auto-cycle presets — toggle autoplay',
+    'Slideshow: change presets on a timer',
     'transport-btn autocycle-btn',
     { html: true },
   );
@@ -143,14 +143,17 @@ export function mountMobileBar(handlers) {
   const motion = handlers.onMotionToggle
     ? createBtn(ICONS.tilt, 'Phone motion: tilt, move and shake the phone', 'transport-btn motion-btn', { html: true })
     : null;
+  const sound = createBtn(ICONS.soundOff, 'Sound: the visualizer plays its own music and answers taps', 'transport-btn sound-btn', { html: true });
+  sound.setAttribute('aria-pressed', 'false');
+  bindBtn(sound, handlers.onSoundToggle);
   const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
-  const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
+  const upload = createBtn(ICONS.upload, 'Load a preset file', 'transport-btn upload-btn', { html: true });
   const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
-  const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
+  const help = createBtn(ICONS.help, 'Help: tap a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
   const hideBtn = createBtn('Hide', 'Hide the bar (tap Menu to bring it back)', 'transport-btn phone-hide-btn');
   // Opens the full list of settings as a sheet above the bar (same as a double-tap on the picture).
-  const settingsBtn = createBtn('Mix', 'Open all settings', 'transport-btn phone-settings-btn');
+  const settingsBtn = createBtn('Settings', 'Open all settings', 'transport-btn phone-settings-btn');
   settingsBtn.setAttribute('aria-pressed', 'false');
 
   driftAll.setAttribute('aria-pressed', 'false');
@@ -168,10 +171,15 @@ export function mountMobileBar(handlers) {
   bindBtn(hideBtn, handlers.onHide);
   bindBtn(settingsBtn, handlers.onSettingsToggle);
   if (motion) bindBtn(motion, handlers.onMotionToggle);
-  for (const btn of [settingsBtn, driftAll, smooth, autocycle, motion, undo, save, upload, info, help, playPause, hideBtn]) {
+  for (const btn of [settingsBtn, driftAll, smooth, autocycle, sound, motion, undo, save, upload, info, help, playPause, hideBtn]) {
     if (!btn) continue;
     btn.classList.add('phone-action');
   }
+
+  // Each sign has its word under it, as in the toolbar.
+  const words = [[smooth, 'Smooth'], [autocycle, 'Slides'], [sound, 'Sound'], [motion, 'Motion'], [undo, 'Undo'], [save, 'Save'],
+    [upload, 'Load'], [info, 'Tutorial'], [help, 'Help'], [playPause, 'Pause']];
+  for (const [btn, word] of words) if (btn) btn.dataset.word = word;
 
   const actions = document.createElement('div');
   actions.className = 'title-actions';
@@ -180,7 +188,7 @@ export function mountMobileBar(handlers) {
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, ...(motion ? [motion] : []), actions);
+  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, sound, ...(motion ? [motion] : []), actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -214,6 +222,7 @@ export function mountMobileBar(handlers) {
     driftAll,
     smoothTransitions: smooth,
     autocycle,
+    sound,
     undo,
     save,
     upload,
@@ -243,11 +252,11 @@ export function mountMobileBar(handlers) {
     showButton: showBtn,
     ...controls,
     setShaderLabel(name) {
-      visualPicker.setLabel(name || 'Shader');
+      visualPicker.setLabel(name || 'Visual');
     },
     setPresetLabel(current, total) {
       const text = total > 0 ? `${current}/${total}` : '—';
-      const titleText = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this shader';
+      const titleText = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this visual';
       presetBtn.textContent = text;
       presetBtn.title = titleText;
       presetBtn.setAttribute('aria-label', titleText);
@@ -261,6 +270,10 @@ export function mountMobileBar(handlers) {
     },
     setAutocycleActive(active) {
       setPressed(autocycle, active);
+    },
+    setSoundActive(active) {
+      sound.innerHTML = active ? ICONS.sound : ICONS.soundOff;
+      setPressed(sound, active);
     },
     setMotionActive(active) {
       if (motion) setPressed(motion, active);

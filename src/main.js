@@ -15,6 +15,8 @@ import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
 import { mountTouchGestures } from './touchGestures.js';
 import { createLaunchkey } from './launchkey.js';
+import { createMidiPlayer } from './midiPlay.js';
+import { createMinilogue, XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS } from './minilogue.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
@@ -22,8 +24,10 @@ import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
 import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { DayPlan, PREVIEW_SECONDS, createDayLabel, dress } from './dayShow.js';
 import { wheelRatio } from './mouseSensitivity.js';
 import { WHEEL_SECONDS } from './UniformSmoother.js';
+import { waitForBeat } from './beatWait.js';
 import {
   CUSTOM_LOGO_VALUE,
   createLogoOverlayController,
@@ -39,6 +43,7 @@ import {
   colliderShapeId,
   computeLogoColliderHalfExtents,
 } from './logoCollider.js';
+import { createLogoFx } from './logoFx.js';
 import {
   createLogoPackController,
   loadStoredLogoPack,
@@ -80,6 +85,11 @@ import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from '
 import { createKioskExit } from './kioskExit.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
+import { createSecondScreen } from './secondScreen.js';
+import { clipTime, createClipRecorder } from './clipRecorder.js';
+import { createTapTempo } from './tapTempo.js';
+import { createOwnSound } from './sound/ownSound.js';
+import { pictureNow } from './sound/pictureNow.js';
 
 const hint = document.getElementById('hint');
 
@@ -141,6 +151,13 @@ async function start() {
   if (isBackgroundMode()) prepareBackgroundPage();
   const logoOverlay = createLogoOverlayController();
   const logoPack = createLogoPackController();
+  const logoFx = createLogoFx({
+    img: logoOverlay.getElement(),
+    getLook: () => (logoPack.isActive()
+      ? { urls: logoPack.getAllUrls(), play: logoPack.getPlay() }
+      : { urls: [logoOverlay.getElement().getAttribute('src')].filter(Boolean), play: null }),
+  });
+  logoPack.setColors(logoFx.getOptions().logoColor1, logoFx.getOptions().logoColor2);
   const textOverlay = createTextOverlayController();
   const logoOptions = [{ label: 'None', value: 'none' }, ...loadOverlayLogos()];
   const storedCustom = loadStoredCustomLogo();
@@ -313,10 +330,43 @@ async function start() {
     visualizer.registerShader(id);
   }
 
+  // The sound it makes itself. Behind another website it stays silent.
+  const ownSound = isBackgroundMode() ? null : createOwnSound({
+    getWorld: () => pictureNow({
+      state: settings.state,
+      visualizer,
+      label: getShaderLabel(settings.state.shader),
+      words: textOverlay.getShownText(),
+    }),
+    getListening: () => (musicMode.enabled && musicMode.source !== 'tap' ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
+    onChange: (on) => {
+      settings.soundChanged?.();
+      transport?.setSoundActive(on);
+      phoneBar?.setSoundActive(on);
+    },
+  });
+  musicMode.openEar = () => ownSound?.openEar();
+  visualizer.life?.on((event) => ownSound?.lived(event));
+  presetManager.subscribe((event, detail) => {
+    // Another visual is heard by itself, however it was picked. This is a new look of the same one.
+    const same = event === 'preset' && (detail.shader ?? detail.preset.shader) === settings.state.shader;
+    if (event === 'transitionStart' || same) ownSound?.changed();
+  });
+  for (const words of [textOverlay, logoFx]) words.setOnMove((kind, count) => ownSound?.moved(kind, count));
+  visualizer.onTap = (x, y, answered) => ownSound?.click({ x, y, ...answered });
+
+  /** S and the loudspeaker button. */
+  function toggleSound() {
+    if (!ownSound) return;
+    settings.soundCtrl.setValue(!ownSound.on);
+    showGamepadToast(ownSound.on ? `Sound on · ${ownSound.moodName()}` : 'Sound off');
+  }
+
   settings = new SettingsPanel({
     presetManager,
     driftManager,
     musicMode,
+    ownSound,
     visualizer,
     logoOptions,
     initialLogo,
@@ -377,6 +427,11 @@ async function start() {
     onLogoPackTextVisibleChange: (value) => {
       saveLogoPackTextVisible(value);
       syncPackTextOverlay();
+    },
+    initialLogoOptions: logoFx.getOptions(),
+    onLogoOptionChange: (key, value) => {
+      logoFx.setOption(key, value);
+      if (key.startsWith('logoColor')) logoPack.setColors(logoFx.getOptions().logoColor1, logoFx.getOptions().logoColor2);
     },
     onLogoPackCycle: (delta) => {
       cycleLogoPack(delta);
@@ -447,6 +502,7 @@ async function start() {
     onTextCapsChange: (value) => textOverlay.setCaps(value),
     initialTextOptions: textOverlay.getOptions(),
     onTextOptionChange: (key, value) => textOverlay.setOption(key, value),
+    hasText: () => Boolean(textOverlay.getContent()?.trim()),
     onOpenNotepad: () => {
       textOverlay.openNotepad();
     },
@@ -554,6 +610,7 @@ async function start() {
       name,
       shader: settings.state.shader,
       values,
+      scene: settings.sceneNow(),
       overwrite: false,
     });
 
@@ -568,11 +625,13 @@ async function start() {
         name,
         shader: settings.state.shader,
         values,
+        scene: settings.sceneNow(),
         overwrite: true,
       });
     }
 
     if (!result || result.conflict || result.error) return;
+    settings.adoptScene(result);
 
     settings.applyExternalState({
       values: result.values,
@@ -620,6 +679,7 @@ async function start() {
         name,
         shader: entry.shader,
         values: entry.values,
+        scene: entry.scene,
         overwrite: true,
       });
       if (saved && !saved.error && !saved.conflict) imported.push(saved);
@@ -633,7 +693,7 @@ async function start() {
     try {
       entries = presetsFromImport(JSON.parse(await file.text()));
     } catch {
-      window.alert('That file is not preset JSON.');
+      window.alert('That is not a preset file. Use one that was saved from this visualizer (it ends in .json).');
       return;
     }
     if (!entries.length) {
@@ -666,6 +726,7 @@ async function start() {
       shader: settings.state.shader,
       presetName: settings.state.preset,
       values: settings.getValues(),
+      scene: settings.sceneNow(),
     });
     // Phones have their own share sheet: straight to a message, AirDrop and so on.
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
@@ -688,6 +749,9 @@ async function start() {
       presetManager.switchToShader(look.shader);
     }
     settings.applyExternalState({ shader: look.shader, values: look.values });
+    // A link carries the layers of its look. One without any leaves the layers alone, as links always did.
+    if (look.scene) settings.applyScene({ ...look.scene });
+    settings.scenePreset = presetManager.currentPreset;
     refreshShaderTransportLabel();
     refreshPresetTransportLabel();
     return true;
@@ -729,8 +793,11 @@ async function start() {
   document.addEventListener('lobby-smooth', () => {
     presetManager.setSmoothTransitions(!presetManager.smoothTransitions);
   });
+  presetManager.holdChange = (overdue) => settings.state.cycleOnBeat && musicMode.enabled && !visualizer.calm
+    && waitForBeat(overdue, musicMode);
   document.addEventListener('lobby-autocycle', () => presetManager.setAutoCycle(!presetManager.autoCycle));
 
+  const SHOW_PRESETS = 3; // of each visual, in a show
   const performance = {
     on: false,
     autoCycle: false,
@@ -738,16 +805,18 @@ async function start() {
     interval: 45,
     randomize: true,
     driftKeys: [],
-    steps: 0,
-    skipShaderStep: false,
+    shown: 1, // how many presets of this visual have been on
+    visual: null,
+    left: new Map(), // the last preset it showed of each visual: the next round goes on from there
   };
 
   /** Bring the Performance overlay layer in, or put the layers back as they were before Performance mode. */
   function applyPerformanceOverlay(on) {
     if (!on) {
-      if (performance.mixers) settings.restoreMixerSnapshot(performance.mixers);
+      if (performance.mixers) settings.restoreOwnLayers(performance.mixers);
       return;
     }
+    if (settings.inScene) return; // this preset brings its own layers
     const first = settings.state.mixers?.[0];
     const shader = !first || first.shader === settings.state.shader
       ? SHADER_IDS.find((id) => id !== settings.state.shader)
@@ -760,32 +829,136 @@ async function start() {
     if (performance.on) applyPerformanceOverlay(Boolean(settings.state.performanceIncludeOverlay));
   });
 
+  /**
+   * In a show every visual lives one life (src/lifeCycle.js) while its three presets are on: it grows,
+   * blooms, and is fading when the next visual comes. Looks people saved stay as they were saved.
+   */
+  function updateLifeShow() {
+    const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
+    // By the time of day a visual has as many looks as its line says (src/dayShow.js), and one life
+    // for all of them, also in a look with a life of its own. A preview shows it grown.
+    const looks = dayPlan.item && !dayPlan.preview ? dayPlan.item.presets.length : SHOW_PRESETS;
+    const seconds = looks * presetManager.cycleInterval; // a fade counts in this time
+    const day = dayPlan.preview ? { whole: true, from: 0.36, minutes: 0.6 } : { whole: Boolean(dayPlan.item) };
+    visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60, ...day } : null;
+  }
+  document.addEventListener('lobby-performance-grow', updateLifeShow);
+
+  // ---- A show that follows the time of day (src/dayShow.js) ----
+  const HEAVY = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
+  const skipsHeavy = () => (settings.state.liteMode || settings.state.performancePreset === 'lite')
+    && settings.state.performanceSkipHeavy !== false;
+  const builtinIndex = (visual, name) => presetManager.presets
+    .findIndex((preset) => preset.shader === visual && preset.name === name && !preset.saved);
+  const dayPlan = new DayPlan({
+    playable: (visual, name) => !(skipsHeavy() && HEAVY.has(visual)) && builtinIndex(visual, name) >= 0,
+  });
+  const followsDay = () => Boolean(dayPlan.preview || settings.state.performanceDay);
+
+  /** On to the next look of this time of day. False when there is none: the show then goes on as usual. */
+  function nextDayLook() {
+    const next = dayPlan.next(presetManager.activeShader);
+    if (!next) return false;
+    const interval = dayPlan.preview ? PREVIEW_SECONDS : (settings.state.performanceInterval ?? 18) * next.part.pace;
+    presetManager.cycleInterval = interval;
+    settings.state.cycleInterval = interval;
+    presetManager.dress = (values) => dress(values, next);
+    if (next.visual !== presetManager.activeShader) presetManager.setActiveShader(next.visual);
+    try {
+      presetManager.goTo(builtinIndex(next.visual, next.preset), { immediate: next.first, randomize: false });
+    } finally {
+      presetManager.dress = null;
+    }
+    if (settings.state.performanceIncludeOverlay && !settings.inScene) applyPerformanceOverlay(true);
+    return true;
+  }
+
+  /** Someone turned the switch while a show is running: it takes effect at once. */
+  document.addEventListener('lobby-performance-day', () => {
+    if (!performance.on || dayPlan.preview) return;
+    dayPlan.stop();
+    if (settings.state.performanceDay) {
+      nextDayLook();
+      return;
+    }
+    presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
+    settings.state.cycleInterval = presetManager.cycleInterval;
+    performance.shown = 1;
+    updateLifeShow();
+  });
+
+  const dayLabel = createDayLabel();
+  let preview = null;
+
+  /** A whole day in about two and a half minutes. Afterwards everything is as it was. */
+  function setDayPreview(on) {
+    if (on === Boolean(preview)) return;
+    if (on) {
+      preview = { wasOn: performance.on, undo: null };
+      if (!performance.on) {
+        settings.rememberLook('day preview');
+        preview.undo = settings.undoStack.at(-1);
+      }
+      dayPlan.startPreview();
+      if (performance.on) nextDayLook();
+      else setPerformanceMode(true);
+      preview.timer = setInterval(() => dayLabel.show(dayPlan.previewTime(presetManager.elapsed / PREVIEW_SECONDS)), 200);
+    } else {
+      const { wasOn, undo, timer } = preview;
+      preview = null;
+      clearInterval(timer);
+      dayLabel.hide();
+      dayPlan.stop();
+      if (wasOn && performance.on) {
+        if (!settings.state.performanceDay || !nextDayLook()) {
+          presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
+          settings.state.cycleInterval = presetManager.cycleInterval;
+          updateLifeShow();
+        }
+      } else {
+        setPerformanceMode(false);
+        // Not when they did something else meanwhile that they may want to keep.
+        if (undo && settings.undoStack.at(-1) === undo) settings.undoLastChange();
+      }
+    }
+    settings.setControlActive(settings.dayPreviewCtrl, on);
+  }
+  document.addEventListener('lobby-day-preview', () => setDayPreview(!preview));
+
   function setPerformanceMode(on) {
+    if (!on && preview) setDayPreview(false);
     if (on === performance.on) return;
     performance.on = on;
+    queueMicrotask(updateLifeShow); // when the interval below is set
     settings.performanceLive = on;
+    presetManager.playOriginals = on;
     if (on) {
       setUserPaused(false);
       performance.autoCycle = presetManager.autoCycle;
       performance.smooth = presetManager.smoothTransitions;
       performance.interval = presetManager.cycleInterval;
       performance.randomize = presetManager.randomizeOnCycle;
-      performance.steps = 0;
+      performance.shown = 1;
+      performance.visual = presetManager.activeShader;
+      performance.left.clear();
+      performance.left.set(performance.visual, presetManager.currentPreset);
       presetManager.randomizeOnCycle = false;
-      performance.mixers = settings.getMixerSnapshot();
+      performance.mixers = settings.getOwnLayers();
       presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
       presetManager.setSmoothTransitions(true, { remember: false });
       if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setAutoCycle(true);
       performance.driftKeys = settings.setPerformanceDrift(true);
-      showGamepadToast('Performance on');
+      if (followsDay()) nextDayLook();
+      if (!dayPlan.preview) showGamepadToast('Performance on');
     } else {
+      dayPlan.stop();
       presetManager.randomizeOnCycle = performance.randomize;
       presetManager.cycleInterval = performance.interval;
       settings.state.cycleInterval = performance.interval;
       if (performance.mixers) {
-        settings.restoreMixerSnapshot(performance.mixers);
+        settings.restoreOwnLayers(performance.mixers);
         performance.mixers = null;
       }
       settings.setPerformanceDrift(false, performance.driftKeys);
@@ -799,33 +972,42 @@ async function start() {
   }
 
   let midi = null;
-  const launchkey = createLaunchkey({
+  function setInvert(on) {
+    settings.state.uInvert = on ? 1 : 0;
+    settings.ensureInvertRow();
+    settings.handleValueChange();
+    showGamepadToast(on ? 'Invert on' : 'Invert off');
+  }
+
+  const midiPlayer = createMidiPlayer({ settings, visualizer });
+  const layoutParts = {
     settings,
     visualizer,
+    player: midiPlayer,
     actions: {
       prevPreset: () => onPresetPrev(),
       nextPreset: () => onPresetNext(),
       prevVisual: () => onShaderPrev(),
       nextVisual: () => onShaderNext(),
       playPause: () => setUserPaused(!paused),
+      invert: setInvert,
+      performance: (on) => on !== performance.on && setPerformanceMode(on),
     },
-  });
+  };
+  const midiLayouts = [createLaunchkey(layoutParts), createMinilogue(layoutParts)];
   let lastMidiNoteAt = 0;
 
   function setMidiEnabled(on) {
     if (!midi) {
       midi = createMidiInput({
-        launchkey,
+        layouts: midiLayouts,
         onNote(note, _velocity, down) {
           // While a mapping row is learning, the pad is assigned instead of acting.
           if (down && settings.noteIncomingMidi({ note })) return;
           const action = midiNoteAction(settings.midiMap, note);
           if (action === 'invert') {
             if (!down) return;
-            settings.state.uInvert = Number(settings.state.uInvert) > 0.5 ? 0 : 1;
-            settings.ensureInvertRow();
-            settings.handleValueChange();
-            showGamepadToast(settings.state.uInvert ? 'Invert on' : 'Invert off');
+            setInvert(!(Number(settings.state.uInvert) > 0.5));
             return;
           }
           if (action === 'blackout') {
@@ -884,6 +1066,49 @@ async function start() {
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
   document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
+
+  // ---- For someone who plays it live: tap the beat, a second screen, a clip ----
+  const tempo = createTapTempo();
+  function tapTempo() {
+    const bpm = tempo.tap();
+    settings.followTap(bpm);
+    showGamepadToast(bpm ? `Beat: ${Math.round(bpm)} a minute${tempo.count < 4 ? ' · keep tapping' : ''}` : 'Keep tapping in time with the music');
+  }
+  document.addEventListener('lobby-tap-tempo', tapTempo);
+
+  const secondScreen = createSecondScreen({
+    canvas: visualizer.renderer.domElement,
+    overlay: document.getElementById('overlay'),
+    onChange: (on) => {
+      settings.setOutput({ screen: on });
+      updateRunState();
+    },
+  });
+  document.addEventListener('lobby-second-screen', () => {
+    if (!secondScreen.toggle()) showGamepadToast('The browser blocked the window. Allow pop-ups for this page and press again');
+  });
+
+  const clipBadge = document.createElement('button');
+  clipBadge.id = 'clip-badge';
+  clipBadge.type = 'button';
+  clipBadge.hidden = true;
+  clipBadge.title = 'Stop and save the clip';
+  document.body.appendChild(clipBadge);
+  const clipRecorder = createClipRecorder({
+    canvas: visualizer.renderer.domElement,
+    getName: () => `${getShaderLabel(settings.state.shader)} ${new Date().toLocaleString('sv').replaceAll(':', '.')}`,
+    onChange: ({ on, seconds, saved, failed }) => {
+      const time = clipTime(seconds ?? 0);
+      settings.setOutput({ clip: on ? time : null });
+      clipBadge.hidden = !on;
+      clipBadge.textContent = `● ${time}`;
+      if (saved) showGamepadToast(`Clip saved in Downloads: ${saved}`);
+      if (failed) showGamepadToast('This browser could not record the clip');
+    },
+  });
+  const toggleClip = () => clipRecorder.toggle();
+  document.addEventListener('lobby-record-clip', toggleClip);
+  clipBadge.addEventListener('click', toggleClip);
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-layout', () => midi?.refresh());
@@ -899,7 +1124,10 @@ async function start() {
       presetManager.goToByName(name, { shader: settings.state.shader, immediate: true, randomize: false });
       refreshPresetTransportLabel();
     },
-    onRipple: (x, y) => visualizer.addRipple(x, y),
+    onRipple: (x, y) => {
+      visualizer.addRipple(x, y);
+      ownSound?.click({ x, y: 0.5 * y + 0.45 * x }); // up the keyboard and to the right is higher
+    },
     onToast: showGamepadToast,
     onChange: (on) => {
       settings.setControlActive(settings.instrumentCtrl, on);
@@ -960,6 +1188,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onSoundToggle: toggleSound,
     onResetDefaults,
     onUndo,
     onSave: onSavePreset,
@@ -1052,6 +1281,7 @@ async function start() {
     onPresetPrev,
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
+    onSoundToggle: toggleSound,
     onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
@@ -1131,6 +1361,7 @@ async function start() {
       psycheDown: () => psyche.adjustVertical(-1),
       psycheLess: () => psyche.adjustHorizontal(-1),
       psycheMore: () => psyche.adjustHorizontal(1),
+      sticks: (left, right, seconds) => psyche.adjustSticks(left, right, seconds),
       presetNext: () => {
         flashTransport('presetNext');
         onPresetNext();
@@ -1157,21 +1388,62 @@ async function start() {
     phoneBar?.setShaderLabel?.(label);
   }
 
-  /** Performance goes on to the next visual every third preset. */
-  function nextPerformanceVisual() {
-    if (!performance.on) return;
-    const heavy = new Set(['spocks', 'flow', 'orb', 'tunnel', 'mirrors', 'blocks', 'cave', 'starspin', 'knot', 'gem', 'rain']);
-    const lite = settings.state.liteMode || settings.state.performancePreset === 'lite';
-    const skipHeavy = lite && settings.state.performanceSkipHeavy !== false;
-    const pool = SHOW_IDS().filter((id) => !(skipHeavy && heavy.has(id)));
+  /** The next visual of the show and which of its presets: { nextId, index, list }. Null when there is no other one. */
+  function afterThisVisual() {
+    const skipHeavy = skipsHeavy();
+    const pool = SHOW_IDS().filter((id) => !(skipHeavy && HEAVY.has(id)));
     const list = pool.length ? pool : SHADER_IDS;
     const idx = Math.max(0, list.indexOf(presetManager.activeShader));
     const nextId = list[(idx + 1) % list.length];
-    if (nextId !== presetManager.activeShader) presetManager.switchToShader(nextId);
-    if (settings.state.performanceIncludeOverlay) {
+    if (nextId === presetManager.activeShader) return null;
+    // Its first presets the first time, and the ones after those when it comes round again: whoever
+    // sits in a lobby all day sees them all.
+    const own = presetManager.getShaderPresetIndices(nextId);
+    const last = own.indexOf(presetManager.presets.indexOf(performance.left.get(nextId)));
+    return { nextId, index: own[(last + 1) % own.length], list };
+  }
+
+  /** Goes on to the next visual of the show. False when there is no other one. */
+  function nextPerformanceVisual() {
+    const next = afterThisVisual();
+    if (!next) return false;
+    const { nextId, index, list } = next;
+    presetManager.setActiveShader(nextId);
+    presetManager.goTo(index, { immediate: true, randomize: false });
+    if (settings.state.performanceIncludeOverlay && !settings.inScene) {
       const layer = list.find((id) => id !== nextId) || nextId;
       settings.setFirstLayer({ shader: layer });
     }
+    return true;
+  }
+  // Three presets, each for its full time, and on to the next visual instead of a fourth.
+  presetManager.nextInCycle = () => {
+    if (!performance.on) return false;
+    if (followsDay()) {
+      if (nextDayLook()) return true;
+      if (preview) {
+        setDayPreview(false); // the day is over
+        return true;
+      }
+    }
+    return performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
+  };
+
+  /** Shortly before the show goes to another visual: have that look built already, so it starts without a hitch. */
+  let warmedFor = null;
+  function warmUpNext() {
+    const early = Math.min(4, presetManager.cycleInterval / 2);
+    if (!performance.on || presetManager.cycleInterval - presetManager.elapsed > early) return;
+    if (warmedFor === presetManager.currentPreset) return;
+    warmedFor = presetManager.currentPreset;
+    const next = followsDay() ? dayPlan.peek(presetManager.activeShader) : null;
+    if (next) {
+      const preset = presetManager.presets[builtinIndex(next.visual, next.preset)];
+      if (next.first && preset) visualizer.prepareLook(next.visual, dress(presetManager.buildState(preset, false).values, next));
+      return;
+    }
+    const other = performance.shown >= SHOW_PRESETS ? afterThisVisual() : null;
+    if (other) visualizer.prepareLook(other.nextId, presetManager.buildState(presetManager.presets[other.index], false).values);
   }
 
   presetManager.subscribe((event, detail) => {
@@ -1192,17 +1464,11 @@ async function start() {
         performance.driftKeys.push(...settings.setPerformanceDrift(true));
       }
     }
-    if (event === 'transitionEnd' && performance.on) {
-      if (performance.skipShaderStep) {
-        performance.skipShaderStep = false;
-      } else {
-        performance.steps += 1;
-        if (performance.steps % 3 === 0) {
-          performance.skipShaderStep = true;
-          // After everyone has heard that this preset is in: its values must not land on the next visual.
-          queueMicrotask(nextPerformanceVisual);
-        }
-      }
+    if (performance.on && (event === 'transitionStart' || event === 'preset')) {
+      const visual = presetManager.activeShader;
+      performance.shown = visual === performance.visual ? performance.shown + 1 : 1;
+      performance.visual = visual;
+      performance.left.set(visual, detail.to ?? detail.preset);
     }
     if (
       event === 'preset' ||
@@ -1211,7 +1477,11 @@ async function start() {
       event === 'presetsChanged' ||
       event === 'presetSaved'
     ) {
-      refreshPresetTransportLabel();
+      // On the way to another visual the menu is still on the old one, and the label goes by the menu:
+      // it would put the old preset back.
+      if (presetManager.activeShader === settings.state.shader) refreshPresetTransportLabel();
+      else queueMicrotask(refreshPresetTransportLabel);
+      updateLifeShow();
     }
   });
 
@@ -1245,7 +1515,10 @@ async function start() {
       presetManager.setActiveShader(shader);
     }
     visualizer.applyValues({ ...values, ...trailSettings }, { syncSmooth });
-    if (clearTrails) visualizer.clearTrailBuffers();
+    if (clearTrails) {
+      visualizer.clearTrailBuffers();
+      visualizer.deep.home();
+    }
     if (updateGui) {
       settings.applyExternalState({
         ...(changeShader && shader ? { shader } : {}),
@@ -1258,6 +1531,13 @@ async function start() {
     }
   }
 
+  // A phone starts on something with a clear shape: Flow Field's dots are large and blurry on a small
+  // screen. Any visual's id will do here ('flow' is what computers start on).
+  const PHONE_STARTS_ON = 'mandala';
+  if (isPhoneLayout() && !isBackgroundMode()) {
+    presetManager.setActiveShader(PHONE_STARTS_ON);
+    [presetManager.currentIndex] = presetManager.getShaderPresetIndices(PHONE_STARTS_ON);
+  }
   applyPresetState(
     {
       shader: presetManager.currentPreset.shader,
@@ -1291,6 +1571,7 @@ async function start() {
       // The colors mix during the whole change (unless the Colors section is locked).
       const { uPalette } = values;
       if (uPalette !== undefined) visualizer.fadePalette(settings.state.uPalette, uPalette, presetManager.transitionDuration);
+      settings.applyScene(detail.to, { again: Boolean(detail.reset) });
     }
     if (event === 'transitionEnd') {
       // No syncSmooth: the picture is still a little behind the sliders, and glides the last bit.
@@ -1305,7 +1586,8 @@ async function start() {
       const shader = detail.shader ?? detail.preset.shader;
       const changeShader = Boolean(shader && shader !== settings.state.shader);
       // Presets played at once (Instrument mode, undo) get a short blend.
-      const fade = changeShader ? visualizer.fadeSeconds() : Math.min(0.6, visualizer.fadeSeconds());
+      const fade = detail.fade ?? (changeShader ? visualizer.fadeSeconds() : Math.min(0.6, visualizer.fadeSeconds()));
+      if (detail.fade) visualizer.restartClock();
       applyPresetState(
         { shader, values: detail.values, display: detail.display },
         detail.preset.name,
@@ -1315,6 +1597,7 @@ async function start() {
           fade,
         },
       );
+      settings.applyScene(detail.preset, { again: Boolean(detail.reset) });
       settings.driftFromHere();
       if (musicMode.enabled) {
         musicMode.captureBaseline(settings.getValues());
@@ -1344,7 +1627,7 @@ async function start() {
 
   function shouldRun() {
     if (userPaused || document.hidden) return false;
-    if (settings.state.pauseWhenInactive && !document.hasFocus()) return false;
+    if (settings.state.pauseWhenInactive && !document.hasFocus() && !secondScreen.on) return false;
     return true;
   }
 
@@ -1353,12 +1636,14 @@ async function start() {
     if (run && paused) {
       paused = false;
       musicMode.setPaused(false);
+      ownSound?.setPaused(false);
       wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
       if (!rafId) rafId = requestAnimationFrame(tick);
     } else if (!run && !paused) {
       paused = true;
       musicMode.setPaused(true);
+      ownSound?.setPaused(true);
       wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -1373,7 +1658,7 @@ async function start() {
   // Nothing is drawn while paused, so a change (slider, preset, visual, MIDI...) could not be
   // seen. A light check a few times a second notices one and starts playing again.
   let pauseWatch = 0;
-  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled()]);
+  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled(), settings.rangeDrift.on, settings.rangeDrift.ranges, settings.creeps.size]);
 
   function setUserPaused(on) {
     if (on === userPaused) return;
@@ -1427,6 +1712,8 @@ async function start() {
   const touchDevice = window.matchMedia('(pointer: coarse)').matches;
   const SHORTEST_FRAME = 10.5; // ms
   let lastTick = 0;
+  const overlayMusic = { on: false, values: {}, bands: null }; // what moving text and logos hear
+  const backgroundOnly = isBackgroundMode();
 
   function tick(now = window.performance.now()) {
     rafId = 0;
@@ -1439,7 +1726,7 @@ async function start() {
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
     updateAutoQuality();
-    launchkey.update(dt);
+    midiPlayer.update(Math.min(visualizer.frameSeconds, 0.2)); // real time: on a slow screen a pad's effect must not hang on
     perfFrames += 1;
     // The real time: dt stops at 0.05, which would show a very slow picture as 20 fps.
     perfAccum += visualizer.frameSeconds;
@@ -1468,12 +1755,25 @@ async function start() {
     const driftValues = !presetManager.isTransitioning && driftManager.active
       ? driftManager.update(dt, settings.getValues())
       : null;
-    if (driftValues) {
-      settings.applyDrift(driftValues);
+    const rangeValues = presetManager.isTransitioning ? null : settings.moveRanges(dt);
+    const creepValues = settings.moveCreeps(dt, presetManager.isTransitioning);
+    if (driftValues || rangeValues || creepValues) {
+      // The two handles win from a drift square, and an arrow that someone clicked wins from both.
+      settings.applyDrift({ ...driftValues, ...rangeValues, ...creepValues });
     }
 
     logoPack.update(dt);
+    if (!backgroundOnly) {
+      overlayMusic.on = musicMode.enabled;
+      Object.assign(overlayMusic.values, musicMode.smoothed, { beat: musicMode.beatEnv }); // the beat itself, not its smooth meter
+      overlayMusic.bands = visualizer.spectrum.bands;
+      textOverlay.setMusic(overlayMusic, visualizer.calm);
+      logoFx.update(visualizer.frameSeconds, {
+        music: overlayMusic, calmNow: visualizer.calm, scale: logoOverlay.getScale(), opacity: logoOverlay.getOpacity(),
+      });
+    }
 
+    warmUpNext();
     const transition = presetManager.update(dt);
 
     // Collecting every setting takes a while on a slow phone, so only when something needs them.
@@ -1493,6 +1793,7 @@ async function start() {
     }
 
     gamepad.update();
+    secondScreen.update();
 
     rafId = requestAnimationFrame(tick);
   }
@@ -1500,7 +1801,7 @@ async function start() {
   // What a first-time visitor needs most: how to open the menu and get help. (M moves the
   // menu, H hides the menu and the frame-rate line, K starts the lobby show.)
   const desktopHint = 'Space · menu  |  ? · help  |  / · all keys  |  F · full screen  |  K · lobby show';
-  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Mix (or double-tap) for every option';
+  const phoneHint = 'Swipe to turn  ·  two fingers to move, pinch to zoom  ·  tap Settings (or double-tap) for every option';
 
   function isPhoneLayout() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
@@ -1705,6 +2006,20 @@ async function start() {
     document.getElementById('perf-readout')?.classList.toggle('is-hidden', perfHidden);
   }
 
+  // The fps line is for whoever is at the controls: it fades after a while without a move, touch or key.
+  const PERF_LINE_SECONDS = 6;
+  let perfQuietTimer = 0;
+  const wakePerfLine = () => {
+    const line = document.getElementById('perf-readout');
+    line?.classList.remove('is-quiet');
+    clearTimeout(perfQuietTimer);
+    perfQuietTimer = setTimeout(() => line?.classList.add('is-quiet'), PERF_LINE_SECONDS * 1000);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, wakePerfLine, { capture: true, passive: true });
+  }
+  wakePerfLine();
+
   // ---- Kiosk mode: one switch for a lobby screen ----
   // On: fullscreen, Performance mode, menu and hint hidden, "Pause when not active"
   // turned off (so the wake lock stays on), mouse pointer hides when still.
@@ -1739,6 +2054,7 @@ async function start() {
     kiosk.on = on;
     document.body.classList.toggle('kiosk', on);
     if (on) {
+      setDayPreview(false);
       kiosk.performanceWas = performance.on;
       kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
       setUserPaused(false);
@@ -1876,7 +2192,21 @@ async function start() {
       if (uiHidden) setUiHidden(false);
       settings.setColumns(!settings.beforeColumns);
     }
+    // G: go to a setting. Opens the menu with the cursor in its search box.
+    if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !kiosk.on
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      e.preventDefault(); // or the box starts with a g in it
+      keysHelp.close();
+      tutorial.close();
+      if (uiHidden) setUiHidden(false);
+      settings.openSearch();
+    }
+    // T: tap the beat along with the music.
+    if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) tapTempo();
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
+    if (e.code === 'KeyS' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) toggleSound();
     if (e.code === 'KeyK' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       setKioskMode(!kiosk.on);
     }
@@ -1915,6 +2245,9 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('qa')) {
     window.__lobbyQA = {
       shaderIds: SHADER_IDS,
+      visualizer, // for scripts/frame-time.mjs, which draws the frames itself
+      presetManager,
+      settings,
       setShader: (id) => settings.setShader(id),
       openVisual: (id) => settings.openVisual(id),
       label: (id) => getShaderLabel(id),
@@ -1937,17 +2270,24 @@ async function start() {
         return presetManager.currentPreset?.name;
       },
       savePreset: (name) =>
-        presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues() }),
+        settings.adoptScene(presetManager.saveCurrent({ name, shader: settings.state.shader, values: settings.getValues(), scene: settings.sceneNow() })),
       get shader() {
         return settings.state.shader;
       },
       get performanceOn() {
         return performance.on;
       },
+      dayPlan,
       get midiEnabled() {
         return Boolean(midi?.enabled);
       },
+      minilogue: { XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS },
       history: settings.history,
+      ownSound,
+      musicMode,
+      secondScreen,
+      clipRecorder,
+      logoFx,
       resetAll: () => settings.resetAll(),
       get columnsOn() {
         return Boolean(settings.beforeColumns);
@@ -1966,6 +2306,9 @@ async function start() {
       // The clicks that are still going on in the visual (src/taps.js).
       get taps() {
         return visualizer.taps.list;
+      },
+      get windCarried() {
+        return visualizer.camera?.weatherTimes[0].y;
       },
       sent: (key) => visualizer.uniformSmoother?.targets?.[key],
       straighten: () => visualizer.straighten(),
@@ -2006,6 +2349,7 @@ async function start() {
       },
       state: settings.state,
       presetNames: (shader) => presetManager.getPresetNames(shader),
+      lives: (name, shader) => presetManager.lives(name, shader),
       defaultValues: () => presetManager.defaultValues(),
       // Set one menu value the way a slider or dropdown would.
       setValue: (key, value) => {
@@ -2035,6 +2379,7 @@ async function start() {
       get driftAll() {
         return settings.isDriftAllEnabled();
       },
+      rangeDrift: settings.rangeDrift,
       get mixerCount() {
         return settings.state.mixers?.length ?? 0;
       },
@@ -2066,9 +2411,17 @@ async function start() {
   if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
   // …/?calm starts with Calm on (for this visit; the menu switch is what remembers it).
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
+  // …/?sound starts with sound (a page is silent otherwise). Most browsers wait for the first click or key.
+  if (new URLSearchParams(window.location.search).has('sound')) ownSound?.setOn(true);
 
   // A shared link (…/#look=…) opens straight on that look.
   const openedShared = applySharedLook(readShareHash());
+
+  // …/?day (also ?kiosk&day and ?background&day): shows follow the time of day.
+  if (new URLSearchParams(window.location.search).has('day')) {
+    settings.state.performanceDay = true;
+    settings.gui?.controllersRecursive?.().find((row) => row.property === 'performanceDay')?.updateDisplay();
+  }
 
   // …/?background is the picture alone, for behind another website. It plays the hands-free show,
   // or stays on one look when the address also has a shared look.
@@ -2087,8 +2440,9 @@ async function start() {
     showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),
-      // Same path as the phone bar's Mix button, so phones get their settings sheet.
+      // Same path as the phone bar's Settings button, so phones get their settings sheet.
       menu: () => showMenu(),
+      phone: isPhoneLayout(),
     });
   }
 
@@ -2096,7 +2450,7 @@ async function start() {
     '%cLobby Visualizer',
     'font-weight:bold;font-size:14px',
     `\nShaders: ${SHADER_IDS.join(', ')}`,
-    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
+    '\nSpace: settings | Space×2: move menu | ?: tutorial | /: all keys & buttons | I: instrument mode | F: fullscreen | S: sound | K: kiosk | H: show/hide menu, fps and history | N: menu in columns | G: find a setting | [ ]: prev/next pack logo | ↑/↓: zoom | ←/→: element counts (or step the hovered menu dropdown) | Z/C/X/B/V: motion/colors/shapes/party/preset | USB gamepad: see tutorial',
     '\nDouble-click (desktop) or double-tap (phone) opens the menu. Phone: one-finger swipe to turn, two-finger drag to move, pinch to zoom',
   );
 }

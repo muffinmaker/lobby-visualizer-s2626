@@ -82,6 +82,7 @@ export default {
     uniform float uCyclicBorders;
     uniform float uCyclicGrid;
     uniform float uCyclicBevel;
+    uniform float uSurfShine;
     uniform sampler2D uState;
     uniform vec2 uStateTexel;
     uniform sampler2D uStatePrev;
@@ -181,6 +182,12 @@ export default {
       return t < 0.35 ? sin(t / 0.35 * 1.5708) : 1.0 - 0.3 * sin((t - 0.35) / 0.65 * 3.14159) * (1.0 - t);
     }
 
+    // Width of a cell's soft edge. Close up (past 3.2x, slider 75) it gets thinner in the cell, so it
+    // stays as sharp on screen.
+    float edgeSoft(float cellsPerPixel) {
+      return min(0.04, max(0.128 / max(uZoom, 0.3), cellsPerPixel));
+    }
+
     // How much of a cell's new colour covers this spot when its change is t (0 to 1) done.
     float arrive(float t, vec2 f, vec2 cell, float cellsPerPixel) {
       if (uCyclicNew > 2.5 && uCyclicNew < 3.5) return t;
@@ -196,7 +203,7 @@ export default {
         q = length(f);
         full = 0.45;
       }
-      float soft = max(0.04, cellsPerPixel); // about one screen pixel
+      float soft = max(edgeSoft(cellsPerPixel), cellsPerPixel); // about one screen pixel
       float reach = mix(-0.5 * soft, full + 0.5 * soft, size);
       float cover = clamp((reach - q) / soft + 0.5, 0.0, 1.0);
       return uCyclicNew > 3.5 ? cover * t : cover;
@@ -254,7 +261,8 @@ export default {
 
       if (uCyclicShape > 0.5) {
         float d = uCyclicShape < 1.5 ? length(f) - 0.42 : (abs(f.x) + abs(f.y)) * 0.7071 - 0.33;
-        col *= 1.0 - smoothstep(-0.04, 0.03, d);
+        float soft = edgeSoft(cellsPerPixel);
+        col *= 1.0 - smoothstep(-soft, 0.75 * soft, d);
       }
       if (uCyclicSmooth > 0.001) {
         // Bilinear blend of the four nearest cell colours.
@@ -271,7 +279,7 @@ export default {
         float rim = smoothstep(0.3, 0.48, max(abs(f.x), abs(f.y)));
         float facing = dot(normalize(f + 1e-4), vec2(-0.7071, 0.7071));
         float shine = pow(max(0.0, 1.0 - length(f - vec2(-0.15, 0.15)) * 4.0), 2.0);
-        col = col * (1.0 + uCyclicBevel * rim * facing * 0.9) + ink * shine * uCyclicBevel * 0.35 * filled;
+        col = col * (1.0 + uCyclicBevel * rim * facing * 0.9) + ink * shine * uSurfShine * uCyclicBevel * 0.35 * filled;
       }
       if (uCyclicBorders > 0.001) {
         float line = 0.0;

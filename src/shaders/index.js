@@ -1,7 +1,8 @@
 import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
-import { center, choice, count, pct, tagModeExtras, toggle } from '../uniformSpecs.js';
+import { center, choice, count, pct, roundShapes, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
 import { TAPS_GLSL } from '../taps.js';
+import { LIFE_GLSL, PLANTS_GLSL } from '../lifeCycle.js';
 
 export const SHADERS = {
   spocks: {
@@ -112,11 +113,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -141,13 +142,29 @@ export const SHADERS = {
         if (shapeId < 3.5) return sdEquilateralTriangle(p, r * 1.15);
         if (shapeId < 4.5) return sdBox(p, vec2(r));
         if (shapeId < 5.5) return sdHexagon(p, r);
-        if (shapeId < 6.5) return sdStar(p, r);
+        if (shapeId < 6.5) return sdStar(p, r * 1.45);
         if (shapeId < 7.5) return sdBox(rot(0.785398) * p, vec2(r * 0.85));
         vec2 q = abs(p);
         return min(
           sdBox(q - vec2(rMax * 0.55, 0.0), vec2(rMax * 0.18, rMax * 0.85)),
           sdBox(q - vec2(0.0, rMax * 0.55), vec2(rMax * 0.85, rMax * 0.18))
         );
+      }
+
+      // Two circles around the middle of a shape: its outline lies between them.
+      vec2 shapeRing(float shapeId, vec2 halfSize, float sides) {
+        float r = max(min(halfSize.x, halfSize.y), 0.015);
+        float rMax = max(max(halfSize.x, halfSize.y), 0.015);
+        shapeId = floor(shapeId + 0.5);
+        if (shapeId < 0.5) return vec2(min(halfSize.x, halfSize.y), length(halfSize));
+        if (shapeId < 1.5) return vec2(r * cos(3.1415927 / max(sides, 3.0)), r);
+        if (shapeId < 2.5) return vec2(r);
+        if (shapeId < 3.5) return vec2(r * 0.66, r * 1.33);
+        if (shapeId < 4.5) return vec2(r, r * 1.4143);
+        if (shapeId < 5.5) return vec2(r, r * 1.155);
+        if (shapeId < 6.5) return vec2(r * 0.6, r * 1.45);
+        if (shapeId < 7.5) return vec2(r * 0.85, r * 1.2022);
+        return vec2(rMax * 0.36, rMax * 1.1211);
       }
 
       float stampOutline(vec2 p, float shapeId, vec2 halfSize, float sides, float lw) {
@@ -158,6 +175,7 @@ export const SHADERS = {
       uniform float uPalette;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 neonPalette(float hue) {
         return namedPalette(hue, uPalette);
       }
@@ -200,9 +218,39 @@ export const SHADERS = {
 
         // Each layer is the one before, scaled and turned once more: worked out step by step, because
         // powers, sines and cosines for up to 220 layers in every pixel are slow.
-        mat2 turnStep = rot(-ang);
-        mat2 turn = mat2(1.0);
-        vec2 scalePow = vec2(1.0);
+        vec2 step1 = vec2(cos(ang), sin(ang));
+        vec2 shrink1 = 1.0 / sx;
+
+        // Which layers can reach this pixel at all? Every outline lies between two circles around the
+        // middle of its shape, so the size of the layers says which ones to work out. This leaves out
+        // most of the work, and nothing that shows.
+        float wobble = uSpocksWobble > 0.001 ? uSpocksWobble * 0.17 * max(uScale, 0.2) : 0.0;
+        float reach = lw * 1.4;
+        if (uSpocksGlow > 0.001) reach = max(reach, (lw * 3.0 + 0.04 * uSpocksGlow) * log(max(uSpocksGlow * 900.0, 2.0)));
+        vec2 ring = shapeRing(uStampShape, halfSize, uPolygonSides);
+        ring = vec2(uSpocksFill > 0.001 ? 0.0 : max(ring.x - reach, 0.0), ring.y + reach * 2.0);
+        float aside = length(offset) + wobble;
+        float nearest = max(max(ring.x - aside, aside - 2.0 * wobble - ring.y), 0.0);
+        float farthest = ring.y + aside;
+        ring *= ring;
+        float away = max(length(uv), 1e-6);
+        float first = 0.0;
+        float last = uIterations - 1.0;
+        float big = log(max(sx.x, sx.y));
+        float small = log(min(sx.x, sx.y));
+        float k = log(away / farthest);
+        if (big > 1e-6) first = max(first, k / big - 1.0);
+        else if (big < -1e-6) last = min(last, k / big + 1.0);
+        else if (k > 1e-3) last = -1.0;
+        if (nearest > 0.0) {
+          k = log(away / nearest);
+          if (small > 1e-6) last = min(last, k / small + 1.0);
+          else if (small < -1e-6) first = max(first, k / small - 1.0);
+          else if (k < -1e-3) last = -1.0;
+        }
+        first = min(floor(first), 220.0);
+        vec2 turn = vec2(cos(ang * first), sin(ang * first));
+        vec2 shrink = pow(shrink1, vec2(first));
 
         float edge = 0.0;
         vec3 accCol = vec3(0.0);
@@ -210,18 +258,19 @@ export const SHADERS = {
         float radial = clamp(length(uv) / max(uScale * 0.9, 0.15), 0.0, 1.35);
         float iterDenom = max(uIterations - 1.0, 1.0);
 
-        for (float i = 0.0; i < 220.0; i++) {
-          if (i >= uIterations) break;
+        for (float i = first; i < 220.0; i++) {
+          if (i > last) break;
 
-          if (i > 0.5) {
-            scalePow *= sx;
-            turn = turnStep * turn;
-          }
-          vec2 local = turn * (uv / scalePow);
-          local -= offset;
+          vec2 local = uv * shrink;
+          local = vec2(turn.x * local.x - turn.y * local.y, turn.y * local.x + turn.x * local.y) - offset;
+          vec2 scalePow = shrink;
+          shrink *= shrink1;
+          turn = vec2(turn.x * step1.x - turn.y * step1.y, turn.y * step1.x + turn.x * step1.y);
           if (uSpocksWobble > 0.001) {
             local += vec2(sin(t * 1.3 + i * 0.47), cos(t * 1.07 + i * 0.39)) * uSpocksWobble * 0.12 * max(uScale, 0.2);
           }
+          float middle = dot(local, local);
+          if (middle < ring.x || middle > ring.y) continue;
 
           float layerEdge;
           if (uSpocksGlow > 0.001 || uSpocksFill > 0.001) {
@@ -235,9 +284,11 @@ export const SHADERS = {
           }
           float layerDepth = i / iterDenom;
           if (uSpocksFade > 0.001) { float keep = 1.0 - layerDepth * uSpocksFade * 0.95; layerEdge *= keep * keep; }
+          float inward = sx.x > 1.0 ? layerDepth : 1.0 - layerDepth;
+          layerEdge *= max(lifePart(inward, 1.0 - inward), 0.85 * smoothstep(0.55, 0.3, inward)); // life cycle: from the inside out, and back to its core
           if (layerEdge < 0.001) continue;
 
-          float localRadial = clamp(length(local) * scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
+          float localRadial = clamp(length(local) / scalePow.x / max(uScale * 0.75, 0.15), 0.0, 1.35);
           float hueT = colorLook(
             layerDepth,
             local,
@@ -292,6 +343,8 @@ export const SHADERS = {
       uSpiroMelt: { ...pct(0, 0, 1), label: 'Melt together', help: 'Trails run into each other like drops of liquid, with smooth rounded edges. 0 = separate marks.' },
       uSpiroShine: { ...pct(0, 0, 1), label: 'Wet shine', help: 'Lights the trails so they look like glossy, wet paint with reflections. 0 = flat color.' },
       uSpiroFlow: { ...pct(0, 0, 1), label: 'Flowing trails', help: 'Trails drift and curl away like ink in water. Needs Motion trails above 0 and When trails overlap on Normal. 0 = trails stay put.' },
+      uRoundShapes: roundShapes(),
+      uSpiroTint: { ...pct(32, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
       uSpiroHollow: { ...toggle(0), label: 'Hollow pens', help: 'On draws each pen shape as an outline only, so the trails look like lace. Off = solid pens.' },
     },
     vertex: /* glsl */ `
@@ -319,6 +372,8 @@ export const SHADERS = {
       uniform float uGravityAngle;
       uniform float uMotion;
       uniform float uSpiroSpin;
+      uniform float uSpiroTint;
+      uniform float uRoundShapes;
       uniform float uSpiroWobble;
       uniform float uSpiroSizePulse;
       uniform float uSpiroColorCycle;
@@ -329,6 +384,7 @@ export const SHADERS = {
       uniform vec2 uResolution;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       attribute float aIndex;
       attribute float aPhase;
@@ -346,12 +402,12 @@ export const SHADERS = {
         vec3 tint = vec3(uTintRed, uTintGreen, uTintBlue);
         float tintAmt = max(tint.r, max(tint.g, tint.b));
         if (tintAmt < 0.01) return col;
-        return col * mix(vec3(1.0), tint / tintAmt, 0.32);
+        return col * mix(vec3(1.0), tint / tintAmt, uSpiroTint);
       }
 
       vec3 palette(float lane, float radial, float t) {
         float p = floor(uPalette + 0.5);
-        float hue = colorLook(lane, vec2(lane, radial), t * uColorSpeed, lane * 1.45 + radial * 0.65 + t * uColorSpeed * 0.55 + uHueShift);
+        float hue = colorLook(lane, vec2(lane, radial), t * uColorSpeed, lane * 1.45 * uColorSpread / 1.136 + radial * 0.65 + t * uColorSpeed * 0.55 + uHueShift); // 1.136 is the normal spread
         vec3 col = namedPalette(hue, uPalette);
         if (p > 6.5 && p < 7.5) return applyTint(col);
         return applyTint(col);
@@ -360,7 +416,8 @@ export const SHADERS = {
       void main() {
         float orbit = aIndex;
         float orbitCount = max(uOrbitCount, 1.0);
-        if (orbit >= orbitCount) {
+        float part = lifePart(orbit < 0.5 ? 0.0 : fract(orbit * 0.618034), orbit < 0.5 ? 1.0 : fract(orbit * 0.754877 + 0.3)); // life cycle: the pens join in one by one
+        if (orbit >= orbitCount || part <= 0.0) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           gl_PointSize = 0.0;
           return;
@@ -378,19 +435,18 @@ export const SHADERS = {
 
         float omega = 1.35 + orbit * 0.12;
         float a = t * omega;
-        float b = -t * k * twist + orbit * 1.5707963;
+        float b = -t * k * twist + orbit * 1.5707963 + uLifeKind * (1.3 + orbit * 0.77);
         float motion = floor(uMotion + 0.5);
 
-        vec2 pos = vec2(
-          R * cos(a) + r * cos(b),
-          R * sin(a) + r * sin(b)
-        );
+        vec2 pos;
         if (motion > 0.5 && motion < 1.5) {
           pos = vec2(sin(a) * R, sin(b * 0.73) * R * 0.72);
-        } else if (motion < 2.5) {
-          float petals = 3.0 + mod(orbit, 5.0);
+        } else if (motion < 0.5) {
+          float petals = 3.0 + mod(orbit + uLifeKind, 5.0);
           float ang = a + lane * 6.2831853;
           pos = vec2(cos(ang), sin(ang)) * (R * abs(cos(petals * ang)));
+        } else if (motion < 2.5) {
+          pos = vec2(R * cos(a) + 3.2 * r * cos(b), R * sin(a) + 3.2 * r * sin(b)) * 0.72; // a circle rolling along a circle
         } else if (motion < 3.5) {
           pos = vec2(sin(a), sin(a) * cos(a)) * R;
         } else if (motion < 4.5) {
@@ -420,10 +476,12 @@ export const SHADERS = {
         float pull = uGravity * (0.72 + 0.28 * sin(t * 0.31 + orbit * 0.2));
         pos += gdir * pull * (0.85 + lane * 0.45);
         pos += gdir * uGravity * sin(a) * 0.22;
+        pos *= mix(0.12, 1.0, part);
         float radial = clamp(length(pos) / max(uScale * 0.45, 0.12), 0.0, 1.35);
-        // Plain pens are squeezed sideways on wide screens; melted ones make full round loops.
-        pos.x /= mix(max(uAspect, 0.75), 1.0, uSpiroMelt);
-        pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), uSpiroMelt); // phones held upright: fit the width
+        // Older looks are squeezed sideways on wide screens; round and melted ones make full round loops.
+        float rounded = max(uRoundShapes, uSpiroMelt);
+        pos.x /= mix(max(uAspect, 0.75), 1.0, rounded);
+        pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), rounded); // phones held upright: fit the width
         pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
         pos -= vec2(uPanX, uPanY);
 
@@ -451,7 +509,7 @@ export const SHADERS = {
         if (uSpiroHalo > 0.001) sizeMul *= 1.0 + uSpiroHalo * 1.2;
         // Melted trails keep the same thickness on every screen; plain pens are a fixed number of pixels.
         float screenSize = mix(1.0, min(uResolution.x, uResolution.y) / 720.0, uSpiroMelt);
-        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize, 2.0, 96.0 * max(screenSize, 1.0)) * uPixelScale;
+        gl_PointSize = clamp(size * max(uObjectScale, 0.05) * 0.62 * sizeMul * screenSize * mix(0.5, 1.0, part), 2.0, 96.0 * max(screenSize, 1.0)) * uPixelScale;
       }
     `,
     fragment: /* glsl */ `
@@ -490,11 +548,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -508,7 +566,7 @@ export const SHADERS = {
         else if (id < 1.5) d = sdBox(p, vec2(0.28));
         else if (id < 2.5) d = sdEquilateral(p, 0.34);
         else if (id < 3.5) d = sdBox(mat2(0.7071, -0.7071, 0.7071, 0.7071) * p, vec2(0.24));
-        else if (id < 4.5) d = sdStar(p, 0.36);
+        else if (id < 4.5) d = sdStar(p, 0.44);
         else if (id < 5.5) d = sdHex(p, 0.32);
         else if (id < 6.5) d = abs(length(p) - 0.24) - 0.07;
         else if (id < 7.5) d = min(sdBox(p, vec2(0.28, 0.08)), sdBox(p, vec2(0.08, 0.28)));
@@ -562,12 +620,47 @@ export const SHADERS = {
       uKaleidoColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Rolls the colors through the palette over time. 0 = colors stay put.' },
       uKaleidoSparkle: { ...pct(0, 0, 1), label: 'Sparkle', help: 'Twinkling glints of light, mirrored like bits of glass in a real kaleidoscope. 0 = no sparkles.' },
       uKaleidoDarkLines: { ...toggle(0), label: 'Dark lines', help: 'On swaps light and dark, so the pattern is drawn as dark lines on a bright color. Off = bright lines on dark.' },
+      uKaleidoHeavyInk: { ...toggle(0), label: 'Heavy ink', extra: true, help: 'On makes the dark lines thick and solid, with only a little paper showing. Off = fine lines on bright paper. Older looks have it on. Needs Dark lines.' },
     },
     vertex: /* glsl */ `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uScale;
+      uniform float uRingCount;
+      uniform float uLineSpacing;
+      uniform float uSpacingMode;
+      uniform float uNoise;
+      uniform float uWarp;
       varying vec2 vUv;
+      flat varying vec4 vRings[14];
+      // The rings are the same for every pixel, so they are worked out here, once:
+      // how big each is (x), and where its bead is (yz).
       void main() {
         vUv = uv;
         gl_Position = vec4(position, 1.0);
+        float tp = uTime * (1.0 + uSpeed * 2.0);
+        float spacingMode = floor(uSpacingMode + 0.5);
+        float gap = max(uLineSpacing, 0.01) * max(uScale, 0.15) * 1.35;
+        float ringTotal = max(uRingCount, 1.0);
+        for (int i = 0; i < 14; i++) {
+          float fi = float(i) + 1.0;
+          float along = fi / ringTotal;
+          float spread = fi;
+          if (spacingMode < 0.5) {
+            spread = fi;
+          } else if (spacingMode < 1.5) {
+            spread = (exp(along * 2.4) - 1.0) / (exp(2.4) - 1.0) * ringTotal;
+          } else if (spacingMode < 2.5) {
+            spread = log(1.0 + along * 9.0) / log(10.0) * ringTotal;
+          } else if (spacingMode < 3.5) {
+            spread = sqrt(along) * ringTotal;
+          } else {
+            spread = fi * (0.45 + 0.9 * (0.5 + 0.5 * sin(fi * 1.7 + tp * 0.6)));
+          }
+          float r = spread * gap * (1.0 + sin(fi * 4.7 + tp) * uNoise * 0.35);
+          float wobble = sin(tp * (0.9 + fi * 0.15) + fi) * uWarp * 0.12;
+          vRings[i] = vec4(r + wobble, vec2(cos(fi + tp), sin(fi * 1.3 - tp)) * r * 0.55, 0.0);
+        }
       }
     `,
     fragment: /* glsl */ `
@@ -609,9 +702,12 @@ export const SHADERS = {
       uniform float uKaleidoColorCycle;
       uniform float uKaleidoSparkle;
       uniform float uKaleidoDarkLines;
+      uniform float uKaleidoHeavyInk;
 
+      flat varying vec4 vRings[14]; // see the vertex shader above
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 palette(float t) {
         vec3 ink = namedPalette(0.02, uPalette);
         vec3 varied = namedPalette(t, uPalette);
@@ -673,11 +769,11 @@ export const SHADERS = {
       }
 
       float sdStar(vec2 p, float r) {
-        float an = 6.28318 / 5.0;
-        float en = 6.28318 / 10.0;
-        vec2 acs = vec2(cos(an), sin(an));
-        vec2 ecs = vec2(cos(en), sin(en));
-        float bn = mod(atan(p.y, p.x), 2.0 * an) - an;
+        // Five points: every 72 degrees the same half point, mirrored.
+        const float an = 0.6283185;
+        const vec2 acs = vec2(0.8090170, 0.5877853);
+        const vec2 ecs = vec2(0.5, 0.8660254);
+        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
         p = length(p) * vec2(cos(bn), abs(sin(bn)));
         p -= r * acs;
         p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
@@ -690,7 +786,7 @@ export const SHADERS = {
         if (shapeId < 2.5) return sdEquilateralTriangle(p, size * 1.15);
         if (shapeId < 3.5) return sdBox(p, vec2(size));
         if (shapeId < 4.5) return sdHexagon(p, size);
-        if (shapeId < 5.5) return sdStar(p, size);
+        if (shapeId < 5.5) return sdStar(p, size * 1.3);
         if (shapeId < 6.5) return sdBox(rot(0.785398) * p, vec2(size * 0.85));
         vec2 q = abs(p);
         float bar = min(sdBox(q - vec2(size * 0.55, 0.0), vec2(size * 0.18, size * 0.85)),
@@ -752,31 +848,12 @@ export const SHADERS = {
         float thick = max(uLineWidth * 18.0, 0.004);
 
         float rings = 0.0;
-        float spacingMode = floor(uSpacingMode + 0.5);
-        float gap = max(uLineSpacing, 0.01) * ringScale * 1.35;
-        float ringTotal = max(uRingCount, 1.0);
-        for (float i = 0.0; i < 14.0; i++) {
-          if (i >= uRingCount) break;
-          float fi = i + 1.0;
-          float along = fi / ringTotal;
-          float spread = fi;
-          if (spacingMode < 0.5) {
-            spread = fi;
-          } else if (spacingMode < 1.5) {
-            spread = (exp(along * 2.4) - 1.0) / (exp(2.4) - 1.0) * ringTotal;
-          } else if (spacingMode < 2.5) {
-            spread = log(1.0 + along * 9.0) / log(10.0) * ringTotal;
-          } else if (spacingMode < 3.5) {
-            spread = sqrt(along) * ringTotal;
-          } else {
-            spread = fi * (0.45 + 0.9 * (0.5 + 0.5 * sin(fi * 1.7 + tp * 0.6)));
-          }
-          float r = spread * gap * (1.0 + sin(fi * 4.7 + tp) * uNoise * 0.35);
-          float wobble = sin(tp * (0.9 + fi * 0.15) + fi) * uWarp * 0.12;
-          float ringDist = abs(length(p) - r - wobble);
-          rings += thick / max(ringDist, 0.004);
-          float bead = smoothstep(0.045, 0.0, length(p - vec2(cos(fi + tp), sin(fi * 1.3 - tp)) * r * 0.55));
-          rings += bead * (1.4 + uWarp);
+        for (int i = 0; i < 14; i++) {
+          if (float(i) >= uRingCount) break;
+          vec4 ring = vRings[i];
+          rings += thick / max(abs(origin - ring.x), 0.004);
+          vec2 bead = p - ring.yz;
+          rings += smoothstep(0.045, 0.0, sqrt(dot(bead, bead))) * (1.4 + uWarp);
         }
 
         float ang = atan(p.y, p.x);
@@ -800,7 +877,7 @@ export const SHADERS = {
         if (uKaleidoBreath > 0.001) uv /= 1.0 + sin(t * 0.9) * uKaleidoBreath * 0.35;
 
         float centerField = centerShapeField(uv, t * anim);
-        float centerAmt = clamp(centerField / max(uCenterStrength, 0.35), 0.0, 1.0);
+        float centerAmt = clamp(centerField / 2.055, 0.0, 1.0); // 2.055 is the normal strength
 
         vec2 kuv = uv;
         if (abs(uKaleidoTwist) > 0.001) kuv = rot(length(kuv) * uKaleidoTwist * 1.5) * kuv;
@@ -842,12 +919,21 @@ export const SHADERS = {
 
         if (uKaleidoDarkLines > 0.5) {
           vec3 paper = palette(hue * 0.35 + 0.5) * 0.85 + 0.15;
-          float ink = clamp(dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2), 0.0, 1.0);
+          float ink = dot(col, vec3(0.299, 0.587, 0.114)) / max(uBrightness, 0.2);
+          ink = uKaleidoHeavyInk > 0.5 ? clamp(ink, 0.0, 1.0) : smoothstep(0.3, 1.9, ink);
           col = paper * (1.0 - ink) * max(uBrightness, 0.2) * 1.2;
         }
 
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
+
+        if (uLifeOn > 0.5) {
+          // Life cycle: it crystallizes out of the middle, along its own pattern, and melts back.
+          float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) - 0.22 * intensity;
+          float reach = 0.12 + 1.15 * uLifeGrow * mix(0.35, 1.0, uLifeGrow) * (1.0 - 0.95 * uLifeOld);
+          col *= smoothstep(reach, reach - 0.05, far);
+          col += palette(hue + 0.3) * exp(-abs(far - reach) * 45.0) * 0.8 * (1.0 - uLifeGrow * (1.0 - uLifeOld)) * uBrightness;
+        }
 
         // Soft highlight roll-off: keeps each color's hue instead of clipping to white,
         // so bright presets still read as colored patterns.
@@ -867,6 +953,7 @@ export const SHADERS = {
       uFlowWave: { ...pct(0, 0, 1), label: 'Wave', help: 'Makes the whole cloud ripple up and down in waves. 0 = flat.' },
       uFlowBreathe: { ...pct(0, 0, 1), label: 'Breathing', help: 'The cloud slowly grows and shrinks, like it is breathing. 0 = still.' },
       uFlowTwinkle: { ...pct(0, 0, 1), label: 'Twinkle', help: 'Particles flicker and some flash bright white, like glitter. 0 = steady.' },
+      uRoundShapes: { ...roundShapes(), help: 'Keeps the field shape as it should be on a wide screen: at 100 a circle is a circle, at 0 it is squeezed sideways, as in older looks. Rectangle has no use for it.' },
       uFlowRainbow: { ...pct(0, 0, 1), label: 'Rainbow mix', help: 'Gives each particle its own color from the palette. 0 = colors follow the normal flow.' },
       uFlowDotShape: { ...choice(0, 'Dot shape', ['Soft dot', 'Ring', 'Sparkle', 'Square']), help: 'The shape drawn for each particle. Soft dot is the normal look.' },
     },
@@ -884,6 +971,7 @@ export const SHADERS = {
       uniform float uPointSize;
       uniform float uSizeSpread;
       uniform float uFieldShape;
+      uniform float uRoundShapes;
       uniform float uShapeSize;
       uniform float uMotion;
       uniform float uParticleCount;
@@ -905,6 +993,7 @@ export const SHADERS = {
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       attribute vec3 aSeed;
 
@@ -933,8 +1022,8 @@ export const SHADERS = {
       }
 
       vec2 flow(vec2 p, float t) {
-        float n1 = noise(p * uNoiseScale + t * 0.15);
-        float n2 = noise(p * uNoiseScale * 1.7 - t * 0.12);
+        float n1 = noise(p * uNoiseScale + t * 0.15 + uLifeKind * 5.7);
+        float n2 = noise(p * uNoiseScale * 1.7 - t * 0.12 + uLifeKind * 3.1);
         float angle = (n1 + n2) * 6.28318 * uComplexity;
         return vec2(cos(angle), sin(angle));
       }
@@ -945,31 +1034,26 @@ export const SHADERS = {
         return p * (m / max(length(p), 1e-4));
       }
 
-      vec2 toPolygon(vec2 p, float sides) {
+      // turn: where the middle of a flat side is.
+      vec2 toPolygon(vec2 p, float sides, float turn) {
         vec2 d = squareToDisk(p);
-        float ang = atan(d.y, d.x);
+        float ang = atan(d.y, d.x) - turn;
         float sector = 6.2831853 / sides;
         float local = mod(ang + sector * 0.5, sector) - sector * 0.5;
         float edge = cos(3.14159265 / sides) / max(cos(local), 0.08);
         return d * edge;
       }
 
-      float heartRadius(float a) {
-        float s = -sin(a);
-        float c = cos(a);
-        return 0.25 * (2.0 - 2.0 * s + s * sqrt(abs(c)) / (s + 1.4));
-      }
-
       vec2 fieldShape(vec2 seed, float shapeId) {
         float id = floor(shapeId + 0.5);
         if (id < 0.5) return seed;
         if (id < 1.5) return squareToDisk(seed);
-        if (id < 2.5) return toPolygon(seed, 3.0);
-        if (id < 3.5) return toPolygon(seed, 4.0);
-        if (id < 4.5) return toPolygon(seed, 6.0);
+        if (id < 2.5) return toPolygon(seed, 3.0, -1.5707963) - vec2(0.0, 0.2);
+        if (id < 3.5) return toPolygon(seed, 4.0, 0.7853982);
+        if (id < 4.5) return toPolygon(seed, 6.0, 0.0);
         if (id < 5.5) {
           vec2 d = squareToDisk(seed);
-          float ang = atan(d.y, d.x);
+          float ang = atan(d.x, d.y);
           float sector = 6.2831853 / 5.0;
           float spoke = abs(fract(ang / sector + 0.5) - 0.5) * 2.0;
           return d * mix(1.0, 0.42, spoke);
@@ -981,9 +1065,7 @@ export const SHADERS = {
         }
         if (id < 7.5) {
           vec2 d = squareToDisk(seed);
-          float a = atan(d.y, d.x);
-          float hr = heartRadius(a) / max(heartRadius(1.5707963), 0.05);
-          return normalize(d + vec2(1e-4, 1e-4)) * length(d) * hr;
+          return vec2(d.x, d.y * 0.9 + 0.85 * sqrt(abs(d.x)) - 0.42); // a disk, lifted at both sides
         }
         vec2 a = abs(seed);
         vec2 c = seed;
@@ -1108,10 +1190,20 @@ export const SHADERS = {
           pos.y += sin(pos.x * 5.0 - t * 2.2) * uFlowWave * 0.22;
           pos.x += sin(pos.y * 4.0 + t * 1.6) * uFlowWave * 0.06;
         }
+        // Life cycle: the dots hatch in the middle and find their place. In the end they let go one by one.
+        float part = lifePart(fract(life * 13.7), 1.0);
+        float leaving = lifeGone(fract(life * 7.9));
+        if (uLifeOn > 0.5) {
+          float curl = (1.0 - part) * 3.0;
+          pos = mat2(cos(curl), sin(curl), -sin(curl), cos(curl)) * pos * part * part;
+          pos.y -= leaving * leaving * 1.4;
+        }
         if (uFlowBreathe > 0.001) {
           pos *= 1.0 + uFlowBreathe * 0.35 * sin(t * 1.3);
         }
-        pos.x /= aspect;
+        // The camera already allows for the width of the screen. Only Fill keeps the narrower cloud it always had:
+        // the other outlines have to stay round, square or heart-shaped. On a phone held upright they fit the width.
+        pos *= uFieldShape < 0.5 ? vec2(1.0 / aspect, 1.0) : mix(vec2(1.0 / aspect, 1.0), vec2(clamp(uAspect * 1.1, 0.5, 1.0)), uRoundShapes);
         float zoom = clamp(pow(max(abs(uZoom), 0.005), 0.55), 0.08, 8.0);
         pos /= zoom;
         pos -= vec2(uPanX, uPanY);
@@ -1153,6 +1245,7 @@ export const SHADERS = {
           vColor = mix(vColor, own, uFlowRainbow);
         }
         vAlpha = (0.35 + 0.45 * sin(t * 2.0 + life * 40.0)) * vCover;
+        vAlpha *= smoothstep(0.0, 0.2, part) * (1.0 - leaving);
         vSpark = 0.0;
         if (uFlowTwinkle > 0.001) {
           float flick = 0.5 + 0.5 * sin(t * 9.0 + life * 97.0 + seed.x * 31.0);
@@ -1224,6 +1317,7 @@ export const SHADERS = {
     label: 'Metaballs',
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.metaballs,
+      uMetaballsSize: { ...center(50, -1, 1), label: 'Ball size', help: 'How big the balls are. Low makes them separate drops with dark space around them, high melts them into one. Middle = normal.' },
       uMetaballsWobble: { ...pct(0, 0, 1), label: 'Jelly wobble', help: 'Each blob swells and shrinks on its own, like jelly. 0 = steady size.' },
       uMetaballsCores: { ...pct(0, 0, 1), label: 'Glowing cores', help: 'Puts a bright glowing dot in the middle of every blob. 0 = no dots.' },
       uMetaballsRings: { ...pct(0, 0, 1), label: 'Contour rings', help: 'Draws rings inside the blobs, like lines on a map. 0 = smooth blobs.' },
@@ -1231,6 +1325,7 @@ export const SHADERS = {
       uMetaballsOutline: { ...toggle(0), label: 'Outline only', help: 'On draws only thin outline lines around and inside the blobs, like neon tubes. Off = filled blobs.' },
       uMetaballsColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Slowly rolls the blob colors through the palette. 0 = colors stay put.' },
       uMetaballsStripes: { ...center(50, 0.2, 1.8), label: 'Stripe amount', help: 'Fewer or more color stripes inside the blobs. Middle = normal.' },
+      uMetaballsFine: { ...toggle(0), label: 'Fine stripes', extra: true, help: 'On crowds the stripes together towards the middle of each blob, until they turn into a fine grain. Off = clean rings. Older looks have it on.' },
     },
     vertex: /* glsl */ `
       varying vec2 vUv;
@@ -1260,16 +1355,21 @@ export const SHADERS = {
       uniform float uAspect;
       uniform float uObjectScale;
       uniform float uPalette;
+      uniform float uMetaballsSize;
       uniform float uMetaballsWobble;
       uniform float uMetaballsCores;
       uniform float uMetaballsRings;
       uniform float uMetaballsShine;
+      uniform float uSurfShine;
       uniform float uMetaballsOutline;
       uniform float uMetaballsColorCycle;
       uniform float uMetaballsStripes;
+      uniform float uMetaballsFine;
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
+      ${PLANTS_GLSL}
       vec3 palette(float t) {
         return namedPalette(t, uPalette);
       }
@@ -1279,9 +1379,12 @@ export const SHADERS = {
         uv -= vec2(uPanX, uPanY);
         float t = uTime;
 
+        t += uLifeKind * 7.3; // life cycle: every life they start out in another formation
+        float ballSize = uSoftness * exp2(uMetaballsSize * (uMetaballsSize < 0.0 ? 6.0 : 1.5));
         float field = 0.0;
         float core = 0.0;
         vec2 grad = vec2(0.0);
+        vec2 mother = vec2(0.0);
         for (float i = 0.0; i < 12.0; i++) {
           if (i >= uBallCount) break;
           float fi = i + 1.0;
@@ -1290,8 +1393,22 @@ export const SHADERS = {
           vec2 center = vec2(cos(angle), sin(angle)) * radius;
           center += vec2(sin(t * 1.3 + fi * 1.3), cos(t * 1.1 + fi)) * (0.16 + uWarp * 0.2) * uComplexity;
           center += vec2(sin(fi * 9.1 + t * 2.2), cos(fi * 6.3 - t * 1.7)) * uNoise * 0.28;
+          float part = 1.0;
+          if (i < 0.5) {
+            // Life cycle: at first and at the end there is one drop, big and in the middle.
+            float alone = uLifeOn < 0.5 ? 0.0 : 1.0 - smoothstep(0.0, 0.7, uLifeGrow * (1.0 - uLifeOld));
+            center *= 1.0 - 0.8 * alone;
+            part += 1.6 * alone;
+            mother = center;
+          }
+          else {
+            // Life cycle: every ball splits off from the first one, and goes back into it.
+            part = lifePart(0.1 + 0.9 * (i - 1.0) / uBallCount, 1.0 - i / uBallCount);
+            if (part <= 0.0) continue;
+            center = mix(mother, center, smoothstep(0.0, 1.0, part));
+          }
           float d = length(uv - center);
-          float soft = uSoftness;
+          float soft = ballSize * mix(0.12, 1.0, part);
           if (uMetaballsWobble > 0.001) {
             soft *= 1.0 + uMetaballsWobble * 0.75 * sin(t * 2.3 + fi * 1.9);
           }
@@ -1305,6 +1422,20 @@ export const SHADERS = {
           }
         }
 
+        // Life cycle: balls that clicks brought to life stay, and swim around where they came.
+        for (int i = 0; uLifeOn > 0.5 && i < uLifePlantCount; i++) {
+          vec4 plant = uLifePlants[i];
+          vec2 center = plant.xy * clamp(2.0 / max(abs(uZoom), 0.22), 0.09, 6.5) - vec2(uPanX, uPanY);
+          float slow = t * (0.6 + plant.w) + plant.w * 40.0;
+          center += vec2(sin(slow), cos(slow * 1.3)) * (0.05 + 0.2 * plant.z);
+          vec2 off = uv - center;
+          float denom = dot(off, off) + 0.002;
+          float soft = uSoftness * (0.35 + 0.4 * plant.w) * plant.z;
+          field += soft / denom;
+          if (uMetaballsCores > 0.001) core += exp(-dot(off, off) * 120.0) * plant.z;
+          if (uMetaballsShine > 0.001) grad += -2.0 * soft * off / (denom * denom);
+        }
+
         // Clicks: one more ball, that wobbles, wanders to the others and shrinks away.
         for (int i = 0; i < uTapCount; i++) {
           vec4 tap = uTaps[i];
@@ -1313,7 +1444,7 @@ export const SHADERS = {
           float grown = tap.w * (1.0 - exp(-tap.z * 4.0) * cos(tap.z * 9.0)) * (1.0 - smoothstep(3.0, 6.9, tap.z));
           vec2 off = uv - center;
           float denom = dot(off, off) + 0.002;
-          float soft = uSoftness * 0.7 * uTapSize * uTapSize * grown;
+          float soft = ballSize * 0.7 * uTapSize * uTapSize * grown;
           field += soft / denom;
           if (uMetaballsCores > 0.001) core += exp(-dot(off, off) * 120.0) * min(grown, 1.0);
           if (uMetaballsShine > 0.001) grad += -2.0 * soft * off / (denom * denom);
@@ -1326,13 +1457,16 @@ export const SHADERS = {
         }
         float glow = exp(-abs(field - 1.0) * 3.0) * uEdgeGlow;
 
-        float huePhase = field * 0.22 * uMetaballsStripes + t * 0.18 + length(uv) * 0.8;
+        // Near the middle of a ball the field shoots up. Past 6 the colors follow its logarithm, or the
+        // rings get thinner than a pixel and turn into noise.
+        float rings = field < 6.0 || uMetaballsFine > 0.5 ? field : 6.0 + 6.0 * log(field / 6.0);
+        float huePhase = rings * 0.22 * uMetaballsStripes + t * 0.18 + length(uv) * 0.8;
         if (uMetaballsColorCycle > 0.001) {
           huePhase += t * uMetaballsColorCycle * 0.3;
         }
         vec3 col = palette(colorLook(length(uv), uv, t * 0.2, huePhase));
         col *= edge * uBrightness * 1.3 + glow * uBloom * 1.4;
-        col += palette(field * 0.1 + 0.35) * glow * 0.45;
+        col += palette(rings * 0.1 + 0.35) * glow * 0.45;
 
         if (uMetaballsRings > 0.001) {
           float ringDist = abs(fract(log(max(field, 1e-3)) * 2.5 - t * 0.25) - 0.5);
@@ -1346,7 +1480,7 @@ export const SHADERS = {
           float diffuse = clamp(dot(n, l), 0.0, 1.0);
           float spec = pow(clamp(dot(reflect(-l, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 28.0);
           col = mix(col, min(col, vec3(1.2)) * (0.12 + diffuse), uMetaballsShine * edge);
-          col += vec3(1.0) * spec * uMetaballsShine * edge * 1.2;
+          col += vec3(1.0) * spec * uSurfShine * uMetaballsShine * edge * 1.2;
         }
         if (uMetaballsCores > 0.001) {
           vec3 coreCol = palette(t * 0.1 + 0.6);
@@ -1358,7 +1492,7 @@ export const SHADERS = {
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
 
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },
@@ -1368,6 +1502,7 @@ export const SHADERS = {
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.wormhole,
       uWormholeShape: { ...choice(0, 'Tunnel shape', ['Round', 'Square', 'Triangle', 'Hexagon', 'Flower']), help: 'The outline of the tunnel walls. Round is the normal look.' },
+      uWormholeTint: { ...pct(45, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
       uWormholeSpin: { ...center(50, -1, 1), label: 'Spin', help: 'Turns the whole tunnel left or right. Middle = no extra spin.' },
       uWormholeStars: { ...pct(0, 0, 1), label: 'Star streaks', help: 'Streaks of light rush past, like flying at warp speed. 0 = none.' },
       uWormholeRings: { ...pct(0, 0, 1), label: 'Light rings', help: 'Bright rings fly toward you down the tunnel. 0 = none.' },
@@ -1411,6 +1546,7 @@ export const SHADERS = {
       uniform float uTintBlue;
       uniform float uWormholeShape;
       uniform float uWormholeSpin;
+      uniform float uWormholeTint;
       uniform float uWormholeStars;
       uniform float uWormholeRings;
       uniform float uWormholeHole;
@@ -1454,6 +1590,7 @@ export const SHADERS = {
 
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
       vec3 paletteBase(float t) {
         return namedPalette(t + uHueShift, uPalette);
       }
@@ -1462,7 +1599,7 @@ export const SHADERS = {
         vec3 tint = vec3(uTintRed, uTintGreen, uTintBlue);
         vec3 ink = paletteBase(t);
         float tintAmt = clamp(max(tint.r, max(tint.g, tint.b)), 0.0, 1.0);
-        return mix(ink, ink * tint, tintAmt * 0.45);
+        return mix(ink, ink * tint, tintAmt * uWormholeTint);
       }
 
       float cellRand(vec2 id) {
@@ -1571,9 +1708,11 @@ export const SHADERS = {
         vec2 id = floor(gv);
         vec2 f = fract(gv);
         float md = 1.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
+        // Only the web's nearest 0.38 shows, so the cells on the far sides can't matter.
+        vec2 side = step(0.5, f) - 1.0;
+        for (int j = 0; j < 2; j++) {
+          for (int i = 0; i < 2; i++) {
+            vec2 g = side + vec2(float(i), float(j));
             vec2 o = vec2(cellRand(id + g), cellRand(id + g + 2.7));
             float d = length(g + o - f);
             md = min(md, d);
@@ -1587,8 +1726,10 @@ export const SHADERS = {
       float stampField(vec2 tdir, float z, float sid, float density) {
         vec2 gv = vec2(tdir.x * 4.0 + tdir.y * 2.5, z * density);
         float m = 0.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
+        // All shapes but the pixels stay inside their own cell.
+        int reach = sid > 5.5 && sid < 6.5 ? 1 : 0;
+        for (int j = -reach; j <= reach; j++) {
+          for (int i = -reach; i <= reach; i++) {
             vec2 g = vec2(float(i), float(j));
             vec2 id = floor(gv) + g;
             vec2 f = gv - id - 0.5;
@@ -1672,7 +1813,7 @@ export const SHADERS = {
 
         float rings = (sin(depth * (2.8 + ribs * 0.15) - t * 0.4) * 0.5 + 0.5) * 0.1 * uRingWidth * stroke;
 
-        vec2 np = vec2(tdir.x * (1.8 + uComplexity * 0.35), depth * (1.6 + uRingWidth * 0.4));
+        vec2 np = vec2(tdir.x * (1.8 + uComplexity * 0.35), depth * (1.6 + uRingWidth * 0.4)) + uLifeKind * vec2(7.3, 3.9);
         float surface = fbm(np);
         float structure = mix(surface, rib, clamp(uChevronGlow * 0.6, 0.0, 1.0));
         structure = structure * flow + rings;
@@ -1696,6 +1837,14 @@ export const SHADERS = {
         vec3 starCol = palette(travel * 0.1 + uHueShift + sin(t * 0.48) * 0.1);
         col += starCol * centerGlow * uHorizonGlow * 0.72;
         col += starCol * 1.25 * endLight * 0.55;
+
+        if (uLifeOn > 0.5) {
+          // Life cycle: first there is only the star. The tunnel opens around it, and falls back into it.
+          float open = 0.12 + 2.4 * uLifeGrow * (1.0 - 0.95 * uLifeOld);
+          float wall = smoothstep(open, open * 0.45, distStar - 0.15 * structure);
+          col *= wall;
+          col += starCol * exp(-abs(distStar - open * 0.75) * 9.0) * 0.5 * (1.0 - uLifeGrow * (1.0 - uLifeOld));
+        }
 
         float streak = trailMask(tdir, depth, travel, uTrailShape);
         vec3 trailCol = palette(colorPhase + 0.22 + streak * 0.18);
@@ -1731,7 +1880,7 @@ export const SHADERS = {
         col *= uBrightness;
         col += palette(colorPhase + 0.5) * structure * uBloom * 0.14;
 
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },
@@ -1784,6 +1933,7 @@ export const SHADERS = {
       uniform float uLayersColorCycle;
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
+      ${LIFE_GLSL}
 
       varying vec2 vUv;
 
@@ -1847,6 +1997,11 @@ export const SHADERS = {
           float fi = i;
           float lt = t * (1.0 + (0.15 + uSpeedOffset) * fi);
           vec2 lp = uv * (1.0 + uLayerScale * fi);
+          if (uLifeKind > 0.5) {
+            // Another seed or life: the sheets lie at other angles, and a little apart.
+            float ka = uLifeKind * 2.4 + fi * uLifeKind * 1.1;
+            lp = mat2(cos(ka), sin(ka), -sin(ka), cos(ka)) * lp + 0.22 * vec2(sin(ka * 1.7 + fi), cos(ka * 2.3 + fi * 2.0));
+          }
           if (uLayersSpin > 0.001) {
             float la = uLayersSpin * 2.5 * sin(t * 0.15 * (fi + 1.0) + fi * 1.7);
             float lc = cos(la), ls = sin(la);
@@ -1871,19 +2026,27 @@ export const SHADERS = {
           }
           vec3 ink = namedPalette(colorLook(fi / count, lp, lt, layerHue), uPalette);
           float fade = mix(1.0, 1.0 / (fi + 1.0), clamp(uMix, 0.0, 1.0));
+          float whole = fade;
+          if (uLifeOn > 0.5) {
+            // Life cycle: one sheet after another spreads out from the middle, and the last one goes first.
+            float part = lifePart(fi / count, 1.0 - fi / count);
+            float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) + 0.1 * sig;
+            float reach = i < 0.5 ? max(part * 1.4, 0.12) : part * 1.4;
+            fade *= smoothstep(reach, reach - 0.12, far);
+          }
           acc += ink * (0.15 + band * 1.35) * fade;
           if (uLayersLines > 0.001) {
             float edgeLine = 1.0 - smoothstep(0.0, 0.14, abs(sig));
             acc += (ink + 0.45) * edgeLine * uLayersLines * 1.8 * fade;
           }
-          weightSum += fade;
+          weightSum += whole;
         }
         vec3 col = acc / max(weightSum, 0.001);
         float gray = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(gray), col, uSaturation);
         col *= uBrightness;
         col += col * uBloom * 0.22;
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(keepColor(col), 1.0);
       }
     `,
   },
@@ -1902,16 +2065,17 @@ export function getShaderLabel(shaderId) {
 /** Families in the visual lists. The ◀ ▶ order follows this too; a visual that is not here comes last, under More. */
 export const VISUAL_GROUPS = [
   ['Lines & threads', ['spocks', 'spiro', 'knot', 'lace', 'ribbons', 'starspin', 'flow']],
-  ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions']],
+  ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions', 'coderain']],
   ['Places to travel through', ['wormhole', 'tunnel', 'mirrors', 'blocks', 'cave']],
-  ['Nature & scenes', ['aurora', 'fireworks', 'particles', 'rain', 'jelly']],
+  ['Nature & scenes', ['aurora', 'fireworks', 'particles', 'rain', 'jelly', 'smoke']],
+  ['Solarpunk', ['skygarden', 'sunwindow', 'gardentown']],
   ['Scenery to put on top', ['landscape', 'city', 'water']],
   ['Liquid & living', ['metaballs', 'marble', 'reaction', 'life', 'cyclic']],
   ['Objects & crystals', ['orb', 'gears', 'frost', 'gem']],
   ['Music', ['spectrum']],
 ];
 
-const SCENERY = new Set(['landscape', 'city', 'water']);
+export const SCENERY = new Set(['landscape', 'city', 'water']);
 
 /** The visuals that can carry a picture by themselves: shows and random picks leave the scenery out. */
 export const SHOW_IDS = () => SHADER_IDS.filter((id) => !SCENERY.has(id));

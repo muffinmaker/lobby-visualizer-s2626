@@ -4,8 +4,7 @@
 // knobs and buttons arrive on the "DAW" port, but only after we switch the keyboard to its DAW mode,
 // which also lets us color the pads. Octave, Transpose, Arp and Fixed Chord are handled inside the
 // keyboard and are never sent. (Novation, Launchkey MK3 Programmer's Reference Guide.)
-import { CALM_PLAY } from './calmMode.js';
-import { getSpecMap } from './uniformMap.js';
+import { bendSpin, createKnob, sectionControls, turnKnob } from './midiPlay.js';
 
 const DAW_ON = [0x9f, 12, 127];
 const DAW_OFF = [0x9f, 12, 0];
@@ -14,7 +13,7 @@ const PADS_BOTTOM = 112;
 const KNOB_1 = 21;
 const BANK = 8;
 const BUTTON = { padMode: 3, right: 102, left: 103, more: 104, down: 105, shift: 108, play: 115 };
-/** Numbers in the keyboard's own color table. */
+/** Numbers in the keyboard's own color table. The headers in the menu have the same colors (SECTION_HUES in src/SettingsPanel.js). */
 const SECTION_COLORS = [5, 9, 13, 21, 37, 45, 49, 53];
 const SUB_COLOR = 37;
 const WHITE = 3;
@@ -23,8 +22,6 @@ const STEADY = 0x90;
 const PULSE = 0x92;
 const LIGHTS_MS = 400;
 
-/** Radians a second with the pitch strip all the way to one end. */
-const BEND_SPIN = 2.5;
 const LOWEST_KEY = 48;
 const KEYS = 25;
 
@@ -56,72 +53,8 @@ export const PLAY_KEYS = {
 
 const isLaunchkey = (name) => /launchkey mini mk3/i.test(name ?? '');
 const isDawPort = (name) => isLaunchkey(name) && /DAW|MIDI ?(IN|OUT)?2|MIDI 2/i.test(name);
-const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
-/** The things a knob can move in one section, in the order they are on screen. */
-function sectionControls(settings, folder) {
-  const byElement = new Map(folder.controllers.map((each) => [each.domElement, each]));
-  const found = [];
-  for (const el of folder.$children.children) {
-    if (settings.mixerFaders?.el === el) {
-      for (const fader of settings.mixerFaders.items()) {
-        found.push({
-          el: fader.el, name: fader.name, value: fader.get, text: fader.get,
-          get: () => fader.get() / 100, set: (t) => fader.set(Math.round(t * 100)), finish: fader.finish,
-        });
-      }
-      continue;
-    }
-    const controller = byElement.get(el);
-    // The section's own Auto, Smooth changes and Change speed are not settings of the look.
-    if (!controller || controller._hidden || el.classList.contains('drift-check') || el.dataset.knob === 'off') continue;
-    const control = knobControl(controller);
-    if (control) found.push(control);
-  }
-  return found;
-}
-
-function knobControl(controller) {
-  const base = {
-    el: controller.domElement,
-    name: () => controller._name,
-    value: () => controller.getValue(),
-    finish: () => controller._callOnFinishChange(),
-  };
-  const put = (next) => {
-    if (!controller._disabled && next !== controller.getValue()) controller.setValue(next);
-  };
-  const choices = controller._values;
-  if (Array.isArray(choices)) {
-    if (choices.length < 2) return null;
-    const at = () => Math.max(0, choices.indexOf(controller.getValue()));
-    return {
-      ...base,
-      text: () => controller._names[at()],
-      get: () => (at() + 0.5) / choices.length,
-      set: (t) => put(choices[Math.min(choices.length - 1, Math.floor(t * choices.length))]),
-    };
-  }
-  if (controller.domElement.classList.contains('boolean')) {
-    return {
-      ...base,
-      text: () => (controller.getValue() ? 'On' : 'Off'),
-      get: () => (controller.getValue() ? 0.75 : 0.25),
-      set: (t) => put(t >= 0.5),
-    };
-  }
-  const { _min: min, _max: max } = controller;
-  if (!controller.domElement.classList.contains('number') || !(max > min)) return null;
-  const step = controller._step || 1;
-  return {
-    ...base,
-    text: () => Number(Number(controller.getValue()).toFixed(2)),
-    get: () => clamp01((controller.getValue() - min) / (max - min)),
-    set: (t) => put(Number(Math.min(max, min + Math.round((t * (max - min)) / step) * step).toFixed(4))),
-  };
-}
-
-export function createLaunchkey({ settings, visualizer, actions }) {
+export function createLaunchkey({ settings, visualizer, player, actions }) {
   let output = null;
   let lightsTimer = 0;
   let lit = new Map();
@@ -132,8 +65,7 @@ export function createLaunchkey({ settings, visualizer, actions }) {
   let sub = null;
   let lowestKey = LOWEST_KEY;
   let marked = [];
-  const knobs = Array.from({ length: BANK }, () => ({ at: null, t: 0, el: null, value: null, timer: 0 }));
-  const playing = new Map(); // key number -> { spec, level, held, amount }
+  const knobs = Array.from({ length: BANK }, createKnob);
 
   // ---- Sections, sub-sections and the sliders the knobs are on ----
 
@@ -149,8 +81,7 @@ export function createLaunchkey({ settings, visualizer, actions }) {
   }
 
   const subsOf = (folder) => foldersIn(folder)
-    .filter((each) => each !== settings.midiMapFolder)
-    .flatMap((each) => [each, ...subsOf(each)])
+    .filter((each) => each !== settings.midiMapFolder && !each.isHeading)
     .slice(0, BANK);
 
   /** Where the knobs are now. The menu is partly rebuilt when the visual or a layer changes. */
@@ -212,33 +143,15 @@ export function createLaunchkey({ settings, visualizer, actions }) {
     announce();
   }
 
-  /**
-   * A knob keeps its place when the section changes, so it rarely stands where the new slider is.
-   * It moves the slider on from where that is, faster or slower so both reach the end together:
-   * nothing jumps, and every turn does something.
-   */
-  function turnKnob(index, at) {
-    const knob = knobs[index];
+  /** A knob keeps its place when the section changes, so it moves the new slider on from where that is. */
+  function turn(index, at) {
     const { folder, row } = current();
-    const control = row[index];
-    if (!control) {
-      settings.showMidiChange(`Knob ${index + 1}: nothing here in ${folder._title}`);
-      knob.at = at;
+    if (row[index]) {
+      turnKnob(settings, knobs[index], row[index], at, folder);
       return;
     }
-    if (knob.el !== control.el || knob.value !== control.value()) knob.t = control.get();
-    const from = knob.at ?? at;
-    if (at === 0 || at === 127) knob.t = at / 127;
-    else if (at > from) knob.t += ((1 - knob.t) * (at - from)) / (127 - from);
-    else if (at < from) knob.t -= (knob.t * (from - at)) / from;
-    knob.at = at;
-    control.set(clamp01(knob.t));
-    knob.el = control.el;
-    knob.value = control.value();
-    settings.showMidiChange(`${control.name()}: ${control.text()}`, control.el, folder);
-    // Some settings (Number of dots) only take effect once the slider is let go.
-    clearTimeout(knob.timer);
-    knob.timer = setTimeout(control.finish, 300);
+    settings.showMidiChange(`Knob ${index + 1}: nothing here in ${folder._title}`);
+    knobs[index].at = at;
   }
 
   // ---- Lights ----
@@ -284,44 +197,11 @@ export function createLaunchkey({ settings, visualizer, actions }) {
     while (note >= lowestKey + KEYS) lowestKey += 12;
     const spec = PLAY_KEYS[note - lowestKey];
     if (typeof spec === 'string') actions[spec]();
-    else if (spec) playing.set(note, { spec, level: 0, held: true, amount: 0.45 + 0.55 * (velocity / 127) });
-  }
-
-  /** Every frame: move held and released keys on, and hand what they add to the picture. */
-  function update(dt) {
-    if (!playing.size) return;
-    const calm = visualizer.calm;
-    const specs = getSpecMap(settings.state.shader);
-    const add = {};
-    const set = {};
-    for (const [note, each] of playing) {
-      const { spec } = each;
-      if (calm && spec.sudden) {
-        playing.delete(note);
-        continue;
-      }
-      const rise = calm ? Math.max(spec.rise, CALM_PLAY.seconds) : spec.rise;
-      const fall = calm ? Math.max(spec.fall, CALM_PLAY.seconds) : spec.fall;
-      if (each.held) {
-        each.level = rise > 0 ? Math.min(1, each.level + dt / rise) : 1;
-        if (spec.pop && each.level === 1) each.held = false;
-      } else {
-        each.level = Math.max(0, each.level - dt / fall);
-      }
-      if (each.level === 0) playing.delete(note);
-      else if (!specs[spec.key]) continue;
-      else if ('set' in spec) set[spec.key] = spec.set;
-      else {
-        const shape = each.level * each.level * (3 - 2 * each.level);
-        add[spec.key] = (add[spec.key] ?? 0) + spec.amount * each.amount * shape * (calm ? CALM_PLAY.amount : 1);
-      }
-    }
-    visualizer.playOnTop(playing.size ? { add, set, specs } : null);
+    else if (spec) player.hold(`launchkey ${note}`, spec, { amount: 0.45 + 0.55 * (velocity / 127) });
   }
 
   function letGo() {
-    playing.clear();
-    visualizer.playOnTop(null);
+    player.clear('launchkey');
     visualizer.playSpin = 0;
     shift = false;
   }
@@ -337,7 +217,7 @@ export function createLaunchkey({ settings, visualizer, actions }) {
     if (status === 0x80) return true;
     if ((status & 0xf0) !== 0xb0) return false;
     if (status === 0xbf && number >= KNOB_1 && number < KNOB_1 + BANK) {
-      turnKnob(number - KNOB_1, value);
+      turn(number - KNOB_1, value);
       return true;
     }
     if (number === BUTTON.shift) {
@@ -370,14 +250,11 @@ export function createLaunchkey({ settings, visualizer, actions }) {
       return true;
     }
     if (command === 0x80 || command === 0x90) {
-      const key = playing.get(first);
-      if (key && !key.spec.pop) key.held = false;
+      player.release(`launchkey ${first}`);
       return true;
     }
     if (command === 0xe0) {
-      const bend = (first + second * 128 - 8192) / 8192;
-      const reach = Math.max(0, Math.abs(bend) - 0.03) / 0.97;
-      visualizer.playSpin = Math.sign(bend) * reach ** 1.5 * BEND_SPIN * (visualizer.calm ? CALM_PLAY.spin : 1);
+      visualizer.playSpin = bendSpin(first, second, visualizer.calm);
       return true;
     }
     if (command === 0xb0 && first === 1) {
@@ -424,7 +301,6 @@ export function createLaunchkey({ settings, visualizer, actions }) {
     handle,
     connect,
     disconnect,
-    update,
     get connected() {
       return Boolean(output);
     },

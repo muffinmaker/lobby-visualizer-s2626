@@ -1,3 +1,5 @@
+import { NEW_PACK_ART } from './logoPackArt.js';
+
 const PACK_KEY = 'lobby-viz-logo-pack';
 const PACK_SYMBOL_KEY = 'lobby-viz-logo-pack-symbol';
 const PACK_VARIANT_KEY = 'lobby-viz-logo-pack-variant';
@@ -9,21 +11,36 @@ function svgDataUrl(svg) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-function monoSymbol(draw, { viewBox = '0 0 100 100', color }) {
-  return svgDataUrl(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none">${draw(color)}</svg>`,
-  );
+const RAINBOW = ['#ff4b5c', '#ff9f1c', '#ffe14d', '#2ee59d', '#3fa9ff', '#b06bff'];
+
+/** Colors for a symbol: one plain color, or a gradient from corner to corner. */
+function inkFor(variant, [color1, color2]) {
+  if (variant === 'black') return { color: '#000000' };
+  if (variant === 'color') return { color: color1 };
+  const stops = { duo: [color1, color2], rainbow: RAINBOW }[variant];
+  if (!stops) return { color: '#ffffff' };
+  const list = stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('');
+  return {
+    color: 'url(#g)',
+    defs: `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="12" y1="12" x2="88" y2="88">${list}</linearGradient></defs>`,
+  };
 }
 
-function symbol(id, label, meaning, draw, collider = 'ellipse') {
-  return {
-    id,
-    label,
-    meaning,
-    collider,
-    white: monoSymbol(draw, { color: '#ffffff' }),
-    black: monoSymbol(draw, { color: '#000000' }),
-  };
+const drawn = new Map();
+
+function symbolUrl(symbol, variant, colors) {
+  const { color, defs = '' } = inkFor(variant, colors);
+  const key = `${symbol.id}|${symbol.label}|${variant}|${defs || color}`;
+  if (!drawn.has(key)) {
+    if (drawn.size > 300) drawn.clear(); // dragging a color picker makes a lot of these
+    drawn.set(key, svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 100 100" fill="none">${defs}${symbol.draw(color)}</svg>`));
+  }
+  return drawn.get(key);
+}
+
+/** play: how it moves on its own, { move, fx } (see src/logoFx.js). */
+function symbol(id, label, meaning, draw, collider = 'ellipse', play = null) {
+  return { id, label, meaning, draw, collider, play };
 }
 
 const PRIDE_SYMBOLS = [
@@ -75,7 +92,15 @@ const PRIDE_SYMBOLS = [
 export const LOGO_PACKS = {
   none: { id: 'none', label: 'None', symbols: [] },
   pride: { id: 'pride', label: 'Pride', symbols: PRIDE_SYMBOLS },
+  ...Object.fromEntries(
+    Object.entries(NEW_PACK_ART).map(([id, art]) => [
+      id,
+      { id, label: art.label, symbols: art.symbols.map(([sid, label, meaning, draw, play]) => symbol(sid, label, meaning, draw, 'ellipse', play)) },
+    ]),
+  ),
 };
+
+export const LOGO_VARIANTS = { White: 'white', Black: 'black', 'Color 1': 'color', 'Two colors': 'duo', Rainbow: 'rainbow' };
 
 export const LOGO_PACK_CHOICES = Object.fromEntries(
   Object.values(LOGO_PACKS).map((p) => [p.label, p.id]),
@@ -91,11 +116,11 @@ export function getPackSymbolChoices(packId) {
   return Object.fromEntries(pack.symbols.map((s) => [s.label, s.id]));
 }
 
-export function getSymbolUrl(packId, symbolId, variant = 'white') {
+export function getSymbolUrl(packId, symbolId, variant = 'white', colors = ['#ffffff', '#ffffff']) {
   const pack = getPack(packId);
   const symbol = pack.symbols.find((s) => s.id === symbolId) ?? pack.symbols[0];
   if (!symbol) return null;
-  return variant === 'black' ? symbol.black : symbol.white;
+  return symbolUrl(symbol, variant, colors);
 }
 
 export function loadStoredLogoPack() {
@@ -133,7 +158,7 @@ export function saveLogoPackSymbol(value) {
 export function loadStoredLogoPackVariant() {
   try {
     const v = localStorage.getItem(PACK_VARIANT_KEY);
-    return v === 'black' ? 'black' : 'white';
+    return Object.values(LOGO_VARIANTS).includes(v) ? v : 'white';
   } catch {
     return 'white';
   }
@@ -212,6 +237,7 @@ export function createLogoPackController() {
   let elapsed = 0;
   let driftIndex = 0;
   let onChange = null;
+  let colors = ['#ffffff', '#ffffff'];
 
   function pack() {
     return getPack(packId);
@@ -242,7 +268,19 @@ export function createLogoPackController() {
 
   function getCurrentUrl() {
     if (packId === 'none') return null;
-    return getSymbolUrl(packId, currentSymbolId(), variant);
+    return getSymbolUrl(packId, currentSymbolId(), variant, colors);
+  }
+
+  /** The current symbol first, then the rest of the pack: for several logos at once. */
+  function getAllUrls() {
+    const list = symbols();
+    const at = Math.max(0, list.findIndex((s) => s.id === currentSymbolId()));
+    return list.map((_, i) => symbolUrl(list[(at + i) % list.length], variant, colors));
+  }
+
+  function setColors(color1, color2) {
+    colors = [color1, color2];
+    if (packId !== 'none' && (variant === 'color' || variant === 'duo')) emit();
   }
 
   function getCurrentSymbol() {
@@ -286,7 +324,7 @@ export function createLogoPackController() {
   }
 
   function setVariant(nextVariant) {
-    variant = nextVariant === 'black' ? 'black' : 'white';
+    variant = Object.values(LOGO_VARIANTS).includes(nextVariant) ? nextVariant : 'white';
     saveLogoPackVariant(variant);
     emit();
   }
@@ -362,6 +400,9 @@ export function createLogoPackController() {
     getDriftSpeed: () => driftSpeed,
     isActive,
     getCurrentUrl,
+    getAllUrls,
+    getPlay: () => (packId === 'none' ? null : getCurrentSymbol()?.play ?? null),
+    setColors,
     getCurrentText,
     setPack,
     setSymbol,

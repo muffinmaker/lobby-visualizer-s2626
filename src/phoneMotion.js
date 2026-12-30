@@ -185,7 +185,7 @@ export class PhoneMotion {
     if (!this.pose) {
       for (const key of ['x', 'y', 'leanX', 'leanY', 'roll']) go(key, 0);
       go('zoom', 1);
-      this.turnOrb();
+      this.turnIn3d();
       return;
     }
     this.middle = towards(this.middle, this.pose, 1 - Math.exp(-dt / RECENTER_SECONDS));
@@ -203,14 +203,18 @@ export class PhoneMotion {
     go('leanY', -soften(up) * 0.5 * lean);
     // A little closer, so tilting shows less of what lies past the edges.
     go('zoom', 1 + 0.08 * Math.min(tilt + lean, 3));
-    this.turnOrb();
+    this.turnIn3d();
     this.updateLevel(ease, c, s);
   }
 
-  /** The Orb doesn't slide: it stays put while the phone goes round it. */
-  turnOrb() {
+  /** The Orb and other 3D things don't slide: they stay put while the phone goes round them. In a place you look round. */
+  turnIn3d() {
     this.turns.uOrbTurnX = -this.x * 2.5;
     this.turns.uOrbTurnY = -this.y * 2.5;
+    this.turns.uTurnX = -this.x * 2.5;
+    this.turns.uTurnY = -this.y * 2.5;
+    this.turns.lookX = -this.x * 2.2;
+    this.turns.lookY = -this.y * 2.2;
   }
 
   /** Stay level: turn the picture against the phone, so its top stays up. */

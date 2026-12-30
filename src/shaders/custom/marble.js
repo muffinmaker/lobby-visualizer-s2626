@@ -1,11 +1,14 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
+import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
 
 // Spiro Flow's pens as sticks that stir wet paint: they run on spirograph loops through a
 // full screen of glossy color and drag it into swirls, like marbled paper.
 export default {
   id: 'marble',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Spiro Marble',
   uniforms: {
     uMarbleGold: {
@@ -64,8 +67,11 @@ export default {
     uniform float uMarbleNeon;
     uniform float uMarbleRough;
     ${TAPS_GLSL}
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${PLANTS_GLSL}
 
     varying vec2 vUv;
 
@@ -73,6 +79,9 @@ export default {
     vec2 pens[12];
     float gT;
     float gCount;
+    float gOut; // how far out this spot was before the stirring
+
+    float lifeStir = 1.0;
 
     // How far into the stripes of paint this spot lies, after all the stirring.
     float paintAt(vec2 p) {
@@ -89,15 +98,27 @@ export default {
         }
         p = mid + d * sqrt(1.0 - size * size / max(far, 1e-6));
       }
+      // Life cycle: drops that clicks left behind stay until this picture sinks away.
+      for (int i = uLifePlantCount - 1; uLifeOn > 0.5 && i >= 0; i--) {
+        vec4 plant = uLifePlants[i];
+        float size = (0.07 + 0.09 * plant.w) * plant.z;
+        vec2 mid = plant.xy / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
+        vec2 d = p - mid;
+        float far = dot(d, d);
+        if (far < size * size) return floor(plant.w * 40.0) + 2.999 * (1.0 - sqrt(far) / size);
+        p = mid + d * sqrt(1.0 - size * size / max(far, 1e-6));
+      }
       float reach = mix(0.12, 0.5, uStirSize);
+      float stir = uStir * lifeStir;
       for (int i = 0; i < 12; i++) {
         float fi = float(i);
         if (fi >= gCount) break;
         vec2 d = p - pens[i];
-        float turn = uStir * 5.0 * exp(-dot(d, d) / (reach * reach)) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
+        float turn = stir * 5.0 * exp(-dot(d, d) / (reach * reach)) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
         float c = cos(turn), s = sin(turn);
         p = pens[i] + mat2(c, s, -s, c) * d;
       }
+      gOut = length(p);
       if (uMarbleComb > 0.001) {
         float tooth = abs(fract(p.x * 3.5) - 0.5) * 2.0;
         p.y += uMarbleComb * 0.2 * (tooth * tooth * (3.0 - 2.0 * tooth) - 0.5);
@@ -132,6 +153,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       gT = uTime * 3.0;
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
       float px = fwidth(p.y);
@@ -139,8 +161,8 @@ export default {
       for (int i = 0; i < 12; i++) {
         float fi = float(i);
         // Each stick has its own spirograph loop: a big circle with a small one on top.
-        float a = gT * uSpin * (0.22 + 0.025 * fi) + fi * 2.399963;
-        float big = 0.16 + 0.46 * fract(fi * 0.618034 + 0.25);
+        float a = gT * uSpin * (0.22 + 0.025 * fi) + fi * 2.399963 + uLifeKind * (1.7 + 0.4 * fi);
+        float big = 0.16 + 0.46 * fract(fi * 0.618034 + 0.25 + uLifeKind * 0.21);
         float k = 2.0 + mod(fi, 3.0);
         pens[i] = big * vec2(cos(a) * 1.35, sin(a)) + 0.13 * vec2(cos(k * a), -sin(k * a));
       }
@@ -159,7 +181,10 @@ export default {
         p -= lens * off * 0.31 * (1.0 - dist * dist * 0.75) * 0.8;
       }
 
+      if (uLifeOn > 0.5) lifeStir = smoothstep(0.25, 1.0, uLifeGrow);
+      gOut = 0.0; // stays 0 inside a drop
       float x = paintAt(p);
+      float out1 = gOut;
       float e = 0.0035;
       float hx = paintAt(p + vec2(e, 0.0));
       float hy = paintAt(p + vec2(0.0, e));
@@ -179,6 +204,13 @@ export default {
       vec2 dir = grad / max(length(grad), 1e-4);
       vec2 tiltN = -dir * slope * 0.32 * fine * min(length(grad) / uStripes, 1.6);
       tiltN += lensN * lens * 1.1;
+      float relief = 1.0;
+      if (uSurfTexture > 0.5) {
+        vec4 look = surfLook(p * 14.0, px * 14.0);
+        tiltN -= look.xy * 0.5;
+        // Without gloss the paint has no light of its own.
+        relief = mix(surfRelief(look.xy), 1.0, 0.6 * uGloss);
+      }
       vec3 n = normalize(vec3(tiltN, 1.0));
 
       float light = clamp(dot(n, normalize(vec3(-0.45, 0.6, 0.7))), 0.0, 1.0);
@@ -186,12 +218,21 @@ export default {
       float steep = 1.0 - n.z;
       if (uMarblePearl > 0.001) {
         vec3 pearl = 0.5 + 0.5 * cos(TAU * (n.x * 0.8 + n.y * 0.6 + p.x * 0.4 + vec3(0.0, 0.33, 0.67)) + gT * 0.2);
-        col = mix(col, col * 0.5 + pearl * (0.25 + 0.5 * light), uMarblePearl * 0.7);
+        col = mix(col, col * 0.5 + pearl * (0.25 + 0.5 * light), uMarblePearl * 0.7 * (0.3 + 0.7 * surfShine));
       }
       // Reflections of a bright window and a long lamp in the wet surface.
       float room = smoothstep(0.55, 0.95, sin(n.y * 4.6 + n.x * 2.6 + p.x * 0.9 + 0.3 * sin(gT * 0.15)));
       float glint = pow(max(dot(n, normalize(vec3(-0.28, 0.42, 0.95))), 0.0), 70.0);
-      col += (vec3(0.6) + ink * 0.4) * (room * steep * 1.5 + glint * 0.55 * smoothstep(0.01, 0.08, steep)) * uGloss;
+      col += (vec3(0.6) + ink * 0.4) * (room * steep * 1.5 + glint * 0.55 * smoothstep(0.01, 0.08, steep)) * uGloss * surfShine;
+      col = surfPaint(col) * relief;
+
+      float paint = 1.0;
+      if (uLifeOn > 0.5) {
+        // Life cycle: it starts as one drop on dark water that spreads out. Old colors sink one by one.
+        float edge = uLifeGrow * uLifeGrow * 2.4 + 0.07;
+        paint = smoothstep(edge, edge - px * 2.0 - 0.004, out1);
+        paint *= 1.0 - lifeGone(fract(id * 0.754877 + uLifeSeed));
+      }
 
       float seam = 1.0 - smoothstep(0.0, 0.05 + wide, toEdge);
       col *= 1.0 - seam * 0.45 * uGloss * fine;
@@ -206,10 +247,14 @@ export default {
       }
       if (uMarbleBubbles > 0.001) {
         float rim = lens * smoothstep(0.7, 1.0, length(lensN));
-        col += vec3(0.8) * rim * 0.22;
-        col += lens * smoothstep(0.22, 0.05, length(lensN - vec2(-0.38, 0.45)));
+        col += vec3(0.8) * rim * 0.22 * surfShine;
+        col += surfShine * lens * smoothstep(0.22, 0.05, length(lensN - vec2(-0.38, 0.45)));
       }
 
+      if (paint < 1.0) {
+        vec3 water = vec3(0.006, 0.01, 0.018) + ink * 0.035 + vec3(0.03, 0.045, 0.06) * smoothstep(0.3, 1.0, sin(p.y * 5.0 + p.x * 2.0 + 0.6 * sin(p.x * 4.0 + gT * 0.2)));
+        col = mix(water, col, paint);
+      }
       col += col * uBloom * 0.18;
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;

@@ -7,15 +7,37 @@ const LIT_MS = 2400;
 
 const plain = (text) => String(text ?? '').toLowerCase();
 
+/** What people type, and the word the menu uses for it. */
+const SAME = {
+  colour: 'color', colours: 'color', grey: 'whiteness', gray: 'whiteness', space: 'galaxy', universe: 'galaxy',
+  alive: 'grow', evolve: 'grow', plant: 'grow', aging: 'grow', variation: 'seed', variations: 'seed', variant: 'seed', another: 'seed', surprise: 'random',
+  shuffle: 'random', flicker: 'flash', strobe: 'flash', blinking: 'flash', quiet: 'calm', relax: 'calm', slower: 'speed', faster: 'speed', slow: 'speed', fast: 'speed',
+  volume: 'loudness', noise: 'sound', voice: 'voices', talk: 'voices', brighter: 'brightness', darker: 'brightness', dark: 'brightness', dim: 'brightness',
+  bigger: 'zoom', smaller: 'zoom', closer: 'zoom', rotate: 'turn', share: 'link', url: 'link', sharp: 'quality', blurry: 'quality', lag: 'quality', fps: 'quality',
+  winter: 'snow', storm: 'rain', party: 'confetti', name: 'text', words: 'text', title: 'text', picture: 'image',
+};
+
+/** One typed word → everything that counts as finding it: itself, one instead of many (galaxies → galaxy), and the menu's own word. */
+function waysToSay(word) {
+  const one = word.length > 3 && word.endsWith('ies') ? `${word.slice(0, -3)}y` : word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word;
+  return [...new Set([word, one, SAME[word] ?? word])];
+}
+
 /** Lower is better; null is no match. Every typed word must be found somewhere. */
-function rank(words, name, place, help) {
+function rank(typed, name, place, help) {
   const title = plain(name);
   const around = `${title} ${plain(place)}`;
   const all = `${around} ${plain(help)}`;
-  if (!words.every((word) => all.includes(word))) return null;
-  if (title.startsWith(words[0])) return title === words.join(' ') ? 0 : 1;
-  if (words.every((word) => title.includes(word))) return 2;
-  return words.every((word) => around.includes(word)) ? 3 : 4;
+  const words = typed.map(waysToSay);
+  const inside = (text) => words.every((ways) => ways.some((way) => text.includes(way)));
+  if (!inside(all)) return null;
+  // Between equals, what lies near the top of the menu comes before something deep inside it.
+  const depth = place.startsWith('Preset of') ? 2.5 : place.replace(/^Section( › )?/, '').split(' › ').filter(Boolean).length;
+  let at = 4;
+  if (words[0].some((way) => title.startsWith(way)) && inside(title)) at = title === typed.join(' ') ? 0.7 : 1;
+  else if (inside(title)) at = 2;
+  else if (inside(around)) at = 3;
+  return at + depth * 0.15;
 }
 
 /**
@@ -56,14 +78,19 @@ export function createMenuSearch({ getItems }) {
     const words = plain(input.value).split(/\s+/).filter(Boolean);
     list.replaceChildren();
     if (!words.length) return;
-    const found = items
-      .map((item, index) => ({ item, index, at: rank(words, item.name, item.place, item.help) }))
+    const search = (which) => items
+      .map((item, index) => ({ item, index, at: rank(which, item.name, item.place, item.help) }))
       .filter(({ at }) => at !== null)
       .sort((a, b) => a.at - b.at || a.index - b.index)
       .slice(0, MOST);
+    let found = search(words);
+    // Nothing has all the words ("my logo", "3d snow"): then what fits the last one that finds something.
+    for (let i = words.length - 1; words.length > 1 && !found.length && i >= 0; i -= 1) {
+      if (words[i].length > 2) found = search([words[i]]);
+    }
     if (!found.length) {
       const none = document.createElement('p');
-      none.textContent = 'Nothing found. Try a shorter word, such as glow, zoom or snow.';
+      none.textContent = 'Nothing found. Try another word, such as glow, zoom or snow.';
       list.append(none);
       return;
     }

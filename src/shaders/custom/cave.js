@@ -1,11 +1,17 @@
+import { SURFACE_GLSL } from '../../surface.js';
+import { LOOK_AHEAD_GLSL } from '../../lookAhead.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
+import { PLACE_TURNS } from '../../turning.js';
 
 /** Crystal Cave: a dark cave with a still lake, hanging stone and glowing crystals that light the rock. */
 export default {
   id: 'cave',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Crystal Cave',
   uniforms: {
+    ...PLACE_TURNS,
     uCaveVeins: {
       ...pct(0, 0, 1), label: 'Glowing veins',
       help: 'Thin glowing cracks run through the rock. 0 = plain rock.',
@@ -59,16 +65,20 @@ export default {
     uniform float uCaveFireflies;
     uniform float uCaveMist;
     uniform float uCaveDrips;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
     const float LAKE = -0.5;
     const float FAR = 11.0;
+    #define AHEAD_FAR FAR
+    ${LOOK_AHEAD_GLSL}
 
-    float gCrystal;   // distance to the nearest crystal, from the last map()
-    float gId;        // which cluster that was
+    float gId;        // the crystal the last march() ended on, 0 = none
+    vec3 gHome;       // where that group stands
     float gTall;      // how far up that crystal the point is
     float gSize;
     float gRough;
@@ -104,7 +114,7 @@ export default {
       if (p.y < lowest - 0.12) d = min(d, lowest - p.y);
       else if (uStone > 0.001) {
         vec2 cell = floor(p.xz / 0.62);
-        vec3 r = hash3(cell + 11.0);
+        vec3 r = hash3(cell + 11.0 + uLifeKind);
         vec2 c = p.xz - (cell + 0.3 + 0.4 * r.xy) * 0.62;
         float tip = 1.15 - (0.25 + 0.75 * r.z * r.z) * uStone;
         float up = p.y - tip;
@@ -117,44 +127,45 @@ export default {
       return d * 0.74;
     }
 
-    float crystals(vec3 p) {
-      gId = 0.0;
-      gTall = 0.0;
-      if (uCrystals < 0.001) return 4.0;
-      vec2 cell = floor(p.xz / 1.1);
-      vec3 r = hash3(cell);
-      vec2 home = (cell + 0.35 + 0.3 * r.xy) * 1.1;
-      // A step that can't jump into the crystals of the next patch, or down into the tops of these.
-      vec2 rim = 0.55 - abs(p.xz - (cell + 0.5) * 1.1);
-      float safe = max(max(0.25, min(rim.x, rim.y) + 0.08), p.y - LAKE - 1.05 * gSize);
-      // Keep the middle of the lake free, that's where the view goes.
-      if (r.z > uCrystals || abs(home.x) < 0.42) return safe;
-      vec3 q = p - vec3(home.x, LAKE - 0.12, home.y);
-      // Far from the cluster: the distance to a ball around it is enough.
-      float around = length(q - vec3(0.0, 0.42 * gSize, 0.0)) - 0.62 * gSize;
-      if (around > 0.26) return min(around, safe);
-      float d = 4.0;
+    // The four stones of the group in one patch: worked out when a line of sight comes near it, and
+    // kept for its next steps.
+    vec2 gKept = vec2(1e5);
+    vec4 gStone[4]; // which way it points (xyz), how tall it is (w)
+    vec2 gTurn[4];
+    vec3 gInk = vec3(0.0); // the color of their light
+    float gGrown = 1.0; // life cycle: how far this group has grown
+    float grownAt(vec3 r) { return mix(0.12, 1.0, lifePart(fract(r.x * 7.3 + r.y), fract(r.y * 5.1 + r.x))); }
+    void keepStones(vec2 cell, vec3 r) {
+      gKept = cell;
+      gGrown = grownAt(r);
       for (int i = 0; i < 4; i++) {
         float k = float(i);
         float a = k * 1.9 + r.x * 6.283;
-        vec3 axis = i == 0 ? normalize(vec3(0.12 * cos(a), 1.0, 0.12 * sin(a))) : normalize(vec3(cos(a) * 0.55, 1.0, sin(a) * 0.55));
-        float tall = (i == 0 ? 0.72 : 0.3 + 0.2 * fract(r.y * 7.0 + k * 0.37)) * (0.6 + 0.7 * r.y) * gSize;
-        float along = dot(q, axis);
-        vec3 s = q - axis * along;
-        vec2 h = abs(rot(a) * s.xz);
+        float c = cos(a), s = sin(a);
+        gTurn[i] = vec2(c, s);
+        gStone[i] = vec4(
+          i == 0 ? normalize(vec3(0.12 * c, 1.0, 0.12 * s)) : normalize(vec3(c * 0.55, 1.0, s * 0.55)),
+          (i == 0 ? 0.72 : 0.3 + 0.2 * fract(r.y * 7.0 + k * 0.37)) * (0.6 + 0.7 * r.y) * gSize * gGrown);
+      }
+    }
+
+    // Distance to the stones of the kept group, and how far up its nearest stone p is.
+    float stones(vec3 p) {
+      float d = 4.0;
+      gTall = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec3 axis = gStone[i].xyz;
+        float tall = gStone[i].w;
+        float along = dot(p, axis);
+        vec3 s = p - axis * along;
+        vec2 h = abs(vec2(gTurn[i].x * s.x + gTurn[i].y * s.z, gTurn[i].x * s.z - gTurn[i].y * s.x));
         float hexa = max(h.x * 0.866 + h.y * 0.5, h.y);
-        float thick = (i == 0 ? 0.085 : 0.05) * gSize;
+        float thick = (i == 0 ? 0.085 : 0.05) * gSize * sqrt(gGrown);
         // Straight sides, then a pointed tip.
         float e = max(hexa - thick, (hexa + (along - tall) * 0.5) * 0.85);
         if (e < d) { d = e; gTall = along / tall; }
       }
-      gId = r.x + r.y;
       return d * 0.8;
-    }
-
-    float map(vec3 p) {
-      gCrystal = crystals(p);
-      return min(rock(p), gCrystal);
     }
 
     vec3 crystalInk(float id, vec3 p) {
@@ -182,25 +193,71 @@ export default {
       return normalize(vec3(g.x, 1.0, g.y));
     }
 
-    // March the view ray. halo gathers the light around crystals it passes.
-    float march(vec3 ro, vec3 rd, float most, int steps, inout vec3 halo, float weight) {
-      float t = 0.02;
-      float inkId = -1.0;
-      vec3 ink = vec3(0.0);
+    // Walk along the line of sight to the rock. t is where to start: everything before it is air.
+    float toRock(vec3 ro, vec3 rd, float t, float most, int steps) {
+      float before = 0.0;
+      float went = 0.0;
       for (int i = 0; i < 84; i++) {
-        if (i >= steps) break;
-        vec3 p = ro + rd * t;
-        float d = map(p);
-        if (gId > 0.0 && gCrystal < 0.24) {
-          float close = max(1.0 - gCrystal / 0.24, 0.0); // gone before the edge of this crystal's own patch
-          if (gId != inkId) { inkId = gId; ink = crystalInk(gId, p); }
-          halo += ink * close * close * close * min(d, 0.12) * weight * exp(-t * 0.2);
-        }
-        if (d < 0.0012 + 0.0009 * t) break;
-        t += max(d, 0.006);
-        if (t > most) return most;
+        if (i >= steps || t > most) break;
+        float d = rock(ro + rd * t);
+        if (abs(d) < 0.0012 + 0.0009 * t) break;
+        // Close by, the last step tells how fast the wall comes nearer: aim for where it should be.
+        float faster = before < 0.15 && before > d ? clamp(went / (before - d), 1.0, 3.0) : 1.0;
+        went = d < 0.0 ? d : max(d * faster, 0.006);
+        before = d;
+        t += went;
       }
-      return t;
+      return min(t, most);
+    }
+
+    // The same for the crystals, from one group to the next. halo gathers the light around those it
+    // passes. The answer is most when it meets none.
+    float toCrystal(vec3 ro, vec3 rd, float most, inout vec3 halo, float weight) {
+      gId = 0.0;
+      if (uCrystals < 0.001) return most;
+      float t = 0.02;
+      float ball = 0.62 * gSize + 0.3; // a group and all of its light fit in here
+      vec2 on = step(0.0, rd.xz);
+      vec2 slope = 1.0 / (rd.xz + (on - 0.5) * 1e-5);
+      for (int i = 0; i < 90; i++) {
+        if (t >= most) break;
+        vec3 p = ro + rd * t;
+        vec2 cell = floor(p.xz / 1.1);
+        vec3 r = hash3(cell + uLifeKind);
+        vec2 home = (cell + 0.35 + 0.3 * r.xy) * 1.1;
+        // To the next patch, and a hair into it.
+        vec2 room = ((on + cell) * 1.1 - p.xz) * slope;
+        float next = max(min(room.x, room.y), 0.0) + 0.002;
+        // Keep the middle of the lake free, that's where the view goes.
+        if (r.z <= uCrystals && abs(home.x) >= 0.42) {
+          vec3 q = p - vec3(home.x, LAKE - 0.12, home.y);
+          vec3 oc = q - vec3(0.0, 0.42 * gSize, 0.0);
+          float b = dot(oc, rd);
+          float c = dot(oc, oc) - ball * ball;
+          float into = b * b - c;
+          if (c <= 0.0) {
+            if (cell != gKept) {
+              keepStones(cell, r);
+              gInk = crystalInk(r.x + r.y, p) * gGrown;
+            }
+            float d = stones(q);
+            float go = min(max(d, 0.006), next);
+            if (d < 0.24) {
+              float close = 1.0 - max(d, 0.0) / 0.24;
+              halo += gInk * close * close * close * min(go, 0.12) * weight * exp(-t * 0.2);
+            }
+            if (d < 0.0012 + 0.0009 * t) { gId = r.x + r.y; gHome = p - q; return t; }
+            next = go;
+          } else if (b < 0.0 && into > 0.0) next = min(next, 0.002 - b - sqrt(into));
+        }
+        t += next;
+      }
+      return most;
+    }
+
+    // Both. most when there is nothing.
+    float march(vec3 ro, vec3 rd, float clear, float most, int steps, inout vec3 halo, float weight) {
+      return toCrystal(ro, rd, toRock(ro, rd, max(clear, 0.02), most, steps), halo, weight);
     }
 
     // Light on the rock from the crystals around it, also from the patches next door.
@@ -210,33 +267,38 @@ export default {
       vec2 mine = floor(p.xz / 1.1);
       for (int i = 0; i < 9; i++) {
         vec2 cell = mine + vec2(float(i - (i / 3) * 3) - 1.0, float(i / 3) - 1.0);
-        vec3 r = hash3(cell);
+        vec3 r = hash3(cell + uLifeKind);
         vec2 home = (cell + 0.35 + 0.3 * r.xy) * 1.1;
         if (r.z > uCrystals || abs(home.x) < 0.42) continue;
         vec3 l = vec3(home.x, LAKE + 0.3 * gSize, home.y) - p;
         float dist = length(l);
         float reach = max(1.0 - dist / 1.4, 0.0);
-        if (reach > 0.0) sum += crystalInk(r.x + r.y, p) * reach * reach * (0.45 + 0.75 * clamp(dot(n, l / dist), 0.0, 1.0));
+        if (reach > 0.0) sum += grownAt(r) * crystalInk(r.x + r.y, p) * reach * reach * (0.45 + 0.75 * clamp(dot(n, l / dist), 0.0, 1.0));
       }
       return sum;
     }
 
     vec3 shade(vec3 p, vec3 rd, float far) {
       float e = 0.0025 + 0.0012 * far;
-      float mid = map(p);
-      float crystal = gCrystal;
       float id = gId;
-      float tall = gTall;
       vec2 h = vec2(e, 0.0);
-      vec3 n = normalize(vec3(map(p + h.xyy), map(p + h.yxy), map(p + h.yyx)) - mid);
+      vec3 n;
+      if (id > 0.0) {
+        vec3 q = p - gHome;
+        n = vec3(stones(q + h.xyy), stones(q + h.yxy), stones(q + h.yyx)) - stones(q);
+      } else n = vec3(rock(p + h.xyy), rock(p + h.yxy), rock(p + h.yyx)) - rock(p);
+      n = normalize(n);
+      float tall = gTall;
+      if (uSurfTexture > 0.5) n = surfBump3(n, p * 6.0, surfPx * 7.2 * far / max(uZoom, 0.3));
       float facing = clamp(dot(n, -rd), 0.0, 1.0);
       vec3 ink = crystalInk(id, p);
       vec3 col;
-      if (crystal < mid + 0.002 && id > 0.0) {
+      if (id > 0.0) {
         float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + id * 9.0);
         float shine = pow(clamp(dot(reflect(rd, n), normalize(vec3(0.3, 0.8, -0.5))), 0.0, 1.0), 12.0);
         col = ink * (0.22 + 0.55 * facing + 0.5 * clamp(tall, 0.0, 1.0)) * pulse * (0.55 + 0.75 * uGlow);
-        col += mix(ink, vec3(1.0), 0.6) * (pow(1.0 - facing, 3.0) * 0.5 + shine * 0.8);
+        col += mix(ink, vec3(1.0), 0.6) * (pow(1.0 - facing, 3.0) * 0.5 + shine * 0.8) * surfShine;
+        col = surfPaint(col);
       } else {
         // Rock: lit by the nearest crystals, a little light on top edges, and a wet shine.
         vec3 stone = mix(namedPalette(0.62 + p.y * 0.12 + uTime * 0.2, uPalette), vec3(0.6), 0.3);
@@ -244,7 +306,8 @@ export default {
         col = stone * (0.05 + 0.13 * facing + 0.16 * rim * (0.5 + 0.5 * uBloom));
         col += stone * 0.1 * clamp(-n.y, 0.0, 1.0) * exp(-(p.y - LAKE) * 1.2);
         col += crystalLight(p, n) * (0.25 + 0.85 * uGlow);
-        col += vec3(0.8, 0.9, 1.0) * pow(clamp(dot(reflect(rd, n), normalize(vec3(-0.3, 0.6, -0.7))), 0.0, 1.0), 24.0) * 0.22;
+        col += vec3(0.8, 0.9, 1.0) * pow(clamp(dot(reflect(rd, n), normalize(vec3(-0.3, 0.6, -0.7))), 0.0, 1.0), 24.0) * 0.22 * surfShine;
+        col = surfPaint(col);
         if (uShimmer > 0.001) {
           // Light thrown up from the moving water.
           vec2 c = p.xz * 3.2 + p.y * 1.4;
@@ -263,14 +326,52 @@ export default {
       return col;
     }
 
-    void main() {
-      vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
-      vec3 rd = normalize(vec3(uv * (1.2 / max(uZoom, 0.3)), 1.0));
+    // Where the eye is and which way this pixel looks.
+    void view(vec2 uv, out vec3 ro, out vec3 rd) {
+      uv = (uv - 0.5) * vec2(uAspect, 1.0);
+      rd = normalize(vec3(uv * (1.2 / max(uZoom, 0.3)), 1.0));
       rd.yz = rot(clamp(uPanY + 0.04, -1.3, 1.3)) * rd.yz;
       rd.xz = rot(uPanX + uSpin * 0.35 * sin(uTime * 1.6)) * rd.xz;
       gSize = clamp(uCrystalSize * pow(max(uScale, 0.05) / 1.0678, 0.35), 0.3, 2.2);
       gRough = uComplexity;
-      vec3 ro = vec3(0.12 * sin(uTime * 1.9), -0.08 + 0.05 * sin(uTime * 3.0), 10.0 * uSpin * sin(uTime * 0.45));
+      ro = vec3(0.12 * sin(uTime * 1.9), -0.08 + 0.05 * sin(uTime * 3.0), 10.0 * uSpin * sin(uTime * 0.45));
+    }
+
+    #ifdef AHEAD
+    // How far a whole block of pixels sees before the first rock (src/lookAhead.js): straight ahead,
+    // and in the mirror of the lake.
+    void main() {
+      vec3 ro, rd;
+      view(aheadUv(), ro, rd);
+      float spread = AHEAD_SPREAD / uAheadSize.y * 1.2 / max(uZoom, 0.3);
+      float t = 0.02;
+      for (int i = 0; i < 90; i++) {
+        float free = rock(ro + rd * t) - spread * t;
+        if (free < 0.008 || t > FAR) break;
+        t += free;
+      }
+      float s = 0.0;
+      if (rd.y < spread && uCaveDrips < 0.001) {
+        // As if looking from below the lake, through its surface. The waves bend every line a little.
+        float from = (LAKE - ro.y) / min(rd.y - spread, -1e-4);
+        float waves = uRipple * 0.3 / (1.0 + from * 0.35);
+        s = from;
+        for (int i = 0; i < 60; i++) {
+          if (s > FAR) break;
+          vec3 p = ro + rd * s;
+          p.y = LAKE + abs(p.y - LAKE);
+          float free = rock(p) - spread * s - waves * (s - from) - 0.006;
+          if (free < 0.01) break;
+          s += free / (1.0 + waves);
+        }
+      }
+      gl_FragColor = aheadPack(t, s);
+    }
+    #else
+    void main() {
+      surfStart();
+      vec3 ro, rd;
+      view(vUv, ro, rd);
       gRippleZ = ro.z;
 
       vec3 dark = namedPalette(0.62 + uTime * 0.2, uPalette);
@@ -280,7 +381,7 @@ export default {
 
       float toLake = rd.y < -1e-4 ? (LAKE - ro.y) / rd.y : 1e4;
       float most = min(FAR, toLake);
-      float t = march(ro, rd, most, 72, halo, 1.0);
+      float t = march(ro, rd, aheadStart(), most, 80, halo, 1.0);
       vec3 col;
       if (toLake < FAR && t >= toLake - 0.001) {
         // The lake: a mirror that gets clearer the flatter you look across it.
@@ -289,11 +390,11 @@ export default {
         vec3 rr = reflect(rd, n);
         rr.y = abs(rr.y) + 0.002;
         vec3 halo2 = vec3(0.0);
-        float t2 = march(p + vec3(0.0, 0.004, 0.0), rr, 7.0, 34, halo2, 0.8);
+        float t2 = march(p + vec3(0.0, 0.004, 0.0), rr, aheadStart2() - toLake, 7.0, 34, halo2, 0.8);
         vec3 refl = t2 < 7.0 ? shade(p + rr * t2, rr, toLake + t2) : air;
         refl = mix(air, refl, exp(-t2 * thick)) + halo2 * (uGlow * 1.5 + uBloom * 0.4);
         float fres = 0.35 + 0.65 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 3.0);
-        col = dark * 0.025 + refl * fres;
+        col = dark * 0.025 + refl * fres * (0.25 + 0.75 * surfShine);
       } else {
         col = t < FAR ? shade(ro + rd * t, rd, t) : air;
       }
@@ -348,5 +449,6 @@ export default {
       col *= uBrightness;
       gl_FragColor = vec4(col, 1.0);
     }
+    #endif
   `,
 };

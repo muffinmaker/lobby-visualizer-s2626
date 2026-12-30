@@ -1,5 +1,8 @@
-/** Web MIDI for a DDJ-FLX4 and a Launchkey Mini, plus any similar controller. */
-export function createMidiInput({ onNote, onCc, onStatus, launchkey }) {
+/**
+ * Web MIDI for a DDJ-FLX4, a Launchkey Mini and a minilogue xd, plus any similar controller. `layouts` are
+ * the ready-made ones: each gets a message first, and what none of them uses goes to the lists.
+ */
+export function createMidiInput({ onNote, onCc, onStatus, layouts = [] }) {
   let access = null;
   let enabled = false;
 
@@ -14,11 +17,14 @@ export function createMidiInput({ onNote, onCc, onStatus, launchkey }) {
   function attachAll() {
     access?.inputs.forEach((input) => {
       input.onmidimessage = (event) => {
-        if (!launchkey?.handle(input.name, event.data)) handleMessage(event);
+        if (!layouts.some((layout) => layout.handle(input.name, event.data))) handleMessage(event);
       };
     });
-    launchkey?.connect(access);
+    connectLayouts();
   }
+
+  const connectLayouts = () => layouts.forEach((layout) => layout.connect(access));
+  const disconnectLayouts = () => layouts.forEach((layout) => layout.disconnect());
 
   async function start() {
     if (!navigator.requestMIDIAccess) {
@@ -42,7 +48,7 @@ export function createMidiInput({ onNote, onCc, onStatus, launchkey }) {
 
   function stop() {
     enabled = false;
-    launchkey?.disconnect();
+    disconnectLayouts();
     if (access) access.onstatechange = null;
     access?.inputs.forEach((input) => {
       input.onmidimessage = null;
@@ -51,17 +57,17 @@ export function createMidiInput({ onNote, onCc, onStatus, launchkey }) {
   }
 
   // The Launchkey stays in the mode we put it in, so give it back when the page closes.
-  window.addEventListener('pagehide', () => launchkey?.disconnect());
+  window.addEventListener('pagehide', disconnectLayouts);
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted && enabled) launchkey?.connect(access);
+    if (event.persisted && enabled) connectLayouts();
   });
 
   return {
     start,
     stop,
-    /** The Launchkey layout was switched on or off. */
+    /** A ready-made layout was switched on or off. */
     refresh() {
-      if (enabled) launchkey?.connect(access);
+      if (enabled) connectLayouts();
     },
     get enabled() {
       return enabled;
@@ -78,7 +84,7 @@ async function whyMidiFailed() {
 }
 
 export const MIDI_MAP_NOTE =
-  'Turn on to play the visuals from a MIDI controller (built in: Launchkey Mini knobs and pads, DDJ-FLX4 fader). Open MIDI controller setup below to see or change what each knob and pad does.';
+  'Turn on to play the visuals from a MIDI controller (built in: Launchkey Mini, Korg minilogue xd, DDJ-FLX4 fader). Open MIDI controller setup below to see or change what each knob and pad does.';
 
 const MIDI_MAP_KEY = 'lobby-midi-map';
 
@@ -130,6 +136,7 @@ export function defaultMidiMap() {
     ],
     other: 'next',
     launchkey: true,
+    minilogue: true,
   };
 }
 

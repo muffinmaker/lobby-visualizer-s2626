@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './seed.js';
 
 /**
  * Gray-Scott reaction-diffusion on a small ping-pong pair of render targets.
@@ -77,7 +78,7 @@ void main() {
 /** Feed / kill pairs. Order matches RD_PATTERN_OPTIONS in shapeOptions.js. */
 export const RD_PATTERNS = [
   [0.0545, 0.062], // Coral
-  [0.0367, 0.0649], // Mitosis
+  [0.0367, 0.0631], // Mitosis (at 0.0649 the first spots died before they could split)
   [0.029, 0.057], // Maze
   [0.025, 0.06], // Spots
   [0.018, 0.051], // Waves
@@ -101,6 +102,7 @@ export class ReactionDiffusionSim {
     this.beatCooldown = 0;
     this.lastStep = -1;
     this.taps = [];
+    this.random = Math.random;
     this.type = rdSupported(renderer) ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
     this.scene = new THREE.Scene();
@@ -168,7 +170,8 @@ export class ReactionDiffusionSim {
 
   reseed() {
     if (!this.targets.length) return;
-    this.initMaterial.uniforms.uSeed.value = Math.random() * 100;
+    this.random = seededRandom(this.seed, this.round);
+    this.initMaterial.uniforms.uSeed.value = this.random() * 100;
     this.quad.material = this.initMaterial;
     const prevTarget = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(this.targets[0]);
@@ -177,10 +180,25 @@ export class ReactionDiffusionSim {
     this.quad.material = this.simMaterial;
   }
 
+  /** The life cycle starts a new life (src/lifeCycle.js). */
+  rebirth() {
+    this.round = (this.round ?? 0) + 1;
+    this.reseed();
+  }
+
+  /** The Seed slider (src/seed.js): start over from this number. */
+  plant(seed) {
+    this.seed = seed;
+    this.round = 0;
+    this.seedTimer = 0;
+    this.time = 0;
+    this.reseed();
+  }
+
   dropSeed(radius = 0.035) {
     const u = this.simMaterial.uniforms;
     u.uSeedOn.value = 1;
-    u.uSeedPos.value.set(Math.random(), Math.random());
+    u.uSeedPos.value.set(this.random(), this.random());
     u.uSeedRadius.value = radius;
   }
 
@@ -197,7 +215,7 @@ export class ReactionDiffusionSim {
   }
 
   /**
-   * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect, freshOnChange }
+   * Advance the simulation. params: { pattern, morph, seeds, population, speed, beat, lite, aspect }
    * frameId stops a shader shown twice in one frame (main + mixer layer) from stepping twice.
    */
   step(dt, params, frameId) {
@@ -207,8 +225,8 @@ export class ReactionDiffusionSim {
     this.time += dt;
 
     const idx = Math.max(0, Math.min(RD_PATTERNS.length - 1, Math.round(params.pattern ?? 0)));
-    // A pattern often dies out under another one's rules and leaves bald walls for half a minute, so start it fresh.
-    if (params.freshOnChange && this.lastPattern !== undefined && this.lastPattern !== idx) this.reseed();
+    // A pattern often dies out under another one's rules and leaves an empty screen (after Waves for good), so start it fresh.
+    if (this.lastPattern !== undefined && this.lastPattern !== idx) this.reseed();
     this.lastPattern = idx;
     const [f0, k0] = RD_PATTERNS[idx];
     const morph = Math.max(0, params.morph ?? 0);
@@ -234,7 +252,7 @@ export class ReactionDiffusionSim {
       this.stepCarry = Math.max(this.stepCarry, 4); // shows right away, also at Speed 0
     } else if (this.seedTimer >= 1) {
       this.seedTimer -= 1;
-      this.dropSeed(0.02 + Math.random() * 0.03);
+      this.dropSeed(0.03 + this.random() * 0.03);
     } else if ((params.beat ?? 0) > 0.5 && this.beatCooldown <= 0) {
       this.beatCooldown = 0.3;
       this.dropSeed(0.03);

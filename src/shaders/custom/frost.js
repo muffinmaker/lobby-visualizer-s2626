@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 
@@ -5,6 +6,7 @@ import { pct } from '../../uniformSpecs.js';
 // src/crystalSims.js). This pass only lights and colors what has grown.
 export default {
   id: 'frost',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Crystal 2D',
   simulation: 'frost',
@@ -60,6 +62,7 @@ export default {
     uniform vec2 uStateTexel;
     uniform float uIceNow;   // the clock of the growing crystal
     uniform float uIceShown; // while melting: only ice older than this is left
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
 
@@ -109,10 +112,11 @@ export default {
       float lamp = pow(max(dot(n, normalize(vec3(-0.5, 0.65, 0.57))), 0.0), 10.0);
       float low = pow(max(dot(n, normalize(vec3(0.7 * cos(t), -0.6, 0.45))), 0.0), 5.0);
       return namedPalette(0.15 + sky * 0.35 + p.y * 0.1, uPalette) * (0.12 + 0.55 * sky)
-        + vec3(1.0) * lamp * 0.9 + namedPalette(0.72, uPalette) * low * 0.6;
+        + (vec3(1.0) * lamp * 0.9 + namedPalette(0.72, uPalette) * low * 0.6) * surfShine;
     }
 
     void main() {
+      surfStart();
       vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
       vec2 uv = p / vec2(uAspect, 1.0) + 0.5;
       vec4 s = soft(uv);
@@ -133,7 +137,12 @@ export default {
       vec2 rim = vec2(sx.r - s.r, sy.r - s.r) * 2.2;
       float steep = length(later);
       vec2 slope = later / (0.9 + steep) - rim;
-      vec3 n = normalize(vec3(slope * uIceRelief, 0.75));
+      vec2 bump = vec2(0.0);
+      if (uSurfTexture > 0.5) {
+        vec4 look = surfLook(p * 14.0, surfPx * 14.0 / max(uZoom, 0.1));
+        bump = look.xy * 0.4;
+      }
+      vec3 n = normalize(vec3(slope * uIceRelief - bump, 0.75));
 
       vec3 back = backdrop(p);
       float hue = crystalHue(uv);
@@ -173,7 +182,8 @@ export default {
         body = mix(body, body * 0.45 + (ink * 0.6 + 0.5) * line, uFrostRings * 0.85);
       }
       float border = smoothstep(0.05, 0.45, length(rim)) * ice;
-      body += (ink * 0.7 + 0.2) * border * (0.12 + 0.35 * uGlow);
+      body += (ink * 0.7 + 0.2) * border * (0.12 + 0.35 * uGlow) * (0.3 + 0.7 * surfShine);
+      if (uSurfTexture > 0.5) body = surfPaint(body) * surfRelief(bump * 2.5);
       if (uFrostTips > 0.001) {
         body += (ink * 1.1 + 0.25) * exp(-age * 45.0) * uFrostTips;
         col += mist * smoothstep(0.35, 1.0, warm) * 0.25 * uFrostTips * open * fade;

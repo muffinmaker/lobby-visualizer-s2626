@@ -1,11 +1,18 @@
-import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { pct, toggle } from '../../uniformSpecs.js';
+import { KEEP_COLOR, PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
+import { choice, pct, roundShapes, toggle } from '../../uniformSpecs.js';
+import { POINT_SHAPE_OPTIONS } from '../../shapeOptions.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 export default {
   id: 'starspin',
   label: 'Star Spin',
   points: true,
   uniforms: {
+    uRoundShapes: roundShapes(),
+    uPointShape: {
+      ...choice(4, 'Point shape', [...Object.keys(POINT_SHAPE_OPTIONS), 'Splash']),
+      help: 'The shape every star is drawn as. Splash is a drop with five dashes flying off it.',
+    },
     uStarspinTwinkle: {
       ...pct(0, 0, 1), label: 'Twinkle',
       help: 'Makes each star flicker brighter and dimmer on its own, like real stars. 0 = steady.',
@@ -50,6 +57,7 @@ export default {
     uniform float uArms;
     uniform float uMotion;
     uniform float uAspect;
+    uniform float uRoundShapes;
     uniform float uZoom;
     uniform float uPanX;
     uniform float uPanY;
@@ -65,6 +73,7 @@ export default {
     uniform float uStarspinDepth;
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     attribute float aIndex;
     attribute float aPhase;
@@ -74,19 +83,21 @@ export default {
     void main() {
       float orbit = aIndex;
       float orbitCount = max(uOrbitCount, 1.0);
-      if (orbit >= orbitCount) {
+      float part = lifePart(orbit < 0.5 ? 0.0 : fract(orbit * 0.618034), orbit < 0.5 ? 1.0 : fract(orbit * 0.754877 + 0.3)); // life cycle: the pens join in one by one
+      if (orbit >= orbitCount || part <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = 0.0;
         return;
       }
-      float t = uTime + aPhase * 0.2;
+      // The stars start in one clump and spread as time goes by: begin where they are spread already.
+      float t = uTime + 40.0 + aPhase * 0.2;
       float lane = (orbit + 0.5) / orbitCount;
       float motion = floor(uMotion + 0.5);
       float arms = max(uArms, 3.0);
       float spin = 0.35 + uSpin;
       float R = uScale * (0.35 + 0.5 * lane) * clamp(uPointSize, 0.2, 3.2);
-      float a = t * (1.1 + lane * 0.4) * spin;
-      float b = t * (1.6 + uTwist * 0.35) + orbit;
+      float a = t * (1.1 + lane * 0.4) * spin + uLifeKind * (1.7 + orbit * 0.381);
+      float b = t * (1.6 + uTwist * 0.35) + orbit * (1.0 + uLifeKind * 0.618);
       vec2 pos;
       if (motion < 0.5) {
         float r = R * (0.28 + 0.08 * lane);
@@ -120,10 +131,12 @@ export default {
         pos *= 1.0 + uStarspinBurst * beat * (0.9 + 0.5 * fract(orbit * 0.618));
       }
       float distFrac = length(pos) / max(uScale * 0.85 * clamp(uPointSize, 0.2, 3.2), 0.02);
-      pos.x /= max(uAspect, 0.75);
+      pos *= mix(0.12, 1.0, part);
+      pos.x /= mix(max(uAspect, 0.75), 1.0, uRoundShapes);
+      pos *= mix(1.0, clamp(uAspect * 1.1, 0.5, 1.0), uRoundShapes); // phones held upright: fit the width
       pos /= clamp(pow(max(abs(uZoom), 0.02), 0.65) * 0.25, 0.03, 4.0);
       pos -= vec2(uPanX, uPanY);
-      float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 + t * uColorSpeed * 0.4 + uHueShift);
+      float hue = colorLook(lane, pos, t * uColorSpeed, lane * 1.4 * uColorSpread / 1.11 + t * uColorSpeed * 0.4 + uHueShift); // 1.11 is the normal spread
       vColor = namedPalette(hue, uPalette);
       if (uStarspinRainbow > 0.001) {
         float rh = lane * 1.5 + uTime * 0.25;
@@ -140,7 +153,7 @@ export default {
       gl_Position = projectionMatrix * mv;
       float sizeMul = 1.0;
       if (uStarspinDepth > 0.001) sizeMul = mix(1.0, 0.25 + 1.75 * clamp(distFrac, 0.0, 1.4), uStarspinDepth);
-      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul, 8.0, 420.0) * uPixelScale;
+      gl_PointSize = clamp(36.0 * max(uObjectScale, 0.05) * (0.8 + lane * 0.3) * sizeMul * mix(0.5, 1.0, part), 8.0, 420.0) * uPixelScale;
     }
   `,
   fragment: /* glsl */ `
@@ -154,19 +167,37 @@ export default {
     varying vec3 vColor;
     varying float vPenAngle;
 
-    float star(vec2 p) {
-      float an = 6.28318 / 5.0;
-      float bn = mod(atan(p.y, p.x), an) - an * 0.5;
-      vec2 q = length(p) * vec2(cos(bn), abs(sin(bn)));
-      return length(q - vec2(0.28, 0.0)) * sign(q.x - 0.12);
+    float sdStar(vec2 p, float r) {
+      // Five points: every 72 degrees the same half point, mirrored.
+      const float an = 0.6283185;
+      const vec2 acs = vec2(0.8090170, 0.5877853);
+      const vec2 ecs = vec2(0.5, 0.8660254);
+      float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
+      p = length(p) * vec2(cos(bn), abs(sin(bn)));
+      p -= r * acs;
+      p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
+      return length(p) * sign(p.x);
     }
 
     float shapeD(vec2 uv, float id) {
-      float d = id > 3.5 && id < 4.5 ? star(uv) : length(uv) - 0.32;
+      if (id > 9.5) { // Splash
+        float bn = mod(atan(uv.y, uv.x), 1.256636) - 0.628318;
+        vec2 q = length(uv) * vec2(cos(bn), abs(sin(bn)));
+        return length(q - vec2(0.28, 0.0)) * sign(q.x - 0.12);
+      }
+      float d = id > 3.5 && id < 4.5 ? sdStar(uv, 0.46) : length(uv) - 0.32;
       if (id > 0.5 && id < 1.5) d = max(abs(uv.x), abs(uv.y)) - 0.28;
+      else if (id > 1.5 && id < 2.5) d = max(abs(uv.x) * 0.866 + uv.y * 0.5, -uv.y) - 0.19;
+      else if (id > 2.5 && id < 3.5) d = (abs(uv.x) * 1.45 + abs(uv.y) - 0.42) * 0.57;
+      else if (id > 4.5 && id < 5.5) d = max(abs(uv.x) * 0.866 + abs(uv.y) * 0.5, abs(uv.y)) - 0.3;
+      else if (id > 5.5 && id < 6.5) d = abs(length(uv) - 0.26) - 0.07;
+      else if (id > 6.5 && id < 7.5) d = min(max(abs(uv.x) - 0.36, abs(uv.y) - 0.1), max(abs(uv.x) - 0.1, abs(uv.y) - 0.36));
+      else if (id > 7.5 && id < 8.5) d = max(abs(uv.y + abs(uv.x) * 0.8 - 0.12) - 0.12, abs(uv.x) - 0.34) * 0.8;
+      else if (id > 8.5) d = (length(vec2(abs(uv.x) + 0.2, uv.y)) - 0.42);
       return d;
     }
 
+    ${KEEP_COLOR}
     void main() {
       vec2 uv = gl_PointCoord - 0.5;
       float c = cos(vPenAngle);
@@ -187,7 +218,7 @@ export default {
       float gray = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(gray), col, uSaturation) * uBrightness;
       col += vColor * stamp * uBloom * 0.3;
-      gl_FragColor = vec4(col, clamp(stamp * uTransparency, 0.0, 1.0));
+      gl_FragColor = vec4(keepColor(col), clamp(stamp * uTransparency, 0.0, 1.0));
     }
   `,
 };

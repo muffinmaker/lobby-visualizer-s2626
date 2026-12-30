@@ -1,12 +1,25 @@
+import { LIFE_GLSL } from '../../lifeCycle.js';
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { choice, pct } from '../../uniformSpecs.js';
+import { center, choice, pct } from '../../uniformSpecs.js';
+import { PLACE_TURNS, turnGlsl } from '../../turning.js';
 
 export default {
   id: 'tunnel',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Tunnel',
   // Living walls: the same growing pattern as Reaction, wrapped around the tunnel. Runs only while that slider is up.
   simulation: 'reactionDiffusion',
   uniforms: {
+    uTunnelLookX: {
+      ...center(50, -3.1416, 3.1416), label: 'Look left / right',
+      help: 'Turns your head while you fly on: 50 is straight ahead, 25 and 75 are the walls beside you, 0 and 100 look back. With the mouse: press the scroll wheel and drag, or hold Shift and drag.',
+    },
+    uTunnelLookY: {
+      ...center(50, -3.1416, 3.1416), label: 'Look up / down',
+      help: 'Tips your head up or down while you fly on. 50 is straight ahead. With the mouse: press the scroll wheel and drag, or hold Shift and drag.',
+    },
+    ...PLACE_TURNS,
     uTunnelWormhole: {
       ...pct(0, 0, 1), label: 'Wormhole',
       help: 'Turns the walls into a sci-fi wormhole: glossy streams of energy race past you towards a blazing exit. 0 = off.',
@@ -88,8 +101,11 @@ export default {
     uniform float uTunnelOrganic;
     uniform sampler2D uState;
     uniform vec2 uStateTexel;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${turnGlsl('uTunnelLookX', 'uTunnelLookY')}
 
     varying vec2 vUv;
 
@@ -143,6 +159,16 @@ export default {
       return p;
     }
 
+    // The bumps of the material, laid on in the wall's own space, so they fly past and twist with it.
+    // q is the spot there, already twisted.
+    vec3 bumpedWall(vec3 n, vec3 q, float px) {
+      mat2 turn = uTunnelOrganic > 0.001 ? twistAt(q.z) : rot(q.z * uTwist * 0.35 + travelled() * 0.2);
+      n.xy = turn * n.xy;
+      n = surfBump3(n, q * 5.0, px * 5.0);
+      n.xy = n.xy * turn;
+      return n;
+    }
+
     // Distance from the axis, measured in the chosen tunnel outline.
     float shapeRadius(vec2 q) {
       float sh = floor(uTunnelShape + 0.5);
@@ -151,7 +177,10 @@ export default {
       if (sh < 1.5) return max(a.x, a.y);
       if (sh < 2.5) return max(a.x * 0.866 + a.y * 0.5, a.y);
       if (sh < 3.5) return max(a.x * 0.866 + q.y * 0.5, -q.y) * 1.25;
-      return length(q) * (1.0 + 0.24 * cos(atan(q.y, q.x) * 4.0));
+      // Flower: the cosine of four times the angle, without asking for the angle.
+      float l2 = max(dot(q, q), 1e-8);
+      float c2 = (q.x * q.x - q.y * q.y) / l2;
+      return sqrt(l2) * (0.76 + 0.48 * c2 * c2);
     }
 
     float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -167,7 +196,7 @@ export default {
       float len = length(q.xy);
       vec2 c = q.xy / max(len, 0.2);
       float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
-      float swell = 0.15 * sin(q.z * 1.1 + 1.2 * c.y + uTime * 0.1)
+      float swell = 0.15 * sin(q.z * 1.1 + 1.2 * c.y + uTime * 0.1 + uLifeKind * 2.4)
         + 0.22 * c.x * c.y * sin(q.z * 0.8 - uTime * 0.21);
       float wall = mix(1.05 + 0.16 * calm * sin(q.z * (1.2 + uDetail * 2.0)), 1.08 + swell * mix(1.0, calm, 0.6), uTunnelOrganic);
       if (uTunnelShape > 0.5 || gRibs > 0.5) {
@@ -189,24 +218,23 @@ export default {
       float ribCount = 6.0 + uDetail * 6.0;
       // A whole number of ribs closes the ring without a crack.
       if (uTunnelOrganic + uTunnelShine + uTunnelLiving > 0.001) ribCount = floor(ribCount + 0.5);
-      float ribs = 0.045 * calm * sin(atan(p.y, p.x) * ribCount + p.z * 3.0);
-      return radius - shapeRadius(p.xy) + ribs;
+      float wall = radius - shapeRadius(p.xy);
+      return wall + 0.045 * calm * sin(atan(p.y, p.x) * ribCount + p.z * 3.0);
+    }
+
+    // The straight tunnel without its ribs: never further than the real wall. The first steps of a ray use it.
+    float mapBare(vec3 p) {
+      p = tunnelSpace(p);
+      float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
+      return 1.05 + calm * (0.16 * sin(p.z * (1.2 + uDetail * 2.0)) - 0.045) - shapeRadius(p.xy);
     }
 
     vec3 normalAt(vec3 p) {
       float e = 0.003;
-      if (uTunnelOrganic > 0.001) {
-        // Two thirds of the work of the plain way below.
-        vec2 k = vec2(1.0, -1.0) * e;
-        return normalize(k.xyy * mapScene(p + k.xyy) + k.yyx * mapScene(p + k.yyx)
-          + k.yxy * mapScene(p + k.yxy) + k.xxx * mapScene(p + k.xxx));
-      }
-      vec2 h = vec2(e, 0.0);
-      return normalize(vec3(
-        mapScene(p + h.xyy) - mapScene(p - h.xyy),
-        mapScene(p + h.yxy) - mapScene(p - h.yxy),
-        mapScene(p + h.yyx) - mapScene(p - h.yyx)
-      ));
+      // Two thirds of the work of looking to both sides along x, y and z.
+      vec2 k = vec2(1.0, -1.0) * e;
+      return normalize(k.xyy * mapScene(p + k.xyy) + k.yyx * mapScene(p + k.yyx)
+        + k.yxy * mapScene(p + k.yxy) + k.xxx * mapScene(p + k.xxx));
     }
 
     // The living pattern (0 to about 0.4). Smooth (bicubic) read: the walls are close, and plain
@@ -284,12 +312,12 @@ export default {
       float graze = pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
       float room = 0.5 + 0.5 * sin(m.y * 4.6 + m.x * 3.1 + 0.6);
       col += ink * max(dot(n, exitDir), 0.0) * 0.6 * body;
-      float wet = 0.25 + 0.75 * uTunnelShine;
+      float wet = (0.25 + 0.75 * uTunnelShine) * surfShine;
       col += (hot * 0.6 + 0.08) * room * room * room * (0.16 + 0.5 * graze) * wet;
       float glint = max(dot(m, normalize(vec3(-0.45, 0.65, 0.62))), 0.0);
       col += vec3(0.92, 0.97, 1.0) * (pow(glint, 70.0) * 1.0 + pow(glint, 14.0) * 0.12) * wet;
 
-      col += mix(hot, vec3(1.0), 0.3) * thread * (0.15 + uGlow * 0.4);
+      col += mix(hot, vec3(1.0), 0.3) * thread * (0.15 + uGlow * 0.4) * (0.3 + 0.7 * surfShine);
 
       // Stars streak past in the dark gaps between the streams.
       vec2 cell = vec2(at.x * 120.0, at.y * 0.55);
@@ -352,7 +380,7 @@ export default {
         gloss += mix(deep, ink, facing) * graze * 0.45;
         float spec = max(0.0, dot(n, normalize(l - rd)));
         gloss += vec3(1.0, 0.97, 0.92) * (pow(spec, 90.0) * 1.1 + pow(spec, 18.0) * 0.22);
-        col = mix(col, col * 0.72 + gloss, uTunnelShine);
+        col = mix(col, col * 0.72 + gloss * surfShine, uTunnelShine);
       }
       // Far away the walls fade into a soft glow of their own color, not into black.
       // Ease very bright walls down so they keep their color and shading instead of going flat.
@@ -363,11 +391,12 @@ export default {
     }
 
     void main() {
+      surfStart();
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       uv -= vec2(uPanX, uPanY) * 0.28;
       float zoom = max(uZoom, 0.22);
       vec3 ro = vec3(uv * 0.15, -0.2);
-      vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
+      vec3 rd = turnedView(normalize(vec3(uv * (0.85 / zoom), 1.0)));
       float t = 0.0;
       float hit = 0.0;
       float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));
@@ -377,6 +406,22 @@ export default {
       }
       // How fast a ray can close in on a winding wall: rays down the middle may take longer steps.
       float stride = uTunnelOrganic > 0.001 ? clamp(1.0 / (length(rd.xy) + 0.6 * uTunnelOrganic), 0.8, 1.7) : 1.0;
+      // With a strong Bend (above 50), or zoomed in on the far end (Zoom above 60), what you see depends on
+      // where exactly a ray stops, so it takes the same steps there as it always did.
+      bool quick = uTunnelOrganic <= 0.001 && uWarp < 0.71 && uZoom < 1.53;
+      if (quick) {
+        // The same for a straight one: how much its bulges, twist and waves can come closer, per step ahead.
+        float calm = uTunnelShape > 0.5 ? 0.35 : 1.0;
+        float closing = calm * (0.16 * (1.2 + uDetail * 2.0) + 0.135) + uWarp * 0.18 * (1.5 + uWarp * 4.0)
+          + (uTunnelShape > 0.5 ? 0.5 * abs(uTwist) : 0.0);
+        stride = clamp(1.0 / (1.25 * length(rd.xy) + closing), 1.0, 1.7);
+        for (int i = 0; i < 40; i++) {
+          float d = mapBare(ro + rd * t);
+          if (d < 0.04 || t > 14.0) break;
+          t += d * stride;
+        }
+        stride = 1.0;
+      }
       for (int i = 0; i < 56; i++) {
         vec3 p = ro + rd * t;
         float d = mapScene(p);
@@ -393,10 +438,13 @@ export default {
         for (int i = 0; i < 4; i++) t += mapScene(ro + rd * t) * stride;
         gRibs = uTunnelWormhole > 0.5 ? 0.0 : 1.0; // too fine to see under the streams
       }
+      // After quick steps some rays stop a hair earlier than others, and lights and lines on the wall show it.
+      else if (quick && hit > 0.5 && uTunnelLights + uTunnelGrid > 0.001) t += mapScene(ro + rd * t) - 0.002;
       vec3 col = vec3(0.012, 0.01, 0.02);
       if (hit > 0.5) {
         vec3 p = ro + rd * t;
         vec3 n = normalAt(p);
+        if (uSurfTexture > 0.5) n = bumpedWall(n, tunnelSpace(p), surfPx * 0.85 * t / zoom);
         float light = clamp(dot(n, normalize(vec3(0.2, 0.35, 0.8))), 0.0, 1.0);
         float fog = exp(-t * (0.08 + uFog * 0.28));
         float hue;
@@ -414,6 +462,8 @@ export default {
         col += ink * (uBloom + uGlow) * fog * 0.28;
         if (alive > 0.001 && uTunnelWormhole < 0.999) col = mix(col, aliveWall(wall, atan(wall.y, wall.x), rd, n, t, fog, hue, ink), smoothstep(0.0, 0.25, alive));
         if (uTunnelWormhole > 0.001) col = mix(col, wormholeWall(wall, atan(wall.y, wall.x), rd, n, t, hue, ink), uTunnelWormhole);
+
+        col = mix(col, surfPaint(col), exp(-t * 0.25)); // not on the light at the far end
 
         if (uTunnelLights + uTunnelGrid + uTunnelStreaks + uTunnelStripes > 0.001) {
           vec3 q = tunnelSpace(p);
@@ -445,6 +495,13 @@ export default {
             col += mix(ink, vec3(1.0), 0.6) * across * dash * uTunnelStreaks * 1.8 * (0.3 + fog);
           }
         }
+      }
+      if (uLifeOn > 0.5) {
+        // Life cycle: a light far away comes nearer until the whole tunnel is lit, and goes back again.
+        float open = uLifeGrow * mix(0.5, 1.0, uLifeGrow) * (1.0 - 0.9 * uLifeOld);
+        float from = 12.0 * (1.0 - open) - 0.5;
+        col *= mix(0.05 + 0.2 * open, 1.0, smoothstep(from - 5.0, from + 0.5, t));
+        col += namedPalette(uTime * 0.03 + 0.5, uPalette) * (exp(-length(rd.xy) * 9.0) * 0.8 + exp(-length(rd.xy) * 60.0)) * (1.0 - open);
       }
       if (uTunnelEnd > 0.001) {
         float far = smoothstep(2.5, 12.0, t);

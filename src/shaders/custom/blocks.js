@@ -1,5 +1,8 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
+import { PLACE_TURNS } from '../../turning.js';
 
 /**
  * Block Hall: a long hall whose floor, walls and ceiling are built of square blocks that slide in
@@ -8,8 +11,10 @@ import { pct } from '../../uniformSpecs.js';
  */
 export default {
   id: 'blocks',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Block Hall',
   uniforms: {
+    ...PLACE_TURNS,
     uBlocksGloss: {
       ...pct(0, 0, 1), label: 'Polished blocks',
       help: 'Makes the blocks shiny like polished stone, so they reflect the other side of the hall. 0 = matte.',
@@ -62,8 +67,10 @@ export default {
     uniform float uBlocksLit;
     uniform float uBlocksChase;
     uniform float uBlocksUneven;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -95,10 +102,10 @@ export default {
     }
 
     // 0 = flush with the wall, 1 = pushed all the way out.
-    float lift(vec2 id, float face) {
+    float liftFull(vec2 id, float face) {
       vec2 p = id * gSize;
       float f = 0.6 + uComplexity * 0.75;
-      float now = uTime * 13.0;
+      float now = uTime * 13.0 + uLifeKind * 5.0;
       float mode = floor(uBlockMove + 0.5);
       if (mode < 0.5) {
         // Swell: two soft waves crossing
@@ -117,6 +124,17 @@ export default {
       float next = hash(vec3(id, face + 19.0));
       float k = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(now * 0.35 + r * 6.283));
       return mix(r * r, next * next, k);
+    }
+
+    float lift(vec2 id, float face) {
+      float part = 1.0;
+      if (uLifeOn > 0.5) {
+        // Life cycle: the blocks wake up one by one, and sink back into the wall.
+        float own = hash(vec3(id, face + 31.0));
+        part = lifePart(own, fract(own * 7.7));
+        if (part <= 0.0) return 0.0;
+      }
+      return part * liftFull(id, face);
     }
 
     // o and d are turned so that x points straight at this wall, y runs across it, z along the hall.
@@ -170,6 +188,16 @@ export default {
       return walls ? vec3(s, 0.0, 0.0) : vec3(0.0, s, 0.0);
     }
 
+    // Which way the surface of a block faces, with the bumps of its material. Each block has its own piece
+    // of it, that moves in and out with the block.
+    vec3 bumped(Hit h, vec3 p, vec3 rd, vec3 n, float gone) {
+      Hit front = h;
+      front.side = 0.0;
+      vec3 q = p - normalOf(front, rd) * h.h;
+      float own = hash(vec3(h.id, h.face + 5.0));
+      return surfBump3(n, q * 8.0 + own * 40.0, surfPx * 9.6 * (h.t + gone) / max(uZoom, 0.3));
+    }
+
     vec3 farLight(vec3 rd) {
       vec3 ink = namedPalette(0.55 + uTime * 0.3, uPalette);
       return ink * (0.1 + 0.25 * uGlow) * smoothstep(0.75, 1.0, abs(rd.z));
@@ -177,6 +205,7 @@ export default {
 
     vec3 shade(Hit h, vec3 ro, vec3 rd, vec3 n, float gone) {
       vec3 p = ro + rd * h.t;
+      if (uSurfTexture > 0.5) n = bumped(h, p, rd, n, gone);
       float fog = exp(-(h.t + gone) * (0.03 + uFog * 0.3));
       float own = hash(vec3(h.id, h.face + 3.0));
       float out01 = h.h / max(gPush, 0.001);
@@ -184,6 +213,10 @@ export default {
       float hue = colorLook(mid.y * 0.12, mid, uTime * 0.6, 0.12 + out01 * 0.38 + h.face * 0.06 + uTime * 0.25);
       hue = mix(hue, own * 1.2 + uTime * 0.25, uBlocksUneven);
       vec3 ink = namedPalette(hue, uPalette);
+      if (uLifeOn > 0.5) {
+        float mine = hash(vec3(h.id, h.face + 31.0));
+        ink *= mix(0.22, 1.0, lifePart(mine, fract(mine * 7.7)));
+      }
       vec3 seamInk = namedPalette(hue + 0.42, uPalette);
 
       // Every block leans a hair its own way, so the light catches each one differently.
@@ -195,7 +228,8 @@ export default {
       float lit = clamp(dot(lean, l), 0.0, 1.0) / (0.6 + 0.16 * ld * ld);
       float spec = pow(clamp(dot(reflect(rd, lean), l), 0.0, 1.0), 26.0) / (0.5 + 0.12 * ld);
 
-      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss);
+      vec3 col = ink * (0.07 + 0.75 * lit + 0.16 * out01) + mix(ink, vec3(1.0), 0.5) * spec * (0.5 + 0.8 * uBlocksGloss) * surfShine;
+      col = surfPaint(col);
       // Light leaks out from between the blocks, strongest deep down by the wall.
       float deep = exp(-h.over * 7.0);
       col += seamInk * deep * (uGlow * 0.75 + uBloom * 0.12) * (h.side > 0.5 ? 1.0 : 0.55);
@@ -223,6 +257,7 @@ export default {
     }
 
     void main() {
+      surfStart();
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
       vec3 rd = normalize(vec3(uv * (1.2 / max(uZoom, 0.3)), 1.0));
       rd.yz = rot(clamp(uPanY, -1.3, 1.3)) * rd.yz;
@@ -237,15 +272,17 @@ export default {
       if (hit.face > -0.5) {
         vec3 n = normalOf(hit, rd);
         col = shade(hit, ro, rd, n, 0.0);
-        if (uBlocksGloss > 0.001) {
+        if (uBlocksGloss * surfShine > 0.001) {
           float own = hash(vec3(hit.id, hit.face + 3.0));
-          vec3 lean = normalize(n + 0.05 * (vec3(own, fract(own * 7.3), fract(own * 13.7)) - 0.5));
+          vec3 face = n;
+          if (uSurfTexture > 0.5) face = bumped(hit, ro + rd * hit.t, rd, n, 0.0);
+          vec3 lean = normalize(face + 0.05 * (vec3(own, fract(own * 7.3), fract(own * 13.7)) - 0.5));
           vec3 rr = reflect(rd, lean);
           vec3 p = ro + rd * hit.t + n * 0.003;
           Hit second = trace(p, rr);
           vec3 refl = second.face > -0.5 ? shade(second, p, rr, normalOf(second, rr), hit.t) : farLight(rr);
           float fres = 0.3 + 0.7 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 3.0);
-          col = mix(col, col * 0.45 + refl, uBlocksGloss * fres * exp(-hit.t * 0.05));
+          col = mix(col, col * 0.45 + refl, uBlocksGloss * surfShine * fres * exp(-hit.t * 0.05));
         }
       }
       col = col / (1.0 + 0.15 * max(col.r, max(col.g, col.b)));

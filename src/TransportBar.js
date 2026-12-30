@@ -137,11 +137,11 @@ export function mountTransportBar(guiElement, handlers) {
     onNext: handlers.onShaderNext,
     onPick: handlers.onShaderPick,
   });
-  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Shader');
+  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Visual');
   const shaderNav = createNavGroup({
-    label: handlers.getShaderLabel?.() ?? 'Shader',
-    prevTitle: 'Previous shader',
-    nextTitle: 'Next shader',
+    label: handlers.getShaderLabel?.() ?? 'Visual',
+    prevTitle: 'Previous visual',
+    nextTitle: 'Next visual',
     onPrev: handlers.onShaderPrev,
     onNext: handlers.onShaderNext,
     labelElement: visualPicker.element,
@@ -178,12 +178,16 @@ export function mountTransportBar(guiElement, handlers) {
 
   const autocycle = createBtn(
     ICONS.autoplay,
-    'Auto-cycle presets — toggle autoplay',
+    'Slideshow: change presets on a timer',
     'transport-btn autocycle-btn',
     { html: true },
   );
   autocycle.setAttribute('aria-pressed', 'false');
   bindBtn(autocycle, handlers.onAutoCycleToggle);
+
+  const sound = createBtn(ICONS.soundOff, 'Sound: the visualizer plays its own music and answers clicks (S)', 'transport-btn sound-btn', { html: true });
+  sound.setAttribute('aria-pressed', 'false');
+  bindBtn(sound, handlers.onSoundToggle);
 
   const reset = createBtn(
     'Reset',
@@ -196,7 +200,7 @@ export function mountTransportBar(guiElement, handlers) {
   bindBtn(undo, handlers.onUndo);
 
   const save = createBtn(ICONS.save, 'Save preset', 'transport-btn save-btn', { html: true });
-  const upload = createBtn(ICONS.upload, 'Upload preset JSON', 'transport-btn upload-btn', { html: true });
+  const upload = createBtn(ICONS.upload, 'Load a preset file', 'transport-btn upload-btn', { html: true });
   const info = createBtn(ICONS.info, 'Tutorial', 'transport-btn info-btn', { html: true });
   const help = createBtn(ICONS.help, 'Help — hover a control to read what it does', 'transport-btn help-btn', { html: true });
   help.setAttribute('aria-pressed', 'false');
@@ -209,7 +213,10 @@ export function mountTransportBar(guiElement, handlers) {
   actions.append(save, upload, info, help);
   const rowBreak = document.createElement('div');
   rowBreak.className = 'toolbar-row-break';
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, smoothTransitions, autocycle, actions);
+  // Each sign has its word under it (index.html shows data-word).
+  const words = [[undo, 'Undo'], [sound, 'Sound'], [autocycle, 'Slides'], [smoothTransitions, 'Smooth'], [save, 'Save'], [upload, 'Load'], [info, 'Tutorial'], [help, 'Help']];
+  for (const [btn, word] of words) btn.dataset.word = word;
+  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, sound, autocycle, rowBreak.cloneNode(), smoothTransitions, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -237,18 +244,24 @@ export function mountTransportBar(guiElement, handlers) {
     driftAll.setAttribute('aria-pressed', String(active));
   }
 
+  function setSoundActive(active) {
+    sound.innerHTML = active ? ICONS.sound : ICONS.soundOff;
+    sound.classList.toggle('is-active', active);
+    sound.setAttribute('aria-pressed', String(active));
+  }
+
   setAutocycleActive(Boolean(handlers.getAutoCycle?.()));
   setSmoothTransitionsActive(handlers.getSmoothTransitions?.() !== false);
   setDriftAllActive(Boolean(handlers.getDriftAll?.()));
 
   function setShaderLabel(name) {
-    visualPicker.setLabel(name || 'Shader');
+    visualPicker.setLabel(name || 'Visual');
     refit();
   }
 
   function setPresetLabel(current, total) {
     const text = total > 0 ? `${current}/${total}` : '—';
-    const title = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this shader';
+    const title = total > 0 ? `Preset ${current} of ${total}. Click to cycle.` : 'No presets for this visual';
     presetBtn.textContent = text;
     presetBtn.title = title;
     presetBtn.setAttribute('aria-label', title);
@@ -264,6 +277,7 @@ export function mountTransportBar(guiElement, handlers) {
     driftAll,
     smoothTransitions,
     autocycle,
+    sound,
     reset,
     undo,
     save,
@@ -283,6 +297,7 @@ export function mountTransportBar(guiElement, handlers) {
     setAutocycleActive,
     setSmoothTransitionsActive,
     setDriftAllActive,
+    setSoundActive,
     setPaused: (paused) => showPlayPause(playPause, paused),
     setShaderLabel,
     setPresetLabel,

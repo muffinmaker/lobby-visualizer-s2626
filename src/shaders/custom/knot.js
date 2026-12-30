@@ -1,12 +1,17 @@
+import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
+import { THING_TURNS, turnGlsl } from '../../turning.js';
 
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
   id: 'knot',
+  surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Spiro Knot',
   uniforms: {
+    ...THING_TURNS,
     uKnotPulse: {
       ...pct(0, 0, 1), label: 'Running light',
       help: 'Bright sparks of light travel along the cord. 0 = no light.',
@@ -63,8 +68,11 @@ export default {
     uniform float uKnotBeads;
     uniform float uKnotCage;
     uniform float uKnotDust;
+    ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
+    ${turnGlsl('uTurnX', 'uTurnY')}
 
     varying vec2 vUv;
 
@@ -73,6 +81,9 @@ export default {
     float gWinds;
     float gMinor;
     float gT;
+    float gOrder[12]; // life cycle: which piece of the cord comes when
+    float gPieces;
+    float gDrawn, gUndone;
 
     mat2 rot(float a) {
       float c = cos(a), s = sin(a);
@@ -100,6 +111,13 @@ export default {
       vec3 s = strand(q, ang, gLoops, gWinds, gMinor, ring);
       float thick = uCord;
       if (uKnotBeads > 0.001) thick *= 1.0 + uKnotBeads * 0.5 * sin(ang * 16.0 + s.z * 2.0 - gT);
+      if (uLifeOn > 0.5) {
+        // Life cycle: the cord is laid down along its own length, and taken up again from where it began.
+        float piece = floor((s.z - ang * gWinds / gLoops) / (TAU / gLoops) + 0.5);
+        float along = (gOrder[int(mod(piece, gLoops))] + 0.5 + ang / TAU) / gPieces;
+        float tip = 0.6 / gPieces * 0.25;
+        thick = mix(-0.06, thick, smoothstep(0.0, tip, gDrawn - along) * smoothstep(0.0, tip, along - gUndone));
+      }
       float d = length(s.xy) - thick;
       if (uKnotRope > 0.001) {
         float round3 = atan(s.y, s.x) * 3.0 + ang * 26.0 + s.z * 3.0;
@@ -109,6 +127,7 @@ export default {
       if (uKnotCage > 0.001) {
         vec3 s2 = strand(q, -ang, gLoops, gWinds + 1.0, gMinor + uCord + 0.05, ring);
         float d2 = length(s2.xy) - 0.012 - 0.05 * uKnotCage;
+        d2 += 0.12 * (1.0 - lifePart(0.9, 0.0));
         if (d2 < d) { d = d2; which = 1.0; }
       }
       return vec2(d, which);
@@ -129,15 +148,36 @@ export default {
     }
 
     void main() {
+      surfStart();
       float t = uTime * 3.0;
       gT = t;
       gLoops = floor(clamp(uLoops, 1.0, 12.0) + 0.5);
       gWinds = floor(clamp(uWinds, 1.0, 12.0) + 0.5);
       gMinor = 0.42 * (1.0 + uWarp * 0.35 * sin(t * 0.4));
 
+      if (uLifeOn > 0.5) {
+        for (int j = 0; j < 12; j++) gOrder[j] = -1.0;
+        gPieces = 1.0;
+        for (int j = 0; j < 12; j++) {
+          if (float(j) >= gLoops || gOrder[j] >= 0.0) continue;
+          float next = float(j);
+          for (int k = 0; k < 12; k++) {
+            if (gOrder[int(next)] >= 0.0) break;
+            gOrder[int(next)] = float(k);
+            gPieces = max(gPieces, float(k) + 1.0);
+            next = mod(next + gWinds, gLoops);
+          }
+        }
+        gDrawn = uLifeGrow * 1.2;
+        gUndone = uLifeOld * 1.3 - 0.2;
+      }
+
       vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) / max(uZoom, 0.25) - vec2(uPanX, uPanY) * 0.05;
+      uv /= clamp(uAspect * 1.1, 0.5, 1.0); // phones held upright: fit the width
       vec3 ro = vec3(0.0, 0.0, -5.0);
       vec3 rd = normalize(vec3(uv * 0.62, 1.0));
+      ro = turnedView(ro);
+      rd = turnedView(rd);
       mat2 tilt = rot(0.95 + 0.35 * sin(t * 0.13));
       mat2 turn = rot(t * uSpin * 0.35);
       ro.yz = tilt * ro.yz; rd.yz = tilt * rd.yz;
@@ -179,6 +219,7 @@ export default {
         if (cover > 0.001) {
           vec3 p = ro + rd * at;
           vec3 n = normalAt(p);
+          if (uSurfTexture > 0.5) n = surfBump3(n, p * 9.0, surfPx * 5.6 * at / max(uZoom, 0.25));
           float ang = atan(p.z, p.x);
           float major = 1.0 + uPetalDepth * 0.32 * cos(ang * gLoops + gT * 0.35);
           vec2 q = vec2(length(p.xz) - major, p.y);
@@ -193,18 +234,21 @@ export default {
           vec3 nv = n; vec3 rv = reflect(rd, n);
           nv.xz = nv.xz * turn; nv.yz = nv.yz * tilt;
           rv.xz = rv.xz * turn; rv.yz = rv.yz * tilt;
+          nv = fromTurned(nv); rv = fromTurned(rv);
           float facing = clamp(dot(n, -rd), 0.0, 1.0);
           float light = clamp(dot(nv, normalize(vec3(0.45, 0.75, -0.6))), 0.0, 1.0);
+          light = mix(0.12 + 0.68 * light, light, surfShine); // matte: light spreads over the shape
           float inner = smoothstep(0.1, 1.0, length(q) / (gMinor + uCord)); // darker inside the coil
           float depth = mix(0.45, 1.0, smoothstep(6.4, 4.0, at));
           vec3 body = ink * (0.10 + 0.95 * light) * mix(0.35, 1.0, inner);
           float fres = pow(1.0 - facing, 3.0);
-          body += ink * fres * 0.55;
+          body += ink * fres * 0.55 * (0.1 + 0.9 * surfShine);
           if (uKnotOil > 0.001) {
             vec3 oil = 0.5 + 0.5 * cos(TAU * (facing * 1.3 + p.y * 0.5 + vec3(0.0, 0.33, 0.67)) + t * 0.3);
             body = mix(body, body * 0.35 + oil * (0.25 + 0.75 * light), uKnotOil * 0.85);
           }
-          body += (vec3(0.7) + ink * 0.3) * studio(rv) * uGloss * (0.35 + 0.65 * fres + 0.25 * light);
+          body += (vec3(0.7) + ink * 0.3) * studio(rv) * uGloss * surfShine * (0.35 + 0.65 * fres + 0.25 * light);
+          body = surfPaint(body);
           if (uKnotPulse > 0.001) {
             float run = pow(0.5 + 0.5 * sin(ang * 3.0 + mid * 2.0 - t * 1.6), 24.0);
             body += mix(ink, vec3(1.0), 0.6) * run * uKnotPulse * 2.2;

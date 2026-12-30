@@ -28,8 +28,11 @@ export async function loadCustomShaders() {
         fed: shader.fed ?? null,
         // The picture's alpha says where it is solid (see MIX_FRAG in Visualizer.js).
         ownAlpha: Boolean(shader.ownAlpha),
+        // It puts Surface & Texture on its own shapes (src/surface.js).
+        surface: Boolean(shader.surface),
         particles: shader.particles ?? null,
         frame: shader.frame ?? null,
+        hear: shader.hear ?? null,
         uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),

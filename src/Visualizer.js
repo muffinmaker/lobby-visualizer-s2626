@@ -1,22 +1,31 @@
 import * as THREE from 'three';
-import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { SHADERS, GLOBAL_UNIFORMS, SCENERY } from './shaders/index.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, DEEP_UNIFORMS, DEPTH_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
-import { SPIN_OF_TURN, TurnClock } from './turning.js';
+import { LOOK_UP_MOST, PLACES, SPIN_OF_TURN, TILTS_IN_3D, TurnClock, turnMatrix } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { Echo } from './echo.js';
 import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smoothChanges.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
 import { CyclicSim, LifeSim } from './cellSims.js';
 import { FrostSim, GemSim } from './crystalSims.js';
 import { ParticleSim } from './particleSim.js';
+import { SURFACE_POST_GLSL } from './surface.js';
+import { SurfaceMaps } from './surfaceMaps.js';
+import { LookAhead } from './lookAhead.js';
+import { WarmUp } from './warmUp.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
+import { EndlessZoom, TOGETHER, ZOOM_MAIN } from './endlessZoom.js';
+import { SEED_BLEND, SEED_KEY, seedSteps } from './seed.js';
+import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
+const FX3D_DONUT = 6; // in the list Wrap onto (uFx3dShape)
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
@@ -92,7 +101,7 @@ void main() {
 // Final pass, run once a frame on the finished picture (after any mixer layers).
 // 1. camera: where to read from (zoom, angle, spin, pulse, orbit, sway, pointer, ripples)
 // 2. lens: fisheye, shiny floor, 3D tilt, waving cloth, wave warp, 3D shape, repeat, mirror, glitch slices, pixelate
-// 3. color: stand out in 3D, 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
+// 3. color: stand out in 3D, matte, texture (visuals without surfaces of their own), 3D glasses, chromatic, glow, edges, raised surface, depth shading, contrast, hue, halftone, vignette, grain, scanlines, posterize, beat
 // Every effect at 0 leaves the picture untouched, and the heavier ones are skipped then.
 const POST_GLSL = `
 uniform float uVignette;
@@ -136,7 +145,6 @@ uniform float uFxGlitch;
 uniform float uFxSnow;
 uniform float uFxRain;
 uniform float uFxConfetti;
-uniform float uFxWind;
 uniform float uFxSparkle;
 uniform float uFxBokeh;
 uniform float uFxLeak;
@@ -151,6 +159,71 @@ uniform float uWxGlow;
 uniform float uWxSwirl;
 uniform float uWxColor;
 uniform float uWxClock;
+uniform vec2 uWxTimes[6];
+uniform float uWxWindNow;
+uniform float uWxDepth;
+uniform vec4 uFlyLayers[19];
+uniform vec2 uFlyShift[19];
+uniform float uWxFly;
+uniform float uWxLand;
+uniform float uSnowColor;
+uniform float uRainColor;
+uniform float uConfColor;
+uniform float uTwinkleColor;
+uniform float uLightsColor;
+uniform float uBoltColor;
+uniform float uWxMineR;
+uniform float uWxMineG;
+uniform float uWxMineB;
+uniform float uSnowMineR;
+uniform float uSnowMineG;
+uniform float uSnowMineB;
+uniform float uRainMineR;
+uniform float uRainMineG;
+uniform float uRainMineB;
+uniform float uConfMineR;
+uniform float uConfMineG;
+uniform float uConfMineB;
+uniform float uTwinkleMineR;
+uniform float uTwinkleMineG;
+uniform float uTwinkleMineB;
+uniform float uLightsMineR;
+uniform float uLightsMineG;
+uniform float uLightsMineB;
+uniform float uLeakMineR;
+uniform float uLeakMineG;
+uniform float uLeakMineB;
+uniform float uBoltMineR;
+uniform float uBoltMineG;
+uniform float uBoltMineB;
+uniform float uSnowSize;
+uniform float uSnowCount;
+uniform float uSnowShape;
+uniform float uSnowSway;
+uniform float uSnowGround;
+uniform float uRainSize;
+uniform float uRainCount;
+uniform float uRainLength;
+uniform float uRainSplash;
+uniform float uRainGlass;
+uniform float uConfSize;
+uniform float uConfCount;
+uniform float uConfShape;
+uniform float uConfShine;
+uniform float uTwinkleSize;
+uniform float uTwinkleCount;
+uniform float uTwinkleShape;
+uniform float uTwinkleRays;
+uniform float uLightsSize;
+uniform float uLightsCount;
+uniform float uLightsShape;
+uniform float uLightsRim;
+uniform float uLeakSize;
+uniform float uLeakColors;
+uniform float uLeakRays;
+uniform float uBoltFork;
+uniform float uBoltFlash;
+uniform float uBoltStrike; // 1 while a flash is due (updateLightning)
 uniform float uFxRetroColors;
 uniform float uFxDither;
 uniform float uFxCrt;
@@ -175,6 +248,7 @@ uniform float uRippleSize;
 uniform float uRippleGlow;
 float gRippleGlow = 0.0;
 vec3 gRippleTint = vec3(0.0);
+${SURFACE_POST_GLSL}
 
 // Read outside the 0–1 picture as a mirror image, so zooming out or warping never shows an edge
 // (the default for "Past the edges").
@@ -243,13 +317,25 @@ mat3 turnXY(float x, float y) {
   return mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy) * mat3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
 }
 
+// Turned by hand (src/turning.js). A direction as the shape sees it, or as you see the room around you.
+// z points at the viewer. Without a turn this changes nothing.
+uniform mat3 uShapeTurn;
+uniform float uShapeTurned; // 0 to 1: how far, so the back of a globe comes with it
+
+// Round the shape and back again without a seam. Seen from the front, the picture is spread as it always was;
+// its two ends only meet at the back, so the more it is turned, the more the whole of it goes round once.
+float goRound(float around, float wide) {
+  float full = uAspect / 3.1415927 * max(1.0, floor(1.0 / uAspect + 0.5));
+  return around * mix(wide, full, uShapeTurned);
+}
+
 // The solid shapes: a ray from the eye meets 5 a cube, 6 a donut, 7 a diamond, 8 the inside of a room.
 // The turning ones use whole multiples of uTravel, which starts over after a full turn.
 vec2 solidShape(vec2 p, out float cover, out float light) {
   const vec3 SUN = vec3(-0.42, 0.66, 0.62);
   cover = 1.0;
   if (uFx3dShape > 7.5) {
-    vec3 rd = turnXY(0.16 * sin(uSwing), 2.0 * uTravel) * vec3(p * 1.7, -1.0);
+    vec3 rd = turnXY(0.16 * sin(uSwing), 2.0 * uTravel) * uShapeTurn * vec3(p * 1.7, -1.0);
     vec3 size = vec3(uAspect, 1.0, uAspect);
     vec3 far = size / max(abs(rd), 1e-4);
     float t = min(far.x, min(far.y, far.z));
@@ -274,7 +360,7 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
     return at * 0.5;
   }
   if (uFx3dShape > 5.5 && uFx3dShape < 6.5) {
-    mat3 m = turnXY(0.95 + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
+    mat3 m = transpose(uShapeTurn) * turnXY(0.95 + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
     vec3 ro = vec3(0.0, 0.0, 4.0) * m;
     vec3 rd = normalize(vec3(p * 0.82, -1.0)) * m;
     float t = 2.2;
@@ -295,7 +381,7 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
     return vec2(atan(at.y, at.x) / 3.1415927 * uAspect + uTravel, atan(tube.y, tube.x) / 3.1415927);
   }
   bool cube = uFx3dShape < 5.5;
-  mat3 m = turnXY(cube ? 0.5 + 0.2 * sin(uSwing) : 0.18 * sin(uSwing), 3.0 * uTravel);
+  mat3 m = turnXY(cube ? 0.5 + 0.2 * sin(uSwing) : 0.18 * sin(uSwing), 3.0 * uTravel) * uShapeTurn;
   // turnXY turns the eye around the shape; the light stays with the eye.
   vec3 ro = m * vec3(0.0, 0.0, 4.2);
   vec3 rd = m * normalize(vec3(p * 0.97, -1.0));
@@ -351,23 +437,32 @@ vec2 wrapShape(vec2 p) {
     float z = sqrt(max(1.0 - r2, 0.0));
     cover = smoothstep(1.0, 0.975, r2);
     light = 0.12 + 0.88 * z;
-    p = vec2(atan(g.x, max(z, 1e-4)) / 3.1415927 + uTravel, asin(clamp(g.y, -1.0, 1.0)) / 3.1415927);
+    vec3 n = uShapeTurn * vec3(g, max(z, 1e-4));
+    p = vec2(goRound(atan(n.x, n.z), 0.31830989) + uTravel, asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
   } else if (uFx3dShape < 2.5) {
     float x = p.x / 0.5;
     float z = sqrt(max(1.0 - x * x, 0.0));
     cover = smoothstep(1.0, 0.98, abs(x));
     light = 0.12 + 0.88 * z;
-    p = vec2(asin(clamp(x, -1.0, 1.0)) * 0.5 + uTravel, p.y * (1.25 - 0.25 * z));
+    vec3 n = uShapeTurn * vec3(clamp(x, -1.0, 1.0), 0.0, z); // only turned sideways, see updateCamera
+    p = vec2(goRound(atan(n.x, max(abs(n.z), 1e-5) * (n.z < 0.0 ? -1.0 : 1.0)), 0.5) + uTravel, p.y * (1.25 - 0.25 * z));
   } else if (uFx3dShape < 3.5) {
+    vec3 rd = uShapeTurn * vec3(p, -0.25);
+    p = rd.xy;
+    float far = -rd.z;
     float r = max(length(p), 1e-3);
-    cover = smoothstep(0.015, 0.07, r);
-    light = smoothstep(0.0, 0.42, r);
-    p = vec2(atan(p.y, p.x) / 3.1415927 * uAspect, 0.25 / r + uTravel);
+    float open = r * 0.25 / max(abs(far), 0.02);
+    cover = smoothstep(0.015, 0.07, open);
+    light = smoothstep(0.0, 0.42, open);
+    p = vec2(atan(p.y, p.x) / 3.1415927 * uAspect, far / r + uTravel);
   } else {
+    vec3 rd = uShapeTurn * vec3(p, -0.25);
+    p = rd.xy;
     float h = max(abs(p.y), 1e-3);
-    cover = smoothstep(0.01, 0.05, h);
-    light = smoothstep(0.0, 0.35, h);
-    p = vec2(p.x * 0.4 / h, 0.25 / h + uTravel);
+    float open = h * 0.25 / max(length(vec2(rd.x * uShapeTurned, rd.z)), 0.02);
+    cover = smoothstep(0.01, 0.05, open);
+    light = smoothstep(0.0, 0.35, open);
+    p = vec2(p.x * 0.4 / h, -rd.z / h + uTravel);
   }
   gShade *= cover * mix(1.0, light, uFx3dShade);
   return p;
@@ -651,8 +746,9 @@ vec2 wxSpace(vec2 uv, float turn) {
 }
 
 // The share of cells that hold something (Population), in this cell. High Randomness gathers them in groups.
-float wxFill(float amount, vec2 id) {
-  float k = exp2(uWxCount);
+// "own" is the effect's own population, on top of the shared one.
+float wxFill(float amount, vec2 id, float own) {
+  float k = exp2(uWxCount + own);
   if (uWxRandom > 1.001) {
     vec2 g = id / 4.0;
     vec2 i = floor(g);
@@ -687,131 +783,745 @@ float wxHalo(float d, vec2 off) {
   return uWxGlow * 0.9 * near * near;
 }
 
-vec3 wxTint(vec3 own, float h, vec3 picture) {
-  if (uWxColor < 0.5) return own;
+// Nothing of this thing shows at distance d: past its own reach, and past its glow. Asked before the
+// costly part of drawing it, because most pixels are between the flakes and not on one.
+bool wxPast(float d, float reach, vec2 off) {
+  return d > reach && (uWxGlow < 0.001 || d > max(0.5 - max(abs(off.x), abs(off.y)), 0.05));
+}
+
+// One of WEATHER_COLORS (src/uniformSpecs.js): 0 is the effect's own color.
+vec3 wxPaint(float which, vec3 mine, vec3 own, float h, vec3 picture) {
+  if (which < 0.5) return own;
   float r = fract(h * 31.7);
-  if (uWxColor < 1.5) return vec3(1.0);
-  if (uWxColor < 2.5) return mix(vec3(1.0, 0.62, 0.12), vec3(1.0, 0.88, 0.5), r);
-  if (uWxColor < 3.5) return mix(vec3(0.35, 0.7, 1.0), vec3(0.75, 0.95, 1.0), r);
-  if (uWxColor < 4.5) return mix(vec3(1.0, 0.25, 0.6), vec3(1.0, 0.65, 0.85), r);
-  if (uWxColor < 5.5) return 0.55 + 0.45 * cos(6.2831853 * (r + vec3(0.0, 0.33, 0.67)));
-  vec3 c = max(picture, 0.0);
-  return mix(c / max(max(c.r, max(c.g, c.b)), 0.12), vec3(1.0), 0.3);
+  if (which < 1.5) return vec3(1.0);
+  if (which < 2.5) return mix(vec3(1.0, 0.62, 0.12), vec3(1.0, 0.88, 0.5), r);
+  if (which < 3.5) return mix(vec3(0.35, 0.7, 1.0), vec3(0.75, 0.95, 1.0), r);
+  if (which < 4.5) return mix(vec3(1.0, 0.25, 0.6), vec3(1.0, 0.65, 0.85), r);
+  if (which < 5.5) return 0.55 + 0.45 * cos(6.2831853 * (r + vec3(0.0, 0.33, 0.67)));
+  if (which < 6.5) {
+    vec3 c = max(picture, 0.0);
+    return mix(c / max(max(c.r, max(c.g, c.b)), 0.12), vec3(1.0), 0.3);
+  }
+  if (which < 7.5) return r < 0.5 ? mix(vec3(0.95, 0.16, 0.06), vec3(1.0, 0.45, 0.08), r * 2.0) : mix(vec3(1.0, 0.45, 0.08), vec3(1.0, 0.82, 0.3), r * 2.0 - 1.0);
+  if (which < 8.5) return r < 0.5 ? mix(vec3(0.05, 0.3, 0.85), vec3(0.05, 0.65, 0.85), r * 2.0) : mix(vec3(0.05, 0.65, 0.85), vec3(0.5, 0.95, 0.88), r * 2.0 - 1.0);
+  if (which < 9.5) return r < 0.5 ? mix(vec3(0.1, 0.45, 0.2), vec3(0.4, 0.72, 0.25), r * 2.0) : mix(vec3(0.4, 0.72, 0.25), vec3(0.85, 0.9, 0.45), r * 2.0 - 1.0);
+  if (which < 10.5) return 0.82 + 0.18 * cos(6.2831853 * (r + vec3(0.0, 0.33, 0.67)));
+  return mix(mine, vec3(1.0), 0.2 * r); // My color: some a little lighter, so they stay apart
+}
+
+// The color for all effects, unless this effect has picked one itself.
+vec3 wxTint(vec3 own, float h, vec3 picture) {
+  return wxPaint(uWxColor, vec3(uWxMineR, uWxMineG, uWxMineB), own, h, picture);
+}
+vec3 snowTint(vec3 own, float h, vec3 picture) {
+  return uSnowColor > 0.5 ? wxPaint(uSnowColor, vec3(uSnowMineR, uSnowMineG, uSnowMineB), own, h, picture) : wxTint(own, h, picture);
+}
+vec3 rainTint(vec3 own, float h, vec3 picture) {
+  return uRainColor > 0.5 ? wxPaint(uRainColor, vec3(uRainMineR, uRainMineG, uRainMineB), own, h, picture) : wxTint(own, h, picture);
+}
+vec3 confTint(vec3 own, float h, vec3 picture) {
+  return uConfColor > 0.5 ? wxPaint(uConfColor, vec3(uConfMineR, uConfMineG, uConfMineB), own, h, picture) : wxTint(own, h, picture);
+}
+vec3 twinkleTint(vec3 own, float h, vec3 picture) {
+  return uTwinkleColor > 0.5 ? wxPaint(uTwinkleColor, vec3(uTwinkleMineR, uTwinkleMineG, uTwinkleMineB), own, h, picture) : wxTint(own, h, picture);
+}
+vec3 lightsTint(vec3 own, float h, vec3 picture) {
+  return uLightsColor > 0.5 ? wxPaint(uLightsColor, vec3(uLightsMineR, uLightsMineG, uLightsMineB), own, h, picture) : wxTint(own, h, picture);
+}
+vec3 boltTint(vec3 own, float h, vec3 picture) {
+  return uBoltColor > 0.5 ? wxPaint(uBoltColor, vec3(uBoltMineR, uBoltMineG, uBoltMineB), own, h, picture) : wxTint(own, h, picture);
+}
+
+// Weather clocks: every effect has its own (x), and how far the wind has carried it (y). They are
+// counted up in updateCamera, so a moving Speed, Wind or Gusts slider never makes things jump.
+#define WX_SNOW uWxTimes[0].x
+#define WX_RAIN uWxTimes[1].x
+#define WX_CONFETTI uWxTimes[2].x
+#define WX_TWINKLE uWxTimes[3].x
+#define WX_LIGHTS uWxTimes[4].x
+#define WX_LEAK uWxTimes[5].x
+
+// An effect's own Size, on top of the shared one: scaled around the middle of the screen.
+vec2 wxZoom(vec2 at, float size) {
+  vec2 middle = vec2(uAspect, 1.0) * 0.5;
+  return abs(size) > 0.001 ? (at - middle) * exp2(-size) + middle : at;
+}
+
+// How far the weather slides when the camera moves (Depth): times 1 is as far as the picture.
+vec2 wxParallax(float turn) {
+  if (uWxDepth < 0.001) return vec2(0.0);
+  float c = cos(uCamAngle);
+  float s = sin(uCamAngle);
+  vec2 move = mat2(c, -s, s, c) * (uCamOffset * vec2(uAspect, 1.0)) * min(uCamZoom, 1.5);
+  if (uWxFly > 0.5) return move * exp2(-uWxSize) * uWxDepth;
+  c = cos(uWxDirection);
+  s = sin(uWxDirection) * turn;
+  return mat2(c, -s, s, c) * move * exp2(-uWxSize) * uWxDepth;
+}
+
+// ---- Falls towards you, or away from you (uWxFly) ----
+// The weather is then a stack of layers between the sky and your eyes. Each layer grows while it comes
+// closer (or shrinks while it leaves), and is a new one with other flakes when it starts over.
+
+// Where a pixel sits, seen from the point in the sky where everything comes from. That point leans
+// against the wind, as it does in real snow: then things float the way the wind blows.
+vec2 flySpace(vec2 uv) {
+  vec2 p = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
+  p += 0.35 * vec2(sin(uWxDirection) + uWxWindNow, 1.0 - cos(uWxDirection));
+  if (uWxSwirl > 0.001) {
+    p += uWxSwirl * vec2(
+      0.2 * sin(p.y * 2.6 + uWxClock * 0.5) + 0.025 * sin(p.y * 7.0 - uWxClock * 0.8),
+      0.12 * sin(p.x * 2.9 - uWxClock * 0.4));
+  }
+  return p * exp2(-uWxSize);
+}
+
+// The layers of every effect, the farthest first (FLY and updateFlight work them out once per frame).
+// uFlyLayers: how near it is (0 the sky, 1 your eyes), its scale, how much of it shows, its seed.
+// uFlyShift: which part of the pattern it looks at.
+#define FLY_SNOW 0
+#define FLY_RAIN 5
+#define FLY_CONFETTI 9
+#define FLY_TWINKLE 13
+#define FLY_LIGHTS 16
+
+// The share of cells that hold something, once for all layers of an effect instead of in every one.
+float gFill = 0.0;
+
+void flyFill(float amount, float own) {
+  gFill = wxFill(amount, vec2(0.0), own);
+}
+
+float cellFill(float amount, vec2 id, float own) {
+  return uWxFly > 0.5 && uWxRandom < 1.001 ? gFill : wxFill(amount, id, own);
+}
+
+// Above 0 while the layer that lies on the screen is drawn: how many land.
+float gLanding = 0.0;
+
+float wxLands() {
+  return uWxFly > 0.5 && uWxFly < 1.5 ? uWxLand : 0.0;
+}
+
+// One thing that lands, rests and is gone again. Its age is 0 to 1.
+// x: its size, y: how solid it is, z: a clock that stops when it has landed.
+vec3 landed(float age, float h) {
+  float down = smoothstep(0.0, 0.07, age);
+  return vec3(0.25 + 0.75 * down, down * smoothstep(1.0, 0.7, age), h * 90.0 + 1.5 * down);
+}
+
+// Far weather goes behind the bright parts of the picture.
+float wxBehind(vec3 picture) {
+  return 1.0 - 0.85 * smoothstep(0.25, 0.75, max(picture.r, max(picture.g, picture.b)));
+}
+
+mat2 wxTurn(float a) {
+  return mat2(cos(a), -sin(a), sin(a), cos(a));
+}
+
+// ---- Shapes: below 0 inside, about 1 from the middle to the tip. ----
+float wxCrystal(vec2 p) {
+  float l = length(p);
+  float a = abs(mod(atan(p.y, p.x) + 0.5235988, 1.0471976) - 0.5235988);
+  vec2 q = l * vec2(cos(a), sin(a));
+  float d = max(q.y - 0.05, q.x - 1.0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec2 b = q - vec2(0.28 + 0.24 * fi, 0.0);
+    float along = dot(b, vec2(0.5, 0.8660254));
+    float side = abs(dot(b, vec2(0.8660254, -0.5)));
+    d = min(d, max(side - 0.04, max(along - 0.36 + 0.09 * fi, -along)));
+  }
+  return min(d, max(q.x - 0.2, -(q.x - 0.12)));
+}
+
+float wxPetal(vec2 p) {
+  float w = 0.66 * sqrt(max(1.0 - p.y * p.y, 0.0)) * (1.0 + 0.35 * p.y);
+  return max(max(abs(p.x) - w, abs(p.y) - 1.0), p.y - 0.68 - abs(p.x));
+}
+
+float wxLeaf(vec2 p) {
+  float w = 0.55 * (1.0 - p.y * p.y) * (1.0 - 0.35 * p.y) * (0.86 + 0.14 * abs(sin(p.y * 11.0)));
+  float stem = max(abs(p.x) - 0.035, max(-p.y - 1.3, p.y));
+  return min(max(abs(p.x) - w, abs(p.y) - 1.0), stem);
+}
+
+float wxStar(vec2 p) {
+  float a = abs(mod(atan(p.x, p.y) + 0.6283185, 1.2566371) - 0.6283185);
+  vec2 q = length(p) * vec2(cos(a), sin(a));
+  // The straight edge from the tip (1, 0) to the notch between two tips.
+  return dot(q - vec2(1.0, 0.0), vec2(0.5, 0.8660254)) * 0.9;
+}
+
+float wxHeart(vec2 p) {
+  p = vec2(abs(p.x), p.y + 0.85) * 0.62;
+  if (p.x + p.y > 1.0) return (length(p - vec2(0.25, 0.75)) - 0.3535534) / 0.62;
+  vec2 a = p - vec2(0.0, 1.0);
+  vec2 b = p - 0.5 * max(p.x + p.y, 0.0);
+  return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y) / 0.62;
+}
+
+float wxHexagon(vec2 p) {
+  p = abs(p);
+  return max(dot(p, vec2(0.8660254, 0.5)), p.y) - 0.87;
+}
+
+// ---- Snow ----
+// "halo" is how much of the shared Glow it gets. "blur" above 0 is a flake close to the eye, out of focus.
+vec3 snowLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float amount, float r, float alpha, float halo, float seed, float blur) {
+  vec2 p = at * scale;
+  float clock = WX_SNOW;
+  bool lies = uWxFly > 0.5 && gLanding > 0.0;
+  if (uWxFly < 0.5) {
+    p.y += WX_SNOW * fall;
+    p.x += uWxTimes[0].y * fall * 0.3 + at.y * scale * uWxWindNow * 0.25;
+  }
+  if (uSnowSway > 0.001 && !lies) p.x += uSnowSway * 0.7 * sin(p.y * 0.8 + seed) * (0.6 + 0.4 * sin(WX_SNOW * 0.5 + seed));
+  vec2 id = floor(p);
+  float life = 0.0;
+  if (lies) {
+    life = WX_SNOW * 0.055 + hash12(id + 23.0) * 9.0;
+    seed += floor(life) * 3.3;
+  }
+  float h = hash12(id + seed);
+  if (h > cellFill(amount, id, uSnowCount)) return color;
+  vec2 o = (vec2(hash12(id + seed + 3.1), hash12(id + seed + 7.7)) - 0.5) * 0.6;
+  if (lies) {
+    vec3 rest = landed(fract(life), fract(h * 77.0));
+    r *= rest.x * (1.0 - 0.35 * smoothstep(0.6, 1.0, fract(life))); // it melts from the edge
+    alpha *= rest.y;
+    clock = rest.z;
+  } else {
+    o.x += sin(WX_SNOW * (0.6 + h) + h * 40.0) * 0.12;
+  }
+  o *= wxJitter();
+  r *= wxOwnSize(h);
+  if (uWxFly > 0.5) r *= 0.6 + 0.55 * fract(h * 57.3); // big and small ones in every layer, so the layers don't show
+  float kind = uSnowShape;
+  if (kind > 1.5 && kind < 2.5) kind = fract(h * 91.3) < 0.5 ? 1.0 : 0.0;
+  float px = scale * exp2(-uWxSize - uSnowSize) / max(uResolution.y, 1.0);
+  vec3 tint = vec3(0.97, 0.98, 1.0);
+  float solid;
+  float d;
+  if (kind > 0.5 && r > px * 2.5) {
+    o *= 0.55;
+    r *= 1.65;
+    vec2 f = fract(p) - 0.5 - o;
+    d = length(f);
+    float e = px / r + blur * 0.45 + 0.35 * max(uWxSoft - 1.0, 0.0);
+    float reach = r * (1.45 + 1.6 * e);
+    if (wxPast(d, reach, o)) return color;
+    f = wxTurn(clock * (h * 71.0 - floor(h * 71.0) - 0.5) * 1.6 + h * 50.0) * f / r;
+    float flip = cos(clock * (0.7 + h) + h * 90.0);
+    f.x /= kind < 1.5 ? 0.75 + 0.25 * abs(flip) : 0.35 + 0.65 * abs(flip); // tumbling
+    float shape;
+    if (kind < 1.5) {
+      shape = d < reach ? wxCrystal(f) : 9.0;
+      tint = mix(vec3(0.72, 0.87, 1.0), vec3(1.0), 0.6 + 0.4 * flip);
+    } else if (kind < 3.5) {
+      shape = wxPetal(f);
+      tint = mix(vec3(1.0, 0.5, 0.66), vec3(1.0, 0.87, 0.92), smoothstep(-0.9, 0.7, f.y)) * (0.86 + 0.14 * flip);
+    } else {
+      shape = wxLeaf(f);
+      float hue = fract(h * 131.0);
+      tint = hue < 0.5 ? mix(vec3(0.72, 0.13, 0.05), vec3(0.95, 0.45, 0.08), hue * 2.0) : mix(vec3(0.95, 0.45, 0.08), vec3(0.98, 0.78, 0.2), hue * 2.0 - 1.0);
+      float vein = min(abs(f.x), abs(mod(f.y - abs(f.x) * 0.8, 0.36) - 0.18) + 0.02);
+      tint *= (0.8 + 0.2 * flip) * mix(0.68, 1.0, smoothstep(0.0, 0.05 + e, vein));
+    }
+    solid = smoothstep(e, -e, shape);
+  } else {
+    d = length(fract(p) - 0.5 - o);
+    if (uWxFly > 0.5) solid = wxDisc(d, r * (1.0 + 0.4 * blur), 0.65 + 0.3 * blur);
+    else solid = blur > 0.0 ? smoothstep(r * (1.0 + 0.5 * blur), r * (1.0 - blur), d) : wxDisc(d, r, 0.65);
+    if (kind > 2.5) tint = kind < 3.5 ? vec3(1.0, 0.72, 0.82) : vec3(0.9, 0.42, 0.1);
+  }
+  tint = snowTint(tint, h, picture);
+  color = mix(color, tint, solid * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += tint * wxHalo(d, o) * halo * uWxStrength;
+  return color;
+}
+
+// Snow lying along the bottom: two soft hills, the nearer one lighter.
+vec3 snowGround(vec3 color, vec3 picture, vec2 uv) {
+  float x = uv.x * uAspect;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float hill = sin(x * (2.1 + fi) + fi * 2.4) * 0.5 + sin(x * (4.7 - fi * 1.3) + 1.0 + fi) * 0.25;
+    float top = uSnowGround * (0.27 - fi * 0.11 + 0.07 * hill) - 0.02 * (1.0 - uSnowGround);
+    float deep = top - uv.y;
+    float cover = smoothstep(-0.002 - 0.006 * uWxSoft, 0.004, deep);
+    vec3 snow = mix(vec3(0.95, 0.97, 1.0), vec3(0.55, 0.66, 0.85), clamp(deep * 3.2 + 0.25 - fi * 0.22 - hill * 0.12, 0.0, 1.0));
+    color = mix(color, snow * snowTint(vec3(1.0), 0.02, picture), cover * uWxStrength);
+  }
+  return color;
+}
+
+// ---- Rain ----
+vec3 rainLayer(vec3 color, vec3 picture, vec2 at, vec2 scale, float speed, float amount, float alpha, float halo, float seed, float blur) {
+  vec2 p = at * scale;
+  if (abs(uRainLength) > 0.001) p.y *= exp2(-uRainLength);
+  p.y += WX_RAIN * speed;
+  p.x += at.y * scale.x * uWxWindNow * 0.35; // drops fall along the way they lean
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h >= wxFill(amount, id, uRainCount)) return color;
+  vec2 f = fract(p) - 0.5;
+  float shift = (hash12(id + 2.0) - 0.5) * 0.6 * wxJitter();
+  float side = abs(f.x - shift);
+  float along = smoothstep(0.45 * wxOwnSize(h), 0.0, abs(f.y));
+  vec3 tint = rainTint(vec3(0.75, 0.82, 0.95), h, picture);
+  float width = 0.16 * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0)) * (1.0 + max(-blur, 0.0)); // below 0: wider, so thin far drops do not break up
+  color = mix(color, tint, wxDisc(side, width, 1.0 + max(blur, 0.0)) * along * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += tint * wxHalo(side, vec2(shift, 0.0)) * along * halo * uWxStrength;
+  return color;
+}
+
+// Rain that flies towards you or away: short streaks that point at the spot in the sky it comes from.
+vec3 rainFlyLayer(vec3 color, vec3 picture, vec2 at, float scale, vec2 shift, float seed, float alpha) {
+  vec2 p = at * scale + shift;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h >= cellFill(uFxRain * 0.58, id, uRainCount)) return color;
+  vec2 o = (vec2(hash12(id + 2.0), hash12(id + 6.0)) - 0.5) * 0.3 * wxJitter();
+  vec2 drop = id + 0.5 + o;
+  vec2 way = drop - shift;
+  float far = length(way);
+  way /= max(far, 0.001);
+  vec2 f = p - drop;
+  float reach = min((0.05 + 0.3 * far / scale) * exp2(uRainLength), 0.34) * wxOwnSize(h);
+  float along = dot(f, way) / reach;
+  if (abs(along) > 1.0) return color;
+  float side = abs(dot(f, vec2(-way.y, way.x)));
+  float pixel = scale * exp2(-uWxSize - uRainSize) / max(uResolution.y, 1.0);
+  float width = max(0.02 * (0.7 + 0.6 * fract(h * 91.0)), pixel * 1.3) * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0));
+  vec3 tint = rainTint(vec3(0.75, 0.82, 0.95), h, picture);
+  float body = (1.0 - along * along) * (0.65 + 0.35 * along); // brighter at the end that is closest to you
+  color = mix(color, tint, wxDisc(side, width, 1.0) * body * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += tint * wxHalo(side * 2.0, o) * body * alpha * 0.6 * uWxStrength;
+  return color;
+}
+
+// Rings on a wet floor that runs from the bottom of the screen to a horizon.
+vec3 rainSplashes(vec3 color, vec3 picture, vec2 uv) {
+  float down = 0.44 - uv.y;
+  if (down < 0.0) return color;
+  float far = 0.5 / (down + 0.05);
+  vec2 g = vec2((uv.x - 0.5) * uAspect * far, far) * 5.5 * exp2(-uWxSize - uRainSize * 0.5);
+  float light = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 p = g * (1.0 + 0.37 * fi) + fi * 5.3;
+    vec2 id = floor(p);
+    float beat = WX_RAIN * 1.3 + hash12(id + 13.0 + fi) * 7.0;
+    float slot = floor(beat);
+    float age = beat - slot;
+    vec2 pick = id + slot * 1.7 + fi * 3.0;
+    if (hash12(pick) > wxFill(uFxRain * 0.8, id, uRainCount)) continue;
+    vec2 f = fract(p) - 0.5 - (vec2(hash12(pick + 4.0), hash12(pick + 9.0)) - 0.5) * 0.4;
+    float d = length(f);
+    float w = 0.035 + 0.012 * far; // a little wider far away, so thin rings do not flicker
+    float fade = (1.0 - age) * (1.0 - age);
+    light += (smoothstep(w, 0.0, abs(d - 0.3 * age)) + 0.6 * smoothstep(w, 0.0, abs(d - 0.18 * age))) * fade;
+    light += smoothstep(0.07, 0.0, d) * smoothstep(0.18, 0.0, age);
+  }
+  vec3 tint = rainTint(mix(vec3(0.75, 0.85, 1.0), max(picture, 0.0) * 1.5 + 0.2, 0.4), 0.3, picture);
+  return color + tint * light * smoothstep(0.0, 0.1, down) * uRainSplash * 1.5 * uWxStrength;
+}
+
+// Drops on the glass. xy: how far they bend the picture; z: light on them (below 0 is their dark edge).
+vec3 gDrop = vec3(0.0);
+
+void glassDrop(vec2 q, float r, float show) {
+  float d = length(q) / r;
+  if (d > 1.0 || show < 0.01) return;
+  vec2 n = q / r;
+  float m = smoothstep(1.0, 0.8, d) * show;
+  // Like a small lens: the picture is seen upside down and smaller inside a drop.
+  gDrop.xy = mix(gDrop.xy, -n * (0.05 + 0.1 * d * d), m);
+  gDrop.z = mix(gDrop.z, smoothstep(0.34, 0.12, length(n - vec2(-0.35, 0.42))) - 0.45 * smoothstep(0.55, 1.0, d) * (0.6 - 0.4 * n.y), m);
+}
+
+void glassDrops(vec2 uv) {
+  float size = exp2(-0.5 * (uWxSize + uRainSize));
+  vec2 at = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5) * size;
+  float more = uRainCount + uWxCount;
+  // Still drops, that gather and dry up.
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 p = at * (24.0 - 11.0 * fi) + 7.0 * fi;
+    vec2 id = floor(p);
+    float life = WX_RAIN * 0.07 + hash12(id + 21.0) * 9.0;
+    vec2 pick = id + floor(life) * 3.3;
+    float h = hash12(pick + 40.0);
+    if (h > 1.0 - pow(1.0 - max(uRainGlass * 0.55, wxLands() * 0.4), exp2(more))) continue;
+    vec2 o = (vec2(hash12(pick + 1.0), hash12(pick + 5.0)) - 0.5) * 0.45;
+    float age = fract(life);
+    glassDrop((fract(p) - 0.5 - o) * vec2(1.0, 0.88), 0.1 + 0.16 * fract(h * 77.0), smoothstep(0.0, 0.08, age) * smoothstep(1.0, 0.7, age));
+  }
+  if (uRainGlass < 0.001) return; // only landed on you: they lie still
+  // Drops that run down in jerks and leave small ones behind.
+  vec2 p = at * vec2(9.0, 1.7);
+  p.y += WX_RAIN * 0.05 + hash12(vec2(floor(p.x), 3.0)) * 20.0;
+  vec2 id = floor(p);
+  float h = hash12(id + 60.0);
+  if (h > 1.0 - pow(1.0 - uRainGlass * 0.75, exp2(more))) return;
+  vec2 f = fract(p) - 0.5;
+  float ph = WX_RAIN * (0.35 + 0.4 * h) + h * 60.0;
+  float y = -0.36 * sin(ph + sin(ph + 0.5 * sin(ph)));
+  float bend = 0.07 * sin(f.y * 13.0 + h * 40.0) + (fract(h * 53.0) - 0.5) * 0.4;
+  float above = (f.y - y) / max(0.42 - y, 0.05);
+  if (above > 0.0 && above < 1.0) {
+    vec2 bead = vec2(f.x - bend, (fract(f.y * 13.0) - 0.5) * 9.0 / 1.7 / 13.0);
+    glassDrop(bead, 0.13 * (1.0 - above), smoothstep(0.02, 0.12, above));
+  }
+  float yBend = 0.07 * sin(y * 13.0 + h * 40.0) + (fract(h * 53.0) - 0.5) * 0.4;
+  glassDrop(vec2(f.x - yBend, (f.y - y) * 9.0 / 1.7 * 0.8), 0.17 + 0.07 * fract(h * 19.0), 1.0);
+}
+
+// ---- Confetti ----
+vec3 confettiLayer(vec3 color, vec3 picture, vec2 at, float scale, float fall, float alpha, float seed, float blur) {
+  vec2 p = at * scale;
+  float clock = WX_CONFETTI;
+  bool lies = uWxFly > 0.5 && gLanding > 0.0;
+  if (uWxFly < 0.5) {
+    p.y += WX_CONFETTI * fall;
+    p.x += uWxTimes[2].y * (0.6 - 0.4 * fall) + at.y * scale * uWxWindNow * 0.2;
+  }
+  vec2 id = floor(p);
+  float life = 0.0;
+  if (lies) {
+    life = WX_CONFETTI * 0.055 + hash12(id + 23.0) * 9.0;
+    seed += floor(life) * 3.3;
+  }
+  float h = hash12(id + seed);
+  if (h >= cellFill(uFxConfetti * (lies ? 0.4 * gLanding : uWxFly > 0.5 ? 0.52 : 0.45), id, uConfCount)) return color;
+  vec2 o = (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5 * wxJitter();
+  float kind = uConfShape;
+  if (kind > 4.5) kind = floor(fract(h * 191.0) * 5.0);
+  if (kind > 3.5) o *= 0.35; // streamers need the room
+  vec2 f = fract(p) - 0.5 - o;
+  float d = length(f);
+  float edge = 0.02 * uWxSoft * uWxSoft * uWxSoft + 0.09 * blur;
+  float size = wxOwnSize(h);
+  float still = 0.0; // 1 when it lies on the screen
+  if (uWxFly > 0.5) size *= 0.65 + 0.35 * fract(h * 57.3);
+  if (lies) {
+    vec3 rest = landed(fract(life), fract(h * 77.0));
+    size *= rest.x;
+    alpha *= rest.y;
+    clock = rest.z;
+    still = smoothstep(0.0, 0.07, fract(life));
+  }
+  if (wxPast(d, (kind > 3.5 ? 0.38 + 1.5 * edge : 0.18 + 2.5 * edge) * size, o)) return color;
+  float a = clock * (1.5 + h * 6.0) + h * 20.0;
+  float flip = mix(cos(clock * (2.0 + h * 3.0) + h * 9.0), 0.9, still);
+  float shade = 1.0;
+  float glint = pow(abs(flip), 12.0);
+  float shape;
+  if (kind > 3.5) {
+    // A curly ribbon, seen from the side: the turns that face away are darker.
+    f = wxTurn((h * 40.0 - floor(h * 40.0) - 0.5) * 1.6) * f / size;
+    float curl = f.y * 26.0 + clock * 2.0 + h * 30.0;
+    shape = max(abs(f.x - 0.055 * sin(curl)) - 0.012 - 0.016 * abs(cos(curl)), abs(f.y) - 0.36);
+    shade = 0.62 + 0.38 * cos(curl);
+    glint = pow(max(cos(curl), 0.0), 10.0);
+  } else {
+    f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f / size;
+    f.y /= 0.25 + 0.75 * abs(flip);
+    if (kind < 0.5) shape = max(abs(f.x) - 0.1, abs(f.y) - 0.05);
+    else if (kind < 1.5) shape = length(f) - 0.085;
+    else if (kind < 2.5) shape = wxStar(f / 0.14) * 0.14;
+    else shape = wxHeart(f / 0.12) * 0.12;
+    shade = 0.75 + 0.25 * sign(flip);
+  }
+  float m = smoothstep(edge, -0.05 * blur, shape);
+  vec3 paper = confTint(0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67))), h, picture);
+  // Light falls on the pieces only when something asks for it, so plain confetti stays flat.
+  float lit = max(uConfShine, max(uWxDepth * 0.7, step(3.5, kind) * 0.8));
+  paper *= mix(1.0, shade, lit);
+  if (uConfShine > 0.001) paper = mix(paper, vec3(1.0), glint * uConfShine * 0.9);
+  color = mix(color, paper, m * alpha * uWxStrength);
+  if (uWxGlow > 0.001) color += paper * wxHalo(d, o) * alpha * uWxStrength;
+  return color;
+}
+
+// ---- Twinkles ----
+vec3 twinkleLayer(vec3 color, vec3 picture, vec2 at, float scale, float alpha, float seed) {
+  vec2 p = at * scale;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h >= cellFill(uFxSparkle * (uWxFly > 0.5 ? 0.8 : 0.7), id, uTwinkleCount)) return color;
+  float tw = sin(WX_TWINKLE * (1.2 + h * 2.5) + h * 60.0);
+  if (tw <= 0.0) return color; // out at the moment
+  tw = pow(tw, 6.0);
+  vec2 o = (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6 * wxJitter();
+  if (uTwinkleRays > 0.3201) o *= max((0.5 - uTwinkleRays) / 0.18, 0.0); // long rays need the room
+  vec2 f = fract(p) - 0.5 - o;
+  float glow = wxHalo(length(f), o);
+  f /= wxOwnSize(h);
+  float d = length(f);
+  float w = 0.65 + 0.35 * uWxSoft * uWxSoft * uWxSoft;
+  float star;
+  if (uTwinkleShape > 2.5) {
+    star = exp(-d * d / (uTwinkleRays * uTwinkleRays * 0.09)) * smoothstep(0.5, 0.3, d);
+  } else {
+    float rays = smoothstep(0.035 * w, 0.0, abs(f.x)) + smoothstep(0.035 * w, 0.0, abs(f.y));
+    if (uTwinkleShape > 1.5) {
+      vec2 g = vec2(f.x + f.y, f.x - f.y) * 0.7071068;
+      rays += 0.6 * smoothstep(uTwinkleRays * 0.65, 0.0, d) * (smoothstep(0.03 * w, 0.0, abs(g.x)) + smoothstep(0.03 * w, 0.0, abs(g.y)));
+    } else if (uTwinkleShape > 0.5) {
+      rays = smoothstep(0.035 * w, 0.0, abs(f.x)) + smoothstep(0.035 * w, 0.0, abs(f.x * 0.5 + f.y * 0.8660254)) + smoothstep(0.035 * w, 0.0, abs(f.x * 0.5 - f.y * 0.8660254));
+    }
+    star = rays * smoothstep(uTwinkleRays, 0.0, d) + smoothstep(0.07 * w, 0.0, d);
+  }
+  star += glow;
+  return color + twinkleTint(vec3(1.0, 0.97, 0.88), h, picture) * star * tw * 0.9 * alpha * uWxStrength;
+}
+
+// ---- Floating lights ----
+vec3 lightsLayer(vec3 color, vec3 picture, vec2 at, float scale, float rise, float alpha, float seed) {
+  vec2 p = at * scale;
+  if (uWxFly < 0.5) p.y -= WX_LIGHTS * rise;
+  vec2 id = floor(p);
+  float h = hash12(id + seed);
+  if (h >= cellFill(uFxBokeh * (uWxFly > 0.5 ? 0.88 : 0.8), id, uLightsCount)) return color;
+  vec2 o = (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4 * wxJitter();
+  vec2 f = fract(p) - 0.5 - o;
+  float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
+  float d = length(f);
+  if (wxPast(d, r * (1.25 + 0.5 * max(uWxSoft - 1.0, 0.0)), o)) return color;
+  vec3 tint = 0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67)));
+  float e = d;
+  if (uLightsShape > 0.5 && uLightsShape < 1.5) e = (wxHexagon(f / r) + 1.0) * r;
+  else if (uLightsShape > 2.5 && uLightsShape < 3.5) e = (wxHeart(f / r) + 1.0) * r;
+  float disc = wxDisc(e, r, 0.2);
+  float rim = disc * smoothstep(0.68, 0.92, e / r);
+  if (uLightsShape > 1.5 && uLightsShape < 2.5) disc = rim * 1.5;
+  else if (uLightsShape > 3.5) {
+    // A thin shimmering skin with a window reflected in it.
+    vec2 n = f / r;
+    float shine = smoothstep(0.24, 0.1, length((n - vec2(-0.42, 0.45)) * vec2(1.0, 1.3))) + 0.5 * smoothstep(0.16, 0.05, length(n - vec2(0.45, -0.5)));
+    tint = mix(tint, 0.55 + 0.45 * cos(6.2831853 * (e / r * 1.2 + atan(n.y, n.x) * 0.1591549 + WX_LIGHTS * 0.05 + h + vec3(0.0, 0.33, 0.67))), 0.8);
+    disc = disc * (0.12 + 2.2 * pow(min(e / r, 1.0), 5.0)) + shine * 2.6 * disc;
+  }
+  disc += rim * uLightsRim * 1.6 + wxHalo(d, o) * 2.0;
+  disc *= 0.7 + 0.3 * sin(WX_LIGHTS * 0.7 + h * 30.0);
+  return color + lightsTint(tint, h, picture) * disc * 0.22 * alpha * uWxStrength;
+}
+
+// ---- Lightning bolt: a jagged line from the top, and two branches. ----
+float boltPath(float y, float seed) {
+  float x = 0.0;
+  float size = 0.16;
+  float often = 5.0;
+  for (int i = 0; i < 4; i++) {
+    float k = y * often;
+    float n = floor(k);
+    x += (mix(hash12(vec2(n, seed)), hash12(vec2(n + 1.0, seed)), k - n) - 0.5) * size;
+    size *= 0.5;
+    often *= 2.3;
+    seed += 5.0;
+  }
+  return x;
+}
+
+float bolt(vec2 at, float slot) {
+  float top = 1.0 - at.y;
+  float x0 = (0.15 + 0.7 * hash12(vec2(slot, 31.0))) * uAspect + (hash12(vec2(slot, 33.0)) - 0.5) * 0.5 * top;
+  float line = x0 + boltPath(top, slot + 3.0);
+  float reach = 0.55 + 0.5 * hash12(vec2(slot, 41.0));
+  float thick = 0.0016 + 0.0022 * uBoltFork;
+  float light = thick / (abs(at.x - line) + 0.0008) * smoothstep(reach, reach - 0.12, top);
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float from = 0.15 + 0.35 * hash12(vec2(slot, 51.0 + fi));
+    float down = top - from;
+    if (down < 0.0) continue;
+    float way = hash12(vec2(slot, 61.0 + fi)) < 0.5 ? -1.0 : 1.0;
+    float start = x0 + boltPath(from, slot + 3.0);
+    float branch = start + way * down * 0.7 + boltPath(down, slot + 90.0 + fi * 9.0) - boltPath(0.0, slot + 90.0 + fi * 9.0);
+    light += 0.5 * thick / (abs(at.x - branch) + 0.0008) * smoothstep(0.34, 0.1, down);
+  }
+  return light;
+}
+
+// The five effects with things that move, when they fly towards you or away.
+vec3 flyWeather(vec3 color, vec2 uv) {
+  vec3 picture = color;
+  vec2 sky = flySpace(uv);
+  vec2 slide = wxParallax(1.0);
+  float behind = mix(1.0, wxBehind(picture), uWxDepth);
+  float lands = wxLands();
+  vec2 glass = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5) * exp2(-uWxSize); // where things lie: no wind moves them there
+  if (uFxSnow > 0.001) {
+    vec2 s = sky * exp2(-uSnowSize);
+    flyFill(uFxSnow * 0.62, uSnowCount);
+    for (int i = 0; i < 5; i++) {
+      vec4 layer = uFlyLayers[FLY_SNOW + i];
+      float near = layer.x;
+      float alpha = 0.95 * layer.z * mix(behind, 1.0, near);
+      color = snowLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_SNOW + i], layer.y, 0.0, uFxSnow * 0.62, 0.16, alpha, alpha, layer.w, smoothstep(0.45, 1.0, near) * (0.5 + 0.5 * uWxDepth));
+    }
+    if (uSnowGround > 0.001) color = snowGround(color, picture, uv);
+    if (lands > 0.001) {
+      gLanding = lands;
+      flyFill(uFxSnow * 0.62 * lands, uSnowCount);
+      color = snowLayer(color, picture, glass * exp2(-uSnowSize) + 9.0, 5.5, 0.0, uFxSnow * 0.62 * lands, 0.17, 0.92, 0.6, 151.0, 0.0);
+      gLanding = 0.0;
+    }
+  }
+  if (uFxRain > 0.001) {
+    vec2 s = sky * exp2(-uRainSize);
+    flyFill(uFxRain * 0.58, uRainCount);
+    for (int i = 0; i < 4; i++) {
+      vec4 layer = uFlyLayers[FLY_RAIN + i];
+      float near = layer.x;
+      color = rainFlyLayer(color, picture, s + slide * (0.15 + 1.4 * near), layer.y, uFlyShift[FLY_RAIN + i], layer.w, 0.8 * layer.z * mix(behind, 1.0, near));
+    }
+    if (uRainSplash > 0.001) color = rainSplashes(color, picture, uv);
+    color *= 1.0 - uFxRain * 0.18 * uWxStrength;
+    if (uRainGlass > 0.001 || lands > 0.001) color = gDrop.z > 0.0 ? mix(color, vec3(1.0), gDrop.z * 0.75) : color * (1.0 + gDrop.z);
+  }
+  if (uFxConfetti > 0.001) {
+    vec2 s = sky * exp2(-uConfSize);
+    flyFill(uFxConfetti * 0.52, uConfCount);
+    for (int i = 0; i < 4; i++) {
+      vec4 layer = uFlyLayers[FLY_CONFETTI + i];
+      float near = layer.x;
+      color = confettiLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_CONFETTI + i], layer.y, 0.0, layer.z * mix(behind, 1.0, near), layer.w, smoothstep(0.5, 1.0, near) * (0.3 + 0.7 * uWxDepth));
+    }
+    if (lands > 0.001) {
+      gLanding = lands;
+      flyFill(uFxConfetti * 0.4 * lands, uConfCount);
+      color = confettiLayer(color, picture, glass * exp2(-uConfSize) + 9.0, 5.0, 0.0, 1.0, 151.0, 0.0);
+      gLanding = 0.0;
+    }
+  }
+  if (uFxSparkle > 0.001) {
+    vec2 s = sky * exp2(-uTwinkleSize);
+    flyFill(uFxSparkle * 0.8, uTwinkleCount);
+    for (int i = 0; i < 3; i++) {
+      vec4 layer = uFlyLayers[FLY_TWINKLE + i];
+      float near = layer.x;
+      color = twinkleLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_TWINKLE + i], layer.y, layer.z * mix(behind, 1.0, near), layer.w);
+    }
+  }
+  if (uFxBokeh > 0.001) {
+    vec2 s = sky * exp2(-uLightsSize);
+    flyFill(uFxBokeh * 0.88, uLightsCount);
+    for (int i = 0; i < 3; i++) {
+      vec4 layer = uFlyLayers[FLY_LIGHTS + i];
+      float near = layer.x;
+      color = lightsLayer(color, picture, s + slide * (0.15 + 1.4 * near) + uFlyShift[FLY_LIGHTS + i], layer.y, 0.0, 1.2 * layer.z * mix(behind, 1.0, near), layer.w);
+    }
+  }
+  return color;
+}
+
+// The same five, when they fall down the screen (the normal way).
+vec3 fallWeather(vec3 color, vec2 uv) {
+  vec3 picture = color;
+  vec2 at = wxSpace(uv, 1.0);
+  vec2 slide = wxParallax(1.0);
+  bool deep = uWxDepth > 0.001;
+  float behind = deep ? wxBehind(picture) * uWxDepth : 0.0;
+  if (uFxSnow > 0.001) {
+    vec2 s = wxZoom(at, uSnowSize);
+    if (deep) {
+      color = snowLayer(color, picture, s + slide * 0.15, 32.0, 0.5, uFxSnow * 0.95, 0.12, 0.65 * behind, 0.65 * behind, 67.0, 0.0);
+    }
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      color = snowLayer(color, picture, s + slide * (0.6 - 0.15 * fi), 7.0 + fi * 6.0, 0.9 - fi * 0.22, uFxSnow * (0.35 + 0.2 * fi), 0.16 - fi * 0.035, 0.95 - fi * 0.2, 1.0, fi * 17.0, 0.0);
+    }
+    if (uSnowGround > 0.001) color = snowGround(color, picture, uv);
+    if (deep) {
+      color = snowLayer(color, picture, s + slide * 1.0, 3.6, 0.95, uFxSnow * 0.35, 0.17, 0.5 * uWxDepth, 0.5 * uWxDepth, 101.0, 0.55);
+      color = snowLayer(color, picture, s + slide * 1.6, 1.7, 0.75, uFxSnow * 0.3, 0.19, 0.26 * uWxDepth, 0.26 * uWxDepth, 131.0, 0.85);
+    }
+  }
+  if (uFxRain > 0.001) {
+    vec2 s = wxZoom(at, uRainSize);
+    if (deep) color = rainLayer(color, picture, s + slide * 0.15, vec2(150.0, 6.0), 9.0, uFxRain * 0.75, 0.25 * behind, 0.35 * behind, 47.0, -1.0);
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      color = rainLayer(color, picture, s + slide * (0.6 - 0.25 * fi), vec2(70.0 + fi * 40.0, 2.5 + fi), 5.5 + fi * 2.0, uFxRain * 0.55, 0.55 - fi * 0.15, 1.0, fi * 9.0, 0.0);
+    }
+    if (deep) color = rainLayer(color, picture, s + slide * 1.4, vec2(26.0, 1.1), 4.2, uFxRain * 0.3, 0.3 * uWxDepth, 0.3 * uWxDepth, 59.0, 0.3);
+    if (uRainSplash > 0.001) color = rainSplashes(color, picture, uv);
+    color *= 1.0 - uFxRain * 0.18 * uWxStrength;
+    if (uRainGlass > 0.001) color = gDrop.z > 0.0 ? mix(color, vec3(1.0), gDrop.z * 0.75) : color * (1.0 + gDrop.z);
+  }
+  if (uFxConfetti > 0.001) {
+    vec2 s = wxZoom(at, uConfSize);
+    if (deep) color = confettiLayer(color, picture, s + slide * 0.2, 25.0, 0.62, 0.75 * behind, 47.0, 0.0);
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      color = confettiLayer(color, picture, s + slide * (0.7 - 0.25 * fi), 9.0 + fi * 6.0, 0.8 - fi * 0.2, 1.0, 31.0 + fi * 5.0, 0.0);
+    }
+    if (deep) color = confettiLayer(color, picture, s + slide * 1.4, 3.4, 0.75, 0.6 * uWxDepth, 77.0, 0.6);
+  }
+  if (uFxSparkle > 0.001) {
+    vec2 s = wxZoom(at, uTwinkleSize);
+    if (deep) color = twinkleLayer(color, picture, s + slide * 0.15, 38.0, behind, 87.0);
+    color = twinkleLayer(color, picture, s + slide * 0.5, 16.0, 1.0, 51.0);
+    if (deep) color = twinkleLayer(color, picture, s + slide * 1.2, 6.0, uWxDepth, 97.0);
+  }
+  if (uFxBokeh > 0.001) {
+    vec2 s = wxZoom(wxSpace(uv, -1.0), uLightsSize);
+    vec2 slideUp = wxParallax(-1.0);
+    if (deep) color = lightsLayer(color, picture, s + slideUp * 0.15, 11.0, 0.1, 1.5 * behind, 91.0);
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      color = lightsLayer(color, picture, s + slideUp * (0.7 - 0.3 * fi), 3.0 + fi * 2.0, 0.05 + fi * 0.04, 1.0, 71.0 + fi * 3.0);
+    }
+    if (deep) color = lightsLayer(color, picture, s + slideUp * 1.5, 1.5, 0.05, 0.6 * uWxDepth, 111.0);
+  }
+  return color;
 }
 
 vec3 addWeather(vec3 color, vec2 uv) {
   vec3 picture = color;
-  vec2 at = wxSpace(uv, 1.0);
-  if (uFxSnow > 0.001) {
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float fall = 0.9 - fi * 0.22;
-      vec2 p = at * (7.0 + fi * 6.0);
-      p.y += uWxClock * fall;
-      p.x += uWxClock * fall * uFxWind * 0.8 - p.y * uFxWind * 0.25;
-      vec2 id = floor(p);
-      float h = hash12(id + fi * 17.0);
-      if (h > wxFill(uFxSnow * (0.35 + 0.2 * fi), id)) continue;
-      vec2 cell = fract(p);
-      vec2 o = (vec2(hash12(id + fi * 17.0 + 3.1), hash12(id + fi * 17.0 + 7.7)) - 0.5) * 0.6;
-      o.x += sin(uWxClock * (0.6 + h) + h * 40.0) * 0.12;
-      o *= wxJitter();
-      float d = length(cell - 0.5 - o);
-      float r = (0.16 - fi * 0.035) * wxOwnSize(h);
-      vec3 tint = wxTint(vec3(0.97, 0.98, 1.0), h, picture);
-      color = mix(color, tint, wxDisc(d, r, 0.65) * (0.95 - fi * 0.2) * uWxStrength);
-      if (uWxGlow > 0.001) color += tint * wxHalo(d, o) * uWxStrength;
-    }
-  }
-  if (uFxRain > 0.001) {
-    for (int i = 0; i < 2; i++) {
-      float fi = float(i);
-      vec2 p = at * vec2(70.0 + fi * 40.0, 2.5 + fi);
-      p.y += uWxClock * (5.5 + fi * 2.0);
-      p.x += p.y * uFxWind * 3.0 / (2.5 + fi) * 0.35;
-      vec2 id = floor(p);
-      float h = hash12(id + fi * 9.0);
-      if (h < wxFill(uFxRain * 0.55, id)) {
-        vec2 f = fract(p) - 0.5;
-        float shift = (hash12(id + 2.0) - 0.5) * 0.6 * wxJitter();
-        float side = abs(f.x - shift);
-        float along = smoothstep(0.45 * wxOwnSize(h), 0.0, abs(f.y));
-        vec3 tint = wxTint(vec3(0.75, 0.82, 0.95), h, picture);
-        color = mix(color, tint, wxDisc(side, 0.16 * (1.0 + 0.5 * max(uWxSoft - 1.0, 0.0)), 1.0) * along * (0.55 - fi * 0.15) * uWxStrength);
-        if (uWxGlow > 0.001) color += tint * wxHalo(side, vec2(shift, 0.0)) * along * uWxStrength;
-      }
-    }
-    color *= 1.0 - uFxRain * 0.18 * uWxStrength;
-  }
-  if (uFxConfetti > 0.001) {
-    for (int i = 0; i < 2; i++) {
-      float fi = float(i);
-      vec2 p = at * (9.0 + fi * 6.0);
-      p.y += uWxClock * (0.8 - fi * 0.2);
-      p.x += uWxClock * uFxWind * 0.6 - p.y * uFxWind * 0.2;
-      vec2 id = floor(p);
-      float h = hash12(id + 31.0 + fi * 5.0);
-      if (h < wxFill(uFxConfetti * 0.45, id)) {
-        vec2 o = (vec2(hash12(id + 4.0), hash12(id + 8.0)) - 0.5) * 0.5 * wxJitter();
-        vec2 f = fract(p) - 0.5 - o;
-        float d = length(f);
-        float a = uWxClock * (1.5 + h * 6.0) + h * 20.0;
-        f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f / wxOwnSize(h);
-        f.y /= 0.25 + 0.75 * abs(cos(uWxClock * (2.0 + h * 3.0) + h * 9.0));
-        float m = smoothstep(0.02 * uWxSoft * uWxSoft * uWxSoft, 0.0, max(abs(f.x) - 0.1, abs(f.y) - 0.05));
-        vec3 paper = wxTint(0.55 + 0.45 * cos(6.2831853 * (h * 7.0 + vec3(0.0, 0.33, 0.67))), h, picture);
-        color = mix(color, paper, m * uWxStrength);
-        if (uWxGlow > 0.001) color += paper * wxHalo(d, o) * uWxStrength;
-      }
-    }
-  }
-  if (uFxSparkle > 0.001) {
-    vec2 p = at * 16.0;
-    vec2 id = floor(p);
-    float h = hash12(id + 51.0);
-    if (h < wxFill(uFxSparkle * 0.7, id)) {
-      vec2 o = (vec2(hash12(id + 5.0), hash12(id + 6.0)) - 0.5) * 0.6 * wxJitter();
-      vec2 f = fract(p) - 0.5 - o;
-      float glow = wxHalo(length(f), o);
-      f /= wxOwnSize(h);
-      float tw = pow(max(0.0, sin(uWxClock * (1.2 + h * 2.5) + h * 60.0)), 6.0);
-      float d = length(f);
-      float w = 0.65 + 0.35 * uWxSoft * uWxSoft * uWxSoft;
-      float star = (smoothstep(0.035 * w, 0.0, abs(f.x)) + smoothstep(0.035 * w, 0.0, abs(f.y))) * smoothstep(0.32, 0.0, d) + smoothstep(0.07 * w, 0.0, d);
-      star += glow;
-      color += wxTint(vec3(1.0, 0.97, 0.88), h, picture) * star * tw * 0.9 * uWxStrength;
-    }
-  }
-  if (uFxBokeh > 0.001) {
-    vec2 rising = wxSpace(uv, -1.0);
-    for (int i = 0; i < 2; i++) {
-      float fi = float(i);
-      vec2 p = rising * (3.0 + fi * 2.0);
-      p.y -= uWxClock * (0.05 + fi * 0.04);
-      vec2 id = floor(p);
-      float h = hash12(id + 71.0 + fi * 3.0);
-      if (h < wxFill(uFxBokeh * 0.8, id)) {
-        vec2 o = (vec2(hash12(id + 1.0), hash12(id + 2.0)) - 0.5) * 0.4 * wxJitter();
-        vec2 f = fract(p) - 0.5 - o;
-        float r = (0.18 + 0.16 * hash12(id + 9.0) * wxJitter()) * wxOwnSize(h);
-        float d = length(f);
-        float disc = wxDisc(d, r, 0.2) + wxHalo(d, o) * 2.0;
-        disc *= 0.7 + 0.3 * sin(uWxClock * 0.7 + h * 30.0);
-        vec3 tint = wxTint(0.6 + 0.4 * cos(6.2831853 * (h * 3.0 + vec3(0.0, 0.33, 0.67))), h, picture);
-        color += tint * disc * 0.22 * uWxStrength;
-      }
-    }
-  }
+  if (uWxFly > 0.5) color = flyWeather(color, uv);
+  else color = fallWeather(color, uv);
   if (uFxLeak > 0.001) {
     vec2 k = vec2(uAspect, 1.0);
-    vec2 a = vec2(0.05 + 0.25 * sin(uWxClock * 0.13), 0.85 + 0.15 * cos(uWxClock * 0.11)) * k;
-    vec2 b = vec2(0.95 - 0.2 * sin(uWxClock * 0.09 + 1.0), 0.1 + 0.25 * sin(uWxClock * 0.07)) * k;
+    vec2 a = vec2(0.05 + 0.25 * sin(WX_LEAK * 0.13), 0.85 + 0.15 * cos(WX_LEAK * 0.11)) * k;
+    vec2 b = vec2(0.95 - 0.2 * sin(WX_LEAK * 0.09 + 1.0), 0.1 + 0.25 * sin(WX_LEAK * 0.07)) * k;
     // Turned and swirled like the rest, but sized in place, so big leaks stay at the edges.
-    vec2 q = (at - k * 0.5) * exp2(uWxSize) + k * 0.5;
-    float tight = exp2(-2.0 * uWxSize) * (1.0 - 0.35 * uWxGlow) / (0.4 + 0.6 * uWxSoft * uWxSoft);
+    vec2 q = (wxSpace(uv, 1.0) - k * 0.5) * exp2(uWxSize) + k * 0.5;
+    float tight = exp2(-2.0 * uWxSize - 1.5 * uLeakSize) * (1.0 - 0.35 * uWxGlow) / (0.4 + 0.6 * uWxSoft * uWxSoft);
     float la = exp(-dot(q - a, q - a) * 3.5 * tight);
     float lb = exp(-dot(q - b, q - b) * 4.5 * tight);
-    vec3 leak = wxTint(vec3(1.0, 0.5, 0.18), 0.012, picture) * la + wxTint(vec3(1.0, 0.25, 0.55), 0.023, picture) * lb;
+    vec3 one = vec3(1.0, 0.5, 0.18);
+    vec3 two = vec3(1.0, 0.25, 0.55);
+    if (uLeakColors > 4.5) {
+      one = vec3(uLeakMineR, uLeakMineG, uLeakMineB);
+      two = mix(one, vec3(1.0), 0.35);
+    } else if (uLeakColors > 3.5) {
+      one = wheelColor(WX_LEAK * 0.02);
+      two = wheelColor(WX_LEAK * 0.02 + 0.35);
+    } else if (uLeakColors > 2.5) {
+      one = vec3(1.0, 0.72, 0.25);
+      two = vec3(1.0, 0.86, 0.55);
+    } else if (uLeakColors > 1.5) {
+      one = vec3(0.15, 1.0, 0.55);
+      two = vec3(0.5, 0.25, 1.0);
+    } else if (uLeakColors > 0.5) {
+      one = vec3(0.1, 0.75, 1.0);
+      two = vec3(0.15, 0.3, 1.0);
+    }
+    if (uLeakRays > 0.001) {
+      vec2 v = q - vec2(-0.12, 1.15);
+      float turn = atan(v.y, v.x) * 9.0;
+      float beams = (0.5 + 0.5 * sin(turn * 1.7 + WX_LEAK * 0.12)) * (0.5 + 0.5 * sin(turn * 2.9 - WX_LEAK * 0.17 + 2.0)) + 0.35 * (0.5 + 0.5 * sin(turn * 6.1 + WX_LEAK * 0.23));
+      la += beams * uLeakRays * 1.3 * exp(-length(v) * 0.75 * sqrt(tight));
+    }
+    if (uLeakColors < 4.5) {
+      one = wxTint(one, 0.012, picture);
+      two = wxTint(two, 0.023, picture);
+    }
+    vec3 leak = one * la + two * lb;
     float amount = (1.0 - pow(1.0 - uFxLeak * 0.85, exp2(uWxCount + 1.5 * uWxGlow))) * uWxStrength;
     color = 1.0 - (1.0 - color) * (1.0 - leak * amount);
   }
@@ -820,9 +1530,13 @@ vec3 addWeather(vec3 color, vec2 uv) {
     float beat = mod(uClock, 3600.0) * 0.7;
     float slot = floor(beat);
     float fr = fract(beat);
-    float strike = step(pow(1.0 - uFxLightning * 0.55, exp2(uWxCount)), hash12(vec2(slot, 7.0)));
+    float strike = uBoltStrike;
     float flash = strike * smoothstep(0.0, 0.01, fr) * smoothstep(0.16, 0.02, fr) * (0.55 + 0.45 * step(0.5, fract(fr * 24.0)));
-    color = mix(color, wxTint(vec3(0.85, 0.9, 1.0), 0.02, picture), flash * 0.75 * uWxStrength);
+    color = mix(color, boltTint(vec3(0.85, 0.9, 1.0), 0.02, picture), flash * 0.75 * uBoltFlash * uWxStrength);
+    if (uBoltFork > 0.001 && strike > 0.5 && fr < 0.4) {
+      float glow = min(bolt(vec2(uv.x * uAspect, uv.y), slot), 3.0) * smoothstep(0.0, 0.01, fr) * smoothstep(0.4, 0.08, fr);
+      color += boltTint(vec3(0.7, 0.8, 1.0), 0.02, picture) * glow * (0.4 + 0.8 * uBoltFork) * uWxStrength;
+    }
   }
   return color;
 }
@@ -923,7 +1637,8 @@ float retroBend(inout vec2 uv) {
 
 vec3 applyPost(sampler2D tex, vec2 uv) {
   float shown = (uFxCrt > 0.001 || uFxVhs > 0.001) ? retroBend(uv) : 1.0;
-  vec2 q = cameraUv(uv);
+  if (uFxRain > 0.001 && (uRainGlass > 0.001 || wxLands() > 0.001)) glassDrops(uv);
+  vec2 q = cameraUv(uv + gDrop.xy);
   vec2 c = uv - 0.5;
   vec2 flatQ = q;
   vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : sampleFold(tex, q);
@@ -985,6 +1700,8 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     vec3 edge = abs(r - l) + abs(u - d);
     color = mix(color, color * 0.35 + edge * 2.2, uFxEdges * 0.85);
   }
+  if (uSurfShine < 0.999) color = matte(color);
+  if (uSurfTexture > 0.5) color = onMaterial(color, q);
   // Raised surface: light from the top left, using brightness as height.
   if (uFx3dRelief > 0.001) {
     vec2 o = vec2(-px.x, px.y) * 2.0;
@@ -1149,21 +1866,51 @@ function isTrailBlended(shaderId, points) {
 // the slider rebuilds that one shader with the value live (a short pause the first time; three.js
 // keeps built programs, so going back and forth later is quick).
 
-// At most 31 keys: fixDefaults keeps one bit for each.
 const POST_EXTRAS = {
-  ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
+  ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
   ...Object.fromEntries(['uFx3dShape', 'uFx3dBuild', 'uFx3dCloth', 'uFx3dFloor'].map((key) => [key, DEPTH_UNIFORMS[key]])),
 };
 const shaderDefaults = new WeakMap();
 
 /**
  * The settings all weather effects share go live together, and only while some weather is on:
- * then trying out all ten rebuilds the shader once, and moving them with no weather costs nothing.
+ * then trying out all of them rebuilds the shader once, and moving them with no weather costs
+ * nothing. The same goes for each effect's own settings, while that effect is on.
  */
-function sharedWeatherLive(values) {
-  return Object.keys(WEATHER_EFFECT_UNIFORMS).some((key) => key !== 'uFxWind' && values[key] > 0.001)
-    && Object.entries(WEATHER_SHARED_UNIFORMS).some(([key, spec]) => Math.abs((values[key] ?? shaderDefault(spec)) - shaderDefault(spec)) > 1e-7);
+// Speeds and gusts only move the clocks, so they need no rebuilt shader.
+const inShader = (specs) => Object.fromEntries(Object.entries(specs).filter(([key]) => !/(Speed|Gust)$/.test(key)));
+// Depth is a group of its own: it draws more layers, and they stay light while the other shared settings are fixed.
+const WEATHER_EFFECTS = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uFxWind');
+const { uWxFly, uWxLand, uWxDepth, ...WEATHER_SHARED_REST } = WEATHER_SHARED_UNIFORMS;
+const WEATHER_GROUPS = [
+  { effects: WEATHER_EFFECTS, specs: { uWxDepth } },
+  { effects: WEATHER_EFFECTS, specs: { uWxFly, uWxLand } },
+  { effects: WEATHER_EFFECTS, specs: inShader(WEATHER_SHARED_REST) },
+  ...WEATHER_OWN_SECTIONS.map(({ effect, specs }) => ({ effects: [effect], specs: inShader(specs) })),
+];
+const WEATHER_GROUP_OF = Object.fromEntries(WEATHER_GROUPS.flatMap(({ specs }, index) => Object.keys(specs).map((key) => [key, index])));
+
+function weatherGroupLive({ effects, specs }, values) {
+  return effects.some((key) => values[key] > 0.001)
+    && Object.entries(specs).some(([key, spec]) => Math.abs((values[key] ?? shaderDefault(spec)) - shaderDefault(spec)) > 1e-7);
 }
+
+/** The effects with a clock of their own: its place in uWxTimes, and the setting that drives it. */
+const WEATHER_SPEEDS = ['uSnowSpeed', 'uRainSpeed', 'uConfSpeed', 'uTwinkleSpeed', 'uLightsSpeed', 'uLeakSpeed'];
+
+/**
+ * Falls (uWxFly), towards you or away: the layers of each effect. `clock` is its place in WEATHER_SPEEDS, `pace` how many
+ * layers start in a second, `far` the scale of a layer in the sky, `grow` how much of that is left right before your eyes.
+ * The order and the counts match the FLY_ numbers in the shader. Paces make whole numbers an hour, when the clocks start over.
+ */
+const FLY = [
+  { clock: 0, count: 5, pace: 0.3125, far: 30, grow: 0.06 },
+  { clock: 1, count: 4, pace: 1.2, far: 24, grow: 0.1 },
+  { clock: 2, count: 4, pace: 0.4, far: 26, grow: 0.075 },
+  { clock: 3, count: 3, pace: 0.15, far: 32, grow: 0.1 },
+  { clock: 4, count: 3, pace: 0.1125, far: 9, grow: 0.13 },
+];
+const FLY_COUNT = FLY.reduce((sum, { count }) => sum + count, 0);
 
 function shaderDefault(spec) {
   let value = shaderDefaults.get(spec);
@@ -1308,9 +2055,17 @@ function shaderPixelRatioCap(shaderId, liteMode = false) {
 const PIXEL_BUDGET = {
   mirrors: 2.1e6, cave: 2.1e6, rain: 2.1e6, aurora: 3.7e6, fireworks: 3.7e6, jelly: 3.7e6, gears: 3.7e6,
   landscape: 3.7e6, city: 3.7e6, water: 3.7e6,
-  particles: 3.7e6,
+  skygarden: 2.1e6, sunwindow: 3.7e6, gardentown: 2.1e6,
+  particles: 3.7e6, smoke: 2.1e6, coderain: 3.7e6,
+  tunnel: 5e6, ribbons: 5e6, gem: 5e6, knot: 5e6, cyclic: 5e6,
   spocks: 5e6,
 };
+
+// Weather with Depth, or that falls towards you or away, is drawn in many layers over every pixel. With enough
+// of it on, every visual has this limit. Snow and confetti are the heavy ones; one light effect alone is no trouble.
+const WEATHER_BUDGET = 5e6;
+const WEATHER_WEIGHT = { uFxSnow: 2, uFxConfetti: 2, uFxRain: 1, uFxSparkle: 1, uFxBokeh: 1 };
+const WEATHER_CALM_SECONDS = 5; // so long after it is over, the picture is sharp again
 
 // Wormhole (Tunnel): tunnel lengths flown per unit of animation time. The count starts over after
 // WORMHOLE_LAP (hours), before it gets so big that the graphics card rounds it and the flight judders.
@@ -1358,6 +2113,8 @@ export class Visualizer {
     this.resolutionScale = defaultResolutionScale();
     /** Auto quality (src/autoQuality.js): the part of that resolution this device can keep up with. */
     this.autoScale = 1;
+    this.weatherHeavy = false;
+    this.weatherOver = 0;
     /** Tilt, movement and shaking of a phone (src/phoneMotion.js). null: not in use. */
     this.phoneMotion = null;
     this.liteMode = false;
@@ -1372,6 +2129,8 @@ export class Visualizer {
     this.lastDt = 1 / 60;
     this.spectrum = new SpectrumBands();
     this.sims = {};
+    /** Growing, blooming, getting old and starting again (src/lifeCycle.js). life.on(fn) hears what happens. */
+    this.life = new LifeCycle(THREE);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -1379,6 +2138,7 @@ export class Visualizer {
       depth: false, // every pass draws with depthTest off, so a depth buffer is never read
       powerPreference: 'high-performance',
     });
+    this.surfaceMaps = new SurfaceMaps(this.renderer);
     this.renderer.setPixelRatio(this.effectivePixelRatio());
     this.renderer.setClearColor(this.backgroundColor, 1);
     container.appendChild(this.renderer.domElement);
@@ -1422,11 +2182,18 @@ export class Visualizer {
         uTime: { value: 0 },
         uClock: { value: 0 },
         uWxClock: { value: 0 },
+        uWxTimes: { value: WEATHER_SPEEDS.map(() => new THREE.Vector2()) },
+        uWxWindNow: { value: 0 },
+        uFlyLayers: { value: Array.from({ length: FLY_COUNT }, () => new THREE.Vector4()) },
+        uFlyShift: { value: Array.from({ length: FLY_COUNT }, () => new THREE.Vector2()) },
+        uBoltStrike: { value: 0 },
         uAspect: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
         uCamOffset: { value: new THREE.Vector2(0, 0) },
         uTilt: { value: new THREE.Vector2(0, 0) },
         uTravel: { value: 0 },
+        uShapeTurn: { value: new THREE.Matrix3() },
+        uShapeTurned: { value: 0 },
         uEye: { value: new THREE.Vector2(0, 0) },
         uSwing: { value: 0 },
         uCamZoom: { value: 1 },
@@ -1449,6 +2216,7 @@ export class Visualizer {
       depthTest: false,
       depthWrite: false,
     });
+    Object.assign(this.compositeMaterial.uniforms, this.surfaceMaps.uniforms);
     this.prepareFixing(
       this.compositeMaterial,
       { vertex: FULLSCREEN_VERT, fragment: PRESENT_FRAG },
@@ -1456,6 +2224,7 @@ export class Visualizer {
     );
     this.fixDefaults(this.compositeMaterial, {});
     this.compositeScene.add(new THREE.Mesh(createFullscreenQuad(), this.compositeMaterial));
+    this.compositeMaterial.userData.fixing.lifeKeys = new Set(this.life.moves(null));
     this.spotFinder = new SpotFinder(THREE, this.renderer, POST_GLSL, this.compositeMaterial.uniforms);
     this.presentTarget = null;
     this.overlayTarget = null;
@@ -1463,7 +2232,7 @@ export class Visualizer {
     this.blackout = false;
     this.strobe = false;
     this.played = null;
-    /** Extra turning from the Launchkey's pitch strip, radians a second. */
+    /** Extra turning from a MIDI pitch strip or joystick, radians a second. */
     this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
     this.overlayLayers = [];
@@ -1488,6 +2257,8 @@ export class Visualizer {
       depthWrite: false,
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
+    this.deep = new EndlessZoom(this.renderer);
+    this.echo = new Echo(this.renderer);
     this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
@@ -1499,6 +2270,10 @@ export class Visualizer {
     this.geometries.spiro.setDrawRange(0, 6);
 
     this.taps = new Taps(THREE);
+    /** { minutes }: a show lets every visual live one life, also when the look itself doesn't ask for it. */
+    this.lifeShow = null;
+    /** What the Seed slider says (src/seed.js). */
+    this.seed = 0;
     this.initPasses();
     // The canvas itself says when its size changed. The window's resize event comes too early when a
     // phone is turned: the page still had its old height then, and the picture came out squashed.
@@ -1563,6 +2338,7 @@ export class Visualizer {
       material.uniforms.uBands = { value: this.spectrum.bands };
       material.uniforms.uPeaks = { value: this.spectrum.peaks };
     }
+    shader.hear?.(material.uniforms, 0, this.spectrum);
     if (shader.simulation) {
       material.uniforms.uState = { value: null };
       material.uniforms.uTunnelRun = { value: 0 }; // Tunnel only
@@ -1576,6 +2352,8 @@ export class Visualizer {
     // What a simulation hands over besides its texture (see apply() in crystalSims.js).
     for (const key of shader.fed ?? []) material.uniforms[key] = { value: 0 };
     if (usesTaps(shader)) Object.assign(material.uniforms, this.taps.uniforms); // clicks, see src/taps.js
+    for (const key of Object.keys(LIFE_OFF)) if (shader.fragment.includes(key) || vertex.includes(key)) material.uniforms[key] = { value: LIFE_OFF[key] };
+    if (usesPlants(shader)) Object.assign(material.uniforms, this.life.uniforms);
     // A layer that mirrors what is under it. As the main visual there is nothing under it.
     if (/uniform\s+sampler2D\s+uBelow\s*;/.test(shader.fragment)) material.uniforms.uBelow = { value: this.black };
     if (id === 'flow') {
@@ -1584,10 +2362,16 @@ export class Visualizer {
       material.uniforms.uLogoColliderShape = { value: 0 };
     }
 
-    const extras = Object.entries(shader.uniforms ?? {}).filter(
+    const surface = Object.entries(SURFACE_UNIFORMS).filter(([key]) => shader.fragment.includes(key));
+    for (const [key, spec] of surface) material.uniforms[key] = { value: shaderDefault(spec) };
+    if (surface.length) Object.assign(material.uniforms, this.surfaceMaps.uniforms);
+    const lives = Object.entries(LIFE_OFF).map(([key, value]) => [key, { value: value * 100, min: 0, max: 100, shaderMin: 0, shaderMax: 1, extra: true }]);
+    const extras = [...Object.entries(shader.uniforms ?? {}), ...surface, ...lives].filter(
       ([key, spec]) => spec.extra && canFix(key, [vertex, shader.fragment]),
     );
+    if (shader.fragment.includes('uAhead')) material.userData.ahead = new LookAhead(this.renderer, material, shader.fragment);
     this.prepareFixing(material, { vertex, fragment: shader.fragment }, extras);
+    material.userData.fixing.lifeKeys = new Set([...Object.keys(LIFE_OFF), ...this.life.moves(id)]);
     this.fixDefaults(material, {});
 
     const mesh = points
@@ -1639,6 +2423,31 @@ export class Visualizer {
     material.userData.fixing = { sources, entries, mask: -1 };
   }
 
+  /** Which keys of this material are fixed numbers with these values: one letter for each, 1 is fixed. */
+  fixedKeys({ entries, lifeKeys }, values) {
+    let mask = '';
+    const live = WEATHER_GROUPS.map((group) => weatherGroupLive(group, values));
+    for (const [key, spec] of entries) {
+      const group = WEATHER_GROUP_OF[key];
+      const value = values[key];
+      // While it lives, whatever its story moves stays a real uniform: no rebuilding halfway.
+      const fixed = this.life?.running && lifeKeys?.has(key) ? false : group !== undefined ? !live[group]
+        : value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7;
+      mask += fixed ? '1' : '0';
+    }
+    return mask;
+  }
+
+  fixedTexts({ sources, entries }, mask) {
+    const fixed = entries
+      .filter((_, index) => mask[index] === '1')
+      .map(([key, spec]) => [key, shaderDefault(spec)]);
+    return {
+      vertexShader: fixUniforms(sources.vertex, fixed),
+      fragmentShader: wrapFragment(fixUniforms(sources.fragment, fixed)),
+    };
+  }
+
   /**
    * Rebuild the material's shaders when the set of keys at their defaults changes. `values` are
    * this frame's shader values; a key missing from them counts as at its default.
@@ -1646,24 +2455,27 @@ export class Visualizer {
   fixDefaults(material, values) {
     const fixing = material?.userData?.fixing;
     if (!fixing || !fixing.entries.length) return;
-    let mask = 0;
-    const weatherLive = fixing.entries.some(([key]) => WEATHER_SHARED_UNIFORMS[key]) && sharedWeatherLive(values);
-    fixing.entries.forEach(([key, spec], index) => {
-      if (WEATHER_SHARED_UNIFORMS[key]) {
-        if (!weatherLive) mask |= 1 << index;
-        return;
-      }
-      const value = values[key];
-      if (value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7) mask |= 1 << index;
-    });
+    const mask = this.fixedKeys(fixing, values);
     if (mask === fixing.mask) return;
     fixing.mask = mask;
-    const fixed = fixing.entries
-      .filter((_, index) => mask & (1 << index))
-      .map(([key, spec]) => [key, shaderDefault(spec)]);
-    material.vertexShader = fixUniforms(fixing.sources.vertex, fixed);
-    material.fragmentShader = wrapFragment(fixUniforms(fixing.sources.fragment, fixed));
+    Object.assign(material, this.fixedTexts(fixing, mask));
     material.needsUpdate = true;
+  }
+
+  /** A show is about to go to this look: have its shaders built in the background (src/warmUp.js). */
+  prepareLook(shaderId, uiValues) {
+    const mesh = this.meshes[shaderId];
+    if (!mesh) return;
+    this.warmUp ??= new WarmUp(this.renderer);
+    const values = toShaderValues(this.calm ? calmValues(uiValues, shaderId) : uiValues, shaderId);
+    const build = (each, wanted, options) => {
+      const { fixing } = each.material.userData;
+      if (fixing?.entries.length) this.warmUp.build(each, this.fixedTexts(fixing, this.fixedKeys(fixing, wanted)), options);
+      else this.warmUp.build(each, { vertexShader: each.material.vertexShader, fragmentShader: each.material.fragmentShader }, options);
+    };
+    build(mesh, values);
+    const post = SHADERS[shaderId].surface ? { ...values, uSurfTexture: 0 } : values;
+    build(this.compositeScene.children[0], post, { toScreen: true });
   }
 
   /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
@@ -1674,9 +2486,26 @@ export class Visualizer {
   }
 
   effectivePixelRatio() {
-    const budget = PIXEL_BUDGET[this.currentShaderId] ?? Infinity;
+    const budget = Math.min(PIXEL_BUDGET[this.currentShaderId] ?? Infinity, this.weatherHeavy ? WEATHER_BUDGET : Infinity);
     const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1)) * (this.resolutionScale / 100);
     return Math.min(this.fullPixelRatio(), most) * this.autoScale;
+  }
+
+  /**
+   * Fewer pixels while a lot of weather is on (WEATHER_BUDGET). Goes by where the sliders are heading, so it
+   * changes once and not halfway, and waits a little before going back, or a drifting slider would switch it to and fro.
+   */
+  updateWeatherBudget(dt, targets) {
+    const layered = (targets.uWxDepth ?? 0) > 0.001 || (targets.uWxFly ?? 0) > 0.5;
+    const weight = Object.entries(WEATHER_WEIGHT).reduce((sum, [key, each]) => sum + ((targets[key] ?? 0) > 0.001 ? each : 0), 0);
+    const heavy = layered && weight >= 2;
+    this.weatherOver = heavy ? 0 : this.weatherOver + dt;
+    if (heavy === this.weatherHeavy || (!heavy && this.weatherOver < WEATHER_CALM_SECONDS)) return;
+    const before = this.effectivePixelRatio();
+    this.weatherHeavy = heavy;
+    if (this.effectivePixelRatio() === before) return; // a normal screen is under the limit anyway
+    this.dissolve(0.5);
+    this.onResize({ keepPicture: true });
   }
 
   /**
@@ -1692,6 +2521,7 @@ export class Visualizer {
 
   /** The graphics card forgot everything (see the constructor). */
   startOver() {
+    this.surfaceMaps.forget();
     for (const [id, sim] of Object.entries(this.sims)) {
       sim.dispose();
       delete this.sims[id];
@@ -1777,6 +2607,7 @@ export class Visualizer {
     const fade = prev === shaderId ? 0 : this.fadeSeconds();
     this.dissolve(fade);
     if (fade) this.restartClock();
+    this.deep.home();
     this.currentShaderId = shaderId;
     for (const [id, mesh] of Object.entries(this.meshes)) {
       mesh.visible = id === shaderId;
@@ -1786,10 +2617,11 @@ export class Visualizer {
       this.glides.clear();
       this.taps.clear();
       this.paletteFade = null;
-      const shaderValues = toShaderValues(this.calm ? calmValues(uiValues) : uiValues, shaderId);
+      const shaderValues = toShaderValues(this.calm ? calmValues(uiValues, shaderId) : uiValues, shaderId);
       this.ensureMaterialUniforms(shaderId, shaderValues);
       this.uniformSmoother.snap(shaderValues);
       this.lastAnimSpeed = null;
+      if (this.life.running) this.life.start(this.lifeShow ? this.lifeShow.from ?? SHOW_LIFE_FROM : START_AGE);
       this.clearTrailBuffers();
       if ((shaderId === 'spiro' || shaderId === 'starspin') && shaderValues.uOrbitCount !== undefined) {
         const pens = Math.min(
@@ -1876,6 +2708,7 @@ export class Visualizer {
    * setting swings the whole picture round. Call this while a still of the old picture fades out.
    */
   restartClock() {
+    this.deep.home();
     if (!this.pictureDissolve.active || this.animPhase < 12) return;
     this.animPhase = 4 + Math.random() * 6;
   }
@@ -2059,13 +2892,13 @@ export class Visualizer {
   /** Hand the menu's values to the picture, except that settings still gliding are only part of the way. */
   sendValues() {
     const shown = this.withPlayed(this.glides.overlay(this.values));
-    const shaderValues = toShaderValues(this.calm ? calmValues(shown) : shown, this.currentShaderId);
+    const shaderValues = toShaderValues(this.calm ? calmValues(shown, this.currentShaderId) : shown, this.currentShaderId);
     this.ensureMaterialUniforms(this.currentShaderId, shaderValues);
     this.uniformSmoother.setTargets(shaderValues);
     return shaderValues;
   }
 
-  /** What held Launchkey keys add on top of the menu's values (src/launchkey.js). null: nothing. */
+  /** What held MIDI keys add on top of the menu's values (src/midiPlay.js). null: nothing. */
   playOnTop(played) {
     if (!played && !this.played) return;
     const keys = new Set([played, this.played].flatMap((each) => (each ? Object.keys(each.add) : [])));
@@ -2182,6 +3015,8 @@ export class Visualizer {
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
       uniforms.uTravel.value = cam.travel;
+      uniforms.uShapeTurn.value = cam.shapeTurn.matrix;
+      uniforms.uShapeTurned.value = cam.shapeTurn.far;
       // The eye that looks at the raised picture: it wanders a little, and leans along with the tilt.
       uniforms.uEye.value.set(
         0.16 * Math.sin(cam.clock * 0.23) + 0.6 * Math.sin(cam.tiltY),
@@ -2199,6 +3034,10 @@ export class Visualizer {
       this.uploadRipples(uniforms);
       uniforms.uClock.value = cam.clock;
       uniforms.uWxClock.value = cam.weatherClock;
+      uniforms.uWxTimes.value = cam.weatherTimes;
+      uniforms.uWxWindNow.value = cam.windNow;
+      this.updateFlight(cam, uniforms);
+      uniforms.uBoltStrike.value = cam.strikeNow ? 1 : 0;
     }
   }
 
@@ -2208,7 +3047,7 @@ export class Visualizer {
    */
   updateCamera(dt, smoothed) {
     const cam = (this.camera ??= {
-      clock: 0, weatherClock: 0, spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
+      clock: 0, weatherClock: 0, windNow: 0, weatherTimes: WEATHER_SPEEDS.map(() => new THREE.Vector2()), spinAngle: 0, zoom: 1, angle: 0, offsetX: 0, offsetY: 0, ripple: 0.35,
       pointerX: 0, pointerY: 0, followX: 0, followY: 0, tiltX: 0, tiltY: 0, travel: 0,
       rippleStyle: 0, rippleSize: 1, rippleGlow: 0, rippleRings: 1, rippleColor: 0, rippleLight: false,
       rippleDrag: 0, rippleLife: RIPPLE_SECONDS,
@@ -2218,7 +3057,19 @@ export class Visualizer {
     // The weather clock adds up its own speed, so moving that slider never makes the flakes jump.
     // It wraps every hour: a lobby screen runs for days, and a clock in the hundreds of thousands
     // of seconds leaves too few float bits for smooth motion. The wrap moves the flakes for one frame.
-    cam.weatherClock = (cam.weatherClock + dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585)) % 3600;
+    const weatherStep = dt * Math.pow(smoothed.uWxSpeed ?? 1, 1.585);
+    cam.weatherClock = (cam.weatherClock + weatherStep) % 3600;
+    // Wind to the right is above 0. Gusts swell and drop, from both sides, in no steady beat.
+    const wt = cam.weatherClock;
+    cam.windNow = (smoothed.uFxWind ?? 0)
+      + (smoothed.uWxGust ?? 0) * (0.6 * Math.sin(wt * 0.37) + 0.5 * Math.sin(wt * 0.83 + 1) + 0.3 * Math.sin(wt * 1.71 + 2));
+    WEATHER_SPEEDS.forEach((key, index) => {
+      const step = weatherStep * Math.pow(smoothed[key] ?? 1, 1.585);
+      const time = cam.weatherTimes[index];
+      // Minus, because the shader moves the pattern under the pixel, not the pixel over the pattern.
+      time.set((time.x + step) % 3600, (time.y - step * cam.windNow) % 3600);
+    });
+    this.updateLightning(cam, smoothed);
     cam.spinAngle = this.turnClock.step(
       'camera', dt, v('uViewSpin') + this.playSpin, (this.uniformSmoother.targets.uViewSpin ?? 0) + this.playSpin, this.calm,
     );
@@ -2236,8 +3087,8 @@ export class Visualizer {
     if (phone) {
       cam.angle += phone.roll;
       cam.zoom *= phone.zoom;
-      // The Orb turns with the phone instead of sliding (applyTurns).
-      const slide = this.currentShaderId === 'orb' ? 0 : 1;
+      // The Orb and the other 3D visuals turn with the phone instead of sliding (applyTurns).
+      const slide = TILTS_IN_3D.has(this.currentShaderId) ? 0 : 1;
       const c = Math.cos(cam.angle);
       const s = Math.sin(cam.angle);
       const x = -(phone.x * slide + phone.kickX) / Math.max(cam.zoom, 0.05);
@@ -2281,7 +3132,57 @@ export class Visualizer {
     const shape = smoothed.uFx3dShape ?? 0;
     const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
+    // Turned by hand. The shader needs the way back: from the screen to the shape. A column only turns sideways.
+    const [turnX, turnY] = [smoothed.uFx3dTurnX ?? 0, shape === 2 ? 0 : smoothed.uFx3dTurnY ?? 0];
+    cam.shapeTurn ??= { matrix: new THREE.Matrix3(), spare: [new THREE.Matrix4(), new THREE.Matrix4()], far: 0 };
+    cam.shapeTurn.matrix.setFromMatrix4(turnMatrix(...cam.shapeTurn.spare, turnX, turnY, -1)).transpose();
+    const away = Math.min(1, Math.acos(Math.max(-1, Math.min(1, Math.cos(turnX) * Math.cos(turnY)))) / 1.4);
+    cam.shapeTurn.far = away * away * (3 - 2 * away);
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
+  }
+
+  /**
+   * Weather that flies towards you or away: where each layer is on its way. A layer keeps its seed for the
+   * whole way, and it appears out of the sky and is gone before it is right in your eyes.
+   */
+  updateFlight(cam, uniforms) {
+    const way = this.postFx.uWxFly ?? 0;
+    if (way < 0.5) return;
+    const part = (x) => x - Math.floor(x);
+    const smooth = (from, to, x) => {
+      const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    let at = 0;
+    for (const { clock, count, pace, far, grow } of FLY) {
+      const time = cam.weatherTimes[clock].x * pace;
+      const start = Math.floor(time);
+      for (let i = 0; i < count; i += 1) {
+        const near = (way > 1.5 ? i + 1 - (time - start) : i + time - start) / count;
+        const number = way > 1.5 ? start + i : start - i;
+        const seed = (((number % 89) + 89) % 89) * 1.7 + 3;
+        const scale = far * grow ** near;
+        uniforms.uFlyLayers.value[at].set(near, scale, smooth(0, 0.25, near) * smooth(1, 0.72, near), seed);
+        uniforms.uFlyShift.value[at].set(20 + 40 * part(seed * 0.7548777), 20 + 40 * part(seed * 0.5698403));
+        // Rain needs the middle it points at in cells, the others only their place.
+        if (clock !== 1) uniforms.uFlyShift.value[at].divideScalar(scale);
+        at += 1;
+      }
+    }
+  }
+
+  /**
+   * Is a flash due? The shader draws it at the start of each 1.4 seconds in which one is. Worked out
+   * here and not in the shader, so that thunder can follow it (src/sound/ownSound.js).
+   */
+  updateLightning(cam, smoothed) {
+    const amount = smoothed.uFxLightning ?? 0;
+    const slot = Math.floor((cam.clock % 3600) * 0.7);
+    const dice = Math.sin(slot * 12.9898 + 547.6) * 43758.5453;
+    cam.strikeNow = amount > 0.001
+      && dice - Math.floor(dice) >= (1 - amount * 0.55) ** (2 ** (smoothed.uWxCount ?? 0));
+    const seen = (smoothed.uBoltFlash ?? 1) + (smoothed.uBoltFork ?? 0) > 0.05 && (smoothed.uWxStrength ?? 1) > 0.05;
+    if (cam.strikeNow && seen) this.lastStrike = slot + 1; // never 0
   }
 
   /** Move the invisible hand on (src/autoMouse.js). Taps go to the same ripples as real clicks. */
@@ -2304,11 +3205,17 @@ export class Visualizer {
   }
 
   /** The Turn sliders plus how far the visual has turned by itself. */
-  applyTurns(material, values) {
+  applyTurns(material, shaderId, values) {
     for (const turn of Object.keys(SPIN_OF_TURN)) {
       const uniform = material.uniforms[turn];
       if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0) + (this.phoneMotion?.turns[turn] ?? 0);
     }
+    if (!PLACES.has(shaderId)) return;
+    // Inside a place, Pan is the way you look: looking round by itself and a tilted phone come on top.
+    const { uPanX, uPanY } = material.uniforms;
+    const tilt = this.phoneMotion?.turns;
+    uPanX.value += (this.turnClock?.angles.uLook ?? 0) + (tilt?.lookX ?? 0);
+    if (tilt?.lookY) uPanY.value = Math.max(-LOOK_UP_MOST, Math.min(LOOK_UP_MOST, uPanY.value + tilt.lookY));
   }
 
   /** Drag one visual's picture to where the hand is, on top of its own pan sliders. */
@@ -2366,16 +3273,42 @@ export class Visualizer {
   /** A click or tap at a screen point (0–1, y up): a ripple, and whatever the visual does with it (src/taps.js). */
   tap(x, y) {
     this.addRipple(x, y);
+    this.onTap?.(x, y, this.tapVisuals(x, y));
+  }
+
+  /** Give the click to the visuals that do something with it. Returns which one did and how big, or null. */
+  tapVisuals(x, y) {
     // The slider itself, not the glide on the way to it: 0 is off at once.
     const size = this.uniformSmoother.targets.uViewTap ?? CAMERA_DEFAULTS.uViewTap;
-    if (size < 0.01 || !this.hasPicture || this.blackout) return;
-    const sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
-    const drawn = Object.entries(SHADERS).some(([id, shader]) => usesTaps(shader) && this.shaderOnScreen(id));
-    if (!sims.length && !drawn) return;
-    const spot = this.spotFinder.find(x, y);
+    if (size < 0.01 || !this.hasPicture || this.blackout) return null;
+    const { life } = this;
+    const plants = life.running && Object.entries(SHADERS).some(([id, shader]) => usesPlants(shader) && this.shaderOnScreen(id));
+    let sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
+    let drawn = Object.keys(SHADERS).filter((id) => usesTaps(SHADERS[id]) && this.shaderOnScreen(id));
+    if (!sims.length && !drawn.length && !plants) {
+      life.feed(x, y, null);
+      return null;
+    }
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
-    if (!this.taps.add((spot.x - 0.5) * aspect, spot.y - 0.5, this.calm)) return;
+    let spot = this.spotFinder.find(x, y);
+    if (this.deep.on) {
+      // The click goes to the picture that is there, on its own spot of that picture.
+      spot = this.deep.find(spot.x, spot.y, aspect);
+      const there = this.visualsOn(spot.page);
+      sims = sims.filter(([id]) => there.has(id));
+      drawn = drawn.filter((id) => there.has(id));
+      if (!sims.length && !drawn.length && !plants) {
+        life.feed(x, y, null);
+        return null;
+      }
+    }
+    const at = { x: (spot.x - 0.5) * aspect, y: spot.y - 0.5 };
+    if (!this.taps.add(at.x, at.y, this.calm)) return null;
+    life.feed(x, y, plants ? at : null);
+    if (!sims.length && !drawn.length) return null; // only a plant was fed
     for (const [id, sim] of sims) sim.tap(spot.x, spot.y, size, this.calm, this.materials[id].uniforms);
+    const answered = [...sims.map(([id]) => id), ...drawn];
+    return { visual: answered.includes(this.currentShaderId) ? this.currentShaderId : answered[0], size };
   }
 
   /**
@@ -2385,7 +3318,8 @@ export class Visualizer {
   dragRipple(x, y) {
     const cam = this.camera;
     const amount = cam?.rippleDrag ?? 0;
-    if (amount <= 0.001) return;
+    // The slider itself, not the glide on the way to it: 0 is off at once.
+    if (amount <= 0.001 || (this.uniformSmoother.targets.uViewRippleDrag ?? amount) <= 0.001) return;
     const last = this.rippleDragLast;
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
     if (last) {
@@ -2436,6 +3370,8 @@ export class Visualizer {
   }
 
   present(texture) {
+    if (this.postFx?.uFxEcho > 0.002) texture = this.echo.render(texture, this.postFx, this.lastDt ?? 0);
+    else this.echo.release();
     this.compositeMaterial.uniforms.uMap.value = texture;
     this.compositeMaterial.uniforms.uInvert.value = this.invertColors ? 1 : 0;
     this.compositeMaterial.uniforms.uBlackout.value = this.blackout ? 1 : 0;
@@ -2490,6 +3426,7 @@ export class Visualizer {
         // Where the fader and the layer's own settings are on their way to the values above.
         shown: same?.shown ?? 0,
         target: this.layerTarget(layer.shaderId, values),
+        ui: values,
         own: same?.own ?? null,
       };
     });
@@ -2517,7 +3454,7 @@ export class Visualizer {
   layerTarget(shaderId, values) {
     const keys = Object.keys(values);
     if (!keys.length) return {};
-    const all = toShaderValues(this.calm ? calmValues(values) : values, shaderId);
+    const all = toShaderValues(this.calm ? calmValues(values, shaderId) : values, shaderId);
     return Object.fromEntries(keys.filter((key) => key in all).map((key) => [key, all[key]]));
   }
 
@@ -2583,28 +3520,108 @@ export class Visualizer {
   }
 
   /**
-   * Feed audio bands to spectrum shaders. Called once a frame from main.js with
-   * Music Mode (or null). Skipped when no audio shader is showing.
+   * Feed audio bands to spectrum shaders, and to visuals with a hear() function (City). Called once a
+   * frame from main.js with Music Mode (or null). Skipped when no such shader is showing.
    */
   updateSpectrum(dt, music) {
-    let needed = false;
-    for (const [id, shader] of Object.entries(SHADERS)) {
-      if (shader.audio && this.shaderOnScreen(id)) {
-        needed = true;
-        break;
-      }
-    }
-    if (!needed) return;
+    const listening = Object.entries(SHADERS).filter(([id, shader]) => (shader.audio || shader.hear) && this.shaderOnScreen(id));
+    if (!listening.length) return;
     this.spectrum.update(dt, music, this.audioBeat ?? 0);
+    for (const [id, shader] of listening) shader.hear?.(this.materials[id].uniforms, dt, this.spectrum);
+  }
+
+  /** Move the life cycle on by one frame, and put what it does on top of this frame's values. */
+  withLife(dt, values) {
+    const { life, lifeShow } = this;
+    const was = life.running;
+    const wanted = values.uLifeAmount ?? 0;
+    const set = (key) => values[key] ?? shaderDefault(LIFE_UNIFORMS[key]);
+    const born = life.update(dt, {
+      strength: lifeShow ? Math.max(1, wanted) : wanted,
+      minutes: lifeShow && (lifeShow.whole || wanted < 0.001) ? lifeShow.minutes : set('uLifeLength'),
+      differ: set('uLifeDiffer'),
+      appetite: set('uLifeFeed'),
+      visual: this.currentShaderId,
+      calm: this.calm,
+    });
+    life.uploadPlants();
+    const seeded = this.seed;
+    this.showSeed(values[SEED_KEY] ?? 0);
+    if (!life.running) {
+      if (was || (seeded && !this.seed)) {
+        for (const { uniforms } of Object.values(this.materials)) {
+          for (const key in LIFE_OFF) if (uniforms[key]) uniforms[key].value = LIFE_OFF[key];
+        }
+        this.setDotCount(this.currentShaderId, values);
+      }
+      if (!this.seed) return values;
+    }
+    if (born) this.rebirth();
+    return this.grown(this.currentShaderId, values, this.values, getSpecMap(this.currentShaderId));
+  }
+
+  specsOf(shaderId) {
+    return getSpecMap(shaderId);
+  }
+
+  /** The Seed slider (src/seed.js) moved: another version of the same look, under a still of the old one. */
+  showSeed(seed) {
+    if (seed === this.seed) return;
+    this.seed = seed;
+    this.dissolve(SEED_BLEND);
+    if (this.usesTrails(this.currentShaderId)) this.clearTrailBuffers();
+    for (const sim of Object.values(this.sims)) sim.plant?.(seed);
+    this.spectrum.plant(seed);
+  }
+
+  /** `values` with what the life cycle and the seed make of them. ui: the same settings as slider values. */
+  grown(shaderId, values, ui, specs) {
+    const out = { ...values, ...this.life.numbers() };
+    // The middle of the picture lies in the hole of the donut: something small there would be a black screen.
+    if (ui.uFx3dShape === FX3D_DONUT && out.uLifeOn) out.uLifeGrow = 0.5 + 0.5 * out.uLifeGrow;
+    out.uLifeKind += this.seed;
+    const all = seedSteps(shaderId, this.seed, specs, ui);
+    for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui) ?? {})) all[key] = (all[key] ?? 0) + steps;
+    const calm = (key, value) => (this.calm ? calmValues({ [key]: value }, shaderId)[key] : value);
+    for (const [key, steps] of Object.entries(all)) {
+      const spec = specs[key];
+      if (GO_ROUND.has(key)) {
+        const size = spec.shaderMax - spec.shaderMin;
+        out[key] = spec.shaderMin + ((((values[key] ?? shaderDefault(spec)) - spec.shaderMin + (steps / 100) * size) % size) + size) % size;
+        continue;
+      }
+      const from = calm(key, Number(ui[key] ?? spec.value));
+      const to = calm(key, Math.max(spec.min, Math.min(spec.max, from + steps)));
+      if (isChoice(spec)) {
+        out[key] = uiToShader(Math.round(to), spec);
+        continue;
+      }
+      if (spec.kind === 'count') {
+        // Not rounded: the shaders let the last one of a number come and go gently.
+        out[key] = Math.max(spec.min, Math.min(spec.max, (values[key] ?? from) + to - from));
+        continue;
+      }
+      const ends = [uiToShader(spec.min, spec), uiToShader(spec.max, spec)];
+      const next = (values[key] ?? uiToShader(from, spec)) + uiToShader(to, spec) - uiToShader(from, spec);
+      out[key] = Math.max(Math.min(...ends), Math.min(Math.max(...ends), next));
+    }
+    return out;
+  }
+
+  /** One life is over and the next begins, under a still of the old picture that fades out. */
+  rebirth() {
+    this.dissolve(REBIRTH_BLEND);
+    if (this.usesTrails(this.currentShaderId)) this.clearTrailBuffers();
+    for (const [id, sim] of Object.entries(this.sims)) if (this.shaderOnScreen(id)) sim.rebirth?.();
   }
 
   /** Run per-frame work a shader needs before it draws (simulation steps). */
   prepareShader(shaderId) {
     const shader = SHADERS[shaderId];
     this.runFrame(shaderId);
-    if (!shader?.simulation) return;
     const material = this.materials[shaderId];
-    if (!material) return;
+    material?.userData.ahead?.render();
+    if (!shader?.simulation || !material) return;
     if (shaderId === 'tunnel') material.uniforms.uTunnelRun.value = (this.animPhase * WORMHOLE_SPEED) % WORMHOLE_LAP;
     // Tunnel only needs its pattern while Living walls is on.
     if (shaderId === 'tunnel' && !(material.uniforms.uTunnelLiving?.value > 0.001)) return;
@@ -2612,6 +3629,7 @@ export class Visualizer {
     if (!sim) {
       const SimClass = SIM_CLASSES[shader.simulation] ?? ReactionDiffusionSim;
       sim = new SimClass(this.renderer);
+      if (this.seed) sim.plant?.(this.seed);
       this.sims[shaderId] = sim;
     }
     const u = material.uniforms;
@@ -2629,12 +3647,12 @@ export class Visualizer {
       trail: u.uTrail?.value,
       speed: u.uSpeed?.value,
       beat: this.audioBeat ?? 0,
+      life: this.life.growth(),
       lite: this.liteMode,
       calm: this.calm,
       pointer: this.camera,
       // Wrapped once around the tunnel, so there it is square whatever the screen.
       aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
-      freshOnChange: shaderId === 'tunnel',
     }, this.frameId);
     if (sim.apply) {
       sim.apply(u);
@@ -2652,6 +3670,9 @@ export class Visualizer {
 
   /** Drop sims for shaders that are no longer on screen, so their buffers are freed. */
   releaseIdleSims() {
+    for (const [id, { userData }] of Object.entries(this.materials)) {
+      if (userData.ahead && !this.shaderOnScreen(id)) userData.ahead.release();
+    }
     for (const [id, sim] of Object.entries(this.sims)) {
       if (this.shaderOnScreen(id)) continue;
       sim.dispose();
@@ -2678,16 +3699,109 @@ export class Visualizer {
     this.showOnly(this.currentShaderId);
   }
 
-  presentMix(baseTexture) {
-    const layers = (this.overlayLayers || []).filter(
+  /** The layers that show, from the lowest up. */
+  layersNow() {
+    return (this.overlayLayers || []).filter(
       (layer) => layer.shown > 0 && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
     );
+  }
+
+  /** Endless zoom: which visuals take turns, and one frame on. */
+  updateDeep(dt, smoothed) {
+    const set = (key) => smoothed[key] ?? shaderDefault(DEEP_UNIFORMS[key]);
+    const layers = set('uDeepWay') > 0 ? this.layersNow() : [];
+    const together = Math.round(set('uDeepWhat')) === TOGETHER;
+    this.deepPages = new Map();
+    // Scenery is see-through and needs a picture behind it, so it stays on the main visual's page.
+    this.onMainPage = layers.filter((layer) => together || SCENERY.has(layer.shaderId));
+    for (const layer of layers) {
+      if (!this.onMainPage.includes(layer)) this.deepPages.set(`${this.overlayLayers.indexOf(layer)} ${layer.shaderId}`, layer);
+    }
+    // A main visual that is faded out gets no turn, unless it is all there is.
+    const main = this.mainShown > 0 || this.onMainPage.length || !this.deepPages.size;
+    const pages = [...(main ? [ZOOM_MAIN] : []), ...this.deepPages.keys()];
+    const jumped = this.deep.update(dt, pages, {
+      way: set('uDeepWay'), speed: set('uDeepSpeed'), step: set('uDeepStep'), shape: set('uDeepShape'),
+      soft: set('uDeepSoft'), twist: set('uDeepTwist'), shade: set('uDeepShade'),
+    });
+    if (jumped) this.dissolve(Math.max(0.5, this.fadeSeconds()));
+  }
+
+  /** The visuals on one page of the endless zoom. */
+  visualsOn(page) {
+    if (page !== ZOOM_MAIN) return new Set([this.deepPages.get(page)?.shaderId]);
+    return new Set([this.currentShaderId, ...this.onMainPage.map((layer) => layer.shaderId)]);
+  }
+
+  /** False while the endless zoom shows only other visuals: then the main one need not be drawn. */
+  get mainNeeded() {
+    return !this.deep.on || this.deep.needed.includes(ZOOM_MAIN);
+  }
+
+  /** The endless zoom: draw the one or two pages that show, and lay them into each other. */
+  presentDeep(baseTexture) {
+    this.makeMixTargets();
+    const pictures = {};
+    const used = [];
+    const spare = () => [this.overlayTarget, this.mixScratch, this.mixHold].find((target) => !used.includes(target.texture));
+    const needed = this.deep.needed;
+    // The main page first: its layers need all three targets while they are drawn.
+    if (needed.includes(ZOOM_MAIN)) {
+      const texture = this.mixLayers(baseTexture, this.onMainPage);
+      used.push(texture);
+      pictures[ZOOM_MAIN] = { texture, light: 1 };
+    }
+    for (const page of needed) {
+      if (page === ZOOM_MAIN) continue;
+      const layer = this.deepPages.get(page);
+      const target = spare();
+      this.drawLayer(layer, target, this.backgroundColor, this.black);
+      used.push(target.texture);
+      pictures[page] = { texture: target.texture, light: layer.shown };
+    }
+    this.setDotCount(this.currentShaderId, this.lastSmoothed);
+    this.present(this.deep.render(pictures, spare()));
+  }
+
+  presentMix(baseTexture) {
+    if (this.deep.on) {
+      this.presentDeep(baseTexture);
+      return;
+    }
+    const layers = this.layersNow();
     if (!layers.length && this.mainShown >= 1) {
       this.dropMixTargets();
       this.present(baseTexture);
       return;
     }
     this.makeMixTargets();
+    const mixed = this.mixLayers(baseTexture, layers);
+    this.setDotCount(this.currentShaderId, this.lastSmoothed);
+    this.present(mixed);
+  }
+
+  /** Draw a layer with its own settings into a target. below: the picture under it, for reflections. */
+  drawLayer(layer, target, background, below) {
+    const layerMaterial = this.materials[layer.shaderId];
+    // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
+    let values = { ...this.lastSmoothed, ...layer.own };
+    if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
+    if (this.life.running || this.seed) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
+    // The final pass puts the material on the whole picture then, layers too: not twice.
+    if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
+    this.fixDefaults(layerMaterial, values);
+    this.applySmoothedUniforms(layerMaterial, values);
+    this.applyAutoDrag(layerMaterial, layer.shaderId, values);
+    this.applyTurns(layerMaterial, layer.shaderId, values);
+    this.setDotCount(layer.shaderId, values);
+    const { uBelow } = layerMaterial.uniforms;
+    if (uBelow) uBelow.value = below;
+    this.renderShaderTo(layer.shaderId, target, background);
+    if (uBelow) uBelow.value = this.black;
+  }
+
+  /** The main visual with these layers on it. Returns the finished picture's texture. */
+  mixLayers(baseTexture, layers) {
     // Each layer is drawn into overlayTarget and blended onto the picture so far,
     // ping-ponging between two holds. The finished mix then goes through present()
     // once, so post effects and camera moves apply to the whole picture exactly once.
@@ -2709,26 +3823,12 @@ export class Visualizer {
     };
     if (this.mainShown < 1) blend(source, { base: this.mainShown });
     for (const layer of layers) {
-      const layerMaterial = this.materials[layer.shaderId];
-      // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
-      const values = { ...this.lastSmoothed, ...layer.own };
-      if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
-      this.fixDefaults(layerMaterial, values);
-      this.applySmoothedUniforms(layerMaterial, values);
-      this.applyAutoDrag(layerMaterial, layer.shaderId, values);
-      this.applyTurns(layerMaterial, values);
-      this.setDotCount(layer.shaderId, values);
-      const { uBelow } = layerMaterial.uniforms;
-      if (uBelow) uBelow.value = source;
-      const seeThrough = layer.mode === SEE_THROUGH;
-      this.renderShaderTo(layer.shaderId, this.overlayTarget, seeThrough ? NOTHING : this.backgroundColor);
-      if (uBelow) uBelow.value = this.black;
+      this.drawLayer(layer, this.overlayTarget, layer.mode === SEE_THROUGH ? NOTHING : this.backgroundColor, source);
       blend(this.overlayTarget.texture, {
         mix: layer.shown, mode: layer.mode, ownAlpha: Boolean(SHADERS[layer.shaderId]?.ownAlpha),
       });
     }
-    this.setDotCount(this.currentShaderId, this.lastSmoothed);
-    this.present(source);
+    return source;
   }
 
   renderScene(target = null) {
@@ -2751,13 +3851,22 @@ export class Visualizer {
       return source.texture;
     }
     this.liquidTrails ??= new LiquidTrails(this.renderer);
-    return this.liquidTrails.render(source, { melt, shine, clock: this.animPhase, background: this.backgroundColor });
+    return this.liquidTrails.render(source, { melt, shine, glints: values.uSurfShine ?? 1, clock: this.animPhase, background: this.backgroundColor });
+  }
+
+  /** How far this frame moves on, in seconds. */
+  nextStep() {
+    const before = this.frameSeconds ?? 0;
+    this.frameSeconds = this.clock.getDelta(); // the real time, for the fps line and Auto quality
+    // One long frame, such as a visual that is drawn for the first time: go on at the pace from before it,
+    // or everything that is moving or fading takes one big step.
+    const stalled = this.frameSeconds > 0.15 && before < 0.05 && this.lastDt > 0;
+    if (!stalled) this.lastDt = Math.min(this.frameSeconds, 0.05);
+    return this.lastDt;
   }
 
   render() {
-    this.frameSeconds = this.clock.getDelta(); // the real time, for the fps line and Auto quality
-    const dt = Math.min(this.frameSeconds, 0.05);
-    this.lastDt = dt;
+    const dt = this.nextStep();
     this.frameId += 1;
     if ((this.frameId & 63) === 0) this.releaseIdleSims();
     const shaderId = this.currentShaderId;
@@ -2766,16 +3875,19 @@ export class Visualizer {
 
     this.updateSmoothChanges(dt);
     this.easeLayers(dt);
-    const smoothed = this.uniformSmoother.update(dt);
+    this.updateWeatherBudget(dt, this.uniformSmoother.targets);
+    const smoothed = this.withLife(dt, this.uniformSmoother.update(dt));
     this.lastSmoothed = smoothed;
+    this.updateDeep(dt, smoothed);
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
     this.phoneMotion?.update(dt, this.calm);
     this.updateAutoMouse(dt, smoothed);
     this.applyAutoDrag(material, shaderId, smoothed);
     this.updateTurns(dt, smoothed);
-    this.applyTurns(material, smoothed);
+    this.applyTurns(material, shaderId, smoothed);
 
+    if (this.life.running) this.setDotCount(shaderId, smoothed);
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
       setFlowParticleDrawRange(
         this.geometries.flow,
@@ -2801,8 +3913,10 @@ export class Visualizer {
     this.lastPresentedPalette = paletteNow;
     this.lastPresentedInvert = invertNow;
     this.invertColors = invertNow;
+    this.surfaceMaps.show(smoothed.uSurfTexture, this.liteMode);
     const postFx = (this.postFx ??= {});
     for (const key of POST_KEYS) postFx[key] = smoothed[key] ?? (key === 'uContrast' ? 1 : 0);
+    if (SHADERS[shaderId].surface) postFx.uSurfTexture = 0; // on its own shapes already (src/surface.js)
     this.updateCamera(dt, smoothed);
     this.taps.update(dt, smoothed.uViewTap ?? CAMERA_DEFAULTS.uViewTap, this.calm);
     if (this.frameId === 60) this.spotFinder.warmUp();
@@ -2853,7 +3967,7 @@ export class Visualizer {
 
       this.trailTargets.reverse();
     } else if (this.presentTarget) {
-      this.renderScene(this.presentTarget);
+      if (this.mainNeeded) this.renderScene(this.presentTarget);
       this.presentMix(this.liquify(this.presentTarget, smoothed));
     } else {
       this.renderer.setRenderTarget(null);
@@ -2871,7 +3985,10 @@ export class Visualizer {
     for (const rt of this.trailTargets) rt.dispose();
     for (const sim of Object.values(this.sims)) sim.dispose();
     for (const geo of Object.values(this.geometries)) geo.dispose();
-    for (const mat of Object.values(this.materials)) mat.dispose();
+    for (const mat of Object.values(this.materials)) {
+      mat.userData.ahead?.dispose();
+      mat.dispose();
+    }
     this.trailMaterial.dispose();
     this.trailOverlap?.destroy();
     this.liquidTrails?.destroy();
@@ -2880,6 +3997,8 @@ export class Visualizer {
     this.mixMaterial?.dispose();
     this.black.dispose();
     this.pictureDissolve.dispose();
+    this.deep.dispose();
+    this.echo.dispose();
     this.compositeMaterial.dispose();
     this.spotFinder.dispose();
     this.renderer.dispose();

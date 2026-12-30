@@ -16,6 +16,8 @@ const DRIVE_AFTER_QUIET = 4;
 const QUIET_RMS = 0.03;
 /** A band must move at least this much (0-1) before auto-level spreads it to full range. */
 const MIN_RANGE = 0.08;
+/** The tapped beat before anyone has tapped. */
+const TAP_BPM = 120;
 
 /**
  * Auto-level for one band. Tracks the quietest and loudest recent values and
@@ -63,6 +65,8 @@ function foldGap(gap) {
   return gap;
 }
 
+const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound', tap: 'Tapped beat' };
+
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
 
@@ -83,7 +87,7 @@ const SIGNED_SPIN_KEYS = new Set(['uRotate', 'uTwistAmount']);
 const SHADER_MODS = {
   spiro: ['uPulse', 'uTwist', 'uZoom'],
   starspin: ['uSpin', 'uWobble', 'uNoise', 'uPulse', 'uZoom'],
-  flow: ['uFieldScale', 'uNoiseScale', 'uTrailAlpha'],
+  flow: ['uFieldScale', 'uNoiseScale', 'uPointSize'],
   spocks: ['uRotate', 'uMyTime', 'uZoom'],
   kaleido: ['uWarp', 'uLineWidth', 'uShapeMorph', 'uCenterStrength'],
   metaballs: ['uEdgeGlow', 'uSoftness', 'uDrift', 'uWarp', 'uNoise'],
@@ -98,12 +102,17 @@ const SHADER_MODS = {
   aurora: ['uGlow', 'uCurtainHeight', 'uSkyDance'],
   fireworks: ['uGlow', 'uBurstSize', 'uSparkTail'],
   particles: ['uGlow', 'uGrainSwirl', 'uGrainSize'],
+  skygarden: ['uGlow', 'uWindPower', 'uIslandDrift'],
+  sunwindow: ['uDaylight', 'uGlow'],
+  gardentown: ['uGlow', 'uPathLights'],
   landscape: ['uRidgeSky', 'uRidgeMist'],
   city: ['uSkylineHaze', 'uSkylineWindows'],
   water: ['uShoreWaves', 'uShoreTint'],
   rain: ['uGlow', 'uLightSize'],
   jelly: ['uGlow', 'uSwimPulse', 'uBellSize'],
   gears: ['uGlow', 'uGearShine'],
+  coderain: ['uGlow', 'uHeadLight', 'uStreams'],
+  smoke: ['uGlow', 'uThickness', 'uCurl'],
   spectrum: ['uGlow', 'uZoom'],
   mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
   knot: ['uWarp', 'uGlow', 'uGloss', 'uZoom'],
@@ -185,6 +194,10 @@ export class MusicMode {
     this.phase = 0;
     this.beatEnv = 0;
     this.beatTimes = [];
+    /** For "Change on the beat" (src/beatWait.js). Beats from BPM drive count too. */
+    this.beatNow = false;
+    this.beatCount = 0;
+    this.sinceBeat = Infinity;
     this.bpm = 0;
     /** 0 = follow the mic only. Above 0 drives a beat after a few seconds of quiet. */
     this.manualBpm = 0;
@@ -192,6 +205,9 @@ export class MusicMode {
     this.channels = this.loadChannels();
     this.assignments = this.loadAssignments();
     this.onDisabled = null;
+    /** Gives the visualizer's own sound to listen to: { stream, close } (src/sound/ownSound.js). */
+    this.openEar = null;
+    this.ear = null;
     this.driftManager = null;
     this.driftArmed = new Set();
   }
@@ -307,8 +323,15 @@ export class MusicMode {
   }
 
   async requestStream() {
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (this.source !== 'own' && !navigator.mediaDevices?.getUserMedia) {
       throw Object.assign(new Error('Not supported'), { name: 'NotSupportedError' });
+    }
+
+    if (this.source === 'own') {
+      // The visualizer listens to itself: no microphone, and nothing from the room.
+      this.ear = this.openEar?.();
+      if (!this.ear) throw Object.assign(new Error('No sound here'), { name: 'NotSupportedError' });
+      return this.ear.stream;
     }
 
     if (this.source === 'tab') {
@@ -332,8 +355,20 @@ export class MusicMode {
     });
   }
 
+  /** A beat right now, from someone who taps along (src/tapTempo.js). bpm 0 is the first tap: only the moment counts. */
+  tapBeat(bpm) {
+    if (bpm) this.manualBpm = bpm;
+    this.drivePhase = 1;
+  }
+
   async startCapture() {
     await this.stopCapture();
+    if (this.source === 'tap') {
+      // Nothing to listen to: update() makes the beat.
+      this.resetDetection();
+      this.status = SOURCE_NAMES.tap;
+      return;
+    }
 
     let stream;
     try {
@@ -379,7 +414,7 @@ export class MusicMode {
       this.analyser.connect(this.gainNode);
       this.gainNode.connect(this.audioContext.destination);
 
-      this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+      this.status = SOURCE_NAMES[this.source];
 
       const audioTrack = stream.getAudioTracks()[0];
       if (audioTrack?.muted) this.status = 'Mic muted in the browser';
@@ -415,6 +450,8 @@ export class MusicMode {
       this.stream = null;
     }
     this.videoTracks = [];
+    this.ear?.close();
+    this.ear = null;
 
     if (this.audioContext) {
       await this.audioContext.close().catch(() => {});
@@ -545,10 +582,12 @@ export class MusicMode {
     const sinceBeat = this.clock - this.lastBeatAt;
     if (raw.beat > 0.5 || raw.rms > QUIET_RMS) this.quietTime = 0;
     else this.quietTime += dt;
-    const drive = this.manualBpm > 0 && this.quietTime >= DRIVE_AFTER_QUIET && sinceBeat >= DRIVE_AFTER_QUIET;
+    const tapped = this.source === 'tap';
+    const tempo = this.manualBpm || (tapped ? TAP_BPM : 0);
+    const drive = tapped || (this.manualBpm > 0 && this.quietTime >= DRIVE_AFTER_QUIET && sinceBeat >= DRIVE_AFTER_QUIET);
     if (drive) {
-      this.bpm = this.manualBpm;
-      this.drivePhase += dt * (this.manualBpm / 60);
+      this.bpm = tempo;
+      this.drivePhase += dt * (tempo / 60);
       let pulse = 0;
       if (this.drivePhase >= 1) {
         this.drivePhase -= Math.floor(this.drivePhase);
@@ -558,17 +597,32 @@ export class MusicMode {
       raw.energy = Math.max(raw.energy, pulse ? 0.85 : 0.12);
       raw.kick = Math.max(raw.kick, pulse ? 1 : 0);
       raw.bass = Math.max(raw.bass, pulse ? 0.7 : 0.08);
-      if (!this.status?.includes('denied') && !this.status?.includes('muted')) {
+      if (tapped) {
+        // A drum and a hi-hat of its own, long enough to see: a hit that lasts one frame hardly moves anything.
+        const hit = pulse ? 1 : Math.max(0, 1 - this.drivePhase * 1.8);
+        raw.kick = hit;
+        raw.bass = 0.15 + 0.7 * hit;
+        raw.energy = 0.3 + 0.5 * hit;
+        raw.mid = 0.35 + 0.25 * hit;
+        raw.high = Math.max(0, 1 - Math.abs(this.drivePhase - 0.5) * 5);
+        raw.hihat = raw.high;
+        raw.treble = raw.high;
+        this.status = `${SOURCE_NAMES.tap} · ${Math.round(tempo)} BPM`;
+      } else if (!this.status?.includes('denied') && !this.status?.includes('muted')) {
         this.status = `Drive ${Math.round(this.manualBpm)} BPM`;
       }
     } else {
       this.drivePhase = 0;
       if (this.status?.startsWith('Drive')) {
-        this.status = this.source === 'tab' ? 'Tab audio' : 'Microphone';
+        this.status = SOURCE_NAMES[this.source];
       }
       if (raw.beat > 0.5) this.trackTempo();
     }
     const k = 1 - Math.exp(-dt / (0.05 + (100 - this.response) / 200));
+
+    this.beatNow = raw.beat > 0.5;
+    this.sinceBeat = this.beatNow ? 0 : this.sinceBeat + dt;
+    if (this.beatNow) this.beatCount += 1;
 
     if (raw.beat > 0.5) this.beatEnv = 1;
     else this.beatEnv = Math.max(0, this.beatEnv - dt * 1.8);

@@ -1,5 +1,5 @@
 import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { CAMERA_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
+import { CAMERA_UNIFORMS, DEEP_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES, SPIRO_COMPLEXITY } from './uniformSpecs.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -59,6 +59,38 @@ export function upgradeTrailValues(values) {
   return { ...values, uTrailBlend: 0, uTrailGhost: forever ? 0 : 1, uTrailDecay: forever ? 100 : values.uTrailDecay };
 }
 
+/**
+ * Looks saved before a visual was drawn differently keep what their maker saw. Each visual has one setting
+ * that such a look doesn't know yet; without it, the look gets the settings that draw the old picture.
+ * `scripts/saved-looks.mjs` compares old looks in two versions.
+ */
+const OLD_LOOKS = {
+  // Shapes were squeezed sideways on wide screens, Color Spread did nothing, and Spiro Flow's third motion was the first one again.
+  spiro: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: 0, uColorSpread: 72, ...(v.uMotion === 2 ? { uMotion: 0 } : {}) }) },
+  // Star was a splash, and seven of the ten shapes were circles.
+  starspin: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: 0, uColorSpread: 70, uPointShape: { 0: 0, 1: 1, 4: 10 }[v.uPointShape ?? 4] ?? 0 }) },
+  // The field shape was squeezed sideways. The triangle, diamond, star and heart were drawn wrong as well: those are new.
+  flow: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: [2, 3, 5, 7].includes(v.uFieldShape) ? 100 : 0 }) },
+  // Only houses, until the towers of the future came. A layer must not take them from today's first preset either.
+  city: { without: 'uCityStyle', now: (v) => ({
+    uSkylineHeight: 40, uSkylineWidth: 40, uSkylineLevel: 25, uSkylineWindows: 40, uSkylineTint: 35, uSkylineHaze: 35, uCityTowers: 0, uCityPanes: 50, uCityLamps: 0, uCityTraffic: 0, uCityMusic: 0, uCityPace: 35, ...v, uCityStyle: 0,
+  }) },
+  metaballs: { without: 'uMetaballsFine', now: () => ({ uMetaballsFine: 1 }) },
+  // All jellyfish were of one kind and stayed in the picture.
+  jelly: { without: 'uSwimUp', now: () => ({ uSwimUp: 0, uSwarmKinds: 0 }) },
+  // All gears in a layer were round and of one size, and bigger at the normal value.
+  gears: { without: 'uGearMix', now: (v) => ({ uGearMix: 0, uGearPlanets: 0, uGearOvals: 0, uGearRacks: 0, uGearSize: v.uGearSize ?? 50 }) },
+  // Center Strength did nothing, except that 0 and 1 were a little weaker.
+  kaleido: { without: 'uKaleidoHeavyInk', now: (v) => ({ uKaleidoHeavyInk: 1, uCenterStrength: v.uCenterStrength < 1.85 ? 54 : 65 }) },
+};
+
+export function upgradeSavedLook(values, shaderId) {
+  const upgraded = upgradeTrailValues(values);
+  const old = OLD_LOOKS[shaderId];
+  if (!old || !upgraded || !Object.keys(upgraded).length || upgraded[old.without] !== undefined) return upgraded;
+  return { ...upgraded, ...old.now(upgraded) };
+}
+
 function uiToT(ui, spec) {
   let t = (ui - spec.min) / (spec.max - spec.min || 1);
   t = clamp(t, 0, 1);
@@ -105,6 +137,26 @@ function undoFar(shader, spec) {
   if (shader <= atKnee) return span === 0 ? 0 : (shader - spec.shaderMin) / span;
   const u = Math.max(0, Math.min(1, (shader - atKnee) / (far - atKnee || 1)));
   return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
+}
+
+/** closeUp: { from, to }: from this slider value on, grow by the same factor each step, up to `to` at the end. */
+function closeUpStart(spec) {
+  return applyFar(uiToT(spec.closeUp.from, spec), spec);
+}
+
+function applyCloseUp(ui, spec) {
+  if (!spec.closeUp || ui <= spec.closeUp.from) return null;
+  const start = closeUpStart(spec);
+  const f = clamp((ui - spec.closeUp.from) / (spec.max - spec.closeUp.from), 0, 1);
+  return start * (spec.closeUp.to / start) ** f;
+}
+
+function undoCloseUp(shader, spec) {
+  if (!spec.closeUp) return null;
+  const start = closeUpStart(spec);
+  if (shader <= start) return null;
+  const f = Math.log(shader / start) / Math.log(spec.closeUp.to / start);
+  return Math.round(spec.closeUp.from + clamp(f, 0, 1) * (spec.max - spec.closeUp.from));
 }
 
 /** The zoom exponent from the plain slider mapping, before any zoomEnds. */
@@ -159,7 +211,7 @@ export function uiToShader(ui, spec) {
   if (spec.kind === 'rgb') return ui / 255;
   if (spec.kind === 'options') return Math.round(Number(ui));
   if (spec.kind === 'toggle') return ui > 0 ? 1 : 0;
-  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode' || spec.kind === 'seed') {
     return Math.round(Number(ui));
   }
   if (spec.kind === 'speed') {
@@ -184,7 +236,7 @@ export function uiToShader(ui, spec) {
 
   const t = stretchNegative(uiToT(ui, spec), spec);
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
-    return applyFar(t, spec) ?? spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
+    return applyCloseUp(ui, spec) ?? applyFar(t, spec) ?? spec.shaderMin + t * (spec.shaderMax - spec.shaderMin);
   }
 
   return ui / 100;
@@ -194,7 +246,7 @@ export function shaderToUi(shader, spec) {
   if (spec.kind === 'rgb') return Math.round(clamp(shader, 0, 1) * 255);
   if (spec.kind === 'options') return Math.round(clamp(shader, spec.min, spec.max));
   if (spec.kind === 'toggle') return shader > 0.5 ? 1 : 0;
-  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode') {
+  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode' || spec.kind === 'seed') {
     return Math.round(clamp(shader, spec.min, spec.max));
   }
   if (spec.kind === 'particles') {
@@ -222,6 +274,8 @@ export function shaderToUi(shader, spec) {
   }
 
   if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
+    const close = undoCloseUp(shader, spec);
+    if (close != null) return close;
     const undone = undoFar(shader, spec);
     const t = undone ?? (shader - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
     return tToUi(unstretchNegative(t, spec), spec);
@@ -250,6 +304,8 @@ function buildSpecMap(shaderId) {
     ...POST_UNIFORMS,
     ...CAMERA_UNIFORMS,
     ...MOUSE_UNIFORMS,
+    ...LIFE_UNIFORMS,
+    ...DEEP_UNIFORMS,
     ...(SHADERS[shaderId]?.uniforms ?? SHADER_UNIFORM_TEMPLATES[shaderId] ?? {}),
   };
   if (shaderId === 'spiro') specs.uComplexity = SPIRO_COMPLEXITY;

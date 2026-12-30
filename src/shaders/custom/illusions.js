@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, pct } from '../../uniformSpecs.js';
+import { LIFE_GLSL } from '../../lifeCycle.js';
 
 // Classic optical illusions. Each one works out a brightness from 0 (dark) to 1 (light) for
 // every pixel, and shades() turns that into colors: the tricks depend on light and dark, so
@@ -67,6 +68,7 @@ export default {
     uniform highp float uIllusionsTurn; // "highp" keeps it live while the slider is at 50, see orb.js
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
+    ${LIFE_GLSL}
 
     varying vec2 vUv;
 
@@ -280,6 +282,12 @@ export default {
       float hue = colorLook(length(flat_p), flat_p, t * 0.06, t * 0.03);
       hue += uIllusionsRainbow * (flat_p.x * 0.5 + flat_p.y * 0.35 + t * 0.06);
       vec3 col = shades(v, hue) * shade * 0.8;
+      if (uLifeOn > 0.5) {
+        // Life cycle: it is drawn from the middle outwards, and wiped out again.
+        float far = length((vUv - 0.5) * vec2(uAspect, 1.0)) + 0.06 * v;
+        float reach = 0.16 + 1.3 * uLifeGrow * (1.0 - 0.9 * uLifeOld);
+        col *= smoothstep(reach, reach - 0.12, far);
+      }
       col += col * uBloom * 0.15;
 
       float gray = dot(col, vec3(0.299, 0.587, 0.114));

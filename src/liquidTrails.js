@@ -47,6 +47,7 @@ uniform vec2 uWideSize;
 uniform vec3 uBackground;
 uniform float uMelt;
 uniform float uShine;
+uniform float uGlints;
 uniform float uClock;
 uniform float uAspect;
 
@@ -118,9 +119,9 @@ void main() {
     // Edges lean toward the neighboring colors, like oil on water.
     vec3 oil = 0.5 + 0.5 * cos(6.2831853 * (edge * 0.9 + h * 0.5 + vec3(0.0, 0.33, 0.67)) + uClock * 0.2);
     body3 = mix(body3, body3 * (0.45 + 1.3 * oil), min(edge * 1.3, 0.65));
-    body3 += (vec3(0.55) + ink * 0.45) * room * room * room * smoothstep(0.02, 0.35, edge) * 0.55;
+    body3 += (vec3(0.55) + ink * 0.45) * room * room * room * smoothstep(0.02, 0.35, edge) * 0.55 * uGlints;
     float glint = max(0.0, dot(n, normalize(vec3(-0.35, 0.5, 0.95))));
-    body3 += vec3(1.0, 0.98, 0.94) * pow(glint, 60.0) * smoothstep(0.004, 0.05, edge) * 0.9;
+    body3 += vec3(1.0, 0.98, 0.94) * pow(glint, 60.0) * smoothstep(0.004, 0.05, edge) * 0.9 * uGlints;
     col = mix(col, body3, wet);
     // A little colored light spills onto the background around the shapes.
     col += ink * smoothstep(0.0, 0.14, h) * (1.0 - body) * 0.22 * uShine;
@@ -153,6 +154,7 @@ export class LiquidTrails {
       uBackground: { value: new THREE.Color(0) },
       uMelt: { value: 0 },
       uShine: { value: 0 },
+      uGlints: { value: 1 },
       uClock: { value: 0 },
       uAspect: { value: 1 },
     });
@@ -200,7 +202,7 @@ export class LiquidTrails {
   }
 
   /** Returns the finished picture's texture; `source` (a render target) is only read. */
-  render(source, { melt, shine, clock, background }) {
+  render(source, { melt, shine, glints = 1, clock, background }) {
     this.ensureTargets(source.width, source.height);
     this.blurInto(this.soft, source.texture);
     this.blurInto(this.wide, this.soft[1].texture);
@@ -211,6 +213,7 @@ export class LiquidTrails {
     u.uWide.value = this.wide[1].texture;
     u.uMelt.value = melt;
     u.uShine.value = shine;
+    u.uGlints.value = glints; // Surface & Texture → Shine
     u.uClock.value = clock;
     u.uBackground.value.copy(background);
     this.draw(this.shade, this.out);

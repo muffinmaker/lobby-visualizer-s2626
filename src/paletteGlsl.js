@@ -22,7 +22,19 @@ uniform vec2 uPalFromBend;
 uniform float uPalMix; // how much of it is left; 0 = no fade going on
 `;
 
+export const KEEP_COLOR = /* glsl */ `
+// Too bright a color gets dimmer as a whole, so it stays gold or pink instead of turning white.
+vec3 keepColor(vec3 col) {
+  float peak = max(max(col.r, col.g), col.b);
+  if (peak <= 0.8) return col;
+  float light = 0.8 + 0.2 * (1.0 - exp(-(peak - 0.8) / 0.2));
+  // Only the very hottest spots still glow white.
+  return mix(col * light / peak, vec3(light), 0.7 * smoothstep(1.8, 5.0, peak));
+}
+`;
+
 export const PALETTE_FN = /* glsl */ `
+${KEEP_COLOR}
 vec3 customPalette(float hue) {
   vec3 a = vec3(uPal0R, uPal0G, uPal0B);
   vec3 b = vec3(uPal1R, uPal1G, uPal1B);
@@ -43,8 +55,11 @@ vec3 customPalette(float hue) {
 }
 
 vec3 spiroNeon(float hue, float chroma, vec3 offset, float gain) {
-  vec3 base = 0.5 + 0.5 * cos(6.28318 * (offset + hue * chroma));
-  return pow(clamp(base, 0.0, 1.0), vec3(0.82)) * gain;
+  // pow(0.5 + 0.5 * cos(6.28318 * x), 0.82), to within 0.00001, for a fraction of the work: every
+  // visual asks for colors several times for every pixel.
+  vec3 s = abs(1.0 - 2.0 * fract(offset + hue * chroma));
+  vec3 q = sqrt(s);
+  return s * q * (0.77384 + q * (4.12085 + q * (-8.93432 + q * (14.26522 + q * (-14.08078 + q * 4.85521))))) * gain;
 }
 
 vec3 tonePalette(vec3 ink) {

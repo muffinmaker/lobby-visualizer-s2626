@@ -11,8 +11,11 @@ const KEYS = [
   ['?', 'Open or close the tutorial'],
   ['I', 'Instrument mode on or off: letters and numbers play presets (see below)'],
   ['F', 'Fullscreen'],
+  ['S', 'Sound on or off: the visualizer plays its own music and answers your clicks'],
+  ['T', 'Tap the beat: press it in time with the music, four times or more, and the picture follows that beat without a microphone'],
   ['H', 'Hide the menu and the fps line. H again brings them back with a history of your latest changes, and once more hides the history'],
   ['N', 'The whole menu in columns, with every section open (N again puts it back)'],
+  ['G', 'Go to a setting: opens the menu with the cursor in the search box. Type, press Enter, and ← → change what it found'],
   ['P', 'Performance: a hands-free show that changes presets by itself'],
   ['K', 'Kiosk: fullscreen + Performance + menu hidden, for a lobby screen. To leave: K, or move the mouse and hold the button at the top right'],
   ['M', 'Move the menu to another side'],
@@ -37,20 +40,21 @@ const MENU_KEYS = [
 ];
 
 const POINTER = [
-  ['Click / tap', 'Set something off at that spot: a rocket in Fireworks, a seed bomb in Life… and a ripple (Camera & Motion → Clicks & ripples)'],
+  ['Click / tap', 'Set something off at that spot: a rocket in Fireworks, a seed bomb in Life… and a ripple (Camera & Motion → Clicks & ripples). With Sound on it plays a note: higher up is higher'],
   ['Double-click / double-tap', 'Open the menu'],
   ['Click a choice in the menu', 'Next choice (double-click: back to normal, ↕: the whole list)'],
   ['Drag with the mouse', 'Move the picture (how far: Mouse sensitivity in Camera & Motion)'],
-  ['Press the scroll wheel and drag', 'Turn the picture. Without a scroll wheel: hold Shift and drag'],
+  ['Press the scroll wheel and drag', 'Turn the picture. In 3D on Orb, Spiro Knot, Crystal 3D, Particles, Tunnel and everything wrapped onto a shape. Without a scroll wheel: hold Shift and drag'],
   ['Scroll wheel / pinch', 'Zoom'],
-  ['Phone: swipe with one finger', 'Keep turning: a longer swipe is faster, right is clockwise, left the other way. The Orb rolls the way you swipe'],
+  ['Phone: swipe with one finger', 'Keep turning: a longer swipe is faster, right is clockwise, left the other way. The 3D ones roll the way you swipe, and in the rooms you look round'],
   ['Phone: drag with two fingers', 'Move the picture'],
   ['Phone: tilt, move, shake', 'With Phone motion on (the leaning-phone button): look around, make the picture swing, next preset'],
 ];
 
 const MENU_BUTTONS = [
+  ['Pro menu / Simple menu', 'Every setting, or only the ten that change the most. Remembered in this browser'],
   ['Reset all', 'Everything back to how the visualizer starts, except locked sections, your saved presets, your words and MIDI. Ctrl+Z (⌘Z) brings it back'],
-  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset'],
+  ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset (G puts the cursor here)'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
@@ -60,7 +64,7 @@ const MENU_BUTTONS = [
   ['Copy link to this look', 'A web link that opens exactly what you see now'],
   ['Auto', 'Every slider slowly wanders on its own'],
   ['Smooth transitions', 'Fade between presets instead of jumping'],
-  ['Auto-play presets', 'Change presets on a timer'],
+  ['Slideshow', 'Change presets on a timer'],
   ['Performance', 'Hands-free show (same as P)'],
   ['Full screen', 'Fill the whole screen (same as F). On an iPhone it shows how to do it from the Home Screen'],
   ['Kiosk', 'Lobby screen mode (same as K)'],
@@ -75,6 +79,8 @@ const MENU_BUTTONS = [
 const GAMEPAD = [
   ['L / R', 'Previous or next visual'],
   ['D-pad', 'Zoom (up and down), fewer or more elements (sideways)'],
+  ['Left stick', 'Move the picture (controllers with two sticks)'],
+  ['Right stick', 'Camera: up and down zoom, sideways turns'],
   ['Start / Select', 'Fullscreen / menu (same as F and Space)'],
   ['A / B / X / Y', 'Random motion / party burst / random colors / random preset'],
 ];
@@ -94,6 +100,29 @@ const LAUNCHKEY = [
   ['Right-most 2 black keys', 'Previous / next visual'],
   ['Other white keys, in pairs', 'Hold: the left one lowers, the right one raises. From the left: camera zoom, speed, color strength, bloom, contrast, tilt. The last one alone: wave warp'],
   ['Other black keys', 'A short pop, from the left: fisheye, kaleidoscope, pixels, color split, glowing edges, dots, glitch, inverted colors'],
+];
+
+// The layout itself is in src/minilogue.js.
+const MINILOGUE = [
+  ['VCO 1, VCO 2, Cross mod, Multi shape', 'The first 6 sliders of the visual itself, left to right. Shift + Multi shape: the 7th'],
+  ['Multi engine Type knob', 'Colors (palette)'],
+  ['Mixer: VCO 1, VCO 2, Multi', 'How strong the main visual, layer 1 and layer 2 are'],
+  ['Cutoff, Resonance', 'Brightness, bloom'],
+  ['Amp EG', 'Color strength, hue, contrast, dark edges'],
+  ['EG', 'Camera zoom, tilt back/forward, turn left/right'],
+  ['LFO Rate, Int', 'Speed, wave warp'],
+  ['Mod effect Time, Depth', 'Keep turning, color split'],
+  ['Delay Time, Depth, Dry/wet', 'Orbit drift, fisheye, pixels'],
+  ['Reverb Time, Depth, Dry/wet', 'Snow, floating lights, soft glow'],
+  ['Portamento, Voice mode depth', 'Sway, repeat picture'],
+  ['VCO 1 switches', 'Octave: mirror. Wave: stand out in 3D'],
+  ['VCO 2 switches', 'Octave: texture. Wave: retro colors'],
+  ['Multi engine, Drive, Keytrack switches', 'Fewer colors, dots, glowing edges'],
+  ['EG and LFO switches', 'EG target: wrap onto a globe or tunnel. LFO wave: moves by itself. LFO mode: ripples (BPM: on the beat). LFO target: waving cloth'],
+  ['Ring, Sync', 'Inverted colors, Performance'],
+  ['Joystick', 'Left or right turns the picture, up zooms in, down raises the surface. Let go and it comes back'],
+  ['Keys', 'Low ones push the picture closer, middle ones glow, high ones twinkle'],
+  ['Program/Value knob', 'Another sound: the next or previous preset (needs MIDI Tx Prog Chg on)'],
 ];
 
 function escapeHtml(text) {
@@ -234,6 +263,10 @@ export function createKeyboardHelp({ getInstrument } = {}) {
       <section class="tutorial-section">
         <h3>Launchkey Mini MK3 (with MIDI on)</h3>
         <ul class="keys-help-list">${rows(LAUNCHKEY)}</ul>
+      </section>
+      <section class="tutorial-section">
+        <h3>Korg minilogue xd (with MIDI on)</h3>
+        <ul class="keys-help-list">${rows(MINILOGUE)}</ul>
       </section>
     `;
   }

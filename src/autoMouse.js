@@ -219,12 +219,17 @@ export function panPerScreen(shaderId, values, aspect) {
     case 'aurora':
     case 'fireworks':
     case 'particles':
+    case 'skygarden':
+    case 'sunwindow':
+    case 'gardentown':
     case 'landscape':
     case 'city':
     case 'water':
     case 'rain':
     case 'jelly':
     case 'gears':
+    case 'coderain':
+    case 'smoke':
     case 'illusions':
       return same(1 / (0.05 * Math.max(zoom, 0.25)));
     case 'fractals':

@@ -19,9 +19,10 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEED_STEPS } from '../src/seed.js';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,7 +34,9 @@ const FPS_WARN_DROP = 0.1; // 10% slower than baseline: warning
 const FPS_FAIL_DROP = 0.2; // 20% slower than baseline: failure
 const BLANK_CONTRAST = 3; // brightness spread below this counts as a blank screen
 const PORT = await freePort(Number(argValue('--port') ?? 4179));
-const BASELINE_PATH = join(ROOT, 'qa', 'baseline.json');
+/** `npm run qa:gpu`: draw with the computer's own graphics chip instead of software. Its speeds have their own baseline. */
+const REAL_GPU = process.argv.includes('--gpu');
+const BASELINE_PATH = join(ROOT, 'qa', REAL_GPU ? 'baseline-gpu.json' : 'baseline.json');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = join(ROOT, 'qa-output', stamp);
 const SHOTS = join(OUT, 'screenshots');
@@ -92,7 +95,11 @@ for (let i = 0; i < 60; i += 1) {
 function launchOptions() {
   const common = {
     headless: true,
-    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+    args: [
+      '--ignore-gpu-blocklist',
+      '--autoplay-policy=no-user-gesture-required',
+      ...(REAL_GPU ? ['--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--enable-unsafe-swiftshader']),
+    ],
   };
   if (process.env.QA_CHROME) return { ...common, executablePath: process.env.QA_CHROME };
   const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -134,7 +141,14 @@ try {
       keys: (...bytes) => keys.onmidimessage?.({ data: new Uint8Array(bytes) }),
       daw: (...bytes) => daw.onmidimessage?.({ data: new Uint8Array(bytes) }),
     };
-    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw]]);
+    // And a fake Korg minilogue xd: __qaMinilogue.panel plays it, .din is something plugged into its MIDI IN.
+    const xd = { id: 'xd', name: 'minilogue xd KBD/KNOB' };
+    const xdDin = { id: 'xd-din', name: 'minilogue xd MIDI IN' };
+    window.__qaMinilogue = {
+      panel: (...bytes) => xd.onmidimessage?.({ data: new Uint8Array(bytes) }),
+      din: (...bytes) => xdDin.onmidimessage?.({ data: new Uint8Array(bytes) }),
+    };
+    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw], ['xd', xd], ['xd-din', xdDin]]);
     navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map([['lk-out', dawOut]]), onstatechange: null });
     window.__qaMidiSend = (bytes) => listeners[0]?.({ data: new Uint8Array(bytes) });
   });
@@ -534,6 +548,109 @@ try {
   });
   const layoutBroken = Object.keys(layout).filter((key) => !layout[key]);
   check('Launchkey layout: pads, knobs, buttons, strips and keys', layoutBroken.length === 0, layoutBroken.join(', ') || `${Object.keys(layout).length} parts`);
+  // The ready-made minilogue xd layout.
+  const xdLayout = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const qa = window.__lobbyQA;
+    const { settings, visualizer, state } = qa;
+    const { panel, din } = window.__qaMinilogue;
+    const knob = (cc, value) => { panel(0xb0, 63, 5); panel(0xb0, cc, value); };
+    const line = () => document.getElementById('perf-readout').textContent;
+    const out = {};
+    // Every knob moves what it should, starts without a jump and reaches both ends.
+    const { XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS } = qa.minilogue;
+    const stuck = [];
+    for (const [cc, key] of Object.entries(XD_KNOBS)) {
+      if (!settings.uniformControllers.has(key)) { stuck.push(`${key} missing`); continue; }
+      const before = state[key];
+      knob(+cc, 60);
+      if (state[key] !== before) stuck.push(`${key} jumped`);
+      knob(+cc, 127);
+      const top = state[key];
+      knob(+cc, 0);
+      if (!(top > state[key])) stuck.push(key);
+      qa.setValue(key, before);
+    }
+    for (const [cc, [key, positions]] of Object.entries(XD_SWITCHES)) {
+      if (!settings.uniformControllers.has(key)) { stuck.push(`${key} missing`); continue; }
+      const before = state[key];
+      const sent = { 3: [0, 64, 127], 4: [0, 42, 84, 127] }[positions.length];
+      sent.forEach((value, i) => {
+        panel(0xb0, +cc, value);
+        if (state[key] !== positions[i]) stuck.push(`${key} ${value}`);
+      });
+      settings.uniformControllers.get(key).setValue(before);
+    }
+    out[`knobs and switches ${stuck}`] = !stuck.length;
+    panel(0xb0, 81, 127);
+    out.ring = state.uInvert === 1;
+    panel(0xb0, 81, 0);
+    out.ringOff = state.uInvert === 0;
+    knob(XD_VISUAL_KNOBS[0], 60);
+    out.ownSlider = line().length > 0 && Boolean(document.querySelector('.midi-moved'));
+    const main = state.mainLayer.mix;
+    knob(39, 60);
+    knob(39, 0);
+    out.mixer = state.mainLayer.mix === 0;
+    qa.setMainLayer({ mix: main, on: true });
+    knob(39, 127);
+    // Keys add glow for as long as they are held; no preset or slider changes.
+    await wait(1200);
+    const preset = qa.presetName;
+    const bloom = state.uBloom;
+    const sent = qa.sent('uBloom');
+    panel(0x90, 60, 110);
+    await wait(500);
+    out.note = qa.sent('uBloom') > sent + 0.05 && state.uBloom === bloom;
+    panel(0x80, 60, 64);
+    await wait(1200);
+    out.noteEnds = Math.abs(qa.sent('uBloom') - sent) < 1e-6 && qa.presetName === preset;
+    panel(0xe0, 127, 127);
+    out.stickTurns = visualizer.playSpin > 1;
+    panel(0xe0, 0, 64);
+    out.stickStops = visualizer.playSpin === 0;
+    const zoom = qa.sent('uViewZoom');
+    panel(0xb0, 1, 127);
+    await wait(700);
+    out.stickUp = Math.abs(qa.sent('uViewZoom') - zoom) > 0.05;
+    panel(0xb0, 1, 0);
+    await wait(900);
+    out.stickBack = Math.abs(qa.sent('uViewZoom') - zoom) < 1e-6;
+    panel(0xc0, 10);
+    await wait(500);
+    out.nextPreset = qa.presetName !== preset;
+    panel(0xc0, 9);
+    await wait(500);
+    out.previousPreset = qa.presetName === preset;
+    panel(0xb0, 80, 127);
+    out.performance = qa.performanceOn;
+    panel(0xb0, 80, 0);
+    out.performanceOff = !qa.performanceOn;
+    await wait(500);
+    // Learn hears the knob and not the helper message before it, and a learned row goes before the layout.
+    settings.addMidiMapping('cc');
+    knob(43, 64);
+    const row = settings.midiMap.cc.at(-1);
+    out.learn = row.cc === 43 && !settings.midiLearn;
+    row.target = 'uContrast';
+    knob(43, 127);
+    out.ownRow = state.uContrast === 100;
+    settings.removeMidiMapping({ kind: 'cc', index: settings.midiMap.cc.length - 1 });
+    qa.setValue('uContrast', 50);
+    // Off: the lists decide. The synth's MIDI IN port always follows the lists.
+    din(0xb0, 26, 127);
+    out.midiIn = state.uContrast === 100;
+    qa.setValue('uContrast', 50);
+    const layout = settings.midiLayoutCtrls[1];
+    layout.setValue(false);
+    knob(26, 0);
+    out.off = state.uContrast === 0;
+    layout.setValue(true);
+    qa.setValue('uContrast', 50);
+    return out;
+  });
+  const xdBroken = Object.keys(xdLayout).filter((key) => !xdLayout[key]);
+  check('Minilogue xd layout: knobs, switches, joystick, keys and Learn', xdBroken.length === 0, xdBroken.join(', ') || `${Object.keys(xdLayout).length} parts`);
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
 
@@ -574,8 +691,71 @@ try {
   await buttonCheck('Next preset', () => window.__lobbyQA.presetName, changed, { wait: 600 });
   await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
   await buttonCheck('Auto', () => window.__lobbyQA.driftAll, changed, { again: true });
+  await buttonCheck('Drift', () => window.__lobbyQA.rangeDrift.on, changed, { again: true });
+  // Drift: two handles make a slider move between them, the others stay, and off means everything stands still.
+  const drift = await qa(async () => {
+    const { rangeDrift, state, controllers } = window.__lobbyQA;
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const button = document.querySelector('.range-button button');
+    const before = { ...state };
+    const ranges = rangeDrift.ranges;
+    const speed = controllers().find((row) => row.property === 'rangeDriftSpeed');
+    rangeDrift.setRanges({ uSaturation: { from: 40, to: 60, on: true } });
+    button.click();
+    speed.setValue(100);
+    const lines = document.querySelectorAll('.range-line').length;
+    const seen = [];
+    for (let i = 0; i < 40; i += 1) {
+      seen.push(state.uSaturation);
+      await wait(100);
+    }
+    const others = Object.keys(before).filter((key) => /^u[A-Z]/.test(key) && key !== 'uSaturation' && state[key] !== before[key]);
+    button.click();
+    const stopped = state.uSaturation;
+    await wait(400);
+    const result = {
+      lines, others, still: state.uSaturation === stopped, gone: !document.querySelector('.range-line'),
+      moved: new Set(seen).size, inside: seen.slice(-10).every((value) => value >= 40 && value <= 60),
+    };
+    speed.setValue(speed._defaultValue ?? 50);
+    rangeDrift.setRanges(ranges);
+    window.__lobbyQA.setValue('uSaturation', before.uSaturation);
+    return result;
+  });
+  buttonChecks.push(`${drift.lines > 20 && !drift.others.length && drift.still && drift.gone && drift.moved > 5 && drift.inside ? 'ok' : 'BROKEN'}: Drift between two handles ${JSON.stringify(drift)}`);
+  // The arrows beside a slider: it creeps that way, stays at the end, and undo brings it back.
+  const creep = await qa(async () => {
+    const { state, settings, controllers } = window.__lobbyQA;
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const row = settings.uniformControllers.get('uSaturation');
+    const press = (way) => row.domElement.querySelector(`.slider-arrow[data-way="${way}"]`).click();
+    const speed = controllers().find((each) => each.property === 'rangeDriftSpeed');
+    speed.setValue(100);
+    const start = state.uSaturation;
+    const way = start > (row._min + row._max) / 2 ? -1 : 1; // the long way
+    press(way);
+    const seen = [];
+    for (let i = 0; i < 200 && settings.creeps.size; i += 1) {
+      seen.push(state.uSaturation);
+      await wait(100);
+    }
+    await wait(500);
+    const end = state.uSaturation;
+    settings.undoLastChange();
+    const undone = state.uSaturation;
+    press(-way);
+    await wait(100);
+    press(-way);
+    const stopped = state.uSaturation;
+    await wait(400);
+    const result = { start, end, goal: way < 0 ? row._min : row._max, steps: new Set(seen).size, undone, still: state.uSaturation === stopped };
+    settings.undoLastChange();
+    speed.setValue(speed._defaultValue ?? 50);
+    return result;
+  });
+  buttonChecks.push(`${creep.end === creep.goal && creep.steps > 5 && creep.undone === creep.start && creep.still ? 'ok' : 'BROKEN'}: Arrows beside a slider ${JSON.stringify(creep)}`);
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
-  await buttonCheck('Auto-play presets', () => window.__lobbyQA.autoCycle, changed, { again: true });
+  await buttonCheck('Slideshow', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
   await buttonCheck('Tutorial: how it works', () => window.__lobbyQA.tutorialOpen, (a, b) => !a && b);
   await page.keyboard.press('Escape');
@@ -638,7 +818,7 @@ try {
   // Every slider, switch and dropdown: move it, put it back.
   await qa(() => window.__lobbyQA.openAllFolders());
   const sweep = await page.evaluate(async () => {
-    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode']);
+    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode', 'audioLinkNew']);
     const wait = () => new Promise((r) => setTimeout(r, 30));
     let moved = 0;
     for (const c of window.__lobbyQA.controllers()) {
@@ -676,6 +856,294 @@ try {
     sweepErrors.length === 0 && sweep.moved > 50 && sweepContrast >= BLANK_CONTRAST,
     `${sweep.moved} controls, contrast ${sweepContrast.toFixed(1)} ${sweepErrors.slice(0, 3).join(' | ')}`,
   );
+
+  // Colors: one row moves all three settings, follows them, and one Ctrl+Z puts them back.
+  // Opening a visual shows its preset, and a hands-free show plays presets as they were made.
+  const colorAndPreset = await qa(() => {
+    const q = window.__lobbyQA;
+    const pm = q.presetManager;
+    const problems = [];
+    const shaderWas = q.shader;
+    const look = () => [q.state.uBgRed, q.state.uBgGreen, q.state.uBgBlue].join();
+    const row = q.controllers().find((c) => c._name === 'Background' && c.domElement.classList.contains('color-row'));
+    const before = look();
+    row.setValue('#336699');
+    if (look() !== '51,102,153') problems.push(`the color row set ${look()}`);
+    q.setValue('uBgRed', 255);
+    if (row.getValue() !== '#ff6699') problems.push(`the color row shows ${row.getValue()}`);
+    q.setValue('uBgRed', 51);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true }));
+    if (look() !== before) problems.push(`undo left ${look()} instead of ${before}`);
+    for (const id of q.shaderIds) {
+      q.openVisual(id);
+      const preset = pm.currentPreset;
+      if (preset?.shader !== id || q.state.preset !== preset.name) problems.push(`${id} opened on ${preset?.name}, the menu says ${q.state.preset}`);
+    }
+    q.openVisual('kaleido');
+    const made = pm.getBuiltinOriginal(pm.currentPreset.name, 'kaleido').values.uSegments;
+    pm.currentPreset.values.uSegments = made + 3;
+    const played = [false, true].map((show) => {
+      pm.playOriginals = show;
+      return pm.buildState(pm.currentPreset).values.uSegments - made;
+    });
+    pm.playOriginals = false;
+    pm.resetToOriginals({ immediate: true });
+    if (pm.currentPreset.values.uSegments !== made) problems.push('Undo my changes to this preset did nothing');
+    pm.currentPreset.values.uSegments = made;
+    if (played.join() !== '3,0') problems.push(`edited presets play as ${played}`);
+    q.openVisual(shaderWas);
+    return problems;
+  });
+  const colorRowErrors = takeErrors();
+  check('Color rows, opening on a preset, and shows without edits', colorAndPreset.length === 0 && colorRowErrors.length === 0, `${colorAndPreset.join(', ')} ${colorRowErrors.slice(0, 2).join(' | ')}`);
+
+  // Reaction: a pattern that follows Waves starts fresh, or the screen stays empty for good.
+  const afterWaves = await qa(async () => {
+    const q = window.__lobbyQA;
+    const was = q.shader;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    q.openVisual('reaction');
+    const go = (name) => q.presetManager.goToByName(name, { shader: 'reaction', immediate: true, randomize: false });
+    go('Chemical Waves');
+    await wait(7000); // until the waves have filled the screen
+    go('Coral Growth');
+    await wait(6000);
+    const contrast = await new Promise((done) => {
+      requestAnimationFrame(() => {
+        const g = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d');
+        g.drawImage(q.canvas, 0, 0, 64, 36);
+        const { data } = g.getImageData(0, 0, 64, 36);
+        const light = Array.from({ length: 2304 }, (_, i) => data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]);
+        const mean = light.reduce((sum, v) => sum + v, 0) / light.length;
+        done(Math.round(Math.sqrt(light.reduce((sum, v) => sum + (v - mean) ** 2, 0) / light.length))); // one lonely spot is not enough
+      });
+    });
+    q.openVisual(was);
+    return contrast;
+  });
+  check('Reaction grows again after Chemical Waves', afterWaves > 120, `contrast ${afterWaves}`);
+
+  // ---------- for someone who plays it live: echo, a tapped beat, a second screen, a clip ----------
+  {
+    const liveContext = await browser.newContext({ viewport: { width: 480, height: 270 }, acceptDownloads: true });
+    const live = await liveContext.newPage();
+    const liveErrors = [];
+    live.on('pageerror', (error) => liveErrors.push(String(error)));
+    await live.goto(page.url());
+    await live.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+    const echo = await live.evaluate(async () => {
+      const { visualizer } = window.__lobbyQA;
+      const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+      const before = Boolean(visualizer.echo.out);
+      window.__lobbyQA.openVisual('knot');
+      window.__lobbyQA.setValue('uFxEcho', 80);
+      await wait(2500);
+      const during = Boolean(visualizer.echo.out);
+      // How far the light reaches past the knot, with and without its echo.
+      const light = () => {
+        const gl = visualizer.renderer.getContext();
+        visualizer.render();
+        const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let lit = 0;
+        let white = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (Math.max(px[i], px[i + 1], px[i + 2]) > 40) lit += 1;
+          if (Math.min(px[i], px[i + 1], px[i + 2]) > 235) white += 1;
+        }
+        return { lit: lit / (w * h), white: white / (w * h) };
+      };
+      const withEcho = light();
+      window.__lobbyQA.setValue('uFxEcho', 0);
+      for (let i = 0; i < 40 && visualizer.echo.out; i += 1) await wait(250); // it fades out
+      return { before, during, after: Boolean(visualizer.echo.out), withEcho, without: light() };
+    });
+    check('Echo lights up more than the picture itself, adds no white, and is gone when it is off',
+      !echo.before && echo.during && !echo.after && echo.withEcho.lit > echo.without.lit * 1.05 && echo.withEcho.white < echo.without.white + 0.03,
+      `lit ${echo.without.lit.toFixed(3)} → ${echo.withEcho.lit.toFixed(3)}, white ${echo.without.white.toFixed(3)} → ${echo.withEcho.white.toFixed(3)}`);
+
+    // The page draws slowly here, so the taps are given a clock of their own.
+    const tapped = await live.evaluate(async () => {
+      const real = performance.now.bind(performance);
+      const at = real();
+      let ms = at;
+      performance.now = () => ms;
+      for (let i = 0; i < 6; i += 1) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
+        ms += 500;
+      }
+      performance.now = real;
+      await new Promise((done) => { setTimeout(done, 300); });
+      const mode = window.__lobbyQA.musicMode;
+      const from = mode.beatCount;
+      await new Promise((done) => { setTimeout(done, 3000); });
+      return { on: mode.enabled, source: mode.source, bpm: mode.manualBpm, beats: mode.beatCount - from, mic: Boolean(mode.stream), row: window.__lobbyQA.state.musicDriveBpm };
+    });
+    check('Tapping T in time gives the picture that beat, without a microphone',
+      tapped.on && tapped.source === 'tap' && Math.abs(tapped.bpm - 120) < 1 && tapped.row === 120 && tapped.beats >= 2 && tapped.beats <= 8 && !tapped.mic,
+      JSON.stringify(tapped));
+
+    await live.evaluate(() => {
+      const words = document.getElementById('hero-text');
+      words.classList.remove('is-hidden');
+      words.textContent = 'Second screen';
+    });
+    const [screen] = await Promise.all([
+      liveContext.waitForEvent('page'),
+      live.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-second-screen'))),
+    ]);
+    await sleep(1500);
+    const shown = await screen.evaluate(() => {
+      const inside = document.querySelector('iframe').contentDocument;
+      const { width, height } = inside.querySelector('canvas');
+      const { data } = inside.querySelector('canvas').getContext('2d').getImageData(0, 0, width, height);
+      return { lit: data.some((value, i) => i % 4 !== 3 && value > 40), text: inside.getElementById('hero-text').textContent, menu: Boolean(inside.querySelector('.lil-gui')) };
+    });
+    await screen.close();
+    await sleep(500);
+    const closed = await live.evaluate(() => !window.__lobbyQA.secondScreen.on);
+    check('The second screen shows the picture and the text, without the menu', shown.lit && shown.text === 'Second screen' && !shown.menu && closed, JSON.stringify({ ...shown, closed }));
+
+    const file = live.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+    await live.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-record-clip')));
+    await sleep(2500);
+    const recording = await live.evaluate(() => !document.getElementById('clip-badge').hidden);
+    await live.evaluate(() => document.getElementById('clip-badge').click());
+    const clip = await file;
+    const size = clip ? statSync(await clip.path()).size : 0;
+    check('Record a clip saves a video file', recording && size > 5000 && /\.(mp4|webm)$/.test(clip.suggestedFilename()) && liveErrors.length === 0,
+      `${clip?.suggestedFilename()} ${size} bytes ${liveErrors.slice(0, 2).join(' | ')}`);
+    await liveContext.close();
+  }
+
+  // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
+  const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
+  await oldContext.addInitScript(() => localStorage.setItem('lobby-visualizer-saved-presets', JSON.stringify([
+    { name: 'QA old stars', shader: 'starspin', values: { uOrbitCount: 30, uZoom: 44, uPointShape: 4 } },
+    { name: 'QA old balls', shader: 'metaballs', values: { uBallCount: 6 } },
+    { name: 'QA old mirrors', shader: 'kaleido', values: { uSegments: 8, uCenterStrength: 20 } },
+  ])));
+  const oldPage = await oldContext.newPage();
+  await oldPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await oldPage.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  const roundness = await oldPage.evaluate(() => [
+    ['starspin', 'QA old stars', 'uRoundShapes', 'uPointShape'], ['starspin', 'Star Garden', 'uRoundShapes', 'uPointShape'],
+    ['metaballs', 'QA old balls', 'uMetaballsFine'], ['metaballs', 'Mercury Pool', 'uMetaballsFine'],
+    ['kaleido', 'QA old mirrors', 'uKaleidoHeavyInk', 'uCenterStrength'],
+  ].map(([shader, name, ...keys]) => {
+    const q = window.__lobbyQA;
+    q.openVisual(shader);
+    q.presetManager.goToByName(name, { shader, immediate: true, randomize: false });
+    return keys.map((key) => q.values()[key]).join();
+  }).join(' '));
+  await oldContext.close();
+  check('Older saved looks open as they were saved', roundness === '0,10 100,4 1 0 1,65', roundness);
+
+  // Settings that wait for another one are folded away, and come back by themselves (src/menuFolding.js).
+  const folding = await qa(async () => {
+    const q = window.__lobbyQA;
+    const s = q.settings;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const visibleWas = s.visible !== false;
+    s.setVisible(true);
+    s.gui.open();
+    s.folding.show(false, { remember: false });
+    const row = (key) => s.gui.controllersRecursive().find((each) => each.property === key);
+    const gone = (key) => Boolean(row(key).domElement.closest('.is-folded'));
+    const before = Object.fromEntries(['uFxSnow', 'uFxMirror', 'textBox', 'textEnabled'].map((key) => [key, s.state[key]]));
+    const set = async (key, value) => { row(key).setValue(value); await wait(); };
+    await set('uFxSnow', 0);
+    await set('uFxMirror', 0);
+    await set('textEnabled', false);
+    expect(gone('uSnowSize') && gone('uMirAngle') && gone('textBoxColor') && gone('textSize'), 'a row that waits is not folded away');
+    expect(!gone('uFxSnow') && !gone('uFxMirror') && !gone('textEnabled'), 'a row that works is folded away');
+    expect(!s.weatherFolder.$title.querySelector('.section-on'), 'a dot while nothing is on');
+    await set('uFxSnow', 40);
+    expect(!gone('uSnowSize'), 'Snow settings stay away while it snows');
+    expect(s.weatherFolder.$title.querySelector('.section-on') && s.effectsFolder.$title.querySelector('.section-on'), 'no dot while it snows');
+    await set('uFxSnow', 0);
+    await set('textEnabled', true);
+    expect(!gone('textSize') && gone('textBoxColor'), 'text rows do not follow Show the text');
+    await set('textBox', 40);
+    expect(!gone('textBoxColor'), 'Box color does not follow Background box');
+    // A visual that has no use for Scale does not show it, one that does shows it.
+    const visualWas = s.state.shader;
+    s.openVisual('mandala');
+    await wait();
+    expect(gone('uScale') && gone('uComplexity'), 'Mandala shows sliders it has no use for');
+    s.resetToDefaults();
+    s.openVisual('landscape');
+    s.resetToDefaults();
+    expect(s.state.uOwnSky === 100, 'Reset leaves Landscape without a sky');
+    s.openVisual('kaleido');
+    await wait();
+    expect(!gone('uScale') && !gone('uComplexity'), 'Kaleidoscope hides sliders it uses');
+    s.openVisual(visualWas);
+    await wait();
+    s.setColumns(true);
+    expect(!gone('uSnowSize'), 'the columns menu leaves settings out');
+    s.setColumns(false);
+    expect(gone('uSnowSize'), 'leaving the columns does not fold again');
+    s.searchItems().find(({ name }) => name === 'Flake size')?.open();
+    expect(!gone('uSnowSize'), 'search did not unfold the setting');
+    s.folding.show(false, { remember: false });
+    for (const [key, value] of Object.entries(before)) await set(key, value);
+    s.closeAllFolders();
+    s.gui.close();
+    s.setVisible(visibleWas);
+    return problems;
+  });
+  const foldingErrors = takeErrors();
+  check('Settings that wait are folded away until they work', folding.length === 0 && foldingErrors.length === 0, `${folding.join(', ')} ${foldingErrors.slice(0, 2).join(' | ')}`);
+
+  // The menu stays short: only music links that exist, and extra looks behind a button.
+  const shortMenu = await qa(async () => {
+    const q = window.__lobbyQA;
+    const s = q.settings;
+    const problems = [];
+    const wait = () => new Promise((r) => setTimeout(r, 40));
+    const visualWas = q.shader;
+    const shownWas = s.spareShown;
+    const hidden = (key) => s.uniformControllers.get(key).domElement.classList.contains('is-hidden');
+    const linksWas = { ...s.musicMode.assignments };
+    for (const key of Object.keys(linksWas)) s.musicMode.setAssignment(key, 'off');
+    q.openVisual('orb');
+    if (s.audioLinks.controllers.length !== 1) problems.push(`${s.audioLinks.controllers.length} music rows without a link`);
+    s.audioLinks.controllers.at(-1).setValue('uRim' in s.state ? 'uRim' : s.audioLinks.controllers.at(-1)._values[1]);
+    await wait();
+    if (s.audioLinks.controllers.length !== 2 || Object.keys(s.musicMode.assignments).length !== 1) problems.push('adding a music link did nothing');
+    s.audioLinks.controllers[0].setValue('off');
+    await wait();
+    if (s.audioLinks.controllers.length !== 1 || Object.keys(s.musicMode.assignments).length) problems.push('Off did not remove the music link');
+    for (const [key, channel] of Object.entries(linksWas)) s.musicMode.setAssignment(key, channel);
+    s.rebuildAudioLinks();
+    const visibleWas = s.visible !== false;
+    s.setVisible(true);
+    s.setSpareRows(false, { remember: false });
+    const key = s.spareKeys[0];
+    if (!key || !hidden(key)) problems.push('extra looks are not folded away');
+    const item = s.searchItems().find(({ name, place }) => name === s.uniformControllers.get(key)._name && place.includes('Orb'));
+    if (!item) problems.push('search does not know a folded look');
+    item?.open();
+    if (hidden(key)) problems.push('search did not unfold the look');
+    s.setSpareRows(false, { remember: false });
+    s.setColumns(true);
+    if (hidden(key)) problems.push('the columns menu leaves looks out');
+    s.setColumns(false);
+    const max = s.uniformControllers.get(key)._max;
+    s.markSpareRows({ ...s.state, [key]: max });
+    if (hidden(key)) problems.push('a look that the preset uses is hidden');
+    s.markSpareRows(s.state);
+    s.setSpareRows(shownWas, { remember: false });
+    s.setVisible(visibleWas);
+    q.openVisual(visualWas);
+    return problems;
+  });
+  const shortMenuErrors = takeErrors();
+  check('Short menu: music links and extra looks', shortMenu.length === 0 && shortMenuErrors.length === 0, `${shortMenu.join(', ')} ${shortMenuErrors.slice(0, 2).join(' | ')}`);
 
   // Trails: every overlap choice draws on every visual with trails, and old looks keep their trails.
   const trailShader = await qa(() => window.__lobbyQA.shader);
@@ -776,6 +1244,7 @@ try {
   });
   await page.keyboard.press('Home');
   const firstFocus = await focusName();
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter'); // Close all sections, so the walk below meets only closed ones
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
   const movedFocus = await focusName();
@@ -807,6 +1276,86 @@ try {
     Boolean(firstFocus) && movedFocus !== firstFocus && reached && speedAfter !== speedBefore
       && !(await focusName()) && keyErrors2.length === 0,
     `first "${firstFocus}", then "${movedFocus}", Speed ${speedBefore}→${speedAfter} ${keyErrors2.slice(0, 2).join(' | ')}`,
+  );
+
+  // Simple shows ten settings on every visual, Pro everything, and nothing in Pro is deeper than two clicks.
+  const menuModes = await qa(async () => {
+    const problems = [];
+    const { settings: s, shaderIds, openMenu } = window.__lobbyQA;
+    const seen = () => s.gui.controllersRecursive().filter((row) => row.domElement.getClientRects().length);
+    const button = document.querySelector('.menu-mode button');
+    openMenu();
+    const start = s.state.shader;
+    button.click();
+    for (const id of shaderIds) {
+      s.setShader(id);
+      const names = seen().filter((row) => row !== s.menuModeCtrl).map((row) => row._name);
+      if (names.length !== 10) problems.push(`${id} shows ${names.length}: ${names.join(', ')}`);
+      if (new Set(names).size !== names.length) problems.push(`${id} shows a name twice`);
+    }
+    if (s.navigableItems.length !== 11) problems.push(`the arrow keys reach ${s.navigableItems.length} rows`);
+    s.setShader(start);
+    s.setColumns(true);
+    if (seen().length < 100) problems.push('columns do not show everything');
+    s.setColumns(false);
+    if (seen().length !== 11) problems.push('Simple is gone after columns');
+    // A knob leaves the menu as it is; a search or a Launchkey pad needs the sections.
+    s.goToMidiRow(s.uniformControllers.get('uContrast').domElement, s.globalFolder);
+    if (s.menuMode !== 'simple') problems.push('a knob left Simple');
+    s.openMidiSection(s.weatherFolder);
+    if (s.menuMode !== 'pro' || !s.weatherFolder.$title.getClientRects().length) problems.push('a pad did not open its section');
+    for (const top of s.gui.folders) {
+      for (const section of top.folders) {
+        for (const deep of section.foldersRecursive()) {
+          deep.close();
+          if (!deep.isHeading || deep._closed) problems.push(`${deep._title} can fold, three clicks deep`);
+        }
+      }
+    }
+    const hues = s.gui.folders.map((folder) => getComputedStyle(folder.$title).backgroundColor);
+    if (new Set(hues).size !== hues.length) problems.push('two sections have the same color');
+    s.closeAllFolders();
+    s.gui.close();
+    return problems;
+  });
+  const visitor = await browser.newPage({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  await visitor.goto(`${base}/`, { waitUntil: 'load' });
+  await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
+  const simpleNow = () => visitor.evaluate(() => Boolean(document.querySelector('.menu-simple')));
+  if (!(await simpleNow())) menuModes.push('someone new does not get Simple');
+  await visitor.evaluate(() => document.querySelector('.menu-mode button').click());
+  await visitor.reload({ waitUntil: 'load' });
+  await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
+  if (await simpleNow()) menuModes.push('Pro is not remembered');
+  await visitor.close();
+  const modeErrors = takeErrors();
+  check('Simple menu: ten settings; Pro menu: at most two clicks', menuModes.length === 0 && modeErrors.length === 0, `${menuModes.join(', ')} ${modeErrors.slice(0, 2).join(' | ')}`);
+
+  // Rows that come and go above the lit one: the light stays on its row, and never on two.
+  const litRows = await qa(() => {
+    const { settings } = window.__lobbyQA;
+    const lit = () => [...document.querySelectorAll('.gamepad-menu-focus')].map((el) => el.textContent.trim().slice(0, 24)).join(' + ');
+    window.__lobbyQA.openMenu();
+    settings.refreshNavigableItems();
+    const last = settings.navigableItems.findLastIndex((item) => item.kind === 'folder');
+    settings.setGamepadFocusIndex(last);
+    const start = lit();
+    const above = settings.navigableItems.slice(0, last).find((item) => item.kind === 'folder' && item.folder._closed).folder;
+    above.open();
+    settings.gamepadNavigate(1);
+    settings.gamepadNavigate(-1);
+    const after = lit();
+    above.close();
+    settings.gamepadNavigate(1);
+    settings.exitGamepadMenu();
+    const end = lit();
+    settings.gui.close();
+    return { start, after, end };
+  });
+  check(
+    'The lit menu row stays the same row when others come and go',
+    litRows.start && litRows.after === litRows.start && !litRows.end,
+    JSON.stringify(litRows),
   );
 
   // Share link: copy the look from this page, open it in a fresh tab, and it should match.
@@ -857,6 +1406,53 @@ try {
   const newSquareErrors = takeErrors();
   check('Cyclic: every way new squares appear draws, and Calm keeps it gentle', newSquares.length === 0 && newSquareErrors.length === 0, `${newSquares.slice(0, 3).join(', ')} ${newSquareErrors.slice(0, 2).join(' | ')}`);
 
+  // Life and Cyclic: the end of the Zoom slider is a real close-up, looks up to 75 keep their size,
+  // Calm changes the big cells less often.
+  const closeUps = [];
+  for (const id of ['life', 'cyclic']) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    const zooms = [];
+    for (const at of [50, 75, 76, 100]) {
+      await page.evaluate((v) => window.__lobbyQA.setValue('uZoom', v), at);
+      await sleep(100);
+      zooms.push(await qa(() => window.__lobbyQA.sent('uZoom')));
+    }
+    if (Math.abs(zooms[0] - 1.5) > 0.01 || Math.abs(zooms[1] - 3.122) > 0.01) closeUps.push(`${id}: 50 and 75 gave ${zooms.slice(0, 2)}`);
+    if (!(zooms[2] > zooms[1] && zooms[2] < zooms[1] * 1.15) || Math.abs(zooms[3] - 30) > 0.01) closeUps.push(`${id}: 76 and 100 gave ${zooms.slice(2)}`);
+    // Life starts from an empty grid here, without seed drops: new cells have to land where you look by themselves.
+    if (id === 'life') {
+      await qa(() => {
+        const sim = window.__lobbyQA.sims.life;
+        window.__lobbyQA.setValue('uSeeds', 0);
+        sim.initMaterial.uniforms.uDensity.value = 0;
+        sim.reseed();
+      });
+    }
+    // Only a few cells fit, so a single look can be empty. A close-up that is really broken stays empty.
+    let seen = 0;
+    for (let look = 0; look < 12 && seen < BLANK_CONTRAST; look += 1) {
+      await sleep(700);
+      seen = await imageContrast(await page.screenshot({ clip: { x: 0, y: 100, width: 640, height: 500 } }));
+    }
+    if (seen < BLANK_CONTRAST) closeUps.push(`${id}: nothing to see at 100 in 12 looks`);
+    if (id === 'life') await qa(() => window.__lobbyQA.setValue('uSeeds', window.__lobbyQA.defaultValues().uSeeds));
+    const pace = await page.evaluate((s) => {
+      const sim = window.__lobbyQA.sims[s];
+      const real = sim.runSteps;
+      const seen = [];
+      sim.runSteps = (dt, perSecond) => seen.push(perSecond);
+      const params = { speed: 0.07, aspect: 1.7, uniforms: { uZoom: { value: 30 } } };
+      sim.step(0, { ...params, calm: false }, 'qa1');
+      sim.step(0, { ...params, calm: true }, 'qa2');
+      sim.runSteps = real;
+      return seen[1] / seen[0];
+    }, id);
+    if (Math.abs(pace - 1 / 6) > 0.01) closeUps.push(`${id}: Calm runs at ${pace} of the pace up close`);
+    await qa(() => window.__lobbyQA.setValue('uZoom', 50));
+  }
+  const closeUpErrors = takeErrors();
+  check('Life and Cyclic: the Zoom slider ends in a close-up, and Calm keeps it slow', closeUps.length === 0 && closeUpErrors.length === 0, `${closeUps.join(', ')} ${closeUpErrors.slice(0, 2).join(' | ')}`);
+
   // Calm: with Speed at 90, the speed sent to the picture drops while Calm is on, and the slider stays at 90.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 90));
   await sleep(200);
@@ -897,10 +1493,10 @@ try {
     const needs = {
       textColor1: { textColor: 'custom' }, textColor2: { textColor: 'gradient' },
       textOutlineColor: { textStroke: 50 }, textGlowColor: { textGlow: 50 },
-      textBoxColor: { textBox: 50 }, textBoxRound: { textBox: 50 },
+      textBoxColor: { textBox: 50 }, textBoxRound: { textBox: 50 }, textShapeAmount: { textShape: 'arch' },
     };
     const values = { textColor1: '#00ff00', textColor2: '#0000ff', textOutlineColor: 'color2', textGlowColor: 'color2', textBoxColor: 'color2', textOpacity: 40, textSize: 70 };
-    const later = new Set(['textEnabled', 'textEffectAmount', 'textEffectSpeed', 'textDrift', 'textDriftSpeed', 'textDriftDirection', 'textBeat', 'textCycle', 'textCycleSeconds', 'textEffect', 'textAutoFit']);
+    const later = new Set(['textEnabled', 'textEffectAmount', 'textEffectSpeed', 'textDrift', 'textDriftSpeed', 'textDriftDirection', 'textBeat', 'textCycle', 'textCycleSeconds', 'textEffect', 'textAutoFit', 'textReact', 'textReactAmount', 'textMusicGlow', 'textMusicColor']);
     for (const [key, ctrl] of Object.entries(controls)) {
       if (later.has(key)) continue;
       for (const [need, value] of Object.entries(needs[key] ?? {})) controls[need].setValue(value);
@@ -921,6 +1517,39 @@ try {
       }
       if (seen.size < 2) problems.push(`animation ${effect} stands still`);
     }
+    reset();
+    for (const key of ['textLook', 'textShape', 'textStyle']) {
+      const seen = new Set();
+      for (const value of controls[key]._values) {
+        controls[key].setValue(value);
+        await wait(30);
+        const r = el.getBoundingClientRect();
+        if (!Number.isFinite(r.width) || /NaN|undefined/.test(look())) problems.push(`${key} ${value} draws nonsense`);
+        seen.add(`${el.dataset.look}${el.style.cssText}${el.innerHTML}`);
+      }
+      if (seen.size < controls[key]._values.length) problems.push(`two choices of ${key} look the same`);
+      reset();
+      await wait(30);
+      if (look() !== plain) problems.push(`${key} did not reset`);
+    }
+    for (const key of ['textMusicGlow', 'textMusicColor']) {
+      controls[key].setValue(100);
+      const before = look();
+      await wait(300);
+      if (look() === before) problems.push(`${key} stands still`);
+      reset();
+    }
+    // Calm: the wild animations play as a gentle one, and come back afterwards.
+    controls.textEffect.setValue('shatter');
+    await wait(60);
+    const until = async (test) => {
+      for (let i = 0; i < 60 && !test(); i += 1) await wait(50);
+      return test();
+    };
+    window.__lobbyQA.setCalm(true);
+    if (!(await until(() => !el.querySelector('.text-shard')))) problems.push('Calm still shatters the text');
+    window.__lobbyQA.setCalm(false);
+    if (!(await until(() => el.querySelector('.text-shard')))) problems.push('Shatter did not come back after Calm');
     reset();
     for (const direction of controls.textDriftDirection._values) {
       controls.textDriftDirection.setValue(direction);
@@ -952,6 +1581,82 @@ try {
     'Text overlay settings all work and reset',
     text.problems.length === 0 && textErrors.length === 0,
     `${text.count} settings ${text.problems.join(', ')} ${textErrors.slice(0, 2).join(' | ')}`,
+  );
+
+  // Logos: every drawing of every pack loads, every movement and effect moves, and all of it resets.
+  const logos = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const q = window.__lobbyQA;
+    const controls = Object.fromEntries(q.controllers().map((c) => [c.property, c]));
+    const img = document.querySelector('.hero-logo-mark');
+    // A busy computer can take a while to draw the next frame, so wait for the thing itself.
+    const until = async (test) => {
+      for (let i = 0; i < 60 && !test(); i += 1) await wait(50);
+      return test();
+    };
+    const problems = [];
+    const loads = [];
+    const row = (key) => q.controllers().find((c) => c.property === key); // the symbol row is rebuilt with each pack
+    for (const pack of controls.logoPack._values.filter((v) => v !== 'none')) {
+      controls.logoPack.setValue(pack);
+      for (const variant of controls.logoPackVariant._values) {
+        controls.logoPackVariant.setValue(variant);
+        for (const id of row('logoPackSymbol')._values) {
+          row('logoPackSymbol').setValue(id);
+          const test = new Image();
+          test.src = img.getAttribute('src');
+          loads.push(test.decode().catch(() => problems.push(`${pack} ${id} ${variant} does not load`)));
+        }
+      }
+    }
+    await Promise.all(loads);
+    controls.logoPack.setValue('party');
+    const small = document.createElement('canvas');
+    small.width = 96;
+    small.height = 54;
+    const pen = small.getContext('2d', { willReadFrequently: true });
+    const drawn = () => {
+      pen.clearRect(0, 0, 96, 54);
+      pen.drawImage(q.logoFx.state.canvas, 0, 0, 96, 54);
+      return pen.getImageData(0, 0, 96, 54).data.join();
+    };
+    const empty = new Array(96 * 54 * 4).fill(0).join();
+    controls.logoFxSpeed.setValue(100);
+    for (const key of ['logoMove', 'logoFx']) {
+      controls.logoMove.setValue('none');
+      controls.logoFx.setValue('none');
+      if (!(await until(() => !q.logoFx.state.shown && !img.style.visibility))) problems.push('a still logo is not the plain image');
+      for (const value of controls[key]._values.filter((v) => v !== 'none' && v !== 'auto')) {
+        controls[key].setValue(value);
+        const seen = new Set();
+        for (let i = 0; i < 40 && seen.size < 3; i += 1) {
+          await wait(40);
+          if (q.logoFx.state.canvas && q.logoFx.state.shown) seen.add(drawn());
+        }
+        seen.delete(empty);
+        if (seen.size < 2) problems.push(`${key} ${value} stands still`);
+      }
+    }
+    controls.logoCopies.setValue(12);
+    controls.logoGlow.setValue(80);
+    controls.logoFx.setValue('shatter');
+    await wait(200);
+    q.setCalm(true);
+    if (!(await until(() => q.logoFx.state.playing.includes('flag')))) problems.push(`Calm plays ${q.logoFx.state.playing}`);
+    q.setCalm(false);
+    controls.logoMove.parent.$title.querySelector('.section-reset').click();
+    controls.logoPackVariant.setValue('white');
+    controls.logoPack.setValue('pride');
+    if (!(await until(() => !q.logoFx.state.shown))) problems.push('the Pride pack no longer stands still by itself');
+    controls.logoPack.setValue('none');
+    await wait(60);
+    return { problems, count: loads.length };
+  });
+  const logoErrors = takeErrors();
+  check(
+    'Logo packs all load, and every movement and effect moves',
+    logos.problems.length === 0 && logoErrors.length === 0,
+    `${logos.count} drawings ${logos.problems.join(', ')} ${logoErrors.slice(0, 2).join(' | ')}`,
   );
 
   // Click effects: every effect plays on every kind of control and leaves nothing behind.
@@ -1059,6 +1764,199 @@ try {
     clickFx.problems.length === 0 && clickErrors.length === 0,
     `${clickFx.count} effects ${clickFx.problems.slice(0, 6).join(', ')} ${clickErrors.slice(0, 2).join(' | ')}`,
   );
+
+  // Its own sound: silent and absent until somebody turns it on, then the soundscape follows the visual, clicks
+  // are heard and remembered, and it steps back for Music Mode, Pause and Calm. How it sounds is up to
+  // scripts/sound-check.mjs.
+  const soundProblems = [];
+  const sound = () => qa(() => {
+    const own = window.__lobbyQA.ownSound;
+    const { engine } = own;
+    return {
+      on: own.on,
+      made: Boolean(engine),
+      playing: own.playing,
+      clock: engine?.ctx.currentTime ?? 0,
+      plays: engine?.current?.visual,
+      airs: [...(engine?.airs.running.keys() ?? [])],
+      weather: [...(engine?.weather.running.keys() ?? [])],
+      played: engine?.memory.notes.length ?? 0,
+      scape: engine?.loud.scape,
+      clicks: engine?.loud.clicks,
+      pressed: document.querySelector('.lil-gui.root:not(.phone-bar) .sound-btn').getAttribute('aria-pressed'),
+    };
+  });
+  /** Wait until it is so: a slow machine takes longer to get there. */
+  const soundIs = async (what, test) => {
+    let now;
+    for (let i = 0; i < 40; i += 1) {
+      now = await sound();
+      if (test(now)) return;
+      await sleep(150);
+    }
+    soundProblems.push(`${what}: ${JSON.stringify(now)}`);
+  };
+  const soundVisual = await qa(() => window.__lobbyQA.shader);
+  await qa(() => {
+    const own = window.__lobbyQA.ownSound;
+    own.setOn(false); // the menu sweep above flipped the switch
+    window.__lobbyQA.openVisual('fireworks');
+  });
+  const fresh = await context.newPage();
+  await fresh.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await fresh.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  if (await fresh.evaluate(() => window.__lobbyQA.ownSound.on || window.__lobbyQA.ownSound.engine)) soundProblems.push('a new page is not silent');
+  await fresh.goto(`${base}/?qa&background&sound`, { waitUntil: 'load' });
+  await fresh.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+  if (await fresh.evaluate(() => window.__lobbyQA.ownSound)) soundProblems.push('?background has sound');
+  await fresh.close();
+  await page.bringToFront();
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('KeyS');
+  await soundIs('S turns it on', (s) => s.on && s.playing && s.plays === 'fireworks' && s.airs.includes('crickets') && s.pressed === 'true' && s.scape > 0.5);
+  const playedBefore = (await sound()).played;
+  await page.mouse.click(640, 300);
+  await soundIs('a click is heard and remembered', (s) => s.played === playedBefore + 1);
+  await qa(() => { window.__lobbyQA.openVisual('cave'); window.__lobbyQA.setValue('uFxRain', 80); });
+  await soundIs('it follows the visual and the weather', (s) => s.plays === 'cave' && s.weather.includes('rain'));
+  await qa(() => window.__lobbyQA.setValue('uFxRain', 0));
+  // Music Mode with a microphone: silent. Listening to itself: it plays, and the picture hears it.
+  await qa(() => Object.assign(window.__lobbyQA.musicMode, { enabled: true, source: 'mic' }));
+  await soundIs('silent while Music Mode listens to the room', (s) => s.scape < 0.02 && s.clicks < 0.02);
+  await qa(async () => {
+    const { musicMode } = window.__lobbyQA;
+    musicMode.enabled = false;
+    musicMode.source = 'own';
+    await musicMode.setEnabled(true, () => window.__lobbyQA.values());
+  });
+  await soundIs('it plays while the picture listens to it', (s) => s.scape > 0.5);
+  let heardItself = 0;
+  for (let i = 0; i < 40 && heardItself === 0; i += 1) {
+    await sleep(150);
+    heardItself = await qa(() => window.__lobbyQA.musicMode.level);
+  }
+  if (!heardItself) soundProblems.push('the picture does not hear its own sound');
+  await qa(async () => {
+    const { musicMode } = window.__lobbyQA;
+    await musicMode.setEnabled(false, () => window.__lobbyQA.values());
+    musicMode.source = 'mic';
+  });
+  // Pause stops the audio clock, Play starts it again.
+  await qa(() => window.__lobbyQA.openMenu());
+  await sleep(300);
+  await page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn').click();
+  await soundIs('Pause is silent', (s) => s.on && !s.playing);
+  await page.locator('.lil-gui.root:not(.phone-bar) .play-pause-btn').click();
+  await soundIs('Play brings it back', (s) => s.playing);
+  // A visual that blooms (its life cycle) is heard, and the clicks that feed it don't set that off.
+  const bloom = await qa(() => {
+    const { engine } = window.__lobbyQA.ownSound;
+    const scape = engine.current;
+    let notes = 0;
+    scape.note = (...note) => { notes += 1; return Object.getPrototypeOf(scape).note.apply(scape, note); };
+    scape.born = engine.ctx.currentTime - 60;
+    engine.lived({ type: 'fed', stage: 'blooming' });
+    const fed = notes;
+    engine.lived({ type: 'stage', stage: 'blooming' });
+    delete scape.note;
+    return { fed, notes };
+  });
+  if (bloom.fed || !bloom.notes) soundProblems.push(`blooming: ${JSON.stringify(bloom)}`);
+  const calmLife = await qa(() => {
+    const { engine } = window.__lobbyQA.ownSound;
+    return engine.current.life(engine.ctx.currentTime + 9999, { full: 1, calm: true });
+  });
+  if (calmLife > 0.5) soundProblems.push(`Calm lets it get as busy as ${calmLife}`);
+  // Layers join in, a text that types is heard, and so are a new look and another visual.
+  const calls = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const heard = [];
+    for (const name of ['move', 'changed']) {
+      const real = engine[name];
+      engine[name] = (...about) => { heard.push(`${name} ${typeof about[0] === 'string' ? about[0] : Boolean(about[0]?.visual)}`); real.apply(engine, about); };
+    }
+    const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    const text = document.querySelector('#notepad-input');
+    const was = text.value;
+    const set = (key, value) => q.controllers().find((c) => c.property === key).setValue(value);
+    text.value = 'Hello lobby';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    set('textEnabled', true);
+    set('textEffect', 'typewriter');
+    await pause(1500);
+    set('textEffect', 'none');
+    set('textEnabled', false);
+    text.value = was;
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    document.dispatchEvent(new CustomEvent('lobby-preset-next'));
+    await pause(400);
+    q.openVisual('aurora');
+    q.addLayer('city');
+    await pause(1200);
+    const guests = [...(engine.current?.guests.keys() ?? [])];
+    delete engine.move;
+    delete engine.changed;
+    return { heard: [...new Set(heard)], guests };
+  });
+  for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
+  if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
+  await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
+  // Particles that make a galaxy sound like space, each kind its own way and the tour all of them; weather that
+  // falls towards you is close by; and a seed always has the same tune.
+  const space = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const wrong = [];
+    const until = async (what, test) => {
+      for (let i = 0; i < 60; i += 1) {
+        if (test()) return;
+        await new Promise((done) => { setTimeout(done, 100); });
+      }
+      wrong.push(what);
+    };
+    q.openVisual('particles');
+    q.setValue('uDance', 1);
+    q.setValue('uGalaxy', 5);
+    await until('a ring galaxy', () => engine.current?.visual === 'galaxy' && engine.current.kind === 'Ring');
+    const { current } = engine;
+    q.setValue('uGalaxy', 10);
+    await until('the jets of the next galaxy, in the same piece', () => engine.current === current && current.kind === 'With jets' && engine.airs.running.has('jets'));
+    const tunes = [];
+    for (const seed of [12, 40, 12]) {
+      q.setValue('uVariant', seed);
+      await until(`seed ${seed}`, () => engine.current.seed === seed);
+      tunes.push(JSON.stringify(engine.current.newMotif()));
+    }
+    if (tunes[0] !== tunes[2] || tunes[0] === tunes[1]) wrong.push(`the tunes of seeds: ${tunes}`);
+    q.setValue('uVariant', 0);
+    q.setValue('uFxSnow', 70);
+    q.setValue('uWxFly', 1);
+    await until('snow that lands on you', () => engine.falls === 'toward' && engine.sky.next.landSnow);
+    q.setValue('uWxFly', 0);
+    q.setValue('uFxSnow', 0);
+    q.setValue('uDance', 0);
+    await until('back to dust', () => engine.current?.visual === 'particles' && engine.falls === 'down');
+    return wrong;
+  });
+  soundProblems.push(...space.map((what) => `not heard: ${what}`));
+  // Every visual has a recipe, and none of the settings end up in a look.
+  const noRecipe = await qa(() => {
+    const { shaderIds, ownSound, state, label } = window.__lobbyQA;
+    const moods = ownSound.moods();
+    const leaked = Object.keys(ownSound.settings).filter((key) => key in state);
+    return [...shaderIds.filter((id) => !moods.includes(id)).map(label), ...leaked.map((key) => `${key} leaked`)];
+  });
+  if (noRecipe.length) soundProblems.push(`no soundscape: ${noRecipe.join(', ')}`);
+  const soundRows = () => qa(() => window.__lobbyQA.controllers().filter((c) => c.property in window.__lobbyQA.ownSound.settings && !c._hidden && !c.parent._hidden).length);
+  if (await soundRows() < 10) soundProblems.push('its settings do not show while it is on');
+  await page.locator('.lil-gui.root:not(.phone-bar) .sound-btn').click();
+  await soundIs('the button turns it off', (s) => !s.on && !s.playing && !s.plays && s.pressed === 'false');
+  if (await soundRows()) soundProblems.push('its settings show while it is off');
+  await qa((id) => window.__lobbyQA.openVisual(id), soundVisual);
+  await sleep(300);
+  const soundErrors = takeErrors();
+  check('Sound: silent until turned on, follows the picture, answers clicks, steps back for music and Pause', soundProblems.length === 0 && soundErrors.length === 0, `${soundProblems.join(' ; ')} ${soundErrors.slice(0, 2).join(' | ')}`);
 
   // Smooth changes: sliders glide, palettes mix and choices blend; off and Change speed 100 are at once.
   const smoothProblems = await page.evaluate(async () => {
@@ -1248,6 +2146,8 @@ try {
   // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.
   await qa(() => window.__lobbyQA.setShader('mandala'));
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  // Only the picture is measured: the fps line and the little message after a drag fade out by themselves.
+  const noNotes = await page.addStyleTag({ content: '#perf-readout, #gamepad-toast { visibility: hidden !important; }' });
   const set = (key, value) => page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, value]);
   // Off-center and still, so every fold has something to show.
   // Zoomed in, so the picture reaches its edges: a small mandala on black gives "Past the edges" nothing to show.
@@ -1256,7 +2156,7 @@ try {
     uSpeed: 0, uPanX: 56, uPanY: 46, uViewZoom: 40, uFx3dTravel: 50,
     uZoom: 80, uRings: 5,
     uViewRotate: 50, uViewSpin: 50, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0,
-    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0,
+    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0, uDeepWay: 0,
   };
   const before3d = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, window.__lobbyQA.state[k]])), Object.keys(stillLook));
   for (const [key, value] of Object.entries(stillLook)) await set(key, value);
@@ -1273,16 +2173,22 @@ try {
   }, (await page.screenshot()).toString('base64'));
   const difference = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
   // Sliders ease toward their new value, so wait until two pictures in a row match.
+  // A slow computer can take the same frame twice, so new frames have to be drawn in between.
   const settled = async () => {
     let last = await grab();
     for (let i = 0; i < 40; i += 1) {
+      const frame = await qa(() => window.__lobbyQA.visualizer.frameId);
       await sleep(250);
+      await page.waitForFunction((from) => window.__lobbyQA.visualizer.frameId > from + 1, frame, { timeout: 20000 });
       const next = await grab();
       if (difference(last, next) < 0.02) return next;
       last = next;
     }
     return last;
   };
+  // The random keys and presets tested above may have left some of these on.
+  const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uSurfWear: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
+  for (const [key, value] of Object.entries(defaults)) await set(key, value);
   const plain = await settled();
   const looks = [
     ...[1, 2, 3, 4, 5, 6].map((v) => [`Mirror ${v}`, { uFxMirror: v }]),
@@ -1296,8 +2202,12 @@ try {
     ...[1, 2, 3].map((v) => [`Stand out in 3D ${v}`, { uFx3dBuild: v }]),
     ['Raised surface', { uFx3dRelief: 100 }],
     ['3D glasses', { uFx3dGlasses: 100 }],
+    ['Shine', { uSurfShine: 0 }],
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((v) => [`Texture ${v}`, { uSurfTexture: v }]),
+    ['Bump height', { uSurfTexture: 4, uSurfBump: 0 }],
+    ['Texture size', { uSurfTexture: 4, uSurfSize: 100 }],
+    ['Wear', { uSurfTexture: 4, uSurfWear: 100 }],
   ];
-  const defaults = { uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   const unchanged = [];
   const seen = new Map();
   for (const [name, values] of looks) {
@@ -1313,8 +2223,9 @@ try {
 
   // Weather: the settings all effects share each change still snow, and do nothing without weather.
   const shared = {
+    uWxDepth: [0, 100],
     uWxDirection: [50, 75], uWxSize: [50, 100], uWxCount: [50, 100], uWxRandom: [50, 0], uWxSoft: [50, 0],
-    uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2],
+    uWxStrength: [100, 30], uWxGlow: [0, 60], uWxSwirl: [0, 60], uWxColor: [0, 2], uWxFly: [0, 1],
   };
   const weatherProblems = [];
   for (const [key, [, value]] of Object.entries(shared)) await set(key, value);
@@ -1334,13 +2245,89 @@ try {
     if (changed < 0.1) weatherProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
     await set(key, normal);
   }
+  // Falls: towards you and away from you are two different pictures, and what lands on you can be seen.
+  await set('uWxFly', 1);
+  const towards = await settled();
+  await set('uWxLand', 0);
+  if (difference(towards, await settled()) < 0.05) weatherProblems.push('nothing lands on you');
+  await set('uWxLand', 50);
+  await set('uWxFly', 2);
+  if (difference(towards, await settled()) < 0.1) weatherProblems.push('away from you looks like towards you');
+  await set('uWxFly', 0);
+  // My color: the picker waits until the color is on it, and then colors the snow.
+  const picker = () => page.evaluate(() => {
+    const { settings } = window.__lobbyQA;
+    return settings.uniformControllers.get('uSnowMineR').domElement.previousElementSibling.classList.contains('is-idle');
+  });
+  if (!(await picker())) weatherProblems.push('the snow color picker does not wait for My color');
+  await set('uSnowColor', 11);
+  if (await picker()) weatherProblems.push('the snow color picker still waits on My color');
+  const mine = await settled();
+  await set('uSnowMineG', 0);
+  if (difference(mine, await settled()) < 0.1) weatherProblems.push('My color does not color the snow');
+  await set('uSnowMineG', 200);
+  await set('uSnowColor', 0);
   const snowBack = difference(snow, await settled());
   if (snowBack > 0.1) weatherProblems.push(`normal values did not bring the snow back (${snowBack.toFixed(2)})`);
-  await set('uFxSnow', 0);
+  // Wind right of the middle blows to the right, as its help text says: the pattern under the pixels goes left, so its count runs down.
   await set('uWxSpeed', 50);
+  const blown = async (value) => {
+    await set('uFxWind', value);
+    await sleep(3500); // the slider eases in
+    const carried = () => page.evaluate(() => window.__lobbyQA.windCarried);
+    const from = await carried();
+    await sleep(1000);
+    return (await carried()) - from;
+  };
+  const right = await blown(100);
+  const left = await blown(0);
+  if (!(right < -0.05 && left > 0.05)) weatherProblems.push(`wind blows the wrong way (${right}, ${left})`);
+  await set('uFxWind', 50);
+  await set('uFxSnow', 0);
   await settled();
   const weatherErrors = takeErrors();
   check('Shared weather settings each change the snow, and nothing without weather', weatherProblems.length === 0 && weatherErrors.length === 0, `${weatherProblems.join(', ')} ${weatherErrors.slice(0, 2).join(' | ')}`);
+
+  // Each effect's own settings change that effect and nothing else.
+  const own = {
+    uFxSnow: { uSnowColor: [0, 7], uSnowSize: [50, 100], uSnowCount: [50, 100], uSnowShape: [0, 4], uSnowSway: [0, 100], uSnowGround: [0, 60] },
+    uFxRain: { uRainColor: [0, 7], uRainSize: [50, 100], uRainCount: [50, 100], uRainLength: [50, 0], uRainSplash: [0, 100], uRainGlass: [0, 100], uFxWind: [50, 90] },
+    uFxConfetti: { uConfColor: [0, 8], uConfSize: [50, 100], uConfCount: [50, 100], uConfShape: [0, 4], uConfShine: [0, 100] },
+    uFxSparkle: { uTwinkleColor: [0, 7], uTwinkleSize: [50, 100], uTwinkleCount: [50, 100], uTwinkleShape: [0, 3], uTwinkleRays: [50, 100] },
+    uFxBokeh: { uLightsColor: [0, 7], uLightsSize: [50, 100], uLightsCount: [50, 100], uLightsShape: [0, 2], uLightsRim: [0, 100] },
+    uFxLeak: { uLeakSize: [50, 0], uLeakColors: [0, 1], uLeakRays: [0, 100] },
+  };
+  const ownProblems = [];
+  await set('uWxSpeed', 0);
+  for (const settings of Object.values(own)) for (const [key, [, value]] of Object.entries(settings)) await set(key, value);
+  if (difference(plain, await settled()) > 0.1) ownProblems.push('changed the picture with no weather on');
+  for (const settings of Object.values(own)) for (const [key, [normal]] of Object.entries(settings)) await set(key, normal);
+  for (const [effect, settings] of Object.entries(own)) {
+    await set(effect, 80);
+    await sleep(9000); // the effect eases in; an earlier picture is still a little too faint to compare with
+    const before = await settled();
+    if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
+    for (const [key, [normal, value]] of Object.entries(settings)) {
+      await set(key, value);
+      const changed = difference(before, await settled());
+      if (changed < 0.03) ownProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
+      await set(key, normal);
+    }
+    // Sliders ease in for a few seconds, and the last bit is too slow for settled() to notice.
+    let back = Infinity;
+    for (let i = 0; i < 12 && back > 0.1; i += 1) {
+      await sleep(1000);
+      back = difference(before, await grab());
+    }
+    if (back > 0.1) ownProblems.push(`normal values did not bring ${effect} back (${back.toFixed(2)})`);
+    // The next effect starts from the plain picture, with nothing left of this one fading out.
+    await set(effect, 0);
+    for (let i = 0; i < 12 && difference(plain, await grab()) > 0.02; i += 1) await sleep(1000);
+  }
+  await set('uWxSpeed', 50);
+  await settled();
+  const ownErrors = takeErrors();
+  check('Each weather effect has settings of its own that change it', ownProblems.length === 0 && ownErrors.length === 0, `${ownProblems.join(', ')} ${ownErrors.slice(0, 2).join(' | ')}`);
 
   // Auto mouse: moves this still picture, and Off brings it back to where it was.
   const mouseProblems = [];
@@ -1415,6 +2402,25 @@ try {
   const rippleErrors = takeErrors();
   check('Ripple options show on a click, fade away, and follow a drag only when on', rippleProblems.length === 0 && rippleErrors.length === 0, `${rippleProblems.join(', ')} ${rippleErrors.slice(0, 2).join(' | ')}`);
 
+  // Surface & Texture on a visual that puts it on its own shapes instead of on the finished picture.
+  const surfaceProblems = [];
+  await qa(() => window.__lobbyQA.setShader('knot'));
+  for (const [key, value] of Object.entries(stillLook)) await set(key, value);
+  const smooth = await settled();
+  for (const [name, key, value] of [['Shine', 'uSurfShine', 0], ['Texture', 'uSurfTexture', 4]]) {
+    await set(key, value);
+    if (difference(smooth, await settled()) < 0.1) surfaceProblems.push(`${name} does nothing`);
+    await set(key, defaults[key]);
+  }
+  const smoothAgain = difference(smooth, await settled());
+  if (smoothAgain > 0.1) surfaceProblems.push(`not back to normal (${smoothAgain.toFixed(3)})`);
+  const surfaceErrors = takeErrors();
+  check(
+    'Shine and Texture work on a visual with its own surfaces',
+    surfaceProblems.length === 0 && surfaceErrors.length === 0,
+    `${surfaceProblems.join(', ')} ${surfaceErrors.slice(0, 2).join(' | ')}`,
+  );
+  await qa(() => window.__lobbyQA.setShader('mandala'));
   for (const [key, value] of Object.entries(before3d)) await set(key, value);
 
   // Clicks inside a visual (src/taps.js): they land on the spot that is shown there, whatever the camera and the
@@ -1452,7 +2458,7 @@ try {
   if ((await tapsNow()).length) tapProblems.push('Click action 0 still did something');
   await set('uViewTap', 50);
   await sleep(1500);
-  for (const id of ['fireworks', 'life', 'cyclic', 'reaction', 'frost', 'flow', 'metaballs', 'marble', 'aurora', 'water', 'rain', 'jelly', 'particles']) {
+  for (const id of ['fireworks', 'life', 'cyclic', 'reaction', 'frost', 'flow', 'metaballs', 'marble', 'aurora', 'water', 'rain', 'jelly', 'particles', 'skygarden', 'sunwindow', 'gardentown']) {
     await qa((name) => window.__lobbyQA.openVisual(name), id);
     await sleep(600);
     await page.mouse.click(700, 500);
@@ -1472,6 +2478,7 @@ try {
   check('Clicks set off something in the visual, at the right spot', tapProblems.length === 0 && tapErrors.length === 0, `${tapProblems.join(', ')} ${tapErrors.slice(0, 2).join(' | ')}`);
 
   await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
+  await noNotes.evaluate((el) => el.remove());
   const lookErrors = takeErrors();
   check(
     'Mirroring and 3D options each change the picture, and resetting brings it back',
@@ -1618,7 +2625,7 @@ try {
     await page.mouse.up({ button });
   };
   const valuesOf = (keys) => page.evaluate((ks) => ks.map((key) => window.__lobbyQA.state[key]), keys);
-  for (const [id, turn, panSign] of [['orb', 'uOrbTurnX', 1], ['illusions', 'uIllusionsTurn', 1], ['kaleido', 'uViewRotate', 1], ['spiro', 'uViewRotate', -1], ['knot', 'uViewRotate', 1], ['lace', 'uViewRotate', 1], ['marble', 'uViewRotate', 1], ['mirrors', 'uViewRotate', -1], ['blocks', 'uViewRotate', -1], ['cave', 'uViewRotate', -1], ['frost', 'uViewRotate', 1], ['gem', 'uViewRotate', 1]]) {
+  for (const [id, turn, panSign] of [['orb', 'uOrbTurnX', 1], ['illusions', 'uIllusionsTurn', 1], ['kaleido', 'uViewRotate', 1], ['spiro', 'uViewRotate', -1], ['knot', 'uTurnX', 1], ['lace', 'uViewRotate', 1], ['marble', 'uViewRotate', 1], ['mirrors', 'uViewRotate', -1], ['blocks', 'uViewRotate', -1], ['cave', 'uViewRotate', -1], ['frost', 'uViewRotate', 1], ['gem', 'uTurnX', 1], ['particles', 'uTurnX', 1]]) {
     const keys = ['uPanX', 'uPanY', turn, 'uZoom'];
     await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
     await page.evaluate((ks) => ks.forEach((key) => window.__lobbyQA.setValue(key, 50)), [...keys, 'uViewRotate']);
@@ -1638,12 +2645,25 @@ try {
     await page.mouse.wheel(0, -100);
     await sleep(50);
     const [closer] = await valuesOf(['uZoom']);
-    await page.mouse.wheel(0, 200);
+    // Two scrolls: qa-cloud.mjs draws at a quarter size, where a scroll counts four times and one big one is cut off.
+    await page.mouse.wheel(0, 100);
+    await sleep(50);
+    await page.mouse.wheel(0, 100);
     await sleep(50);
     const after = await valuesOf(keys);
     if (!(closer > 50 && after[3] < 50)) turnProblems.push(`${id}: the scroll wheel gave zoom ${closer}, then ${after[3]}`);
     if (after[0] !== moved[0] || after[1] !== moved[1]) turnProblems.push(`${id}: the scroll wheel moved it`);
     await page.evaluate((ks) => ks.forEach((key) => window.__lobbyQA.setValue(key, window.__lobbyQA.defaultValues()[key] ?? 50)), [...keys, 'uViewRotate']);
+  }
+  // Around you, turning goes against the hand, as if you take hold of the wall: the tunnel, and any picture on a shape.
+  for (const [id, shape, turn, way] of [['tunnel', 0, 'uTunnelLookX', -1], ['kaleido', 1, 'uFx3dTurnX', 1], ['kaleido', 8, 'uFx3dTurnX', -1]]) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate(([key, value]) => { window.__lobbyQA.setValue(key, 50); window.__lobbyQA.setValue('uFx3dShape', value); }, [turn, shape]);
+    await sleep(200);
+    await dragBy(100, 0, 'middle');
+    const [turned] = await valuesOf([turn]);
+    if (!((turned - 50) * way > 1)) turnProblems.push(`${id} on shape ${shape}: dragging with the wheel pressed gave ${turned}`);
+    await page.evaluate((key) => { window.__lobbyQA.setValue('uFx3dShape', 0); window.__lobbyQA.setValue(key, 50); }, turn);
   }
   // A right click, or a press whose release the page never saw, must not leave the picture stuck to the mouse.
   const stuck = await page.evaluate(() => {
@@ -1680,7 +2700,7 @@ try {
   const colorErrors = takeErrors();
   check(
     'Every color palette and Color along choice looks different',
-    colorLists[0].length === 51 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
+    colorLists[0].length === 56 && colorLists[0].at(-1) === 25 && colorTwins.length === 0 && colorErrors.length === 0,
     `${colorLists[0].length} palettes, ${colorLists[1].length} patterns ${colorTwins.slice(0, 4).join(', ')} ${colorErrors.slice(0, 2).join(' | ')}`,
   );
 
@@ -1743,8 +2763,421 @@ try {
   await sleep(400);
   const afterBurst = changedFrom(lookBefore, await lookNow());
   if (afterBurst) searchProblems.push(`undo of B missed ${afterBurst}`);
+  // G reaches the box from a hidden menu, and the arrow keys then change the row that was found.
+  await page.evaluate(() => document.activeElement?.blur());
+  await qa(() => window.__lobbyQA.settings.setVisible(false));
+  await page.keyboard.press('KeyG');
+  const box = () => page.evaluate(() => ({ on: document.activeElement?.matches('.menu-search input'), text: document.querySelector('.menu-search input').value }));
+  const boxNow = await box();
+  if (!(await qa(() => window.__lobbyQA.menuVisible)) || !boxNow.on || boxNow.text) searchProblems.push(`G did not open an empty search box (${JSON.stringify(boxNow)})`);
+  const bloomWas = await qa(() => window.__lobbyQA.values().uBloom);
+  await page.keyboard.type('bloom gg');
+  if ((await box()).text !== 'bloom gg') searchProblems.push('g can not be typed in the search box');
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  const bloomNow = await qa(() => window.__lobbyQA.values().uBloom);
+  if (!(bloomNow > bloomWas)) searchProblems.push(`the arrow key after a search did not change Bloom (${bloomWas} -> ${bloomNow})`);
+  await page.keyboard.press('ArrowLeft');
   const searchErrors = takeErrors();
   check('Menu: 8 groups, families, search, and undo for presets and random looks', searchProblems.length === 0 && searchErrors.length === 0, `${searchProblems.join(', ')} ${searchErrors.slice(0, 2).join(' | ')}`);
+
+  // Grow & change: every visual has a story, and one life goes from seed to a new seed.
+  await qa(() => window.__lobbyQA.openVisual('jelly'));
+  await sleep(300);
+  const lifeProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer } = api;
+    const { life } = visualizer;
+    const problems = [];
+    const frames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r)); };
+    const until = async (done, ms = 9000) => {
+      for (const from = performance.now(); performance.now() - from < ms && !done(); ) await frames(1);
+      return done();
+    };
+    const uniform = (key) => visualizer.materials[api.shader].uniforms[key]?.value;
+    const untold = api.shaderIds.filter((id) => !(life.story(id)?.is && life.story(id).stages?.length === 5));
+    if (untold.length) problems.push(`no story: ${untold.join(', ')}`);
+    // Someone who picks presets by hand meets a living one in every visual, and can see which it is.
+    const lifeless = api.shaderIds.filter((id) => !api.presetNames(id).some((name) => api.lives(name, id)));
+    if (lifeless.length) problems.push(`no living preset: ${lifeless.join(', ')}`);
+    const signs = [...document.querySelectorAll('.lil-gui option')].filter((option) => option.textContent.startsWith('🌱')).map((option) => option.textContent.slice(3));
+    if (!signs.length || signs.some((name) => !api.lives(name, api.shader))) problems.push(`marked as living: ${signs.join(', ') || 'none'}`);
+    for (const id of api.shaderIds) {
+      const specs = visualizer.specsOf(id);
+      const unknown = life.moves(id).filter((key) => !specs[key]);
+      if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
+    }
+    // A random look tested above may have been a living one: a life fades out over some seconds.
+    if (!(await until(() => !life.running, 15000))) problems.push('it runs while Life cycle is 0');
+    const before = JSON.stringify(api.values());
+    const events = [];
+    const stop = life.on((event) => events.push(event.type));
+    api.setValue('uLifeAmount', 100);
+    if (!(await until(() => life.strength > 0.6))) problems.push('did not start');
+    life.age = 0.2;
+    await frames(3);
+    const young = uniform('uLifeGrow');
+    visualizer.tap(0.5, 0.5);
+    await frames(3);
+    if (life.plants.length !== 1 || !events.includes('planted') || !events.includes('fed')) problems.push(`a click planted ${life.plants.length}`);
+    const age = life.age;
+    life.age = 0.55;
+    await frames(3);
+    if (!(uniform('uLifeGrow') > young && uniform('uLifeBloom') > 0.5)) problems.push('did not bloom');
+    life.age = 0.86;
+    await frames(3);
+    if (!(uniform('uLifeOld') > 0.2)) problems.push('did not get old');
+    if (!(age > 0.2)) problems.push('stood still');
+    const { generation } = life;
+    life.endNow();
+    await until(() => life.generation > generation, 3000);
+    if (life.generation !== generation + 1 || !events.includes('born')) problems.push('no new life after the old one');
+    if (life.plants.length) problems.push('old plants in a new life');
+    // Lives that follow each other never look alike.
+    const looks = [2, 3, 4, 5, 6].map((number) => {
+      life.generation = number;
+      const { uPalette = 0, uGlobalHue = 0 } = life.steps(api.shader, visualizer.specsOf(api.shader), api.values());
+      return `${uPalette} ${Math.round(uGlobalHue)}`;
+    });
+    if (looks.some((look, i) => look === looks[i + 1])) problems.push(`two lives alike: ${looks.join(' | ')}`);
+    if (!(uniform('uLifeKind') > 0)) problems.push('a new life with the old layout');
+    api.setValue('uLifeAmount', 0);
+    if (!(await until(() => !life.running))) problems.push('did not stop');
+    await frames(3);
+    if (JSON.stringify(api.values()) !== before) problems.push('it moved a slider');
+    stop();
+    return problems;
+  });
+  const lifeErrors = takeErrors();
+  check('Grow & change: every visual has a story, clicks plant, and a life ends in a new one', lifeProblems.length === 0 && lifeErrors.length === 0, `${lifeProblems.join(', ')} ${lifeErrors.slice(0, 2).join(' | ')}`);
+
+  // The Seed slider: every visual has other versions of itself, the same number gives the same one, 0 is the look as made.
+  const seedProblems = await page.evaluate(async (steps) => {
+    const api = window.__lobbyQA;
+    const { visualizer: viz } = api;
+    const problems = [];
+    const was = api.shader;
+    const frames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r)); };
+    const seedTo = async (seed) => { api.setValue('uVariant', seed); viz.endSmoothChanges(); await frames(3); };
+    for (const id of api.shaderIds) {
+      const specs = viz.specsOf(id);
+      const unknown = Object.keys(steps[id] ?? {}).filter((key) => !specs[key]);
+      if (unknown.length) problems.push(`${id} has no ${unknown.join(', ')}`);
+      const inShader = (viz.materials[id]?.fragmentShader ?? '').split('uLifeKind').length + (viz.materials[id]?.vertexShader ?? '').split('uLifeKind').length > 3;
+      if (!steps[id] && !inShader && !viz.sims[id]) {
+        api.openVisual(id); // its simulation was put away
+        await frames(3);
+      }
+      if (!steps[id] && !inShader && !viz.sims[id]?.plant) problems.push(`nothing differs in ${id}`);
+    }
+    api.openVisual('ribbons');
+    await seedTo(0);
+    const uniform = (key) => viz.materials.ribbons.uniforms[key]?.value;
+    const look = () => [uniform('uLifeKind'), uniform('uShapeWaves'), uniform('uShapeCurl')].map((v) => Math.round(v * 1000)).join();
+    const before = look();
+    const sliders = JSON.stringify({ ...api.values(), uVariant: 0 });
+    await seedTo(7);
+    const seven = look();
+    await seedTo(8);
+    const eight = look();
+    if (new Set([before, seven, eight]).size !== 3) problems.push(`versions alike: ${[before, seven, eight].join(' | ')}`);
+    await seedTo(7);
+    if (look() !== seven) problems.push('7 is not the same twice');
+    if (JSON.stringify({ ...api.values(), uVariant: 0 }) !== sliders) problems.push('it moved another slider');
+    await seedTo(0);
+    if (look() !== before) problems.push('0 is not the look as made');
+    // A simulation starts from the seed.
+    const start = async (seed) => {
+      await seedTo(seed);
+      for (let i = 0; i < 60 && !(viz.sims.frost.spots?.length >= 3); i += 1) await frames(1); // the number of crystals glides
+      return viz.sims.frost.spots.slice(0, 3).map((spot) => spot.map((v) => v.toFixed(3))).join(' ');
+    };
+    api.openVisual('frost');
+    api.setValue('uIceSeeds', 9);
+    await frames(3);
+    const [one, two, again] = [await start(1), await start(2), await start(1)];
+    if (one === two || one !== again) problems.push('frost does not start from the seed');
+    // Its row stands with the settings for every visual, not folded away, and a new preset starts at 0.
+    const row = [...document.querySelectorAll('.lil-gui .controller')].find((el) => el.querySelector('.name')?.textContent.trim().startsWith('Seed'));
+    if (!row || row.classList.contains('is-spare')) problems.push('no Seed row in the menu');
+    api.nextPreset();
+    await frames(3);
+    if (api.values().uVariant !== 0) problems.push('the seed stays when a preset is picked');
+    api.openVisual(was);
+    await frames(3);
+    return problems;
+  }, SEED_STEPS);
+  const seedErrors = takeErrors();
+  check('Seed: every visual has other versions, the same number gives the same one, 0 is the look as made', seedProblems.length === 0 && seedErrors.length === 0, `${seedProblems.join(', ')} ${seedErrors.slice(0, 2).join(' | ')}`);
+
+  // Endless zoom (src/endlessZoom.js): nothing jumps when the next picture takes over, all visuals get their turn,
+  // no more than two are drawn a frame, and clicks land in the picture that is there.
+  const deepProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer: viz } = api;
+    const { deep } = viz;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const was = api.shader;
+    const layersWere = api.mixerSnapshot();
+    const canvas = new OffscreenCanvas(96, 54);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const realDelta = viz.clock.getDelta;
+    // Drawn by hand, one frame at a time, with the clock standing still where the pictures are compared.
+    const draw = (dt = 0) => { viz.clock.getDelta = () => dt; viz.render(); };
+    const shot = (into) => {
+      deep.into = into;
+      draw();
+      ctx.drawImage(viz.renderer.domElement, 0, 0, 96, 54);
+      return ctx.getImageData(0, 0, 96, 54).data;
+    };
+    const differ = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+    try {
+      for (const [name, layers, way, twist] of [['one', [], 1, 70], ['two', ['orb'], 1, 40], ['three', ['orb', 'kaleido'], 1, 60], ['out', ['orb', 'kaleido'], 2, 50]]) {
+        api.openVisual('mandala');
+        api.restoreMixer([]);
+        for (const id of layers) api.addLayer(id);
+        for (const [key, value] of Object.entries({ uDeepWay: way, uDeepTwist: twist, uDeepShape: 0 })) api.setValue(key, value);
+        viz.endSmoothChanges({ pictureToo: true });
+        for (let i = 0; i < 40; i += 1) draw(0.05);
+        const order = [];
+        for (let i = 0; i <= layers.length; i += 1) {
+          const last = shot(0.9999);
+          const { next } = deep;
+          order.push(deep.top.split(' ').at(-1));
+          deep.top = next;
+          const first = shot(0.0001);
+          const jump = differ(last, first);
+          expect(jump < 1.5, `${name}: a jump of ${jump.toFixed(1)} when ${next} takes over`);
+          expect(deep.needed.length <= 2, `${name}: ${deep.needed.length} visuals in one frame`);
+        }
+        expect(order.length === new Set(order).size, `${name}: went ${order.join(', ')}`);
+        expect(deep.top.split(' ').at(-1) === order[0], `${name}: does not come back to the first`);
+        // By itself it goes on, the right way.
+        deep.into = 0.5;
+        deep.pace = 0;
+        draw(0.05);
+        expect((deep.into > 0.5) === (way === 1) && deep.into !== 0.5, `${name}: went the wrong way`);
+      }
+      // A click in the middle is for the picture in the middle, one at the edge for the one around it.
+      deep.into = 0.4;
+      const inner = deep.find(0.5, 0.5, 16 / 9);
+      const outer = deep.find(0.02, 0.5, 16 / 9);
+      expect(inner.page === deep.next && outer.page === deep.top, 'a click goes to the wrong picture');
+      expect(Math.abs(inner.x - 0.5) < 0.01 && outer.x > 0.1 && outer.x < 0.5, 'a click lands on the wrong spot');
+      // Scenery stays on the main visual, and All together makes one picture of everything.
+      api.restoreMixer([]);
+      api.addLayer('city');
+      draw();
+      expect(deep.pages.length === 1, 'the city got a turn of its own');
+      api.addLayer('orb');
+      draw();
+      expect(deep.pages.length === 2, 'a new layer got no turn');
+      expect(deep.next.endsWith('orb'), 'a new layer is not the next to come');
+      api.setValue('uDeepWhat', 1);
+      for (let i = 0; i < 3; i += 1) draw(0.05);
+      expect(deep.pages.length === 1, 'All together still takes turns');
+      api.openVisual('ribbons');
+      draw(0.05);
+      draw(0.05);
+      expect(!deep.on && deep.small.length === 0, 'it goes on after another visual was opened');
+    } finally {
+      viz.clock.getDelta = realDelta;
+      api.restoreMixer(layersWere);
+      api.openVisual(was);
+    }
+    return problems;
+  });
+  const deepErrors = takeErrors();
+  check('Endless zoom: no jumps, every visual gets its turn, at most two drawn at once', deepProblems.length === 0 && deepErrors.length === 0, `${deepProblems.join(', ')} ${deepErrors.slice(0, 2).join(' | ')}`);
+
+  // Scenes: a preset brings its own layers, and takes them along when the next one comes.
+  const sceneProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer, presetManager: pm } = api;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const layers = () => [...api.mixerSnapshot()].map((layer) => layer.shader).join('+');
+    const go = (name, shader) => {
+      api.openVisual(shader);
+      pm.goToByName(name, { shader, immediate: true, randomize: false });
+    };
+    const remembered = () => JSON.parse(localStorage.getItem('lobby-overlay') || '{}').mixers ?? [];
+    api.restoreMixer([]);
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `a plain preset brought ${layers()}`);
+    go('Lights over the City', 'aurora');
+    expect(layers() === 'city+water', `the scene has ${layers()}`);
+    const [city] = api.mixerSnapshot();
+    expect(city?.values.uSkylineLevel === 34 && city.values.uOwnSky === 0, 'the city lost its settings');
+    expect(remembered().length === 0, 'the layers of a preset were remembered as your own');
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `${layers()} stayed after the scene`);
+    // Layers made by hand: a plain preset leaves them, a scene gives them back.
+    api.addLayer('kaleido');
+    go('Green Fire', 'aurora');
+    expect(layers() === 'kaleido', `a plain preset changed your layer to ${layers()}`);
+    go('Harbor Fireworks', 'fireworks');
+    expect(layers() === 'city+water', `the second scene has ${layers()}`);
+    go('New Year', 'fireworks');
+    expect(layers() === 'kaleido', `your layer came back as ${layers()}`);
+    // Saved with its layers, and an older one without.
+    const saved = api.savePreset('QA scene');
+    expect(saved.layers?.length === 1 && saved.layers[0].shader === 'kaleido', 'saving lost the layer');
+    go('Lapland Night', 'aurora');
+    expect(layers() === '', `${layers()} stayed after your own scene`);
+    go('QA scene', 'fireworks');
+    expect(layers() === 'kaleido', `your own scene has ${layers()}`);
+    go('Lapland Night', 'aurora');
+    api.restoreMixer([]);
+    pm.deleteSaved('QA scene');
+    // Scenery on its own is not dark.
+    for (const id of ['landscape', 'city', 'water']) {
+      api.openVisual(id);
+      expect(api.values().uOwnSky === 100, `${id} opens without a sky`);
+    }
+    visualizer.endSmoothChanges({ pictureToo: true });
+    return problems;
+  });
+  // City: a beat makes buildings rise, slowly, and silence lets them sink. Older cities keep their houses.
+  sceneProblems.push(...await qa(async () => {
+    const problems = [];
+    const { visualizer, openVisual, goToPreset, addLayer, mixerSnapshot, restoreMixer } = window.__lobbyQA;
+    openVisual('city');
+    goToPreset('Skyline of Sound');
+    await new Promise((done) => setTimeout(done, 800));
+    const { uCityRise } = visualizer.materials.city.uniforms;
+    const heard = { enabled: true, source: 'mic', sensitivity: 65, analyser: { getByteFrequencyData() {} }, freqData: new Uint8Array(1024), freqStamp: 1 };
+    const listen = (seconds, beats) => {
+      let fastest = 0;
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        heard.freqData.fill(0);
+        heard.freqData.fill(90, 200, 300); // the room is never quite silent, or the picture goes by its own clock
+        if (beats) heard.freqData.fill(Math.round(230 * Math.exp(-(t % 0.5) * 8)), 0, 8);
+        const was = [...uCityRise.value];
+        visualizer.updateSpectrum(1 / 30, heard);
+        uCityRise.value.forEach((height, i) => { fastest = Math.max(fastest, Math.abs(height - was[i]) * 30); });
+      }
+      return { fastest, up: [...uCityRise.value].slice(0, 12).filter((height) => height > 0.3).length };
+    };
+    const quiet = listen(45, false);
+    const loud = listen(25, true);
+    if (loud.up < quiet.up + 3) problems.push(`the bass raised ${loud.up} towers, ${quiet.up} stood before it`);
+    if (Math.max(quiet.fastest, loud.fastest) > 0.7) problems.push(`a building came up at ${loud.fastest.toFixed(2)} of its height a second`);
+    addLayer('city');
+    const [fresh] = mixerSnapshot().map((layer) => layer.values);
+    if (fresh?.uCityStyle !== 3) problems.push('a new city layer does not start with the towers');
+    restoreMixer(mixerSnapshot().map((layer) => ({ ...layer, values: { uSkylineHeight: 48 } })));
+    const [old] = mixerSnapshot().map((layer) => layer.values);
+    if (old?.uCityStyle !== 0 || old.uCityMusic !== 0 || old.uSkylineWidth !== 40 || old.uSkylineHeight !== 48) problems.push(`an older city layer changed: ${JSON.stringify(old)}`);
+    restoreMixer([]);
+    goToPreset('Lapland Night');
+    return problems;
+  }));
+  // One Ctrl+Z takes a scene away again, with its layers.
+  const sceneLayers = () => qa(() => [...window.__lobbyQA.mixerSnapshot()].map((layer) => layer.shader).join('+'));
+  const beforeScene = await sceneLayers();
+  await find('harbor fireworks');
+  await sleep(1500);
+  if ((await sceneLayers()) !== 'city+water') sceneProblems.push(`searching for a scene gave ${await sceneLayers()}`);
+  await page.mouse.click(640, 360);
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(600);
+  if ((await sceneLayers()) !== beforeScene) sceneProblems.push(`after undo the layers are ${await sceneLayers()}`);
+  const sceneErrors = takeErrors();
+  check('Scenes: a preset brings its layers and gives yours back', sceneProblems.length === 0 && sceneErrors.length === 0, `${sceneProblems.join(', ')} ${sceneErrors.slice(0, 2).join(' | ')}`);
+
+  // A show that follows the time of day (src/dayShow.js): the plan, the switch, the preview, and everything back afterwards.
+  const dayPage = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const dayErrors = [];
+  dayPage.on('pageerror', (error) => dayErrors.push(error.message));
+  await dayPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await dayPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  const dayShow = await dayPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const { presetManager: pm, settings, dayPlan } = q;
+    const problems = [];
+    const row = (name) => settings.gui.controllersRecursive().find((each) => each.property === name);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const at = (month, day, hour, minute = 0) => new Date(2027, month - 1, day, hour, minute);
+    if (settings.state.performanceDay) problems.push('it is on at the start');
+    // Every line of the plan can be played on every kind of day, and no visual follows itself.
+    const parts = new Set();
+    for (const [month, day] of [[1, 1], [4, 20], [7, 20], [10, 20], [12, 10], [12, 31]]) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        dayPlan.stop();
+        dayPlan.now = () => at(month, day, hour, 1);
+        let last = null;
+        for (let i = 0; i < (hour % 4 ? 3 : 45); i += 1) {
+          const next = dayPlan.next(last);
+          if (!next) { problems.push(`nothing to show on ${day}.${month}. at ${hour}`); break; }
+          if (!pm.presets.some((p) => p.shader === next.visual && p.name === next.preset)) problems.push(`there is no ${next.preset}`);
+          if (next.first && next.visual === last) problems.push(`${next.visual} twice in a row at ${hour}`);
+          last = next.visual;
+          parts.add(next.part.id);
+        }
+      }
+    }
+    if (parts.size !== 6) problems.push(`parts of the day: ${[...parts]}`);
+    // The switch while a show is running, and the colors, Seed and weather it brings.
+    q.openVisual('kaleido');
+    q.goToPreset(q.presetNames('kaleido')[0]);
+    dayPlan.stop();
+    dayPlan.now = () => at(1, 15, 23);
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    row('performanceDay').setValue(true);
+    if (q.shader !== 'particles') problems.push(`at night it starts with ${q.shader}`);
+    if (Math.abs(pm.cycleInterval - 18 * 1.4) > 0.01) problems.push(`a look at night stays ${pm.cycleInterval} s`);
+    const inNight = dayPlan.part.palettes.includes(settings.state.uPalette);
+    if (!inNight) problems.push(`palette ${settings.state.uPalette} at night`);
+    dayPlan.now = () => at(1, 16, 8);
+    const seen = [];
+    for (let i = 0; i < 4; i += 1) {
+      pm.elapsed = 999;
+      pm.isTransitioning = false;
+      await wait(250);
+      seen.push(q.shader);
+    }
+    if (seen.join() !== 'particles,particles,water,water') problems.push(`from night to dawn: ${seen}`);
+    if (!(settings.state.uFxSnow > 0)) problems.push('no snow over the water in winter');
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    row('performanceDay').setValue(false);
+    if (dayPlan.item || pm.dress) problems.push('something of the day is left after the show');
+    // The preview goes through the whole day, says what time it is, and puts the old look back.
+    await wait(300);
+    q.openVisual('mandala');
+    q.goToPreset('Temple Mandala');
+    await wait(100);
+    pm.isTransitioning = false;
+    settings.setValue?.('uZoom', 61);
+    const before = { shader: q.shader, preset: q.presetName, interval: pm.cycleInterval, auto: pm.autoCycle, palette: settings.state.uPalette };
+    dayPlan.now = () => at(7, 20, 12);
+    const clocks = [];
+    row('dayPreview').getValue()();
+    for (let i = 0; i < 25 && q.performanceOn; i += 1) {
+      await wait(260);
+      clocks.push(document.getElementById('day-label')?.textContent.slice(0, 5));
+      pm.elapsed = 999;
+      await wait(60);
+    }
+    if (q.performanceOn) problems.push('the preview does not end');
+    if (new Set(clocks).size < 17 || clocks[0] < '05:00' || clocks[0] > '06:00') problems.push(`clock ${clocks}`);
+    if (!document.getElementById('day-label').hidden) problems.push('the clock stays');
+    await wait(400);
+    const after = { shader: q.shader, preset: q.presetName, interval: pm.cycleInterval, auto: pm.autoCycle, palette: settings.state.uPalette };
+    if (JSON.stringify(after) !== JSON.stringify(before)) problems.push(`before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
+    // P during a preview stops everything; a second press of the button stops the preview alone.
+    row('dayPreview').getValue()();
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    if (q.performanceOn || dayPlan.preview) problems.push('P does not stop the preview');
+    return problems;
+  });
+  await dayPage.goto(`${base}/?qa&background&day`, { waitUntil: 'load' });
+  await dayPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  if (!(await dayPage.evaluate(() => window.__lobbyQA.dayPlan.item))) dayShow.push('?background&day does not follow the day');
+  await dayPage.close();
+  check('Follow the time of day: every part has its looks, the switch and the preview work, and everything comes back', dayShow.length === 0 && dayErrors.length === 0, [...dayShow, ...dayErrors].slice(0, 6).join(' | ') || 'dawn to night, four seasons');
 
   // Undo: a menu press, then Speed moves to 55; Ctrl+Z puts the old value back.
   await qa(() => window.__lobbyQA.setValue('uSpeed', 30));
@@ -1919,6 +3352,56 @@ try {
     `largest jumps ${JSON.stringify(jumpSizes)}, Performance reached ${performanceVisual} ${smoothPageErrors.slice(0, 2).join(' | ')}`,
   );
 
+  // A show: three presets of a visual, then the next one, and other presets when it comes round again.
+  const showPage = await browser.newPage({ viewport: { width: 320, height: 180 } });
+  await showPage.goto(`${base}/?qa`, { waitUntil: 'load' });
+  await showPage.waitForFunction(() => window.__lobbyQA?.framesDrawn > 3, null, { timeout: 20000 });
+  const show = await showPage.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const { presetManager: pm, settings } = q;
+    const problems = [];
+    const seen = [];
+    pm.subscribe((event, detail) => {
+      if (event === 'preset' || event === 'transitionStart') seen.push((detail.to ?? detail.preset).name);
+      if (event === 'transitionStart' && !pm.presets.includes(pm.currentPreset)) problems.push('no preset');
+    });
+    const until = async (done, ms) => {
+      for (const from = performance.now(); performance.now() - from < ms && !done(); ) await new Promise((r) => setTimeout(r, 20));
+      return done();
+    };
+    const [first, second] = ['flow', 'kaleido'].map((id) => q.presetNames(id));
+    q.openVisual('flow');
+    q.goToPreset(first[0]);
+    settings.state.performanceInterval = 0.8;
+    pm.transitionDuration = 0.2;
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    seen.length = 0;
+    await until(() => seen.length >= 6, 20000);
+    const expected = [first[1], first[2], ...second.slice(0, 3)].join();
+    if (seen.slice(0, 5).join() !== expected) problems.push(`it showed ${seen.slice(0, 5)}, not ${expected}`);
+    // As if the last visual of the round were on for the third time.
+    const last = Object.keys(q.visualizer.meshes).filter((id) => !['landscape', 'city', 'water'].includes(id)).at(-1);
+    q.openVisual(last);
+    pm.next();
+    pm.next();
+    seen.length = 0;
+    await until(() => seen.length >= 1, 5000);
+    if (q.shader === 'flow' && seen[0] !== first[3]) problems.push(`the second round starts with ${seen[0]}, not ${first[3]}`);
+    if (q.presetName !== settings.state.preset) problems.push(`the menu says ${settings.state.preset}, the show plays ${q.presetName}`);
+    document.dispatchEvent(new CustomEvent('lobby-performance'));
+    // Calm: the new look is there at once, under a still of the old one, instead of gliding there.
+    settings.setCalm(true);
+    q.openVisual('layers');
+    await new Promise((r) => setTimeout(r, 300));
+    pm.transitionDuration = 3;
+    pm.goToByName('Forest Ripple', { shader: 'layers', randomize: false });
+    if (pm.isTransitioning || !q.smoothNow.blending) problems.push('Calm glides from preset to preset');
+    settings.setCalm(false);
+    return problems;
+  });
+  await showPage.close();
+  check('A show plays three presets of each visual, and others the next round; Calm fades plainly', show.length === 0, show.join(', '));
+
   // Phone: the bar's layout, Hide, one-finger turn, two-finger drag and pinch, on a visual of each zoom and pan direction.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
   const phone = await phoneContext.newPage();
@@ -1932,7 +3415,7 @@ try {
     const top = (selector) => document.querySelector(`.phone-bar ${selector}`).getBoundingClientRect().top;
     if (!window.__lobbyQA.smoothTransitions) problems.push('Smooth transitions starts off');
     if (window.__lobbyQA.controllers().some((c) => c._name === 'Smooth changes' && !c.getValue())) problems.push('Smooth changes starts off');
-    if (Math.abs(top('.phone-settings-btn') - top('.transport-preset-btn')) > 8) problems.push('Mix is not in the top row');
+    if (Math.abs(top('.phone-settings-btn') - top('.transport-preset-btn')) > 8) problems.push('Settings is not in the top row');
     if (document.querySelector('.phone-bar .play-pause-btn').nextElementSibling !== document.querySelector('.phone-hide-btn')) problems.push('Pause is not right before Hide');
     return problems;
   });
@@ -1941,10 +3424,26 @@ try {
   if ((await shown()).some(Boolean)) phoneProblems.push('Hide left the bar or the fps line');
   await phone.tap('.phone-show-btn');
   if (!(await shown()).every(Boolean)) phoneProblems.push('Menu did not bring them back');
+  // Help reads out what is tapped without pressing it, and a section opened at the bottom moves into sight.
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-bar .play-pause-btn');
+  if (await phone.evaluate(() => window.__lobbyQA.paused || document.querySelector('.help-tip').hidden)) phoneProblems.push('Help on a phone does not read out what is tapped');
+  await phone.tap('.phone-bar .help-btn');
+  await phone.tap('.phone-settings-btn');
+  await phone.tap('.section-title:has-text("Text & Logo")');
+  await sleep(1200);
+  const inSight = await phone.evaluate(() => {
+    const menu = window.__lobbyQA.settings.gui.$children.getBoundingClientRect();
+    const section = [...document.querySelectorAll('.lil-gui.section-top')].at(-1).getBoundingClientRect();
+    return section.bottom <= menu.bottom + 4 || section.top < menu.top + menu.height / 2;
+  });
+  if (!inSight) phoneProblems.push('a section opened at the bottom stays out of sight');
+  await phone.evaluate(() => window.__lobbyQA.settings.closeAllFolders());
+  await phone.tap('.phone-settings-btn');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
-  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1]]) {
+  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin', knot: 'uTurnSpinX' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
+  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1], ['knot', 1]]) {
     await phone.evaluate((s) => {
       window.__lobbyQA.setShader(s);
       window.__lobbyQA.setValue('uZoom', window.__lobbyQA.defaultValues().uZoom);
@@ -2076,7 +3575,7 @@ try {
 finish();
 
 function machineId() {
-  return `${process.platform}-${process.arch}-${process.env.QA_MACHINE || ''}`;
+  return `${process.platform}-${process.arch}-${process.env.QA_MACHINE || ''}${REAL_GPU ? '-gpu' : ''}`;
 }
 
 function finish() {
