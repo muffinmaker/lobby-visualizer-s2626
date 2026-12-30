@@ -1699,8 +1699,8 @@ const PRESET_LIST = [
     name: 'Lotus Mandala',
     shader: 'mandala',
     values: {
-      uSpeed: 14, uBrightness: 66, uSaturation: 84, uBloom: 40,
-      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 50, uWarp: 35, uLineWidth: 30, uZoom: 50,
+      uSpeed: 14, uBrightness: 42, uSaturation: 84, uBloom: 20,
+      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 35, uWarp: 35, uLineWidth: 30, uZoom: 50,
     },
   },
   {
@@ -2310,8 +2310,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 1,
-      uTeeth: 16, uGearSize: 34, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 35, uGlow: 40, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 35, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 12, uGearSize: 24, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 35, uGlow: 40, uZoom: 50,
+      uGearMix: 85, uGearPlanets: 15, uGearOvals: 0, uGearRacks: 0,
     },
   },
   {
@@ -2319,17 +2319,17 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 2,
-      uTeeth: 20, uGearSize: 38, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uGearShine: 55, uSpin: 30, uGlow: 45, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 16, uGearSize: 55, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uGearShine: 55, uSpin: 30, uGlow: 45, uZoom: 50,
+      uGearMix: 90, uGearPlanets: 60, uGearOvals: 0, uGearRacks: 40,
     },
   },
   {
     name: 'CAD Lines',
     shader: 'gears',
     values: {
-      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 20, uGearsStyle: 3,
-      uTeeth: 20, uGearSize: 42, uGearLayers: 2, uGearCount: 90, uGearMetal: 100, uSpin: 30, uGlow: 45, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 30,
+      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 20, uGearsStyle: 3, uGearsLines: 75,
+      uTeeth: 26, uGearSize: 60, uGearLayers: 2, uGearCount: 90, uGearMetal: 100, uSpin: 30, uGlow: 60, uZoom: 50,
+      uGearMix: 75, uGearPlanets: 75, uGearOvals: 0, uGearRacks: 0,
     },
   },
   {
@@ -2337,17 +2337,17 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 4, uGearsNotes: 65,
-      uTeeth: 20, uGearSize: 46, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 28, uGlow: 50, uZoom: 50,
-      uGearMix: 55, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 28, uGearSize: 52, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 28, uGlow: 50, uZoom: 50,
+      uGearMix: 20, uGearPlanets: 30, uGearOvals: 20, uGearRacks: 60,
     },
   },
   {
     name: 'Inventor\'s Sketch',
     shader: 'gears',
     values: {
-      uSpeed: 15, uBrightness: 50, uSaturation: 67, uBloom: 5, uGearsStyle: 5, uGearsNotes: 40,
-      uTeeth: 24, uGearSize: 46, uGearLayers: 2, uGearCount: 75, uGearMetal: 100, uSpin: 26, uGlow: 45, uZoom: 50,
-      uGearMix: 55, uGearPlanets: 50, uGearOvals: 45, uGearRacks: 20,
+      uSpeed: 15, uBrightness: 50, uSaturation: 67, uBloom: 5, uGearsStyle: 5, uGearsNotes: 40, uGearsLines: 90,
+      uTeeth: 13, uGearSize: 38, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 26, uGlow: 45, uZoom: 50,
+      uGearMix: 55, uGearPlanets: 30, uGearOvals: 80, uGearRacks: 45,
     },
   },
   {
@@ -2841,7 +2841,7 @@ const PRESET_LIST = [
   {
     name: 'Silk Rope',
     shader: 'lace',
-    values: { uSpeed: 12, uFx3dShape: 10, uFx3dShade: 85, uFx3dTravel: 56 },
+    values: { uSpeed: 12, uWeavePetals: 5, uThreadWidth: 50, uFxMirror: 2, uMirY: 12, uFx3dShape: 10, uFx3dShade: 85, uFx3dTravel: 56 }, // the mirror keeps the middle of the lace, a black point, off the rope,
   },
   {
     name: 'Mandala Twist',
@@ -2855,7 +2855,7 @@ const PRESET_LIST = [
   {
     name: 'Clockwork Band',
     shader: 'gears',
-    values: { uSpeed: 13, uFx3dShape: 12, uFx3dShade: 75, uFx3dTravel: 56 },
+    values: { uSpeed: 13, uBrightness: 62, uFx3dShape: 12, uFx3dShade: 50, uFx3dTravel: 56 },
   },
   {
     name: 'Neon Links',

@@ -22,6 +22,15 @@ on a real one (marked "speed: to be measured").
 
 ## Done in this round
 
+- **Plain Gears, CAD Assembly and Gear Blueprint** each have their own gears; they were the same ones, drawn differently.
+- **Measurements in gear drawings** are taken at different places (tips of the teeth, pitch circle, inner circle), so they no longer all say ø40.
+- **The rim of the ring shapes** (Wrap onto, Knot and further) is clean; fine patterns had loose colored dots there.
+- **Silk Rope** has no black points any more.
+- **Drawing Board** has its first lines while it is still fading in, so nothing was changed there.
+- **CAD Lines and Inventor's Sketch** have thicker lines that can be seen across a room, and their own gears instead of the ones in Gear Blueprint.
+- **Clockwork Band** is lighter; its gears were lost in the dark.
+- **Lotus Mandala** (where a phone starts) is darker and calmer, with thinner white rings.
+- **The line with keys at the start** has a dark background, so it can be read on clouds, and waits until the welcome card is closed.
 - **Tiny Jellyfish** is the new name of Nursery (Jellyfish), which was easy to mix up with Jelly Nursery.
 - **One Aurora over the city** instead of two that looked the same: City under Northern Lights stays, because it also lives. Lights over the City is gone.
 - **Keep trail color** (Spirograph) is gone: it gave the same picture as Trails stay for at 100. A look saved with it on opens with Trails stay for at 100.

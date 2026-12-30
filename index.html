@@ -243,11 +243,11 @@
         bottom: 1.25rem;
         left: 50%;
         transform: translateX(-50%);
-        color: rgba(255, 255, 255, 0.85);
-        text-shadow: 0 0 3px #000, 0 1px 6px #000;
-        font-size: 0.8rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        padding: 0.4rem 0.95rem;
+        border-radius: 1.1rem;
+        background: rgba(12, 12, 14, 0.6); /* readable on light pictures too */
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.85rem;
         transition: opacity 1.2s ease;
         z-index: 20;
       }
@@ -277,6 +277,8 @@
       #day-label[hidden] { display: none; }
       #day-label strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
       body:has(#day-label:not([hidden])) #hint { opacity: 0; }
+      /* The welcome card names the keys itself, and on a phone it lies where this line is. */
+      body:has(#welcome-card) #hint { opacity: 0; }
 
       :root {
         --menu-bg-alpha: 0.3;
@@ -2322,9 +2324,8 @@
         letter-spacing: 0.02em;
       }
 
-      /* The menu and the welcome card lie where this line is. */
-      body.phone-ui.phone-sheet #hint,
-      body.phone-ui:has(#welcome-card) #hint { opacity: 0; }
+      /* The menu lies where this line is. */
+      body.phone-ui.phone-sheet #hint { opacity: 0; }
 
       body.phone-ui .lil-gui.root,
       body.phone-ui .tutorial-panel,
