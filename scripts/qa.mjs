@@ -3160,10 +3160,10 @@ try {
     api.restoreMixer([]);
     go('Lapland Night', 'aurora');
     expect(layers() === '', `a plain preset brought ${layers()}`);
-    go('Lights over the City', 'aurora');
+    go('City under Northern Lights', 'aurora');
     expect(layers() === 'city+water', `the scene has ${layers()}`);
     const [city] = api.mixerSnapshot();
-    expect(city?.values.uSkylineLevel === 34 && city.values.uOwnSky === 0, 'the city lost its settings');
+    expect(city?.values.uSkylineLevel === 30 && city.values.uOwnSky === 0, 'the city lost its settings');
     expect(remembered().length === 0, 'the layers of a preset were remembered as your own');
     go('Lapland Night', 'aurora');
     expect(layers() === '', `${layers()} stayed after the scene`);

@@ -3304,15 +3304,6 @@ const PRESET_LIST = [
   },
   // Scenes: presets that bring their own layers (src/presetLayers.js). The first layer lies lowest.
   {
-    name: 'Lights over the City',
-    shader: 'aurora',
-    values: { uSpeed: 14, uPalette: 34, uGlow: 55, uCurtains: 3, uCurtainHeight: 60, uStarCount: 40, uZoom: 50 },
-    layers: [
-      { shader: 'city', values: { uSkylineLevel: 34, uSkylineHeight: 48, uSkylineWindows: 55, uSkylineHaze: 30, uCityTowers: 45 } },
-      { shader: 'water', values: { uShoreLevel: 34, uShoreMirror: 85, uShoreWaves: 28, uShoreBlur: 30 } },
-    ],
-  },
-  {
     name: 'Cabin by the Lake',
     shader: 'aurora',
     values: { uSpeed: 13, uPalette: 22, uGlow: 50, uCurtains: 2, uCurtainRays: 60, uStarCount: 55, uAuroraMeteors: 35, uZoom: 50 },
