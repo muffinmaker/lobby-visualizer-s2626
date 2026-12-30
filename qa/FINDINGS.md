@@ -18,11 +18,11 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
-| 4 | **Nursery** and **Jelly Nursery** (Jellyfish) are easy to mix up by name. | Call the first one Tiny Jellyfish. Captain J chooses. |
 | 5 | In Mirror Room, Block Hall and Crystal Cave, Shift and drag tips the whole room over; looking round is a plain drag. | Let both look round, and leave tipping to the slider. |
 
 ## Done in this round
 
+- **Tiny Jellyfish** is the new name of Nursery (Jellyfish), which was easy to mix up with Jelly Nursery.
 - **One Aurora over the city** instead of two that looked the same: City under Northern Lights stays, because it also lives. Lights over the City is gone.
 - **Keep trail color** (Spirograph) is gone: it gave the same picture as Trails stay for at 100. A look saved with it on opens with Trails stay for at 100.
 - **Trail strength** (Flow Field) is gone. It did nothing any more: Trails stay for does its job.
@@ -42,7 +42,7 @@ on a real one (marked "speed: to be measured").
 - **Undo my changes to this preset** did nothing on the built-in presets, because the originals were changed along with them. It works now.
 - **A color is one row with a color picker**; ▸ unfolds its red, green and blue for drift and MIDI.
 - **Clearer names:** Slideshow (was Auto-play), Invisible hand (Auto mouse), Keep turning (Auto spin), Ripples by themselves (Auto ripples), Drift speed from the music (Auto drift speed). Auto stays the button that lets sliders wander.
-- **Look-alikes have their own idea now:** Rainbow Thread is triangles, Hex Morph a blue whirl, Solix Pulse contour lines, Chain Reaction crackles in autumn colors, Fine Watch is many small gears, Mirror Globes three big violet lamps, Nursery tiny jellyfish in light water, Trill Bloom glowing rings, Printed Ink paper tubes. Saved looks and links keep the look they were saved with.
+- **Look-alikes have their own idea now:** Rainbow Thread is triangles, Hex Morph a blue whirl, Solix Pulse contour lines, Chain Reaction crackles in autumn colors, Fine Watch is many small gears, Mirror Globes three big violet lamps, Tiny Jellyfish (then Nursery) small ones in light water, Trill Bloom glowing rings, Printed Ink paper tubes. Saved looks and links keep the look they were saved with.
 - **Life and Cyclic** have six more presets; **Code Rain and Smoke** react to a click.
 - **Performance and Kiosk play the presets as they were made**, not with someone's half-finished changes.
 

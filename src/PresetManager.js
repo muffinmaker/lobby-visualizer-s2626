@@ -2252,7 +2252,7 @@ const PRESET_LIST = [
     },
   },
   {
-    name: 'Nursery',
+    name: 'Tiny Jellyfish',
     shader: 'jelly',
     values: {
       uSpeed: 22, uBrightness: 50, uSaturation: 68, uBloom: 35,
@@ -3847,7 +3847,7 @@ const PRESET_COLOR_PROFILES = {
   'Lagoon Drift': { uPalette: 33 },
   'Neon Deep': { uPalette: 44 },
   'The Big One': { uPalette: 37 },
-  'Nursery': { uPalette: 46 },
+  'Tiny Jellyfish': { uPalette: 46 },
   'Brass Works': { uPalette: 42 },
   'Fine Watch': { uPalette: 55 },
   'Toy Factory': { uPalette: 46 },
@@ -3892,6 +3892,9 @@ const PRESET_COLOR_PROFILES = {
   'Neon Links': { uPalette: 44 },
   'Candy Coil': { uPalette: 14 },
 };
+
+/** Built-in presets that got another name: old name -> new name. Shared links still have the old one. */
+export const RENAMED_PRESETS = { Nursery: 'Tiny Jellyfish' };
 
 export const PRESETS = PRESET_LIST.map((preset) => {
   const colors = PRESET_COLOR_PROFILES[preset.name];

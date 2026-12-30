@@ -1,7 +1,7 @@
 import { dissolveSeconds } from './smoothChanges.js';
 import { loadCustomShaders } from './shaders/loader.js';
 import { Visualizer } from './Visualizer.js';
-import { PresetManager, SHADER_IDS } from './PresetManager.js';
+import { RENAMED_PRESETS, PresetManager, SHADER_IDS } from './PresetManager.js';
 import { downloadPresetFile, presetsFromImport, CAN_SAVE_TO_PROJECT } from './SavedPresetStore.js';
 import { buildShareUrl, copyText, readShareHash } from './shareLink.js';
 import { SettingsPanel } from './SettingsPanel.js';
@@ -743,8 +743,10 @@ async function start() {
   /** Open a look shared with "Copy link to this look" (…/#look=…). */
   function applySharedLook(look) {
     if (!look || !SHADER_IDS.includes(look.shader)) return false;
-    if (look.presetName && presetManager.getPresetNames(look.shader).includes(look.presetName)) {
-      presetManager.goToByName(look.presetName, { shader: look.shader, immediate: true, randomize: false });
+    const known = presetManager.getPresetNames(look.shader);
+    const presetName = known.includes(look.presetName) ? look.presetName : RENAMED_PRESETS[look.presetName];
+    if (known.includes(presetName)) {
+      presetManager.goToByName(presetName, { shader: look.shader, immediate: true, randomize: false });
     } else {
       presetManager.switchToShader(look.shader);
     }
