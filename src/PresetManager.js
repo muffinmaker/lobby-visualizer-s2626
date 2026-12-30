@@ -2327,9 +2327,9 @@ const PRESET_LIST = [
     name: 'CAD Lines',
     shader: 'gears',
     values: {
-      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 20, uGearsStyle: 3,
-      uTeeth: 20, uGearSize: 42, uGearLayers: 2, uGearCount: 90, uGearMetal: 100, uSpin: 30, uGlow: 45, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 30,
+      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 20, uGearsStyle: 3, uGearsLines: 75,
+      uTeeth: 26, uGearSize: 60, uGearLayers: 2, uGearCount: 90, uGearMetal: 100, uSpin: 30, uGlow: 60, uZoom: 50,
+      uGearMix: 75, uGearPlanets: 75, uGearOvals: 0, uGearRacks: 0,
     },
   },
   {
@@ -2345,9 +2345,9 @@ const PRESET_LIST = [
     name: 'Inventor\'s Sketch',
     shader: 'gears',
     values: {
-      uSpeed: 15, uBrightness: 50, uSaturation: 67, uBloom: 5, uGearsStyle: 5, uGearsNotes: 40,
-      uTeeth: 24, uGearSize: 46, uGearLayers: 2, uGearCount: 75, uGearMetal: 100, uSpin: 26, uGlow: 45, uZoom: 50,
-      uGearMix: 55, uGearPlanets: 50, uGearOvals: 45, uGearRacks: 20,
+      uSpeed: 15, uBrightness: 50, uSaturation: 67, uBloom: 5, uGearsStyle: 5, uGearsNotes: 40, uGearsLines: 90,
+      uTeeth: 13, uGearSize: 38, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 26, uGlow: 45, uZoom: 50,
+      uGearMix: 55, uGearPlanets: 30, uGearOvals: 80, uGearRacks: 45,
     },
   },
   {
