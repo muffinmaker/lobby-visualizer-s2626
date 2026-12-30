@@ -2052,6 +2052,8 @@ try {
   // Mirroring & 3D: freeze a still picture, then check that each choice changes it and the defaults bring it back.
   await qa(() => window.__lobbyQA.setShader('mandala'));
   await qa(() => document.querySelector('.lil-gui.root').style.setProperty('visibility', 'hidden'));
+  // Only the picture is measured: the fps line and the little message after a drag fade out by themselves.
+  const noNotes = await page.addStyleTag({ content: '#perf-readout, #gamepad-toast { visibility: hidden !important; }' });
   const set = (key, value) => page.evaluate(([k, v]) => window.__lobbyQA.setValue(k, v), [key, value]);
   // Off-center and still, so every fold has something to show.
   // Zoomed in, so the picture reaches its edges: a small mandala on black gives "Past the edges" nothing to show.
@@ -2382,6 +2384,7 @@ try {
   check('Clicks set off something in the visual, at the right spot', tapProblems.length === 0 && tapErrors.length === 0, `${tapProblems.join(', ')} ${tapErrors.slice(0, 2).join(' | ')}`);
 
   await qa(() => document.querySelector('.lil-gui.root').style.removeProperty('visibility'));
+  await noNotes.evaluate((el) => el.remove());
   const lookErrors = takeErrors();
   check(
     'Mirroring and 3D options each change the picture, and resetting brings it back',

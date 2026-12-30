@@ -3249,7 +3249,8 @@ export class Visualizer {
   dragRipple(x, y) {
     const cam = this.camera;
     const amount = cam?.rippleDrag ?? 0;
-    if (amount <= 0.001) return;
+    // The slider itself, not the glide on the way to it: 0 is off at once.
+    if (amount <= 0.001 || (this.uniformSmoother.targets.uViewRippleDrag ?? amount) <= 0.001) return;
     const last = this.rippleDragLast;
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
     if (last) {
