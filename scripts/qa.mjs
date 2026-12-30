@@ -1865,7 +1865,7 @@ try {
     uSpeed: 0, uPanX: 56, uPanY: 46, uViewZoom: 40, uFx3dTravel: 50,
     uZoom: 80, uRings: 5,
     uViewRotate: 50, uViewSpin: 50, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0,
-    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0,
+    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0, uDeepWay: 0,
   };
   const before3d = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, window.__lobbyQA.state[k]])), Object.keys(stillLook));
   for (const [key, value] of Object.entries(stillLook)) await set(key, value);
