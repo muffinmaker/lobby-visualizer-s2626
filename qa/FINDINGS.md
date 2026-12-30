@@ -29,7 +29,7 @@ on a real one (marked "speed: to be measured").
 
 - **CAD Lines and Inventor's Sketch** have thicker lines that can be seen across a room, and their own gears instead of the ones in Gear Blueprint.
 - **Clockwork Band** is lighter; its gears were lost in the dark.
-- **Lotus Mandala** (where a phone starts) is calmer, without thick white rings.
+- **Lotus Mandala** (where a phone starts) is darker and calmer, with thinner white rings.
 - **The line with keys at the start** has a dark background, so it can be read on clouds, and waits until the welcome card is closed.
 - **Tiny Jellyfish** is the new name of Nursery (Jellyfish), which was easy to mix up with Jelly Nursery.
 - **One Aurora over the city** instead of two that looked the same: City under Northern Lights stays, because it also lives. Lights over the City is gone.
