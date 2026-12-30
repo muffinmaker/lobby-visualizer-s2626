@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { GemSim } from '../src/crystalSims.js';
 import { SEED_STEPS } from '../src/seed.js';
 import { createSurprise } from '../src/surprise.js';
+import { readTracklist, songAt } from '../src/tracklist.js';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1100,6 +1101,68 @@ try {
     const size = clip ? statSync(await clip.path()).size : 0;
     check('Record a clip saves a video file', recording && size > 5000 && /\.(mp4|webm)$/.test(clip.suggestedFilename()) && liveErrors.length === 0,
       `${clip?.suggestedFilename()} ${size} bytes ${liveErrors.slice(0, 2).join(' | ')}`);
+
+    // ---------- a mix video: the sound, the picture that follows it, and the names ----------
+    {
+      const cue = readTracklist('TITLE "Mix"\nFILE "a.mp3" MP3\n  TRACK 01 AUDIO\n    TITLE "One"\n    PERFORMER "A"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE "Two"\n    INDEX 01 120:30:00\n');
+      const list = readTracklist('My mix\n0:00 A - One\n[1:02:03] B - Two - Remix\nthanks for listening');
+      check('Tracklists are read from CUE files and from lists with times',
+        cue.length === 2 && cue[0].artist === 'A' && cue[1].at === 7230 && list.length === 2 && list[1].at === 3723 && list[1].title === 'Two - Remix'
+          && songAt(cue, 7229).title === 'One' && songAt(list, 4000).artist === 'B', JSON.stringify({ cue, list }));
+
+      // Twelve seconds of kicks, as a WAV file
+      const rate = 8000;
+      const wav = Buffer.alloc(44 + rate * 12 * 2);
+      wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28);
+      wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+      for (let i = 0; i < rate * 12; i += 1) {
+        const t = i / rate;
+        wav.writeInt16LE(Math.round(24000 * Math.sin(2 * Math.PI * 60 * t) * Math.exp(-9 * (t % 0.5))), 44 + i * 2);
+      }
+      await live.evaluate(() => {
+        window.showSaveFilePicker = undefined; // nobody is there to choose a place
+        document.dispatchEvent(new CustomEvent('lobby-mix-video'));
+      });
+      await live.setInputFiles('.mix-input', [
+        { name: 'Test mix.wav', mimeType: 'audio/wav', buffer: wav },
+        { name: 'Test mix.txt', mimeType: 'text/plain', buffer: Buffer.from('0:00 First Artist - Opening\n0:06 Second Artist - Next') },
+      ]);
+      await live.waitForFunction(() => !document.querySelector('.mix-record').disabled, null, { timeout: 10000 });
+      await live.evaluate(() => {
+        document.querySelector('[data-id="square"]').click();
+        const to = document.querySelector('#mix-video [name="to"]');
+        to.value = '0:04';
+        to.dispatchEvent(new Event('input'));
+      });
+      const film = live.waitForEvent('download', { timeout: 40000 }).catch(() => null);
+      await live.evaluate(() => document.querySelector('.mix-record').click());
+      await sleep(2500);
+      const during = await live.evaluate(() => {
+        const { visualizer, musicMode, mixVideo } = window.__lobbyQA;
+        const picture = visualizer.renderer.domElement;
+        const names = document.querySelector('.mix-names');
+        const box = (el) => { const { left, top, width, height } = el.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join(); };
+        return {
+          recording: mixVideo.recording, listens: musicMode.enabled && musicMode.source === 'mix', loud: musicMode.smoothed.energy > 0.02,
+          pixels: `${picture.width}x${picture.height}`, same: box(picture) === box(names), left: Math.round(picture.getBoundingClientRect().left),
+          named: names.getContext('2d').getImageData(0, 0, names.width, names.height).data.some((value) => value > 200),
+        };
+      });
+      const saved = await film;
+      const bytes = saved ? statSync(await saved.path()).size : 0;
+      check('A mix video follows the mix, names the song and is saved with its shape',
+        during.recording && during.listens && during.loud && during.pixels === '1080x1080' && during.same && during.left > 0 && during.named
+          && bytes > 20000 && /^Test mix square\.(mp4|webm)$/.test(saved.suggestedFilename()) && liveErrors.length === 0,
+        JSON.stringify({ ...during, bytes, name: saved?.suggestedFilename(), errors: liveErrors.slice(0, 2) }));
+      await live.waitForFunction(() => !window.__lobbyQA.mixVideo.recording, null, { timeout: 10000 }).catch(() => {});
+      const left = await live.evaluate(() => {
+        document.querySelector('#mix-video .welcome-close').click();
+        const { visualizer, musicMode } = window.__lobbyQA;
+        return { width: visualizer.renderer.domElement.clientWidth, on: musicMode.enabled, source: musicMode.source, panel: Boolean(document.getElementById('mix-video')) };
+      });
+      check('Closing the mix video puts the picture and the music source back', left.width === 480 && left.source !== 'mix' && !left.panel, JSON.stringify(left));
+    }
     await liveContext.close();
   }
 

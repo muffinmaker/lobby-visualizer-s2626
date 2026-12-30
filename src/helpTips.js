@@ -41,6 +41,7 @@ const TIPS = {
   uFxEchoColor: 'The copies change color while they fade, like a rainbow. 0 keeps their own color. Needs Echo.',
   tapTempo: 'Press this, or the T key, in time with the music, four times or more. The picture then moves to that beat, without a microphone. Press again any time to put it back in step. Turn Listen to music off to stop.',
   secondScreen: 'Opens a window with only the picture, its text and its logo; the menu stays here. Drag that window to a projector or a second screen and double-click it to fill the screen. Keep this window open and in sight, because it draws the picture. Press again to close it.',
+  mixVideo: 'Drop in a recorded mix and its tracklist. The picture follows the music, the artist and title of each song stand on it, and all of it is saved as one video with sound. Nothing leaves this computer.',
   recordClip: 'Saves the moving picture as a video file in your Downloads. Press again to stop; it stops by itself after 3 minutes. Without the menu, sound, text and logo.',
   uViewZoom: 'Zooms the finished picture in or out. 50 is normal. Works on every visual.',
   uViewRotate: 'Turns the whole picture. 50 is upright. With the mouse: press the scroll wheel and drag.',

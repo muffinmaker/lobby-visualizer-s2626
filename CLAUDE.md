@@ -110,6 +110,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Second screen and clips** (`src/secondScreen.js`, `src/clipRecorder.js`): the window copies the canvas right after each frame and follows `#overlay`, so new things that belong to the picture go in there, not beside it. A clip holds only the canvas. Neither exists in `?background`, and nothing is sent anywhere.
 
+**Make a mix video** (`src/mixVideo.js`): the names are drawn once, on a canvas in `#overlay`, and the video is the picture with that canvas on top, so the page always shows what is saved. While it is open the picture has the shape and the exact pixels of the video (`setVideoSize` in `src/Visualizer.js`), so a spot on the picture comes from `onPicture` in `src/main.js`, never from the window's size. The mix is a source of Music Mode (`mix`). A pause or a hidden tab holds the sound and the recording together. `#mix=PORT/KEY` is how DJsON hands over a mix, only ever from 127.0.0.1: `mix.json` (`{ name, songs: [{ at, artist, title }] }`, `at` in seconds), `sound`, `alive` (once a minute) and `done`. Don't change those names without changing DJsON.
+
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
 
 **Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.

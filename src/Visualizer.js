@@ -2688,14 +2688,27 @@ export class Visualizer {
     this.pictureDissolve.prepare(this.warmUp);
   }
 
+  /** A video is made (src/mixVideo.js): draw exactly as many pixels as it has. Null goes back to the screen. */
+  setVideoSize(size) {
+    this.videoSize = size;
+    this.checkSize();
+  }
+
+  videoPixelRatio() {
+    const { width, height } = this.viewSize();
+    return Math.min(this.videoSize.width / width, this.videoSize.height / height);
+  }
+
   /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
   fullPixelRatio() {
+    if (this.videoSize) return this.videoPixelRatio();
     const cap = shaderPixelRatioCap(this.currentShaderId, this.liteMode);
     const finer = this.currentShaderId === 'spocks' && !this.liteMode ? SPOCKS_RESOLUTION_MULT : 1;
     return Math.min(window.devicePixelRatio, cap) * (this.resolutionScale / 100) * finer;
   }
 
   effectivePixelRatio() {
+    if (this.videoSize) return this.videoPixelRatio();
     const budget = Math.min(PIXEL_BUDGET[this.currentShaderId] ?? Infinity, this.weatherHeavy ? WEATHER_BUDGET : Infinity);
     const most = Math.sqrt(budget / Math.max(window.innerWidth * window.innerHeight, 1)) * (this.resolutionScale / 100);
     return Math.min(this.fullPixelRatio(), most) * this.autoScale;

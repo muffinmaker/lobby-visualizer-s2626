@@ -196,6 +196,7 @@ flowchart TD
 | `src/turning.js` | What the mouse, a finger or a tilted phone turns in each visual, in 3D or flat. |
 | `src/echo.js` | Echo: copies of the picture that grow, turn and fade. |
 | `src/tapTempo.js`, `src/secondScreen.js`, `src/clipRecorder.js` | Tapping the beat, the window for a second screen, and recording a clip. |
+| `src/mixVideo.js`, `src/tracklist.js` | Make a mix video: a recorded mix, the picture that follows it and the names of its songs, saved as one video. |
 | `src/sliderArrows.js` | The arrows beside the sliders: one click and a slider creeps that way. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
 | `src/smoothChanges.js` | Smooth changes: sliders that glide, and blending from the old picture to the new one. |
@@ -359,6 +360,15 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 - **Tap the beat** (the T key, or the button in Music & Sound): press it in time with the music, four times or more. Whatever follows the music then follows that beat, without a microphone. Tap again to put it back in step. It is the choice **A beat you tap** under Source; **BPM** shows the speed.
 - **Picture on a second screen** (Display & Quality): opens a window with only the picture, its text and logo, for a projector or a second screen; the menu stays on the laptop. Drag it there and double-click it. Keep the page with the menu open and in sight, because that one draws the picture.
 - **Record a clip** (Display & Quality): saves the moving picture as a video in Downloads, up to 3 minutes. Without menu, sound, text and logo. Nothing leaves the computer.
+
+**Make a mix video** (Music & Sound, or drop a mix anywhere on the page) turns a recorded mix into a video with sound:
+
+1. Drop in the recording (MP3, WAV, M4A) and its tracklist: the **CUE file** from DJsON's Tracklist page, or a text file with lines such as `12:34 Artist - Title`.
+2. Pick the shape: **Wide** (1920 × 1080), **Tall** (1080 × 1920) or **Square** (1080 × 1080). The picture on the page gets that shape too, so what you see is what is saved.
+3. Pick a visual and preset as always. The artist and title stand on the picture **When a song starts**, **Always**, or not at all.
+4. For a short clip, fill in **From** and **to**, such as 12:30 and 13:30. Press **Record the video**.
+
+Recording takes as long as the music, because the mix is played. Keep the tab in sight: when you leave it, the recording waits and goes on when you come back. Chrome and Edge on a computer write straight to the file you choose, so a whole set fits; other browsers can do 15 minutes. The menu, your own text and the logo are not in the video, and nothing leaves the computer.
 
 **Follow the time of day** (Visual & Presets → Performance & kiosk options, off until you turn it on) gives a show a reason for what it plays and when. Performance, Kiosk and the website background then go by the clock of the computer:
 

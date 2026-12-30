@@ -864,8 +864,12 @@ export class SettingsPanel {
         this.state.musicStatus = mm.status;
         this.musicStatusCtrl?.updateDisplay();
       });
+      if (canRecord()) {
+        this.mixVideoCtrl = music.add({ mix: () => fire('lobby-mix-video') }, 'mix').name('Make a mix video');
+        this.mixVideoCtrl.domElement.dataset.help = tipFor('mixVideo');
+      }
       const sourceCtrl = music
-        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab', 'A beat you tap': 'tap', ...(this.ownSound ? { 'Its own sound': 'own' } : {}) })
+        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab', 'A beat you tap': 'tap', ...(this.ownSound ? { 'Its own sound': 'own' } : {}), ...(canRecord() ? { 'A mix you drop in': 'mix' } : {}) })
         .name('Source')
         .onChange(async (src) => {
           mm.source = src;
@@ -1886,6 +1890,27 @@ export class SettingsPanel {
     if (!mm.enabled) this.musicEnabledCtrl.setValue(true);
   }
 
+  /** A mix plays on this page (src/mixVideo.js): the picture follows it. */
+  async followMix() {
+    const mm = this.musicMode;
+    if (mm.source !== 'mix') this.beforeMix = { source: mm.source, on: mm.enabled };
+    this.state.musicSource = 'mix';
+    this.sourceCtrl.updateDisplay();
+    await mm.setSource('mix', () => this.getValues());
+    if (!mm.enabled) this.musicEnabledCtrl.setValue(true);
+  }
+
+  /** The mix is gone: what the picture listened to before comes back. */
+  leaveMix() {
+    const before = this.beforeMix;
+    this.beforeMix = null;
+    if (this.musicMode.source !== 'mix') return;
+    const source = before?.source ?? 'mic';
+    // A shared tab would ask again, so that one stays off.
+    if (this.musicMode.enabled && (!before?.on || source === 'tab')) this.musicEnabledCtrl.setValue(false);
+    this.sourceCtrl.setValue(source); // its onChange tells Music Mode
+  }
+
   /** What the two buttons for a second screen and a clip say now. */
   setOutput({ screen, clip }) {
     if (screen !== undefined) {
@@ -2448,7 +2473,7 @@ export class SettingsPanel {
   fillHelpTips() {
     const named = {
       musicEnabled: 'Turn Music Mode on or off.',
-      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. A beat you tap listens to nothing: press T in time with the music. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
+      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. A beat you tap listens to nothing: press T in time with the music. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on. A mix you drop in is a recording that plays on this page (Make a mix video).',
       musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
       musicSensitivity: 'How strongly the music moves linked controls.',
       musicResponse: 'How quickly the meters follow the sound.',

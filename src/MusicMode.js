@@ -65,7 +65,7 @@ function foldGap(gap) {
   return gap;
 }
 
-const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound', tap: 'Tapped beat' };
+const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound', tap: 'Tapped beat', mix: 'Your mix' };
 
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
@@ -207,6 +207,8 @@ export class MusicMode {
     this.onDisabled = null;
     /** Gives the visualizer's own sound to listen to: { stream, close } (src/sound/ownSound.js). */
     this.openEar = null;
+    /** The same for a mix that plays on this page. */
+    this.openMixEar = null;
     this.ear = null;
     this.driftManager = null;
     this.driftArmed = new Set();
@@ -323,7 +325,7 @@ export class MusicMode {
   }
 
   async requestStream() {
-    if (this.source !== 'own' && !navigator.mediaDevices?.getUserMedia) {
+    if (this.source !== 'own' && this.source !== 'mix' && !navigator.mediaDevices?.getUserMedia) {
       throw Object.assign(new Error('Not supported'), { name: 'NotSupportedError' });
     }
 
@@ -331,6 +333,13 @@ export class MusicMode {
       // The visualizer listens to itself: no microphone, and nothing from the room.
       this.ear = this.openEar?.();
       if (!this.ear) throw Object.assign(new Error('No sound here'), { name: 'NotSupportedError' });
+      return this.ear.stream;
+    }
+
+    if (this.source === 'mix') {
+      // A mix that plays on this page (src/mixVideo.js). Without one, this opens the place to drop it.
+      this.ear = this.openMixEar?.();
+      if (!this.ear) throw Object.assign(new Error('Drop a mix first'), { name: 'NoMix' });
       return this.ear.stream;
     }
 

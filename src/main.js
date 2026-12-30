@@ -92,6 +92,7 @@ import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
 import { createSecondScreen } from './secondScreen.js';
 import { clipTime, createClipRecorder } from './clipRecorder.js';
+import { createMixVideo, readMixLink } from './mixVideo.js';
 import { createTapTempo } from './tapTempo.js';
 import { createOwnSound } from './sound/ownSound.js';
 import { pictureNow } from './sound/pictureNow.js';
@@ -1180,6 +1181,24 @@ async function start() {
     },
   });
   const toggleClip = () => clipRecorder.toggle();
+
+  // ---- Make a mix video: a recorded mix, the picture that follows it, and the names of the songs ----
+  const mixVideo = isBackgroundMode() ? null : createMixVideo({
+    canvas: visualizer.renderer.domElement,
+    overlay: document.getElementById('overlay'),
+    onListen: () => settings.followMix(),
+    onLeave: () => settings.leaveMix(),
+    onShape: (size) => visualizer.setVideoSize(size),
+    onRecording: () => updateRunState(),
+    play: () => setUserPaused(false),
+    toast: (words) => showGamepadToast(words),
+  });
+  musicMode.openMixEar = () => {
+    const ear = mixVideo?.openEar();
+    if (!ear) mixVideo?.open();
+    return ear;
+  };
+  document.addEventListener('lobby-mix-video', () => mixVideo?.open());
   document.addEventListener('lobby-record-clip', toggleClip);
   clipBadge.addEventListener('click', toggleClip);
   document.addEventListener('lobby-kiosk', () => toggleKiosk());
@@ -1737,7 +1756,7 @@ async function start() {
 
   function shouldRun() {
     if (userPaused || document.hidden) return false;
-    if (settings.state.pauseWhenInactive && !document.hasFocus() && !secondScreen.on) return false;
+    if (settings.state.pauseWhenInactive && !document.hasFocus() && !secondScreen.on && !mixVideo?.recording) return false;
     return true;
   }
 
@@ -1746,6 +1765,7 @@ async function start() {
     if (run && paused) {
       paused = false;
       musicMode.setPaused(false);
+      mixVideo?.setPaused(false);
       ownSound?.setPaused(false);
       wakeLock.setActive(true);
       visualizer.clock.getDelta(); // skip the time that passed while paused
@@ -1753,6 +1773,7 @@ async function start() {
     } else if (!run && !paused) {
       paused = true;
       musicMode.setPaused(true);
+      mixVideo?.setPaused(true);
       ownSound?.setPaused(true);
       wakeLock.setActive(false); // a paused picture doesn't need to keep the screen on
       cancelAnimationFrame(rafId);
@@ -1835,6 +1856,7 @@ async function start() {
     lastTick = now;
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
+    mixVideo?.update();
     updateAutoQuality();
     midiPlayer.update(Math.min(visualizer.frameSeconds, 0.2)); // real time: on a slow screen a pad's effect must not hang on
     perfFrames += 1;
@@ -2230,13 +2252,19 @@ async function start() {
   // A click or tap on the picture (not a drag, not on the menu) sends a ripple out from that spot, and
   // many visuals do something of their own there (src/taps.js).
   let rippleDown = null;
+  /** Where on the picture, 0-1 from its bottom left. It fills the page, except while a mix video is made. */
+  const onPicture = (event) => {
+    const { left, top, width, height } = visualizer.renderer.domElement.getBoundingClientRect();
+    return { x: (event.clientX - left) / width, y: 1 - (event.clientY - top) / height };
+  };
   window.addEventListener('pointermove', (event) => {
-    visualizer.setPointer(event.clientX / window.innerWidth - 0.5, 0.5 - event.clientY / window.innerHeight);
+    const at = onPicture(event);
+    visualizer.setPointer(at.x - 0.5, at.y - 0.5);
     // Ripples while dragging, once the mouse or finger has really moved. A second finger means
     // zooming or turning, so that leaves no trail.
     if (!rippleDown?.first || event.pointerId !== rippleDown.id || !event.buttons) return;
     rippleDown.moved ||= Math.hypot(event.clientX - rippleDown.x, event.clientY - rippleDown.y) > 12;
-    if (rippleDown.moved) visualizer.dragRipple(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
+    if (rippleDown.moved) visualizer.dragRipple(onPicture(event).x, onPicture(event).y);
   }, { passive: true });
   window.addEventListener('pointerdown', (event) => {
     rippleDown = isMenuGestureTarget(event.target)
@@ -2250,7 +2278,7 @@ async function start() {
     if (!down || paused || event.timeStamp - down.t > 400) return;
     if (event.button !== 0 || event.ctrlKey) return; // the scroll wheel turns, the right button does nothing
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 12) return;
-    visualizer.tap(event.clientX / window.innerWidth, 1 - event.clientY / window.innerHeight);
+    visualizer.tap(onPicture(event).x, onPicture(event).y);
   }, { passive: true });
 
   window.addEventListener('dblclick', (event) => {
@@ -2437,6 +2465,7 @@ async function start() {
       musicMode,
       secondScreen,
       clipRecorder,
+      mixVideo,
       logoFx,
       resetAll: () => settings.resetAll(),
       get columnsOn() {
@@ -2559,6 +2588,16 @@ async function start() {
   // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode, with the
   // answers of last time (src/kioskSetup.js).
   // Fullscreen then kicks in on the first click or key press (a browser rule).
+  // DJsON opened this page with a mix. The key works once, so it leaves the address.
+  const openMixLink = () => {
+    const link = readMixLink();
+    if (!link || !mixVideo) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    mixVideo.useLink(link);
+  };
+  openMixLink();
+  window.addEventListener('hashchange', openMixLink);
+
   if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true, new URLSearchParams(window.location.search).has('day') ? null : loadVibe());
   // …/?calm starts with Calm on (for this visit; the menu switch is what remembers it).
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
