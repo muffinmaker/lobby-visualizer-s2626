@@ -4,9 +4,10 @@
 
 import { CALM_SOUND } from '../calmMode.js';
 import { Kit, SoundStore } from './instruments.js';
-import { Airs, Memory, Soundscape, recipeFor } from './soundscapes.js';
+import { Airs, Memory, Soundscape, airOf, recipeFor } from './soundscapes.js';
 import { playClick } from './clickSounds.js';
 import { Moves, Sky, passing } from './momentSounds.js';
+import { Stairs, swimIn, tower } from './sceneSounds.js';
 
 /** Our ears hear loudness in steps, so a slider's 50 is a quarter of the strength. */
 const curve = (percent) => (Math.max(0, Math.min(100, percent)) / 100) ** 2;
@@ -28,6 +29,8 @@ export const STILL_WORLD = {
   layers: [], // [{ visual, level }]: visuals on top add the sound of their place
   weather: { rain: 0, snow: 0, wind: 0, confetti: 0, twinkle: 0, lights: 0, leak: 0, falls: 'down', lands: 0 },
   galaxy: null, // { name, near }: the kind of galaxy (src/galaxies.js), and how near two of them are
+  scenes: {}, // { [soundscape]: { birds: 0–1, … } }: how much the picture has of what a recipe names with `by`
+  deep: null, // endless zoom: { pace: doublings a second, twist, page: the soundscape around you, main: 0–1 how near the main visual is }
   seed: 0, // the tune that belongs to this number; 0 makes up a new one
   feel: {}, // Ribbons: soft, swirl and loose (Randomness)
   speed: 0.5,
@@ -76,6 +79,7 @@ export class SoundEngine {
     this.parts = { scape: part(), clicks: part(), weather: part(), moments: part() };
     this.clicks = new Kit(ctx, this.store, this.parts.clicks.dry, this.parts.clicks.echo);
     this.airs = new Airs(new Kit(ctx, this.store, this.parts.scape.dry, this.parts.scape.echo));
+    this.stairs = new Stairs(this.airs.kit);
     // Weather that flies towards you or away goes through these.
     this.far = ctx.createBiquadFilter();
     this.far.type = 'lowpass';
@@ -126,7 +130,7 @@ export class SoundEngine {
   /** Call about ten times a second: it plans what comes in the next moments. */
   update(world = {}) {
     this.world = { ...STILL_WORLD, ...world };
-    const { visual, layers, weather } = this.world;
+    const { visual, layers, weather, scenes, deep } = this.world;
     const now = this.ctx.currentTime;
     this.memory.cool(Math.max(0, now - this.lastUpdate));
     this.lastUpdate = now;
@@ -145,15 +149,17 @@ export class SoundEngine {
       for (const [name, level] of Object.entries(air)) place[name] = Math.max(place[name] ?? 0, level * share);
     };
     if (visual) {
-      add(this.current.recipe.air, 1);
+      add(airOf(this.current.recipe, scenes[visual]), deep?.main ?? 1);
       // The tug between two galaxies is felt most when they are near.
       if (place.pull) place.pull *= 0.2 + 0.8 * (this.world.galaxy?.near ?? 0.5);
-      for (const layer of layers) add(recipeFor(layer.visual).air, 0.8 * layer.level);
+      for (const layer of layers) add(airOf(recipeFor(layer.visual), scenes[layer.visual]), 0.8 * layer.level);
+      if (deep) add({ wind: Math.min(0.5, 0.15 + Math.abs(deep.pace)) }, 1); // the air you sink through
     }
     // Several places at once share the room, or two or three visuals would be one big rustle.
     const total = Object.values(place).reduce((sum, level) => sum + level, 0);
     if (total > 1) for (const name of Object.keys(place)) place[name] /= Math.sqrt(total);
     this.airs.update(place, now);
+    this.stairs.update(visual ? deep : null, now);
     this.letFall(weather.falls ?? 'down', now);
     const { rain = 0, snow = 0, wind = 0, confetti = 0 } = weather;
     this.weather.update({ rain: rain * (1 - 0.6 * (place.rain ?? 0)), wind: Math.max(wind, snow * 0.25), snow, confetti }, now);
@@ -200,6 +206,15 @@ export class SoundEngine {
     if (!visual) this.current?.turnPage(now, this.world);
     if (now - this.lastPass > (visual ? 0.6 : 1.5)) passing(this.passes, { visual, calm: this.world.calm });
     this.lastPass = now;
+  }
+
+  /** Something in the picture starts by itself (sceneSounds.js): a building rises or sinks, a jellyfish comes up. */
+  tower(about) {
+    tower(this.passes, { calm: this.world.calm, ...about });
+  }
+
+  swimIn(about) {
+    swimIn(this.passes, about);
   }
 
   /** Text or a logo breaks, hops, types… kind: a name from MOVES in momentSounds.js. */

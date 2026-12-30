@@ -1928,7 +1928,7 @@ try {
     return { heard: [...new Set(heard)], guests };
   });
   for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
-  if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
+  if (!calls.guests.includes('skycity')) soundProblems.push(`a layer does not join in (${calls.guests})`); // a new City layer has the towers of the future
   await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Particles that make a galaxy sound like space, each kind its own way and the tour all of them; weather that
   // falls towards you is close by; and a seed always has the same tune.
@@ -1968,6 +1968,54 @@ try {
     return wrong;
   });
   soundProblems.push(...space.map((what) => `not heard: ${what}`));
+  // What happens in the picture is heard: towers that rise, jellyfish that come up, the endless zoom that goes
+  // from one visual to the next, night over the gardens and the new kinds of gears.
+  const events = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const wrong = [];
+    const until = async (what, test, tries = 150) => {
+      for (let i = 0; i < tries; i += 1) {
+        if (test()) return;
+        await new Promise((done) => { setTimeout(done, 100); });
+      }
+      wrong.push(what);
+    };
+    const heard = { tower: 0, swimIn: 0 };
+    for (const name of ['tower', 'swimIn']) {
+      const real = engine[name];
+      engine[name] = (about) => { heard[name] += 1; real.call(engine, about); };
+    }
+    const { step } = engine.stairs;
+    const stairs = [];
+    engine.stairs.step = (number, ...rest) => { stairs.push(number); step.call(engine.stairs, number, ...rest); };
+    q.openVisual('city');
+    for (const [key, value] of Object.entries({ uCityStyle: 1, uCityMusic: 100, uCityPace: 100 })) q.setValue(key, value);
+    await until('the city of the future', () => engine.current?.visual === 'skycity');
+    await until('a tower that rises', () => heard.tower > 0);
+    q.openVisual('jelly');
+    for (const [key, value] of Object.entries({ uSpeed: 100, uSwimUp: 100, uSwarm: 10 })) q.setValue(key, value);
+    await until('a jellyfish that comes up', () => heard.swimIn > 0);
+    q.openVisual('gears');
+    q.setValue('uGearPlanets', 100);
+    await until('planet gears', () => engine.world.scenes.gears?.planets > 0.9);
+    q.openVisual('skygarden');
+    q.setValue('uDayHour', 5);
+    await until('crickets at night, and no birds', () => engine.airs.running.has('crickets') && engine.world.scenes.skygarden?.birds < 0.05);
+    q.openVisual('mandala');
+    q.addLayer('marble');
+    for (const [key, value] of Object.entries({ uDeepWay: 1, uDeepSpeed: 100, uDeepStep: 0 })) q.setValue(key, value);
+    await until('the other visual in the endless zoom', () => engine.current?.page === 'marble');
+    await until('stairs that go down', () => stairs.length > 2);
+    if (stairs.some((number, i) => i && number >= stairs[i - 1])) wrong.push(`stairs that only go down: ${stairs}`);
+    q.setValue('uDeepWay', 0);
+    await until('the end of the zoom', () => !engine.world.deep);
+    for (const name of ['tower', 'swimIn']) delete engine[name];
+    delete engine.stairs.step;
+    return wrong;
+  });
+  soundProblems.push(...events.map((what) => `not heard: ${what}`));
+  await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Every visual has a recipe, and none of the settings end up in a look.
   const noRecipe = await qa(() => {
     const { shaderIds, ownSound, state, label } = window.__lobbyQA;
