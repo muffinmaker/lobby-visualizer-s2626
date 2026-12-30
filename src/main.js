@@ -1883,8 +1883,10 @@ async function start() {
     barObserver.observe(phoneBar.element);
   }
 
+  let closeWelcome = () => {};
   function showMenu() {
     if (kiosk.on) return; // a double-click on a lobby screen shows the way out, not the menu
+    closeWelcome(); // on a phone the card would lie over half of the menu
     if (uiHidden) setUiHidden(false);
     settings.setVisible(true);
     settings.openPanel();
@@ -2437,7 +2439,7 @@ async function start() {
   // First visit only: a small card with the three things most people came to do.
   const params = new URLSearchParams(window.location.search);
   if (!params.has('kiosk') && !params.has('qa') && !isBackgroundMode()) {
-    showWelcomeOnce({
+    closeWelcome = showWelcomeOnce({
       kiosk: () => setKioskMode(true),
       tour: () => tutorial.open(),
       // Same path as the phone bar's Settings button, so phones get their settings sheet.

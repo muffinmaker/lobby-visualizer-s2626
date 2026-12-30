@@ -1323,6 +1323,10 @@ try {
   await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
   const simpleNow = () => visitor.evaluate(() => Boolean(document.querySelector('.menu-simple')));
   if (!(await simpleNow())) menuModes.push('someone new does not get Simple');
+  // The welcome card makes room for the menu.
+  await visitor.waitForSelector('#welcome-card', { timeout: 30000 }).catch(() => menuModes.push('someone new gets no welcome card'));
+  await visitor.tap('.phone-settings-btn');
+  if (await visitor.$('#welcome-card')) menuModes.push('Settings leaves the welcome card over the menu');
   await visitor.evaluate(() => document.querySelector('.menu-mode button').click());
   await visitor.reload({ waitUntil: 'load' });
   await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
