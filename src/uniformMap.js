@@ -76,6 +76,10 @@ const OLD_LOOKS = {
     uSkylineHeight: 40, uSkylineWidth: 40, uSkylineLevel: 25, uSkylineWindows: 40, uSkylineTint: 35, uSkylineHaze: 35, uCityTowers: 0, uCityPanes: 50, uCityLamps: 0, uCityTraffic: 0, uCityMusic: 0, uCityPace: 35, ...v, uCityStyle: 0,
   }) },
   metaballs: { without: 'uMetaballsFine', now: () => ({ uMetaballsFine: 1 }) },
+  // All jellyfish were of one kind and stayed in the picture.
+  jelly: { without: 'uSwimUp', now: () => ({ uSwimUp: 0, uSwarmKinds: 0 }) },
+  // All gears in a layer were round and of one size, and bigger at the normal value.
+  gears: { without: 'uGearMix', now: (v) => ({ uGearMix: 0, uGearPlanets: 0, uGearOvals: 0, uGearRacks: 0, uGearSize: v.uGearSize ?? 50 }) },
   // Center Strength did nothing, except that 0 and 1 were a little weaker.
   kaleido: { without: 'uKaleidoHeavyInk', now: (v) => ({ uKaleidoHeavyInk: 1, uCenterStrength: v.uCenterStrength < 1.85 ? 54 : 65 }) },
 };
