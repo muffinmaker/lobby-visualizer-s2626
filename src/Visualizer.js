@@ -322,6 +322,7 @@ mat3 turnXY(float x, float y) {
 // Turned by hand (src/turning.js). A direction as the shape sees it, or as you see the room around you.
 // z points at the viewer. Without a turn this changes nothing.
 uniform mat3 uShapeTurn;
+uniform float uFineLines; // 1: a line drawing lies on the shape, see fineLines()
 uniform float uShapeTurned; // 0 to 1: how far, so the back of a globe comes with it
 
 // Round the shape and back again without a seam. Seen from the front, the picture is spread as it always was;
@@ -1740,13 +1741,23 @@ float retroBend(inout vec2 uv) {
   return shown;
 }
 
+// A 3D shape shows the picture a few times smaller. One spot per pixel would skip parts of a thin line, so this
+// takes four, spread over what the pixel covers. Where two ends of the picture meet, that jumps: not further than a bit.
+vec3 fineLines(sampler2D tex, vec2 q) {
+  vec2 a = dFdx(q), b = dFdy(q);
+  a *= min(1.0, 0.012 / max(length(a), 1e-6));
+  b *= min(1.0, 0.012 / max(length(b), 1e-6));
+  return 0.25 * (sampleFold(tex, q + 0.375 * a + 0.125 * b) + sampleFold(tex, q - 0.125 * a + 0.375 * b)
+    + sampleFold(tex, q - 0.375 * a - 0.125 * b) + sampleFold(tex, q + 0.125 * a - 0.375 * b));
+}
+
 vec3 applyPost(sampler2D tex, vec2 uv) {
   float shown = (uFxCrt > 0.001 || uFxVhs > 0.001) ? retroBend(uv) : 1.0;
   if (uFxRain > 0.001 && (uRainGlass > 0.001 || wxLands() > 0.001)) glassDrops(uv);
   vec2 q = cameraUv(uv + gDrop.xy);
   vec2 c = uv - 0.5;
   vec2 flatQ = q;
-  vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : sampleFold(tex, q);
+  vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : uFx3dShape > 0.5 && uFineLines > 0.5 ? fineLines(tex, q) : sampleFold(tex, q);
   // Video tape: colors smear sideways a little.
   if (uFxVhs > 0.001) {
     vec2 bleed = vec2(0.0035 * uFxVhs, 0.0);
@@ -2300,6 +2311,7 @@ export class Visualizer {
         uTravel: { value: 0 },
         uShapeTurn: { value: new THREE.Matrix3() },
         uShapeTurned: { value: 0 },
+        uFineLines: { value: 0 },
         uEye: { value: new THREE.Vector2(0, 0) },
         uSwing: { value: 0 },
         uCamZoom: { value: 1 },
@@ -3121,6 +3133,13 @@ export class Visualizer {
     }
   }
 
+  /** Is there a line drawing on screen, as the main visual or as a layer? (`fineLines` of a visual) */
+  showsFineLines() {
+    if (SHADERS[this.currentShaderId]?.fineLines?.(this.lastSmoothed ?? {})) return true;
+    return (this.overlayLayers ?? []).some((layer) => layer.shown > 0
+      && SHADERS[layer.shaderId]?.fineLines?.({ ...this.lastSmoothed, ...layer.own }));
+  }
+
   applyPostUniforms(material) {
     const fx = this.postFx || {};
     const uniforms = material?.uniforms;
@@ -3129,6 +3148,7 @@ export class Visualizer {
       if (uniforms[key]) uniforms[key].value = fx[key] ?? (key === 'uContrast' ? 1 : 0);
     }
     if (uniforms.uBeat) uniforms.uBeat.value = this.audioBeat ?? 0;
+    if (uniforms.uFineLines) uniforms.uFineLines.value = this.showsFineLines() ? 1 : 0;
     const cam = this.camera;
     if (uniforms.uCamZoom && cam) {
       uniforms.uCamZoom.value = cam.zoom;

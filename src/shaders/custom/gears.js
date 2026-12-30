@@ -51,7 +51,8 @@ export default {
   surface: true, // draws Surface & Texture itself, see src/surface.js
   ownAlpha: true,
   label: 'Clockwork',
-  fed: ['uGearCrisp'],
+  fed: ['uGearCrisp', 'uFx3dShape'], // Wrap onto: its value comes along with the other settings
+  fineLines: (values) => values.uGearsStyle > 1.5, // keeps thin lines whole on a 3D shape, see fineLines() in src/Visualizer.js
   frame(u) {
     const crisp = u.uGearCrisp;
     const now = MIX_KEYS.map((key) => u[key].value).join();
@@ -124,6 +125,7 @@ export default {
     uniform float uGearOvals;
     uniform float uGearRacks;
     uniform float uGearCrisp;
+    uniform float uFx3dShape;
     uniform float uGearsJewels;
     uniform float uGearsTick;
     uniform float uGearsSteam;
@@ -225,6 +227,15 @@ export default {
       // The same outline as a true distance, so that a line along it is equally thick everywhere.
       float side = (base - high * wave * 1.9) / sqrt(1.0 + 19.1 * max(1.0 - wave * wave, 0.0));
       return max(base - high, min(base + high, side));
+    }
+
+    // How many times smaller a 3D shape shows the picture (Wrap onto). Lines are drawn that much thicker.
+    float shrunk() {
+      float s = uFx3dShape;
+      if (s < 0.5) return 1.0;
+      if (s < 5.5) return s < 2.5 ? 1.2 : 1.6; // globe and column; tunnel, floor and cube
+      if (s < 8.5) return s < 6.5 ? 1.7 : s < 7.5 ? 1.6 : 1.2; // donut, diamond, room
+      return 2.8; // the thin rings
     }
 
     // How much ink there is, this far from the middle of a line.
@@ -659,7 +670,7 @@ export default {
       vec3 col = vec3(0.012, 0.011, 0.014) + glow * 0.09 * uGlow * exp(-dot(p, p) * 2.0);
       float solid = 0.0; // where there is metal, for use as a layer
       float pixel = fwidth(p.y);
-      float wide = max(uGearsLines / max(uZoom, 0.7), 0.9 * pixel); // of a line
+      float wide = max(uGearsLines / max(uZoom, 0.7), 0.9 * pixel) * shrunk(); // of a line
       if (uGearsStyle > 0.5) {
         float light = (0.8 + 0.45 * uGlow * exp(-dot(p, p) * 1.6)) * uGearsPaper;
         vec3 mine = namedPalette(0.6, uPalette);
