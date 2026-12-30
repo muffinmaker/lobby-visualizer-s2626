@@ -1699,8 +1699,8 @@ const PRESET_LIST = [
     name: 'Lotus Mandala',
     shader: 'mandala',
     values: {
-      uSpeed: 14, uBrightness: 66, uSaturation: 84, uBloom: 40,
-      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 50, uWarp: 35, uLineWidth: 30, uZoom: 50,
+      uSpeed: 14, uBrightness: 42, uSaturation: 84, uBloom: 20,
+      uPetals: 8, uRings: 5, uSpin: 28, uDetail: 60, uGlow: 35, uWarp: 35, uLineWidth: 30, uZoom: 50,
     },
   },
   {
