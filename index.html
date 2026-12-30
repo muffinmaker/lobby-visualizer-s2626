@@ -2289,7 +2289,7 @@
       }
 
       /* The ten rows of Simple fit on most phones without scrolling. */
-      body.phone-ui .lil-gui.root.menu-simple:not(.phone-bar) {
+      body.phone-ui:not(.phone-landscape) .lil-gui.root.menu-simple:not(.phone-bar) {
         --spacing: 2px;
         max-height: min(68dvh, calc(100dvh - var(--phone-bar-h, 4rem) - 1.2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important;
       }
