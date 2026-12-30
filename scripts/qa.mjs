@@ -1315,10 +1315,11 @@ try {
     const hues = s.gui.folders.map((folder) => getComputedStyle(folder.$title).backgroundColor);
     if (new Set(hues).size !== hues.length) problems.push('two sections have the same color');
     // The two settings picked for a visual are there on every preset, also one that doesn't use them.
-    q.openVisual('city');
-    q.goToPreset('Downtown');
+    window.__lobbyQA.openVisual('city');
+    window.__lobbyQA.goToPreset('Downtown');
     s.markSimpleRows();
     for (const key of ['uCityStyle', 'uCityMusic']) if (!s.simpleRows.some((row) => row.property === key)) problems.push(`${key} is missing in Simple`);
+    s.setShader(start);
     s.closeAllFolders();
     s.gui.close();
     return problems;
