@@ -174,6 +174,7 @@ flowchart TD
 | `src/rhythm.js`, `src/pieceMoves.js` | What moving text and logos share: when the music hits, and how pieces fly and wobble. |
 | `src/colorRows.js` | One row with a color picker for every red, green, blue trio. |
 | `src/idleRows.js` | Dims menu rows that wait for another setting, and says which one. |
+| `src/menuModes.js` | The Simple and the Pro menu: which ten settings Simple shows, and the headings that keep Pro two clicks deep. |
 | `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
 | `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
 | `src/launchkey.js` | The ready-made Launchkey Mini MK3 layout: pads, knobs, strips, keys and pad lights. |
@@ -216,7 +217,12 @@ flowchart TD
 
 Open the menu with **Space**: the first press shows the toolbar, the second opens every setting, the third hides it. Press Space twice quickly to move the menu to another corner. On a phone, tap **Settings** on the bottom bar (or double-tap the picture).
 
-The menu starts with every section closed except the first, so you see a short list:
+The menu comes in two sizes:
+
+- **Simple** is what you see the first time: ten controls. The visual, its preset, colors, speed, zoom, the two settings that change this visual the most, Mirror, Wrap onto (3D) and Listen to music. The small stripe beside a row has the color of the section it belongs to.
+- **Pro** is the whole menu. The button at the top (**Pro menu: show everything**) opens it, and **Simple menu** in the same place goes back. This browser remembers which one you use. Search (**G**) and the pads of a Launchkey open Pro by themselves, because they need the sections.
+
+In Pro every setting is at most two clicks away: a colored section, then a section inside it. In there, headings such as *Snow settings* divide the list. The section colors are the same as the pad colors on a Launchkey. Pro starts with only Visual Settings & Layers open:
 
 | Section | What's in it |
 | --- | --- |
@@ -439,7 +445,7 @@ Press **Space** until the full menu is open. Then:
 
 ## On a phone
 
-Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Settings** opens every option, and the row below has Auto (every slider slowly wanders), slideshow (⟳), sound (the speaker), Phone motion (the leaning phone), undo, help (?), pause / play and **Hide**. Where the screen is wide enough it also has smooth fades (∿), save, load and the tutorial (i); on a narrow phone those four are in Settings → Visual & Presets, so every button is big enough for a thumb. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Settings. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
+Phones and touch tablets get a bar at the bottom: ◀ ▶ change the visual, the number steps through presets, **Settings** opens the menu (ten controls; **Pro menu** at its top shows every option), and the row below has Auto (every slider slowly wanders), slideshow (⟳), sound (the speaker), Phone motion (the leaning phone), undo, help (?), pause / play and **Hide**. Where the screen is wide enough it also has smooth fades (∿), save, load and the tutorial (i); on a narrow phone those four are in Settings → Visual & Presets, so every button is big enough for a thumb. Hide also takes the FPS line away; after it, tap **Menu** to bring the bar back. On the picture: swipe with one finger to make it keep turning (a longer swipe is faster, right is clockwise, left the other way, back to the start stops it; the Orb rolls the way you swipe), drag with two fingers to move it, pinch to zoom (fingers apart zooms in), tap for a ripple, double-tap for Settings. An iPhone can't hide Safari's address bar for a web page: use Share → Add to Home Screen and open it from there (the **Full screen** button explains this). A computer keeps the desktop menu.
 
 **Phone motion** (the leaning-phone button, or Settings → Movement → Camera & Motion → Phone motion) uses the phone's gyroscope and accelerometer. An iPhone asks once per visit if the site may use them: choose Allow.
 

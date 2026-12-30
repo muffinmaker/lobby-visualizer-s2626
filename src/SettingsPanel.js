@@ -82,6 +82,7 @@ import { MAX_MIXER_SLOTS, cleanScene } from './presetLayers.js';
 import { createMenuSearch, lightUp } from './menuSearch.js';
 import { addRowIcon } from './menuIcons.js';
 import { markIdle } from './idleRows.js';
+import { loadMenuMode, makeHeading, saveMenuMode, simpleKeys } from './menuModes.js';
 import { createMenuFolding } from './menuFolding.js';
 import { addColorRows } from './colorRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
@@ -337,6 +338,9 @@ function showAsText(controller) {
   };
   controller.updateDisplay();
 }
+
+/** Header colors from the top of the menu: Visual & Presets (the last pad), then the pads of a Launchkey (SECTION_COLORS there). */
+const SECTION_HUES = [325, 2, 28, 50, 130, 185, 218, 270];
 
 export class SettingsPanel {
   constructor({
@@ -975,13 +979,15 @@ export class SettingsPanel {
     this.shaderFolder?.open();
     this.attachAllPresetOverrides();
     this.startFolding();
+    this.markSimpleRows();
+    this.setMenuMode(loadMenuMode(), { remember: false });
     this.showCutTextOnHover();
     this.gui.close();
     // A section that someone opens at the bottom of the menu moves up, or what is inside stays out of sight.
     this.gui.$children.addEventListener('click', (event) => {
       const title = event.target.closest('.section-title');
       const section = title?.parentElement;
-      if (!title) return;
+      if (!title || section.classList.contains('is-heading')) return;
       setTimeout(() => {
         if (section.classList.contains('closed') || this.beforeColumns) return;
         const list = this.gui.$children.scrollHeight > this.gui.$children.clientHeight + 1 ? this.gui.$children : this.gui.domElement;
@@ -1390,6 +1396,11 @@ export class SettingsPanel {
   }
 
   buildMenuSection(pm) {
+    this.menuModeCtrl = this.gui
+      .add({ menuMode: () => this.setMenuMode(this.menuMode === 'simple' ? 'pro' : 'simple') }, 'menuMode')
+      .name('Pro menu');
+    this.menuModeCtrl.domElement.classList.add('menu-mode');
+    this.menuModeCtrl.domElement.dataset.help = tipFor('menuMode');
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
       .name('Close all sections');
@@ -2250,7 +2261,7 @@ export class SettingsPanel {
     const parent = anchor?.parentElement;
     if (!parent) return;
     const collapseEl = this.resetAllCtrl.domElement;
-    parent.prepend(this.collapseCtrl.domElement, collapseEl);
+    parent.prepend(this.menuModeCtrl.domElement, this.collapseCtrl.domElement, collapseEl);
     const order = [
       this.menuFolder,
       this.displayFolder,
@@ -2277,15 +2288,23 @@ export class SettingsPanel {
     }
   }
 
+  /** The sections from the top, as they are on screen. */
+  topSections() {
+    const byElement = new Map(this.gui.folders.map((folder) => [folder.domElement, folder]));
+    return [...this.gui.$children.children].map((el) => byElement.get(el)).filter(Boolean);
+  }
+
   paintFolderHeaders() {
-    // Each top-level section gets its own accent color (a stripe on the left of its header);
-    // sub-sections inherit it. The look itself lives in index.html (.section-title).
-    const top = this.gui?.folders ?? [];
-    top.forEach((folder, index) => {
-      const hue = Math.round(200 + (index * 360) / Math.max(top.length, 1)) % 360;
-      folder.domElement.style.setProperty('--accent', `hsl(${hue} 85% 66%)`);
+    // Each top section has its own color, the one its Launchkey pad has; what is inside gets a dark shade
+    // of it. The look itself lives in index.html (.section-title).
+    this.topSections().forEach((folder, index) => {
+      folder.domElement.style.setProperty('--hue', SECTION_HUES[index % SECTION_HUES.length]);
       folder.domElement.classList.add('section-top');
     });
+    // Two clicks at most: whatever sits deeper than a section in a section can't fold.
+    for (const top of this.gui.folders) {
+      for (const section of top.folders) section.foldersRecursive().forEach(makeHeading);
+    }
     for (const folder of this.gui?.foldersRecursive?.() ?? []) {
       const title = folder.$title;
       if (!title || title.classList.contains('gui-title-row')) continue;
@@ -2461,6 +2480,7 @@ export class SettingsPanel {
 
   /** G: open the menu (also a hidden or folded one) with the cursor in the search box. */
   openSearch() {
+    this.setMenuMode('pro', { remember: false });
     this.setVisible(true);
     this.openPanel();
     const { input } = this.search;
@@ -3653,6 +3673,7 @@ export class SettingsPanel {
     this.stepRemainingDropdowns();
     this.paintFolderHeaders();
     this.folding?.arrange();
+    this.markSimpleRows();
     const focusKey = this.navigableItems[this.gamepadFocusIndex]?.key;
     this.refreshGamepadMenuAfterRebuild(focusKey);
     this.refreshMidiTargets();
@@ -4129,6 +4150,10 @@ export class SettingsPanel {
    */
   goToMidiRow(row, folder) {
     if (this.visible === false || this.gui._closed) return;
+    if (this.showsSimple) {
+      if (row.classList.contains('simple-row')) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
     if (this.midiMapFolder.$title.getClientRects().length && !this.midiMapFolder._closed) return;
     this.openMidiSection(folder, row);
   }
@@ -4136,6 +4161,7 @@ export class SettingsPanel {
   /** Go to a section, also when the menu is folded up (a Launchkey pad asked for it), but not when it is hidden. */
   openMidiSection(folder, row = null) {
     if (this.visible === false) return;
+    this.setMenuMode('pro', { remember: false }); // Simple has no sections
     if (this.gui._closed) this.gui.open();
     const around = [];
     for (let each = folder; each && each !== this.gui; each = each.parent) around.push(each);
@@ -4423,6 +4449,45 @@ export class SettingsPanel {
     }
   }
 
+  /** Simple (ten controls) is on screen: chosen, and not in columns, which always show everything. */
+  get showsSimple() {
+    return this.menuMode === 'simple' && !this.beforeColumns;
+  }
+
+  /** 'simple' or 'pro' (src/menuModes.js). remember: false is for this visit, such as when a search needs the sections. */
+  setMenuMode(mode, { remember = true } = {}) {
+    if (remember) saveMenuMode(mode);
+    if (mode === this.menuMode) return;
+    this.menuMode = mode;
+    if (mode === 'simple') this.setColumns(false);
+    this.showMenuMode();
+    this.gui.$children.scrollTop = 0;
+    this.gui.domElement.scrollTop = 0;
+    this.refreshNavigableItems();
+  }
+
+  showMenuMode() {
+    const simple = this.menuMode === 'simple';
+    this.gui.domElement.classList.toggle('menu-simple', this.showsSimple);
+    this.menuModeCtrl.name(simple ? 'Pro menu: show everything ▸' : '◂ Simple menu');
+  }
+
+  /** Which rows Simple shows, and in what order. Again after the visual, and its rows, changed. */
+  markSimpleRows() {
+    for (const row of this.simpleRows ?? []) {
+      row.domElement.classList.remove('simple-row');
+      row.domElement.style.order = '';
+    }
+    const others = new Map([...this.menuFolder.controllers, this.musicEnabledCtrl].filter(Boolean).map((row) => [row.property, row]));
+    const rowOf = (key) => this.uniformControllers.get(key) ?? others.get(key);
+    const has = (key) => Boolean(rowOf(key)) && !rowOf(key).domElement.matches('.is-idle, .is-hidden');
+    this.simpleRows = simpleKeys(this.state.shader, SHADERS[this.state.shader].uniforms, has).map(rowOf);
+    this.simpleRows.forEach((row, index) => {
+      row.domElement.classList.add('simple-row');
+      row.domElement.style.order = index + 1;
+    });
+  }
+
   /**
    * N: the whole menu side by side in columns with every section unfolded, so as much as possible
    * is on screen. Off folds the sections that were closed before, and puts the menu itself back too
@@ -4447,6 +4512,7 @@ export class SettingsPanel {
       if (menuToo && !visible) this.setVisible(false);
     }
     this.gui.domElement.classList.toggle('menu-columns', on);
+    this.showMenuMode();
     this.setSpareRows(this.spareShown, { remember: false });
     this.folding.refresh();
     this.gui.$children.scrollTop = 0;
@@ -4610,6 +4676,12 @@ export class SettingsPanel {
 
   collectNavigableItems(gui = this.gui) {
     const items = [];
+    if (gui === this.gui && this.showsSimple) {
+      return [this.menuModeCtrl, ...this.simpleRows].filter((row) => this.isNavigableController(row)).map((controller) => {
+        const key = controller === this.menuModeCtrl ? `button:${controller._name}` : controller.property;
+        return { kind: 'controller', controller, key, spec: this.getSpecForKey(key) };
+      });
+    }
     // Walk in on-screen order: placeMenuOrder moves sections around in the page, so the
     // order they were created in (gui.children) is not the order you see.
     const byElement = new Map(gui.children.map((child) => [child.domElement, child]));
@@ -4623,6 +4695,10 @@ export class SettingsPanel {
         continue;
       }
       if (gui.folders.includes(child)) {
+        if (child.isHeading) { // nothing to press: straight on to its rows
+          if (!child._hidden && !child.domElement.classList.contains('is-folded')) items.push(...this.collectNavigableItems(child));
+          continue;
+        }
         items.push({
           kind: 'folder',
           folder: child,

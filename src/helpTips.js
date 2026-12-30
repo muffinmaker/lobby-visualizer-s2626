@@ -1,6 +1,7 @@
 import { TAP_HELP } from './taps.js';
 
 const TIPS = {
+  menuMode: 'Simple shows the ten settings that change the most. Pro shows every setting, in colored sections. This button goes from one to the other; nothing in the picture changes. Remembered in this browser.',
   uFxGlow: 'A soft halo around the bright parts of the picture.',
   uFxEdges: 'Lights up the outlines where the picture changes, like a neon sketch.',
   uFxMirror: 'Mirrors the whole picture. Off leaves it alone. Kaleidoscope and Spin copies use the Slices slider.',

@@ -14,7 +14,7 @@ const PADS_BOTTOM = 112;
 const KNOB_1 = 21;
 const BANK = 8;
 const BUTTON = { padMode: 3, right: 102, left: 103, more: 104, down: 105, shift: 108, play: 115 };
-/** Numbers in the keyboard's own color table. */
+/** Numbers in the keyboard's own color table. The headers in the menu have the same colors (SECTION_HUES in src/SettingsPanel.js). */
 const SECTION_COLORS = [5, 9, 13, 21, 37, 45, 49, 53];
 const SUB_COLOR = 37;
 const WHITE = 3;
@@ -62,7 +62,13 @@ const clamp01 = (value) => Math.max(0, Math.min(1, value));
 function sectionControls(settings, folder) {
   const byElement = new Map(folder.controllers.map((each) => [each.domElement, each]));
   const found = [];
+  const headings = new Map(folder.folders.filter((each) => each.isHeading).map((each) => [each.domElement, each]));
   for (const el of folder.$children.children) {
+    // What stands under a heading belongs to the section (src/menuModes.js).
+    if (headings.has(el)) {
+      if (!headings.get(el)._hidden && !el.classList.contains('is-folded')) found.push(...sectionControls(settings, headings.get(el)));
+      continue;
+    }
     if (settings.mixerFaders?.el === el) {
       for (const fader of settings.mixerFaders.items()) {
         found.push({
@@ -149,8 +155,7 @@ export function createLaunchkey({ settings, visualizer, actions }) {
   }
 
   const subsOf = (folder) => foldersIn(folder)
-    .filter((each) => each !== settings.midiMapFolder)
-    .flatMap((each) => [each, ...subsOf(each)])
+    .filter((each) => each !== settings.midiMapFolder && !each.isHeading)
     .slice(0, BANK);
 
   /** Where the knobs are now. The menu is partly rebuilt when the visual or a layer changes. */
