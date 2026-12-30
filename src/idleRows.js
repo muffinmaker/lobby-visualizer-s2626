@@ -8,6 +8,7 @@
 import { DEEP_UNIFORMS, SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_MY_COLOR, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, LEAK_MY_COLOR } from './uniformSpecs.js';
 
 const all = (keys, waitsFor, works) => Object.fromEntries(keys.map((key) => [key, { waitsFor, works }]));
+const isRingShape = (v) => v.uFx3dShape === 6 || v.uFx3dShape > 8;
 const hasPack = (v) => v.logoPack !== 'none';
 const hasLogo = (v) => hasPack(v) || Boolean(v.logoOverlay && v.logoOverlay !== 'none');
 const text = (keys, waitsFor, works = () => true) =>
@@ -53,6 +54,8 @@ const WAITING = {
   ...all(['uDeepWhat'], 'Endless zoom, and a layer in Visual Settings & Layers', (v) => v.uDeepWay > 0 && (v.mixers ?? []).some((slot) => slot.on)),
   ...all(['uFxEchoZoom', 'uFxEchoTurn', 'uFxEchoColor'], 'Echo', (v) => v.uFxEcho > 0),
   ...all(['uFxTileStyle'], 'Repeat picture at 2 or more', (v) => v.uFxTile > 1),
+  ...all(['uFx3dFlow'], 'Wrap onto on Donut or one of the rings after Inside a room', isRingShape),
+  ...all(['uFx3dStay'], 'Flow into the next', (v) => v.uFx3dFlow > 0 && isRingShape(v)),
   ...all(['uFx3dTravel', 'uFx3dTurnX'], 'Wrap onto', (v) => v.uFx3dShape > 0),
   ...all(['uFx3dTurnY'], 'Wrap onto on anything but Column', (v) => v.uFx3dShape > 0 && v.uFx3dShape !== 2),
   ...all(['uFx3dHeight'], 'Stand out in 3D', (v) => v.uFx3dBuild > 0),

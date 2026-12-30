@@ -2388,6 +2388,29 @@ try {
     seen.set(name, picture);
     for (const key of Object.keys(values)) await set(key, defaults[key]);
   }
+  // Flow into the next: halfway it is neither shape, at the end it is the next one, and switched off it is the chosen one again.
+  const flowProblems = [];
+  await set('uFx3dShape', 9);
+  const knotAlone = await settled();
+  await set('uFx3dFlow', 1);
+  await set('uFx3dStay', 100);
+  const flowTo = (at, going) => page.evaluate(([a, g]) => Object.assign(window.__lobbyQA.visualizer.camera.flow, { at: a, going: g, rested: 0 }), [at, going]);
+  if (difference(knotAlone, await settled()) > 0.1) flowProblems.push('it does not start as the chosen shape');
+  await flowTo(1, 0.5);
+  await sleep(300);
+  const halfway = await grab();
+  await flowTo(2, 0);
+  await sleep(300);
+  const coil = await grab();
+  if (difference(halfway, knotAlone) < 0.1 || difference(halfway, coil) < 0.1) flowProblems.push('halfway looks like one of the two');
+  await flowTo(1, 0.99);
+  await page.waitForFunction(() => window.__lobbyQA.visualizer.camera.flow.at === 2, null, { timeout: 20000 }).catch(() => flowProblems.push('it does not arrive at the next shape'));
+  await set('uFx3dFlow', 0);
+  if (difference(knotAlone, await settled()) > 0.1) flowProblems.push('switched off, the chosen shape does not come back');
+  await set('uFx3dStay', 30);
+  await set('uFx3dShape', 0);
+  const flowErrors = takeErrors();
+  check('Flow into the next: one 3D shape melts into another', flowProblems.length === 0 && flowErrors.length === 0, `${flowProblems.join(', ')} ${flowErrors.slice(0, 2).join(' | ')}`);
   const restored = difference(plain, await settled());
 
   // Weather: the settings all effects share each change still snow, and do nothing without weather.

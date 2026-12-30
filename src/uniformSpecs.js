@@ -247,6 +247,8 @@ export const MIRROR_UNIFORMS = {
 /** "3D Effects" section: bends or tilts the finished picture, on every visual. */
 export const DEPTH_UNIFORMS = {
   uFx3dShape: choice(0, 'Wrap onto', ['Flat', 'Globe', 'Column', 'Tunnel', 'Floor & ceiling', 'Cube', 'Donut', 'Diamond', 'Inside a room', 'Knot', 'Rope ring', 'Twisted ring', 'Möbius ring', 'Linked rings', 'Coil ring']),
+  uFx3dFlow: { ...toggle(0), label: 'Flow into the next', extra: true },
+  uFx3dStay: { ...pct(30, 5, 120), label: 'Each shape stays', extra: true },
   uFx3dTravel: { ...center(60, -0.5, 0.5), label: 'Shape motion' },
   uFx3dTurnX: { ...center(50, -3.1416, 3.1416), label: 'Turn the shape', extra: true },
   uFx3dTurnY: { ...center(50, -3.1416, 3.1416), label: 'Tip the shape', extra: true },

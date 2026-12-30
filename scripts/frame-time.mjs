@@ -62,6 +62,7 @@ const EFFECTS = [
     'uFxSnow', 'uFxRain', 'uFxConfetti', 'uFxSparkle', 'uFxBokeh', 'uFxLeak', 'uFxLightning',
     'uFxDither', 'uFxCrt', 'uFxVhs', 'uFxRollBar', 'uFxStatic', 'uFxOldFilm'].map((key) => [key, { [key]: 70 }]),
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((n) => [`shape${n}`, { uFx3dShape: n }]),
+  ...[6, 9, 14].map((n) => [`flow${n}`, { uFx3dShape: n, uFx3dFlow: 1, uFx3dStay: 0 }]),
   ...[1, 2, 3].map((n) => [`build${n}`, { uFx3dBuild: n }]),
   ...[1, 2, 3].map((n) => [`build${n}-high`, { uFx3dBuild: n, uFx3dHeight: 100, uFx3dBlock: 0 }]),
   ['build2-glasses', { uFx3dBuild: 2, uFx3dGlasses: 50 }],
