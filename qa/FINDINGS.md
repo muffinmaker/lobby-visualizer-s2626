@@ -19,9 +19,18 @@ on a real one (marked "speed: to be measured").
 | # | What is wrong | Suggested fix |
 |---|---|---|
 | 5 | In Mirror Room, Block Hall and Crystal Cave, Shift and drag tips the whole room over; looking round is a plain drag. | Let both look round, and leave tipping to the slider. |
+| 6 | Plain Gears, CAD Assembly and Gear Blueprint show the same gears in the same places, only drawn differently. | Give each its own Gear size, Teeth and Big and small, as CAD Lines and Inventor's Sketch have now. |
+| 7 | Nearly every measurement in a drawing says the same number (ø40), because gears of one size are measured. | Measure the different gears first. |
+| 8 | The rim of the shapes under Wrap onto has loose colored dots on fine patterns (Marble Knot, Silk Rope). | Soften the picture where the surface turns away. Costs a little speed: to be measured. |
+| 9 | Silk Rope: the lines run together in black points at the top of the strands. | Another Shape motion or fewer lines in the preset. |
+| 10 | On Drawing Board, the first new gears take a few seconds, so a passer-by may see a nearly empty sheet. | A higher Draws itself in the preset. |
 
 ## Done in this round
 
+- **CAD Lines and Inventor's Sketch** have thicker lines that can be seen across a room, and their own gears instead of the ones in Gear Blueprint.
+- **Clockwork Band** is lighter; its gears were lost in the dark.
+- **Lotus Mandala** (where a phone starts) is calmer, without thick white rings.
+- **The line with keys at the start** has a dark background, so it can be read on clouds, and waits until the welcome card is closed.
 - **Tiny Jellyfish** is the new name of Nursery (Jellyfish), which was easy to mix up with Jelly Nursery.
 - **One Aurora over the city** instead of two that looked the same: City under Northern Lights stays, because it also lives. Lights over the City is gone.
 - **Keep trail color** (Spirograph) is gone: it gave the same picture as Trails stay for at 100. A look saved with it on opens with Trails stay for at 100.
