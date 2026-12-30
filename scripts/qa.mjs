@@ -2088,8 +2088,8 @@ try {
       }
       wrong.push(what);
     };
-    const heard = { tower: 0, swimIn: 0 };
-    for (const name of ['tower', 'swimIn']) {
+    const heard = { tower: 0, swimIn: 0, melt: 0 };
+    for (const name of ['tower', 'swimIn', 'melt']) {
       const real = engine[name];
       engine[name] = (about) => { heard[name] += 1; real.call(engine, about); };
     }
@@ -2122,7 +2122,7 @@ try {
     await until('the pencil', () => engine.world.scenes.gears?.drawing === 1 && drawing.uGearsPen.value < 1);
     if (drawing.uGearsRun.value) wrong.push('gears that wait until they are drawn');
     drawing.uGearsPen.clock = 0.99;
-    await until('gears that turn after the pencil', () => engine.world.scenes.gears?.turning === 1 && drawing.uGearsRun.value > 0.01);
+    await until('gears that turn after the pencil', () => engine.world.scenes.gears?.drawing === 0 && drawing.uGearsRun.value > 0.01);
     drawing.uGearsPen.clock = 3.19;
     await until('a new drawing', () => drawing.uGearsSheet.value === 1 && drawing.uGearsPen.value < 1);
     // Nothing is drawn in the first quarter of most drawings, so that must be over soon, also at a calm pace.
@@ -2134,6 +2134,21 @@ try {
     if (performance.now() - emptySince > 3000) wrong.push(`a new drawing that is empty for ${Math.round((performance.now() - emptySince) / 1000)} s`);
     back();
     await until('the whole drawing again', () => drawing.uGearsPen.value === 1 && drawing.uGearsSheet.value === 0);
+    // Each way of drawing the gears has something of its own, and only real gears are heavy.
+    for (const [style, name] of [[1, 'toy'], [3, 'computer'], [5, 'paper']]) {
+      change({ uGearsStyle: style });
+      await until(`gears drawn as ${name}`, () => engine.world.scenes.gears?.[name] === 1 && engine.world.scenes.gears.metal < 0.5);
+      back();
+    }
+    await until('real gears', () => engine.world.scenes.gears?.metal === 1);
+    // One 3D shape melts into the next; switched off halfway, its sound ends.
+    change({ uFx3dShape: 9, uFx3dFlow: 1 });
+    await until('a shape that is about to melt', () => q.visualizer.camera.flow?.from === 9 && engine.current);
+    await new Promise((done) => { setTimeout(done, 500); });
+    Object.assign(q.visualizer.camera.flow, { going: 0.001 });
+    await until('a shape that melts', () => heard.melt === 1);
+    back();
+    await until('the end of the melting', () => heard.melt === 2);
     q.openVisual('skygarden');
     change({ uDayHour: 5 });
     await until('crickets at night, and no birds', () => engine.airs.running.has('crickets') && engine.world.scenes.skygarden?.birds < 0.05);
@@ -2146,7 +2161,7 @@ try {
     if (stairs.some((number, i) => i && number >= stairs[i - 1])) wrong.push(`stairs that only go down: ${stairs}`);
     back();
     await until('the end of the zoom', () => !engine.world.deep);
-    for (const name of ['tower', 'swimIn']) delete engine[name];
+    for (const name of ['tower', 'swimIn', 'melt']) delete engine[name];
     delete engine.stairs.step;
     return wrong;
   });

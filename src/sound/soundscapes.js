@@ -89,7 +89,7 @@ export const SOUNDSCAPES = {
   cyclic: { mood: 'Color waves', home: 'G', roads: ['G', 'A', 'C', 'F'], chord: 10, pad: 'pad', high: 5, under: 0.4, carpet: 0.6, tune: 'bell', light: 0.8, busy: 1, roll: { what: 'pluck', shape: 'up', step: 0.18, level: 0.9, high: 7 }, air: {}, now: [{ what: 'climb', every: [10, 24] }] },
   // Objects & crystals
   orb: { mood: 'Lonely planet', home: 'A', roads: ['A', 'E', 'F', 'C'], chord: 20, pad: 'pad', under: 1, carpet: 0.6, tune: 'sing', light: 0.4, busy: 1.1, air: { space: 0.7 }, now: [{ what: 'star', every: [20, 50] }] },
-  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'organ', high: 2, under: 0.4, carpet: 0.5, tune: 'bell', light: 0.5, busy: 1.2, roll: { what: 'thumb', shape: 'skip', step: 2, level: 0.7, high: 0 }, air: { machine: 0.6 }, airBy: { machine: 'turning' }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 1.4 }, now: [{ what: 'pencil', every: [1.2, 3], by: 'drawing' }, { what: 'ratchet', every: [8, 20], by: 'turning' }, { what: 'planet', every: [5, 12], by: 'planets' }, { what: 'rack', every: [7, 16], by: 'racks' }, { what: 'steam', every: [6, 14], by: 'steam' }], usual: { drawing: 0, turning: 1, planets: 0, racks: 0, steam: 0, ovals: 0, tick: 0 } },
+  gears: { mood: 'Clockmaker', home: 'D', roads: ['D', 'A', 'G', 'C'], chord: 9.6, pad: 'organ', high: 2, under: 0.4, carpet: 0.5, tune: 'bell', light: 0.5, busy: 1.2, roll: { what: 'thumb', shape: 'skip', step: 2, level: 0.7, high: 0 }, air: { machine: 0.6 }, airBy: { machine: 'metal' }, beat: { bpm: 75, tick: '1.2.1.2.1.2.1.2.', wood: '1.......1.....1.', level: 1.4 }, now: [{ what: 'pencil', every: [1.2, 3], by: 'drawing' }, { what: 'ratchet', every: [8, 20], by: 'metal' }, { what: 'planet', every: [5, 12], by: 'planets' }, { what: 'rack', every: [7, 16], by: 'racks' }, { what: 'steam', every: [6, 14], by: 'steam' }, { what: 'glint', every: [7, 18], by: 'jewels' }, { what: 'windUp', every: [6, 15], by: 'toy' }, { what: 'plotter', every: [4, 11], by: 'computer' }, { what: 'pencil', every: [7, 16], by: 'paper' }, { what: 'sheet', every: [16, 36], by: 'paper' }], usual: { drawing: 0, metal: 1, jewels: 0, toy: 0, computer: 0, paper: 0, planets: 0, racks: 0, steam: 0, ovals: 0, tick: 0 } },
   frost: { mood: 'First ice', home: 'E', roads: ['E', 'A', 'C', 'G'], chord: 18, pad: 'glass', high: 12, under: 0, tune: 'bell', light: 0.95, busy: 0.7, air: { wind: 0.5 }, now: [{ what: 'glint', every: [6, 18] }, { what: 'crack', every: [5, 16] }] },
   gem: { mood: 'Inside a crystal', home: 'F', roads: ['F', 'G', 'A', 'C'], chord: 17, pad: 'strings', high: 9, under: 0.3, tune: 'glass', light: 0.8, busy: 1.2, air: {}, now: [{ what: 'glint', every: [4, 12] }] },
   // Music
@@ -370,6 +370,31 @@ const SOUNDS_BY = {
       kit.whoosh({ at: at + t, length, from, to: from * (i % 2 ? 0.75 : 1.3), level: ruler ? 0.012 : 0.016, pan: pan * 0.5 - 0.1, panTo: pan * 0.5 + 0.1, narrow: 0.9, echo: 0.15, peak: 0.3 });
       t += length + 0.05 + random() * 0.12;
     }
+  },
+  // A wooden toy is wound up, and hops off.
+  windUp: (kit, at, { pan, random }) => {
+    for (let i = 0; i < 6; i += 1) kit.tick({ at: at + i * 0.13, level: 0.014, freq: 1100 + i * 90, pan, echo: 0.3 });
+    const from = 25 + Math.floor(random() * 3);
+    [0, 2, 1, 3, 2, 4].forEach((up, i) => kit.wood({ at: at + 1 + i * 0.19, freq: noteToFreq(safeStep(from + up)), level: 0.04 - 0.004 * i, pan: pan + i * 0.08, light: 0.5, ring: 0.4, echo: 0.4 }));
+  },
+  // A machine that draws for the computer: the pen goes down, two small motors hum it along, and it goes up.
+  plotter: (kit, at, { pan, random }) => {
+    let t = at;
+    let step = 26 + Math.floor(random() * 5);
+    kit.tick({ at: t, level: 0.012, freq: 1500, pan, echo: 0.2 });
+    for (let i = 0; i < 3 + random() * 4; i += 1) {
+      const next = 25 + Math.floor(random() * 8);
+      const length = 0.16 + random() * 0.4;
+      kit.slide({ at: t + 0.05, from: noteToFreq(safeStep(step)), to: noteToFreq(safeStep(next)), length, level: 0.014, pan: pan * 0.6 + (random() - 0.5) * 0.3, echo: 0.3, type: 'triangle', peak: 0.3 });
+      step = next;
+      t += length + 0.08;
+    }
+    kit.tick({ at: t + 0.05, level: 0.012, freq: 1900, pan, echo: 0.2 });
+  },
+  // A big sheet of paper is turned over.
+  sheet: (kit, at, { pan }) => {
+    kit.whoosh({ at, length: 0.7, from: 900, to: 2600, level: 0.013, pan, panTo: -pan * 0.5, narrow: 0.7, echo: 0.3, peak: 0.6 });
+    kit.whoosh({ at: at + 0.55, length: 0.9, from: 2400, to: 700, level: 0.016, pan: -pan * 0.5, panTo: -pan, narrow: 0.7, echo: 0.3, peak: 0.25 });
   },
   // Ice that settles.
   crack: (kit, at, { pan, random }) => {
@@ -671,9 +696,9 @@ export class Soundscape {
   }
 
   /** What belongs to this visual comes by a few times in a row: its birds, bubbles, stars or cogs. */
-  gather(times, now, { calm }) {
+  gather(times, now, { calm, scenes }) {
     const { random } = this.kit;
-    const list = (this.recipe.now ?? []).filter(({ what }) => !(calm && SUDDEN.has(what)));
+    const list = (this.recipe.now ?? []).filter((by) => !(calm && SUDDEN.has(by.what)) && muchOf(by, scenes?.[this.visual], this.recipe) > 0.04);
     if (!list.length) return;
     const about = { home: this.home, light: this.recipe.light, tune: this.recipe.tune, random };
     for (let i = 0; i < times; i += 1) SOUNDS_BY[list[i % list.length].what](this.kit, now + 0.6 + i * (0.9 + 0.8 * random()), { ...about, pan: random() * 1.6 - 0.8 });
@@ -683,7 +708,7 @@ export class Soundscape {
    * Its visual lives (src/lifeCycle.js). Every stage is heard: born again is a new tune, growing opens up
    * slowly, blooming runs up and brings everything that belongs to it, old goes down, and resting is one long low chord.
    */
-  lived(news, now, { calm, light: shine }) {
+  lived(news, now, { calm, light: shine, scenes }) {
     if (now - this.born < 6) return; // the arrival is playing already
     const light = clamp01(this.recipe.light * (0.5 + shine));
     const at = now + 0.1;
@@ -696,7 +721,7 @@ export class Soundscape {
     } else if (news === 'growing') {
       const from = 22 + this.home % 3;
       [0, 2, 4].forEach((up, i) => this.kit.glass({ freq: noteToFreq(safeStep(from + up)), at: at + i * 0.9, level: 0.03 + 0.008 * i, length: 3.4, pan: (i - 1) * 0.5, light, echo: 1 }));
-      this.gather(2, now + 1, { calm });
+      this.gather(2, now + 1, { calm, scenes });
     } else if (news === 'resting') {
       [0, 4, 7].forEach((up, i) => this.kit.organ({ freq: noteToFreq(21 + this.home + up), at: at + i * 0.6, level: 0.05 - 0.01 * i, length: 7, pan: (i - 1) * 0.4, light: light * 0.4, echo: 0.9 }));
       this.nextTuneAt = Math.max(this.nextTuneAt, now + 6); // it sleeps
@@ -706,7 +731,7 @@ export class Soundscape {
       steps.forEach((index, i) => this.note(this.recipe.tune, {
         freq: noteToFreq(safeStep(index)), at: at + i * (up ? 0.17 : 0.55), level: up ? 0.03 + 0.005 * i : 0.045 - 0.007 * i, pan: (i / steps.length - 0.4) * (up ? 1 : -1), light, soft: calm,
       }));
-      if (up) this.gather(4, now + 0.6, { calm });
+      if (up) this.gather(4, now + 0.6, { calm, scenes });
     }
   }
 

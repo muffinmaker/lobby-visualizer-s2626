@@ -198,12 +198,14 @@ if (!ONLY.length || ONLY.includes('scenes')) {
   // What follows the picture, all of it at once, and the endless zoom at its normal and its highest speed.
   const all = (visual, scene) => ({ visual, seconds: 40, start: 120, world: { ...world, scenes: { [visual]: scene } } });
   measure('scene gears, every kind', all('gears', { planets: 1, ovals: 1, racks: 1, steam: 1, tick: 1 }), { quiet: -36, loud: -18 });
-  measure('scene gears, drawn', all('gears', { planets: 0, ovals: 0, racks: 0, steam: 0, tick: 0, drawing: 1, turning: 0 }), { quiet: -40, loud: -18 });
+  measure('scene gears, drawn', all('gears', { planets: 0, ovals: 0, racks: 0, steam: 0, tick: 0, drawing: 1, metal: 0, paper: 1 }), { quiet: -40, loud: -18 });
+  for (const kind of ['toy', 'computer', 'paper']) measure(`scene gears, ${kind}`, all('gears', { planets: 0.4, ovals: 0.3, racks: 0.3, steam: 0, tick: 0, jewels: 0, drawing: 0, metal: { toy: 0.4, computer: 0.25, paper: 0 }[kind], [kind]: 1 }), { quiet: -40, loud: -18 });
   measure('scene gardens at night', all('skygarden', { day: 0, night: 1, birds: 0, falls: 1, wind: 1, mill: 1, ships: 1, seeds: 1 }), { quiet: -37, loud: -18 });
   measure('scene town at night', all('gardentown', { day: 0, night: 1, birds: 0, water: 1, balloons: 1, lamps: 1, clouds: 1 }), { quiet: -37, loud: -18 });
   const events = Array.from({ length: 12 }, (_, i) => ({ at: 1 + i * 3, call: 'tower', with: [{ voice: i % 3, up: i % 4 !== 3, seconds: 6, pan: i % 2 ? 0.5 : -0.5 }] }));
   measure('scene city that grows', { ...all('skycity', { traffic: 1, lamps: 1 }), events }, { quiet: -36, loud: -18 });
   measure('scene jellyfish rising', { ...all('jelly', {}), events: [0.2, 0.6, 1].map((size, i) => ({ at: 3 + i * 8, call: 'swimIn', with: [{ size, pan: 0.4 }] })) }, { quiet: -36, loud: -18 });
+  measure('scene shapes that melt', { visual: 'marble', seconds: 40, start: 120, world, events: [{ at: 2, call: 'melt', with: [{ from: 6, to: 9 }] }, { at: 21, call: 'melt', with: [{ from: 9, to: 14 }] }] }, { quiet: -40, loud: -18 });
   for (const [name, pace] of [['', 0.135], [' fast', 0.45], [' out', -0.135]]) measure(`endless zoom${name}`, { visual: null, seconds: 24, world: { ...world, visual: 'mandala', deep: { pace, twist: 0.05, main: 1, page: null } }, start: 0 }, { quiet: -48, loud: -18 });
 }
 // The voice has something to say about every visual.
