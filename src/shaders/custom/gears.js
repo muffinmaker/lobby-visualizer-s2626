@@ -62,10 +62,10 @@ function drawOn(u, step) {
     run.value = 0;
     return changed;
   }
-  if (changed) pen.clock = 0.16; // not quite an empty sheet
+  if (changed) pen.clock = 0.24; // the first lines are there at once
   pen.clock += step * (0.1 + 0.5 * u.uGearsDraw.value);
   if (pen.clock >= 1 + RUNS + FADES) {
-    pen.clock = 0;
+    pen.clock = 0.1; // nothing is drawn much earlier, so the paper is not empty for long
     run.value = 0;
     sheet.value = (sheet.value + 1) % SHEETS;
   }
