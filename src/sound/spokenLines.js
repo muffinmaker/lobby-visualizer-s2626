@@ -121,6 +121,7 @@ const MOMENTS = {
   deep: ['Do not look for the end. There is none.', 'Deeper and deeper, and you have not moved at all.'],
   tower: ['There goes another tower.', 'A new building, with a new view.'],
   swimmer: ['Look down. There comes another one.', 'They swim up, and up, and never look back.'],
+  melt: ['Watch it closely. It is turning into something else.', 'It never stays the same shape for long.'],
   rain: ['Here comes the rain.', 'Did you bring an umbrella?'],
   snow: ['It is snowing.', 'Snow. Everything sounds softer now.'],
   confetti: ['Somebody has something to celebrate.', 'Congratulations, to whoever it is.'],

@@ -107,6 +107,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
   let newLook = false; // another preset came on, and is not heard yet
   let plots = null; // the buildings of the City: which are up, and how high they came
   let swimmers = null; // how often each jellyfish has come up
+  let melting = null; // which 3D shape changes into another, and how far it is
   let lastTower = [-Infinity, -Infinity]; // rising, sinking
   let lastSwim = -Infinity;
   let seen = null; // the picture at the last look, to notice what is new
@@ -224,7 +225,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
 
   /** Something happens that the voice may talk about. The weather and good players don't push away what is rarer. */
   function happens(what, visual) {
-    if (moment && ['storm', 'player', 'galaxy', 'tower', 'swimmer'].includes(what)) return;
+    if (moment && ['storm', 'player', 'galaxy', 'tower', 'swimmer', 'melt'].includes(what)) return;
     moment = { what, visual, at: window.performance.now() };
   }
 
@@ -247,6 +248,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     seen = now;
     noticeTowers(world);
     noticeSwimmers(world);
+    noticeMelting(world);
   }
 
   const mayPlay = () => engine.ctx.state === 'running' && heard().scape && settings.soundMood === 'match';
@@ -293,6 +295,21 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     lastSwim = now;
     engine.swimIn({ size: fresh.size, pan: fresh.pan });
     happens('swimmer');
+  }
+
+  /** One 3D shape starts to melt into the next. When the picture is changed halfway, the sound ends too. */
+  function noticeMelting({ melting: next }) {
+    const before = melting;
+    melting = next;
+    if (before?.heard && next && next.turn === before.turn && next.going >= before.going) {
+      melting.heard = true;
+    } else if (before?.heard && (!next || next.turn === before.turn)) {
+      engine.melt(null);
+    } else if (before && next?.going > 0 && next.going < 0.1 && mayPlay()) {
+      melting.heard = true;
+      engine.melt({ from: next.from, to: next.to });
+      happens('melt');
+    }
   }
 
   // ---------- the spoken voice ----------
@@ -377,6 +394,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
         seen = null;
         plots = null;
         swimmers = null;
+        melting = null;
         moment = null;
       }
       apply();

@@ -38,6 +38,49 @@ export function swimIn(kit, { size, pan = 0 }) {
   for (let i = 0; i < 4; i += 1) kit.drop({ at: at + 0.3 + i * 0.16 + random() * 0.1, freq: note(30 + i + Math.round((1 - size) * 5)), level: 0.016, pan: pan + (random() - 0.5) * 0.3, big: 0.3, echo: 0.8 });
 }
 
+/** Three notes for each 3D shape that can melt (Wrap onto): the plain donut is wide and calm, the knot is close together. */
+const SHAPE_NOTES = { 6: [20, 24, 27], 9: [21, 25, 26], 14: [22, 24, 29], 10: [21, 23, 28], 12: [20, 25, 27], 11: [19, 23, 26], 13: [22, 26, 30] };
+const MELTS = 16; // seconds, as long as FLOW_SECONDS in src/Visualizer.js
+
+/**
+ * One 3D shape melts into the next (Flow into the next): the three notes of the old one bend into those of the
+ * new one, as slowly as the shape does. Returns a function that ends it early, for when the picture stops doing it.
+ */
+export function melt(kit, { from, to }) {
+  if (!kit.free) return () => {};
+  const at = kit.ctx.currentTime + 0.05;
+  const [old, next] = [SHAPE_NOTES[from] ?? SHAPE_NOTES[6], SHAPE_NOTES[to] ?? SHAPE_NOTES[6]];
+  const bends = old.map((_, i) => Float32Array.from({ length: 65 }, (__, k) => {
+    const x = k / 64;
+    return note(old[i]) * (note(next[i]) / note(old[i])) ** (x * x * (3 - 2 * x));
+  }));
+  const inputs = bends.map((bend, i) => {
+    const { input, nodes } = kit.spot((i - 1) * 0.5, 1);
+    const tones = [[1, 1], [2.003, 0.22]].map(([times, loud]) => {
+      const osc = kit.tone('sine', bend[0] * times, at);
+      osc.frequency.setValueCurveAtTime(bend.map((freq) => freq * times), at + 0.01, MELTS - 1);
+      const part = kit.gain(loud);
+      osc.connect(part).connect(input);
+      nodes.push(part);
+      return osc;
+    });
+    input.gain.setValueAtTime(0, at);
+    input.gain.linearRampToValueAtTime([0.05, 0.04, 0.03][i], at + MELTS * (0.4 + 0.08 * i));
+    input.gain.linearRampToValueAtTime(0, at + MELTS + 2);
+    kit.run(tones, nodes, at, at + MELTS + 2.1);
+    return input;
+  });
+  return () => {
+    const now = kit.ctx.currentTime;
+    for (const { gain } of inputs) {
+      const { value } = gain;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(value, now);
+      gain.setTargetAtTime(0, now, 0.4);
+    }
+  };
+}
+
 const NOTES = 5; // in an octave (SAFE in notes.js)
 const EVERY = 0.5; // seconds: on a fast zoom some steps are left out, so it never becomes a run
 const AHEAD = 0.3;

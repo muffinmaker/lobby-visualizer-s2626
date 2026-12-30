@@ -52,8 +52,11 @@ const SCENES = {
   skycity: (now) => ({ traffic: now('uCityTraffic'), lamps: now('uCityLamps') }),
   gears(now) {
     // Draws itself: a pencil while the lines appear, and the machine is only heard once it turns.
-    const drawing = now('uGearsDraw') > 0.001 && now('uGearsStyle', 5) > 0.3 && now('uGearsPen') < 1 ? 1 : 0;
-    return { planets: now('uGearPlanets'), ovals: now('uGearOvals'), racks: now('uGearRacks'), steam: now('uGearsSteam'), tick: now('uGearsTick'), drawing, turning: 1 - drawing };
+    const style = Math.round(5 * now('uGearsStyle', 5)); // GEAR_STYLES in src/shaders/custom/gears.js
+    const drawing = now('uGearsDraw') > 0.001 && style > 1 && now('uGearsPen') < 1 ? 1 : 0;
+    const metal = [1, 0.4, 0.25, 0, 0, 0][style] ?? 1; // only real gears are heavy
+    const drawn = { toy: style === 1, computer: style === 2 || style === 3, paper: style > 3 };
+    return { metal: metal * (1 - drawing), jewels: now('uGearsJewels'), ...Object.fromEntries(Object.entries(drawn).map(([name, is]) => [name, is ? 1 : 0])), planets: now('uGearPlanets'), ovals: now('uGearOvals'), racks: now('uGearRacks'), steam: now('uGearsSteam'), tick: now('uGearsTick'), drawing };
   },
 };
 
@@ -79,6 +82,13 @@ function towersNow(visualizer) {
   const u = visualizer.materials?.city?.uniforms;
   if (!u?.uCityRise || !(u.uCityMusic?.value > 0.05)) return null;
   return { heights: u.uCityRise.value, seconds: riseSeconds(u.uCityPace.value) };
+}
+
+/** The 3D shape that melts into the next one (Flow into the next): which change it is, and how far, 0 to 1. */
+function meltingNow(state, visualizer) {
+  const flow = visualizer.camera?.flow;
+  if (!flow || !(state.uFx3dFlow > 0.5) || !flow.from) return null;
+  return { turn: flow.at, going: flow.going, from: flow.now.x, to: flow.now.y };
 }
 
 /** The endless zoom: which visual is all around you, and how near each of them is. Its keys are `main` and '0 marble'. */
@@ -134,6 +144,7 @@ export function pictureNow({ state, visualizer, label, words }) {
     shown,
     scenes,
     towers: onScreen('city') ? towersNow(visualizer) : null,
+    melting: meltingNow(state, visualizer),
     swimmers: onScreen('jelly') ? swimmersNow(visualizer) : null,
     deep: zoom && {
       pace: zoom.pace,

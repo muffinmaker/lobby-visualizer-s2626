@@ -7,7 +7,7 @@ import { Kit, SoundStore } from './instruments.js';
 import { Airs, Memory, Soundscape, airOf, recipeFor } from './soundscapes.js';
 import { playClick } from './clickSounds.js';
 import { Moves, Sky, passing } from './momentSounds.js';
-import { Stairs, swimIn, tower } from './sceneSounds.js';
+import { melt, Stairs, swimIn, tower } from './sceneSounds.js';
 
 /** Our ears hear loudness in steps, so a slider's 50 is a quarter of the strength. */
 const curve = (percent) => (Math.max(0, Math.min(100, percent)) / 100) ** 2;
@@ -215,6 +215,12 @@ export class SoundEngine {
 
   swimIn(about) {
     swimIn(this.passes, about);
+  }
+
+  /** The 3D shape melts into another one, or (null) stops doing so halfway. */
+  melt(about) {
+    this.endMelt?.();
+    this.endMelt = about && melt(this.passes, about);
   }
 
   /** Text or a logo breaks, hops, types… kind: a name from MOVES in momentSounds.js. */
