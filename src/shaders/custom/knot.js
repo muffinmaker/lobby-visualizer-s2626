@@ -2,6 +2,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { THING_TURNS, turnGlsl } from '../../turning.js';
 
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
@@ -10,6 +11,7 @@ export default {
   ownAlpha: true,
   label: 'Spiro Knot',
   uniforms: {
+    ...THING_TURNS,
     uKnotPulse: {
       ...pct(0, 0, 1), label: 'Running light',
       help: 'Bright sparks of light travel along the cord. 0 = no light.',
@@ -70,6 +72,7 @@ export default {
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
     ${LIFE_GLSL}
+    ${turnGlsl('uTurnX', 'uTurnY')}
 
     varying vec2 vUv;
 
@@ -173,6 +176,8 @@ export default {
       uv /= clamp(uAspect * 1.1, 0.5, 1.0); // phones held upright: fit the width
       vec3 ro = vec3(0.0, 0.0, -5.0);
       vec3 rd = normalize(vec3(uv * 0.62, 1.0));
+      ro = turnedView(ro);
+      rd = turnedView(rd);
       mat2 tilt = rot(0.95 + 0.35 * sin(t * 0.13));
       mat2 turn = rot(t * uSpin * 0.35);
       ro.yz = tilt * ro.yz; rd.yz = tilt * rd.yz;
@@ -229,6 +234,7 @@ export default {
           vec3 nv = n; vec3 rv = reflect(rd, n);
           nv.xz = nv.xz * turn; nv.yz = nv.yz * tilt;
           rv.xz = rv.xz * turn; rv.yz = rv.yz * tilt;
+          nv = fromTurned(nv); rv = fromTurned(rv);
           float facing = clamp(dot(n, -rd), 0.0, 1.0);
           float light = clamp(dot(nv, normalize(vec3(0.45, 0.75, -0.6))), 0.0, 1.0);
           light = mix(0.12 + 0.68 * light, light, surfShine); // matte: light spreads over the shape

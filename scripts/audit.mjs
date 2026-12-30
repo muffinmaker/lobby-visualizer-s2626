@@ -84,7 +84,7 @@ async function openPage() {
       if (key === 'uColorPhase') return { uColorMode: 2 };
       if (key.startsWith('uMir')) return { uFxMirror: 4 };
       if (key === 'uFxTileStyle') return { uFxTile: 3 };
-      if (key === 'uFx3dTravel' || key === 'uFx3dShade') return { uFx3dShape: 1 };
+      if (key === 'uFx3dTravel' || key === 'uFx3dTurnX' || key === 'uFx3dTurnY' || key === 'uFx3dShade') return { uFx3dShape: 1 };
       if (key === 'uFx3dHeight' || key === 'uFx3dBlock') return { uFx3dBuild: 1 };
       if (key.startsWith('uSurf') && key !== 'uSurfTexture') return { uSurfTexture: 1 };
       if (key === 'uFxBorder') return { uViewZoom: 20 };

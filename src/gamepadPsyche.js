@@ -1,6 +1,6 @@
 import { GLOBAL_UNIFORMS } from './shaders/index.js';
 import { panStepsPerPixel, sensitivityFactor, zoomAfterPinch } from './mouseSensitivity.js';
-import { spinKeys, splitDrag, turnKeys, turnPerScreen } from './turning.js';
+import { LOOK_UP_MOST, PLACES, splitDrag, turning, turnPerScreen } from './turning.js';
 import { getSpecMap, toShaderValues } from './uniformMap.js';
 
 /** Per-shader D-pad: ▲▼ zoom, ◀▶ element counts. */
@@ -243,6 +243,11 @@ export function createGamepadPsyche({ settings, onToast }) {
           next = spec.value + Math.sign(next - spec.value) * Math.max(most, Math.abs(current - spec.value));
         }
       }
+      if (key === 'uPanY' && PLACES.has(state.shader)) {
+        // Straight up or down is as far as you can look: don't let the slider run on behind it.
+        const most = (LOOK_UP_MOST * (spec.max - spec.min)) / (spec.shaderMax - spec.shaderMin);
+        next = Math.max(spec.value - most, Math.min(spec.value + most, next));
+      }
       if (next === current) continue;
       settings.byHand = true; // Smooth changes would lag behind the hand
       settings.uniformControllers.get(key)?.setValue(next); // also redraws and updates the menu
@@ -255,16 +260,16 @@ export function createGamepadPsyche({ settings, onToast }) {
   /** Drag with the scroll wheel pressed: turn the Orb and the illusions themselves, the others as a whole picture. */
   function adjustTurn(dx, dy) {
     const { state } = settings;
-    const keys = turnKeys(state.shader);
+    const { turn: keys, turnWay = 1 } = turning(state);
     const specs = getSpecMap(state.shader);
-    const perPixel = (turnPerScreen(state.shader, toShaderValues(state, state.shader).uZoom)
+    const perPixel = (turnPerScreen(state, toShaderValues(state, state.shader).uZoom)
       * sensitivityFactor(state.mouseSensitivity)) / Math.max(window.innerHeight, 1);
     settings.visualizer.followClosely(Object.values(keys));
     for (const [key, pixels] of splitDrag(keys, dx, dy)) {
       if (!pixels) continue;
       const spec = specs[key];
       const range = spec.max - spec.min;
-      const next = (state[key] ?? spec.value) + (pixels * perPixel * range) / (Math.PI * 2);
+      const next = (state[key] ?? spec.value) + (pixels * turnWay * perPixel * range) / (Math.PI * 2);
       // The two ends of the slider are the same angle, so go round from one to the other.
       const rounds = Math.floor((next - spec.min) / range);
       if (rounds) settings.visualizer.shiftAngle(key, -rounds * Math.PI * 2);
@@ -283,7 +288,13 @@ export function createGamepadPsyche({ settings, onToast }) {
   /** One-finger swipe: how fast and which way the picture keeps turning. A swipe across the screen is full speed. */
   function adjustSpin(dx, dy) {
     const { state } = settings;
-    const keys = spinKeys(state.shader);
+    const { spin: keys, spinWay = 1, swipeUp } = turning(state);
+    // Up and down: look up, or turn as far as the finger goes. Nothing keeps rolling head over heels there.
+    if (swipeUp && dy) {
+      if (swipeUp === 'pan') adjustPan(0, dy);
+      else adjustTurn(0, dy);
+      dy = 0;
+    }
     const specs = getSpecMap(state.shader);
     const perPixel = (50 * sensitivityFactor(state.mouseSensitivity))
       / Math.max(Math.min(window.innerWidth, window.innerHeight), 1);
@@ -291,7 +302,7 @@ export function createGamepadPsyche({ settings, onToast }) {
     for (const [key, pixels] of splitDrag(keys, dx, dy)) {
       const spec = specs[key];
       const current = state[key] ?? spec.value;
-      const next = Math.max(spec.min, Math.min(spec.max, current + pixels * perPixel));
+      const next = Math.max(spec.min, Math.min(spec.max, current + pixels * spinWay * perPixel));
       if (next !== current) settings.uniformControllers.get(key)?.setValue(next);
     }
     lastGestureLabel = spinLabel(keys);
@@ -299,7 +310,7 @@ export function createGamepadPsyche({ settings, onToast }) {
 
   /** The finger let go: almost still becomes really still, or it would creep forever. */
   function settleSpin() {
-    const keys = spinKeys(settings.state.shader);
+    const keys = turning(settings.state).spin;
     for (const key of Object.values(keys)) {
       const value = settings.state[key];
       if (value !== 50 && Math.abs(value - 50) < 3) settings.uniformControllers.get(key)?.setValue(50);

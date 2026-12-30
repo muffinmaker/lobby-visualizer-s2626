@@ -1,3 +1,4 @@
+import { turnMatrix } from './turning.js';
 import * as THREE from 'three';
 import { seededRandom } from './seed.js';
 import { rdSupported } from './reactionDiffusion.js';
@@ -470,6 +471,7 @@ export class GemSim {
     this.seed = Math.floor(Math.random() * 1000);
     this.m = new THREE.Matrix4();
     this.world = new THREE.Matrix4();
+    this.hand = new THREE.Matrix4();
     this.vec = new THREE.Vector3();
     this.root = new THREE.Vector3();
   }
@@ -533,6 +535,9 @@ export class GemSim {
 
     this.world.makeRotationX(0.32 + 0.12 * Math.sin(this.sway));
     this.world.multiply(this.m.makeRotationY(this.angle));
+    // Turned by hand (src/turning.js), on top of its own slow turning.
+    const [turnX, turnY] = [u.uTurnX?.value ?? 0, u.uTurnY?.value ?? 0];
+    if (turnX || turnY) this.world.premultiply(turnMatrix(this.hand, this.m, turnX, turnY, 1));
 
     const gems = [];
     // The fully grown cluster: how high, how low and how wide it gets.

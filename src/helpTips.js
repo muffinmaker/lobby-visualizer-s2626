@@ -14,6 +14,8 @@ const TIPS = {
   uFxBorder: 'What shows past the edge of the picture when the camera zooms out, turns or drifts. Mirror is the normal look; Black shows nothing there.',
   uFx3dShape: 'Wraps the picture around a 3D shape: a globe, a column, the inside of a tunnel, a floor and ceiling, a turning cube, donut or diamond, or the walls of a room around you.',
   uFx3dTravel: 'How the picture moves over the 3D shape. 50 is still; the two sides go opposite ways. Needs Wrap onto.',
+  uFx3dTurnX: 'Turns the 3D shape around, to see it from every side. Inside a tunnel, over the floor or in a room it turns you: look all the way round. 50 is the front. With the mouse: press the scroll wheel and drag, or hold Shift and drag. Needs Wrap onto.',
+  uFx3dTurnY: 'Tips the 3D shape toward you or away, or makes you look up and down inside one. 50 is straight. With the mouse: press the scroll wheel and drag, or hold Shift and drag. Needs Wrap onto.',
   uFx3dShade: 'Darkens the far parts so shapes and tilts look deeper. 0 turns the shading off.',
   uFx3dBuild: 'Bright parts of the picture come forward. Blocks builds it from square towers, Thick shapes gives shapes solid sides, Paper layers cuts it out of sheets that float above each other. Off is flat.',
   uFx3dHeight: 'How far the bright parts come forward. Needs Stand out in 3D.',

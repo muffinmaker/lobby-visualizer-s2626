@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { PLACE_TURNS } from '../../turning.js';
 
 const LAMPS = 9;
 const ROOM = [1.3, 0.95, 1.3]; // half the room
@@ -38,6 +39,7 @@ export default {
     }
   },
   uniforms: {
+    ...PLACE_TURNS,
     uMirrorsWater: {
       ...pct(0, 0, 1), label: 'Water floor',
       help: 'Turns the mirror on the floor into still water with soft waves. 0 = a flat mirror.',

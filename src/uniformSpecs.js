@@ -239,6 +239,8 @@ export const MIRROR_UNIFORMS = {
 export const DEPTH_UNIFORMS = {
   uFx3dShape: choice(0, 'Wrap onto', ['Flat', 'Globe', 'Column', 'Tunnel', 'Floor & ceiling', 'Cube', 'Donut', 'Diamond', 'Inside a room']),
   uFx3dTravel: { ...center(60, -0.5, 0.5), label: 'Shape motion' },
+  uFx3dTurnX: { ...center(50, -3.1416, 3.1416), label: 'Turn the shape', extra: true },
+  uFx3dTurnY: { ...center(50, -3.1416, 3.1416), label: 'Tip the shape', extra: true },
   uFx3dShade: { ...pct(70, 0, 1), label: 'Depth shading' },
   uFx3dBuild: choice(0, 'Stand out in 3D', ['Off', 'Blocks', 'Thick shapes', 'Paper layers']),
   uFx3dHeight: { ...pct(50, 0.04, 0.6), label: 'Height' },
