@@ -679,7 +679,6 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uColorSpeed: pct(52, 0, 2),
     uPalette: fullPalette(0),
     uObjectScale: objectScale(),
-    uTrailPersist: toggle(0),
   },
   spiro: {
     uMotion: { value: 0, min: 0, max: 6, step: 1, kind: 'spiroMotion', label: 'Motion' },

@@ -91,7 +91,7 @@ const WAITING = {
   ...all(['uSunWander'], 'Sunlight', (v) => v.uDaylight > 0),
   ...all(['uCyclicDrop'], 'Seed drops', (v) => v.uSeeds > 0),
   ...all(['uTrailDecay', 'uTrailBlend'], 'Motion trails, in Display & Quality', (v) => v.motionTrails > 0),
-  ...all(['uTrailGhost', 'uTrailPersist'], 'Trails stay for below 100, with Motion trails above 0', (v) => v.motionTrails > 0 && v.uTrailDecay < 100),
+  ...all(['uTrailGhost'], 'Trails stay for below 100, with Motion trails above 0', (v) => v.motionTrails > 0 && v.uTrailDecay < 100),
   // Flow Field's colors only move by themselves in the choices that travel.
   ...all(['uColorSpeed'], 'Color along on By speed, Rings, Spiral, Left to right, Top to bottom or Marble',
     (v) => v.shader !== 'flow' || [1, 6, 7, 8, 9, 11].includes(v.uColorMode)),

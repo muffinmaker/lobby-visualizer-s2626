@@ -86,10 +86,11 @@ const OLD_LOOKS = {
 
 /** Settings that are gone. A look that was saved with one gets what draws the same picture without it. */
 function dropRetired(values) {
-  if (!values || !('uTrailAlpha' in values)) return values;
+  if (!values || !('uTrailAlpha' in values || 'uTrailPersist' in values)) return values;
   // Trail strength (Flow Field) had stopped doing anything: Trails stay for does its work.
-  const { uTrailAlpha, ...rest } = values;
-  return rest;
+  // Keep trail color (Spirograph) was the same as Trails stay for at 100.
+  const { uTrailAlpha, uTrailPersist, ...rest } = values;
+  return uTrailPersist > 0.5 ? { ...rest, uTrailDecay: 100 } : rest;
 }
 
 export function upgradeSavedLook(values, shaderId) {

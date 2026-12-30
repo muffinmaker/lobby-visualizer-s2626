@@ -49,7 +49,6 @@ uniform sampler2D uPrev;
 uniform float uDecay;
 uniform vec3 uFadeColor;
 uniform float uPreserveHue;
-uniform float uTrailPersist;
 uniform float uLongFade;
 uniform float uGhost;
 uniform float uCarry;
@@ -70,7 +69,7 @@ vec2 carried(vec2 uv) {
 
 void main() {
   vec4 prev = texture2D(uPrev, uCarry > 0.0 ? carried(vUv) : vUv);
-  if (uTrailPersist > 0.5 || uDecay > 0.9995) {
+  if (uDecay > 0.9995) {
     gl_FragColor = prev;
     return;
   }
@@ -2275,7 +2274,6 @@ export class Visualizer {
         uDecay: { value: 0.92 },
         uFadeColor: { value: new THREE.Color(0x020208) },
         uPreserveHue: { value: 0 },
-        uTrailPersist: { value: 0 },
         uLongFade: { value: 0 },
         uGhost: { value: 0 },
         uCarry: { value: 0 },
@@ -2955,13 +2953,11 @@ export class Visualizer {
     const trailStrength = Math.max(0, Math.min(1, this.motionTrails / 100));
     const minDecay = 0.68 + (1 - trailStrength) * 0.22;
     let decay = minDecay + (baseDecay - minDecay) * trailStrength;
-    const persistTrails = this.currentShaderId === 'spocks' && (values.uTrailPersist ?? 0) > 0.5;
-    if (persistTrails || this.trailsNeverDecay || baseDecay >= FOREVER_DECAY) {
+    if (this.trailsNeverDecay || baseDecay >= FOREVER_DECAY) {
       decay = 1;
     }
     this.trailDecay = decay;
     this.trailMaterial.uniforms.uPreserveHue.value = usesFeedbackTrails(this.currentShaderId) ? 1 : 0;
-    this.trailMaterial.uniforms.uTrailPersist.value = persistTrails ? 1 : 0;
   }
 
   /**
