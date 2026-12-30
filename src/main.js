@@ -1433,7 +1433,10 @@ async function start() {
       presetManager.setActiveShader(shader);
     }
     visualizer.applyValues({ ...values, ...trailSettings }, { syncSmooth });
-    if (clearTrails) visualizer.clearTrailBuffers();
+    if (clearTrails) {
+      visualizer.clearTrailBuffers();
+      visualizer.deep.home();
+    }
     if (updateGui) {
       settings.applyExternalState({
         ...(changeShader && shader ? { shader } : {}),

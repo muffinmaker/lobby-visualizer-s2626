@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
-import { blendPaletteStops, CAMERA_UNIFORMS, DEPTH_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { SHADERS, GLOBAL_UNIFORMS, SCENERY } from './shaders/index.js';
+import { blendPaletteStops, CAMERA_UNIFORMS, DEEP_UNIFORMS, DEPTH_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
 import { SPIN_OF_TURN, TurnClock } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
@@ -19,6 +19,7 @@ import { SURFACE_POST_GLSL } from './surface.js';
 import { SurfaceMaps } from './surfaceMaps.js';
 import { LookAhead } from './lookAhead.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
+import { EndlessZoom, TOGETHER, ZOOM_MAIN } from './endlessZoom.js';
 import { SEED_BLEND, SEED_KEY, seedSteps } from './seed.js';
 import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
@@ -2230,6 +2231,7 @@ export class Visualizer {
       depthWrite: false,
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
+    this.deep = new EndlessZoom(this.renderer);
     this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
@@ -2549,6 +2551,7 @@ export class Visualizer {
     const fade = prev === shaderId ? 0 : this.fadeSeconds();
     this.dissolve(fade);
     if (fade) this.restartClock();
+    this.deep.home();
     this.currentShaderId = shaderId;
     for (const [id, mesh] of Object.entries(this.meshes)) {
       mesh.visible = id === shaderId;
@@ -2649,6 +2652,7 @@ export class Visualizer {
    * setting swings the whole picture round. Call this while a still of the old picture fades out.
    */
   restartClock() {
+    this.deep.home();
     if (!this.pictureDissolve.active || this.animPhase < 12) return;
     this.animPhase = 4 + Math.random() * 6;
   }
@@ -3209,14 +3213,25 @@ export class Visualizer {
     if (size < 0.01 || !this.hasPicture || this.blackout) return null;
     const { life } = this;
     const plants = life.running && Object.entries(SHADERS).some(([id, shader]) => usesPlants(shader) && this.shaderOnScreen(id));
-    const sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
-    const drawn = Object.keys(SHADERS).filter((id) => usesTaps(SHADERS[id]) && this.shaderOnScreen(id));
+    let sims = Object.entries(this.sims).filter(([id, sim]) => sim.tap && this.shaderOnScreen(id));
+    let drawn = Object.keys(SHADERS).filter((id) => usesTaps(SHADERS[id]) && this.shaderOnScreen(id));
     if (!sims.length && !drawn.length && !plants) {
       life.feed(x, y, null);
       return null;
     }
-    const spot = this.spotFinder.find(x, y);
     const aspect = this.compositeMaterial.uniforms.uAspect.value || 1;
+    let spot = this.spotFinder.find(x, y);
+    if (this.deep.on) {
+      // The click goes to the picture that is there, on its own spot of that picture.
+      spot = this.deep.find(spot.x, spot.y, aspect);
+      const there = this.visualsOn(spot.page);
+      sims = sims.filter(([id]) => there.has(id));
+      drawn = drawn.filter((id) => there.has(id));
+      if (!sims.length && !drawn.length && !plants) {
+        life.feed(x, y, null);
+        return null;
+      }
+    }
     const at = { x: (spot.x - 0.5) * aspect, y: spot.y - 0.5 };
     if (!this.taps.add(at.x, at.y, this.calm)) return null;
     life.feed(x, y, plants ? at : null);
@@ -3616,16 +3631,109 @@ export class Visualizer {
     this.showOnly(this.currentShaderId);
   }
 
-  presentMix(baseTexture) {
-    const layers = (this.overlayLayers || []).filter(
+  /** The layers that show, from the lowest up. */
+  layersNow() {
+    return (this.overlayLayers || []).filter(
       (layer) => layer.shown > 0 && layer.shaderId && layer.shaderId !== this.currentShaderId && this.materials[layer.shaderId],
     );
+  }
+
+  /** Endless zoom: which visuals take turns, and one frame on. */
+  updateDeep(dt, smoothed) {
+    const set = (key) => smoothed[key] ?? shaderDefault(DEEP_UNIFORMS[key]);
+    const layers = set('uDeepWay') > 0 ? this.layersNow() : [];
+    const together = Math.round(set('uDeepWhat')) === TOGETHER;
+    this.deepPages = new Map();
+    // Scenery is see-through and needs a picture behind it, so it stays on the main visual's page.
+    this.onMainPage = layers.filter((layer) => together || SCENERY.has(layer.shaderId));
+    for (const layer of layers) {
+      if (!this.onMainPage.includes(layer)) this.deepPages.set(`${this.overlayLayers.indexOf(layer)} ${layer.shaderId}`, layer);
+    }
+    // A main visual that is faded out gets no turn, unless it is all there is.
+    const main = this.mainShown > 0 || this.onMainPage.length || !this.deepPages.size;
+    const pages = [...(main ? [ZOOM_MAIN] : []), ...this.deepPages.keys()];
+    const jumped = this.deep.update(dt, pages, {
+      way: set('uDeepWay'), speed: set('uDeepSpeed'), step: set('uDeepStep'), shape: set('uDeepShape'),
+      soft: set('uDeepSoft'), twist: set('uDeepTwist'), shade: set('uDeepShade'),
+    });
+    if (jumped) this.dissolve(Math.max(0.5, this.fadeSeconds()));
+  }
+
+  /** The visuals on one page of the endless zoom. */
+  visualsOn(page) {
+    if (page !== ZOOM_MAIN) return new Set([this.deepPages.get(page)?.shaderId]);
+    return new Set([this.currentShaderId, ...this.onMainPage.map((layer) => layer.shaderId)]);
+  }
+
+  /** False while the endless zoom shows only other visuals: then the main one need not be drawn. */
+  get mainNeeded() {
+    return !this.deep.on || this.deep.needed.includes(ZOOM_MAIN);
+  }
+
+  /** The endless zoom: draw the one or two pages that show, and lay them into each other. */
+  presentDeep(baseTexture) {
+    this.makeMixTargets();
+    const pictures = {};
+    const used = [];
+    const spare = () => [this.overlayTarget, this.mixScratch, this.mixHold].find((target) => !used.includes(target.texture));
+    const needed = this.deep.needed;
+    // The main page first: its layers need all three targets while they are drawn.
+    if (needed.includes(ZOOM_MAIN)) {
+      const texture = this.mixLayers(baseTexture, this.onMainPage);
+      used.push(texture);
+      pictures[ZOOM_MAIN] = { texture, light: 1 };
+    }
+    for (const page of needed) {
+      if (page === ZOOM_MAIN) continue;
+      const layer = this.deepPages.get(page);
+      const target = spare();
+      this.drawLayer(layer, target, this.backgroundColor, this.black);
+      used.push(target.texture);
+      pictures[page] = { texture: target.texture, light: layer.shown };
+    }
+    this.setDotCount(this.currentShaderId, this.lastSmoothed);
+    this.present(this.deep.render(pictures, spare()));
+  }
+
+  presentMix(baseTexture) {
+    if (this.deep.on) {
+      this.presentDeep(baseTexture);
+      return;
+    }
+    const layers = this.layersNow();
     if (!layers.length && this.mainShown >= 1) {
       this.dropMixTargets();
       this.present(baseTexture);
       return;
     }
     this.makeMixTargets();
+    const mixed = this.mixLayers(baseTexture, layers);
+    this.setDotCount(this.currentShaderId, this.lastSmoothed);
+    this.present(mixed);
+  }
+
+  /** Draw a layer with its own settings into a target. below: the picture under it, for reflections. */
+  drawLayer(layer, target, background, below) {
+    const layerMaterial = this.materials[layer.shaderId];
+    // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
+    let values = { ...this.lastSmoothed, ...layer.own };
+    if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
+    if (this.life.running || this.seed) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
+    // The final pass puts the material on the whole picture then, layers too: not twice.
+    if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
+    this.fixDefaults(layerMaterial, values);
+    this.applySmoothedUniforms(layerMaterial, values);
+    this.applyAutoDrag(layerMaterial, layer.shaderId, values);
+    this.applyTurns(layerMaterial, values);
+    this.setDotCount(layer.shaderId, values);
+    const { uBelow } = layerMaterial.uniforms;
+    if (uBelow) uBelow.value = below;
+    this.renderShaderTo(layer.shaderId, target, background);
+    if (uBelow) uBelow.value = this.black;
+  }
+
+  /** The main visual with these layers on it. Returns the finished picture's texture. */
+  mixLayers(baseTexture, layers) {
     // Each layer is drawn into overlayTarget and blended onto the picture so far,
     // ping-ponging between two holds. The finished mix then goes through present()
     // once, so post effects and camera moves apply to the whole picture exactly once.
@@ -3647,29 +3755,12 @@ export class Visualizer {
     };
     if (this.mainShown < 1) blend(source, { base: this.mainShown });
     for (const layer of layers) {
-      const layerMaterial = this.materials[layer.shaderId];
-      // Position, colors, speed and zooming in or out come from the main visual, the rest are the layer's own settings.
-      let values = { ...this.lastSmoothed, ...layer.own };
-      if (layer.own.uZoom !== undefined) values.uZoom = layer.own.uZoom * this.zoomFor(layer.shaderId);
-      if (this.life.running || this.seed) values = this.grown(layer.shaderId, values, layer.ui ?? {}, SHADERS[layer.shaderId].uniforms ?? {});
-      // The final pass puts the material on the whole picture then, layers too: not twice.
-      if (!SHADERS[this.currentShaderId].surface) values.uSurfTexture = 0;
-      this.fixDefaults(layerMaterial, values);
-      this.applySmoothedUniforms(layerMaterial, values);
-      this.applyAutoDrag(layerMaterial, layer.shaderId, values);
-      this.applyTurns(layerMaterial, values);
-      this.setDotCount(layer.shaderId, values);
-      const { uBelow } = layerMaterial.uniforms;
-      if (uBelow) uBelow.value = source;
-      const seeThrough = layer.mode === SEE_THROUGH;
-      this.renderShaderTo(layer.shaderId, this.overlayTarget, seeThrough ? NOTHING : this.backgroundColor);
-      if (uBelow) uBelow.value = this.black;
+      this.drawLayer(layer, this.overlayTarget, layer.mode === SEE_THROUGH ? NOTHING : this.backgroundColor, source);
       blend(this.overlayTarget.texture, {
         mix: layer.shown, mode: layer.mode, ownAlpha: Boolean(SHADERS[layer.shaderId]?.ownAlpha),
       });
     }
-    this.setDotCount(this.currentShaderId, this.lastSmoothed);
-    this.present(source);
+    return source;
   }
 
   renderScene(target = null) {
@@ -3719,6 +3810,7 @@ export class Visualizer {
     this.updateWeatherBudget(dt, this.uniformSmoother.targets);
     const smoothed = this.withLife(dt, this.uniformSmoother.update(dt));
     this.lastSmoothed = smoothed;
+    this.updateDeep(dt, smoothed);
     this.fixDefaults(material, smoothed);
     this.applySmoothedUniforms(material, smoothed);
     this.phoneMotion?.update(dt, this.calm);
@@ -3807,7 +3899,7 @@ export class Visualizer {
 
       this.trailTargets.reverse();
     } else if (this.presentTarget) {
-      this.renderScene(this.presentTarget);
+      if (this.mainNeeded) this.renderScene(this.presentTarget);
       this.presentMix(this.liquify(this.presentTarget, smoothed));
     } else {
       this.renderer.setRenderTarget(null);
@@ -3837,6 +3929,7 @@ export class Visualizer {
     this.mixMaterial?.dispose();
     this.black.dispose();
     this.pictureDissolve.dispose();
+    this.deep.dispose();
     this.compositeMaterial.dispose();
     this.spotFinder.dispose();
     this.renderer.dispose();

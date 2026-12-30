@@ -5,7 +5,7 @@
 // To add one: name the setting, what it waits for (in the menu's own words), and when that is so.
 // `v` holds the menu's values.
 
-import { SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_MY_COLOR, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, LEAK_MY_COLOR } from './uniformSpecs.js';
+import { DEEP_UNIFORMS, SPIRO_PALETTE_OPTIONS, SURFACE_UNIFORMS, MOUSE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_MY_COLOR, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, LEAK_MY_COLOR } from './uniformSpecs.js';
 
 const all = (keys, waitsFor, works) => Object.fromEntries(keys.map((key) => [key, { waitsFor, works }]));
 const hasPack = (v) => v.logoPack !== 'none';
@@ -49,6 +49,8 @@ const WAITING = {
   ...all(['uMirSlices'], 'Mirror on Kaleidoscope or Spin copies', (v) => v.uFxMirror === 4 || v.uFxMirror === 6),
   ...all(['uOwnSkyHour'], 'Own sky', (v) => v.uOwnSky > 0),
   ...all(['uLifeLength', 'uLifeFeed', 'uLifeDiffer'], 'Life cycle', (v) => v.uLifeAmount > 0),
+  ...all(Object.keys(DEEP_UNIFORMS).filter((key) => key !== 'uDeepWay' && key !== 'uDeepWhat'), 'Endless zoom', (v) => v.uDeepWay > 0),
+  ...all(['uDeepWhat'], 'Endless zoom, and a layer in Visual Settings & Layers', (v) => v.uDeepWay > 0 && (v.mixers ?? []).some((slot) => slot.on)),
   ...all(['uFxTileStyle'], 'Repeat picture at 2 or more', (v) => v.uFxTile > 1),
   ...all(['uFx3dTravel'], 'Wrap onto', (v) => v.uFx3dShape > 0),
   ...all(['uFx3dHeight'], 'Stand out in 3D', (v) => v.uFx3dBuild > 0),

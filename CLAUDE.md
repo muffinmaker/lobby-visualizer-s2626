@@ -67,6 +67,11 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - Every number is another version of the same look, the same number always gives the same one, and 0 is the look as it was made. It changes shapes and places, never colors or choices, and no slider moves.
 - It uses what a new life uses: `uLifeKind` in the shaders is the life's number plus the seed. A new visual must differ with it: add `uLifeKind` to whatever decides where things stand, and give it a line in `SEED_STEPS` for sliders that may move a bit. A simulation takes its random numbers from `this.random` (`seededRandom`) and starts over in `plant(seed)`.
 
+**Endless zoom** (`src/endlessZoom.js`, `presentDeep` in `src/Visualizer.js`)
+- The visuals in the mixer are its pages and take turns; with one visual it lies in itself. Scenery is never a page of its own.
+- Everything a page shows must follow from its depth alone, or the picture jumps when the next page takes over (`npm run qa` measures this). At most two visuals are drawn a frame, and the main one is skipped while it is out of sight.
+- It works on the finished mix, before the final pass, so camera, mirrors and effects lie over the whole. Clicks go through `find()`, which must match the shader.
+
 **Text and logos** lie on top of the picture (`src/textOverlay.js`, `src/logoFx.js`) and share their clock (`src/rhythm.js`: hits and loudness from the music, or its own time without music) and their movements (`src/pieceMoves.js`). A new text or logo setting is one line in `TEXT_OPTIONS` or `LOGO_OPTIONS`. A new sudden movement gets a gentle one in `CALM_OVERLAY` (`src/calmMode.js`). Logo packs are drawn in `src/logoPackArt.js`, each logo with its own movement (`play`); Pride and own images stand still until someone picks one. A logo that stands still is the plain image, so it costs nothing.
 
 **Calm** must stay free of flashes and sudden movement. Anything new that flashes, follows the beat, shakes or races gets a limit in `src/calmMode.js`. The sliders themselves never change. With Calm on, a preset change is a plain fade and nothing glides (`goTo` in `src/PresetManager.js`). `scripts/flicker.mjs` counts how often each preset goes from dark to light.
