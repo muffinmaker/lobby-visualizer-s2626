@@ -2657,6 +2657,41 @@ try {
     visualizer.endSmoothChanges({ pictureToo: true });
     return problems;
   });
+  // City: a beat makes buildings rise, slowly, and silence lets them sink. Older cities keep their houses.
+  sceneProblems.push(...await qa(async () => {
+    const problems = [];
+    const { visualizer, openVisual, goToPreset, addLayer, mixerSnapshot, restoreMixer } = window.__lobbyQA;
+    openVisual('city');
+    goToPreset('Skyline of Sound');
+    await new Promise((done) => setTimeout(done, 800));
+    const { uCityRise } = visualizer.materials.city.uniforms;
+    const heard = { enabled: true, source: 'mic', sensitivity: 65, analyser: { getByteFrequencyData() {} }, freqData: new Uint8Array(1024), freqStamp: 1 };
+    const listen = (seconds, beats) => {
+      let fastest = 0;
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        heard.freqData.fill(0);
+        heard.freqData.fill(40, 200, 300); // the room is never quite silent, or the picture goes by its own clock
+        if (beats) heard.freqData.fill(Math.round(230 * Math.exp(-(t % 0.5) * 8)), 0, 8);
+        const was = [...uCityRise.value];
+        visualizer.updateSpectrum(1 / 30, heard);
+        uCityRise.value.forEach((height, i) => { fastest = Math.max(fastest, Math.abs(height - was[i]) * 30); });
+      }
+      return { fastest, up: [...uCityRise.value].slice(0, 12).filter((height) => height > 0.3).length };
+    };
+    const quiet = listen(45, false);
+    const loud = listen(25, true);
+    if (loud.up < quiet.up + 3) problems.push(`the bass raised ${loud.up} towers, ${quiet.up} stood before it`);
+    if (Math.max(quiet.fastest, loud.fastest) > 0.7) problems.push(`a building came up at ${loud.fastest.toFixed(2)} of its height a second`);
+    addLayer('city');
+    const [fresh] = mixerSnapshot().map((layer) => layer.values);
+    if (fresh?.uCityStyle !== 3) problems.push('a new city layer does not start with the towers');
+    restoreMixer([{ on: true, shader: 'city', mix: 100, values: { uSkylineHeight: 48 } }]);
+    const [old] = mixerSnapshot().map((layer) => layer.values);
+    if (old?.uCityStyle !== 0 || old.uCityMusic !== 0 || old.uSkylineWidth !== 40 || old.uSkylineHeight !== 48) problems.push(`an older city layer changed: ${JSON.stringify(old)}`);
+    restoreMixer([]);
+    goToPreset('Lapland Night');
+    return problems;
+  }));
   // One Ctrl+Z takes a scene away again, with its layers.
   const sceneLayers = () => qa(() => [...window.__lobbyQA.mixerSnapshot()].map((layer) => layer.shader).join('+'));
   const beforeScene = await sceneLayers();

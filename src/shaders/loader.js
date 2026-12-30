@@ -32,6 +32,7 @@ export async function loadCustomShaders() {
         surface: Boolean(shader.surface),
         particles: shader.particles ?? null,
         frame: shader.frame ?? null,
+        hear: shader.hear ?? null,
         uniforms: tagModeExtras(shader.id, {
           ...(SHADER_UNIFORM_TEMPLATES[shader.id] ?? {}),
           ...(shader.uniforms ?? {}),

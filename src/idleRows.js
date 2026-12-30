@@ -48,6 +48,7 @@ const WAITING = {
   ...all(['uMirAngle', 'uMirX', 'uMirY', 'uMirFlip'], 'Mirror', (v) => v.uFxMirror > 0),
   ...all(['uMirSlices'], 'Mirror on Kaleidoscope or Spin copies', (v) => v.uFxMirror === 4 || v.uFxMirror === 6),
   ...all(['uOwnSkyHour'], 'Own sky', (v) => v.uOwnSky > 0),
+  ...all(['uCityPace'], 'Grow with music', (v) => v.uCityMusic > 0),
   ...all(['uLifeLength', 'uLifeFeed', 'uLifeDiffer'], 'Life cycle', (v) => v.uLifeAmount > 0),
   ...all(['uFxTileStyle'], 'Repeat picture at 2 or more', (v) => v.uFxTile > 1),
   ...all(['uFx3dTravel'], 'Wrap onto', (v) => v.uFx3dShape > 0),
