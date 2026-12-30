@@ -72,6 +72,10 @@ const OLD_LOOKS = {
   // The field shape was squeezed sideways. The triangle, diamond, star and heart were drawn wrong as well: those are new.
   flow: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: [2, 3, 5, 7].includes(v.uFieldShape) ? 100 : 0 }) },
   metaballs: { without: 'uMetaballsFine', now: () => ({ uMetaballsFine: 1 }) },
+  // All jellyfish were of one kind and stayed in the picture.
+  jelly: { without: 'uSwimUp', now: () => ({ uSwimUp: 0, uSwarmKinds: 0 }) },
+  // All gears in a layer were round and of one size, and bigger at the normal value.
+  gears: { without: 'uGearMix', now: (v) => ({ uGearMix: 0, uGearPlanets: 0, uGearOvals: 0, uGearRacks: 0, uGearSize: v.uGearSize ?? 50 }) },
   // Center Strength did nothing, except that 0 and 1 were a little weaker.
   kaleido: { without: 'uKaleidoHeavyInk', now: (v) => ({ uKaleidoHeavyInk: 1, uCenterStrength: v.uCenterStrength < 1.85 ? 54 : 65 }) },
 };

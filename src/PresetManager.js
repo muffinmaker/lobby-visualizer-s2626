@@ -2196,6 +2196,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 20, uBrightness: 50, uSaturation: 70, uBloom: 40,
       uSwarm: 6, uBellSize: 45, uTentacleLength: 50, uFrills: 55, uSwimPulse: 55, uCurrent: 40, uDeepWater: 45, uGlow: 50, uZoom: 50, uJellyPlankton: 40,
+      uSwimUp: 40, uSwarmKinds: 80,
     },
   },
   {
@@ -2204,6 +2205,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 66, uBloom: 35,
       uSwarm: 4, uBellSize: 65, uTentacleLength: 40, uFrills: 75, uSwimPulse: 40, uCurrent: 65, uDeepWater: 5, uGlow: 40, uZoom: 50, uJellyRays: 80, uJellyBubbles: 45,
+      uSwimUp: 35, uSwarmKinds: 70,
     },
   },
   {
@@ -2212,6 +2214,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 24, uBrightness: 50, uSaturation: 78, uBloom: 50,
       uSwarm: 7, uBellSize: 40, uTentacleLength: 65, uFrills: 25, uSwimPulse: 75, uCurrent: 45, uDeepWater: 95, uGlow: 75, uZoom: 50, uJellyDots: 90, uJellyPlankton: 55,
+      uSwimUp: 45, uSwarmKinds: 100,
     },
   },
   {
@@ -2219,7 +2222,8 @@ const PRESET_LIST = [
     shader: 'jelly',
     values: {
       uSpeed: 12, uBrightness: 50, uSaturation: 72, uBloom: 40,
-      uSwarm: 1, uBellSize: 95, uTentacleLength: 45, uFrills: 100, uSwimPulse: 65, uCurrent: 35, uDeepWater: 70, uGlow: 60, uZoom: 50, uJellyPlankton: 80, uJellyDots: 40,
+      uSwarm: 2, uBellSize: 95, uTentacleLength: 45, uFrills: 100, uSwimPulse: 65, uCurrent: 35, uDeepWater: 70, uGlow: 60, uZoom: 50, uJellyPlankton: 80, uJellyDots: 40,
+      uSwimUp: 50, uSwarmKinds: 45,
     },
   },
   {
@@ -2228,6 +2232,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 22, uBrightness: 50, uSaturation: 68, uBloom: 35,
       uSwarm: 9, uBellSize: 12, uTentacleLength: 20, uFrills: 70, uSwimPulse: 85, uCurrent: 55, uDeepWater: 0, uGlow: 50, uZoom: 50, uJellyBubbles: 80, uJellyRays: 40,
+      uSwimUp: 50, uSwarmKinds: 90,
     },
   },
   {
@@ -2235,7 +2240,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 18, uBrightness: 48, uSaturation: 67, uBloom: 25,
-      uTeeth: 20, uGearSize: 50, uGearLayers: 3, uGearCount: 65, uGearMetal: 90, uGearShine: 55, uSpin: 35, uGlow: 45, uZoom: 50,
+      uTeeth: 20, uGearSize: 30, uGearLayers: 3, uGearCount: 85, uGearMetal: 90, uGearShine: 55, uSpin: 35, uGlow: 45, uZoom: 50,
+      uGearMix: 45, uGearPlanets: 35, uGearOvals: 30, uGearRacks: 25,
     },
   },
   {
@@ -2244,6 +2250,7 @@ const PRESET_LIST = [
     values: {
       uSpeed: 16, uBrightness: 48, uSaturation: 70, uBloom: 30,
       uTeeth: 40, uGearSize: 28, uGearLayers: 4, uGearCount: 95, uGearMetal: 80, uGearShine: 70, uSpin: 30, uGlow: 50, uZoom: 50, uGearsJewels: 100, uGearsEngrave: 60, uGearsTick: 100,
+      uGearMix: 50, uGearPlanets: 50, uGearOvals: 15, uGearRacks: 0,
     },
   },
   {
@@ -2251,7 +2258,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 24, uBrightness: 48, uSaturation: 74, uBloom: 20,
-      uTeeth: 12, uGearSize: 42, uGearLayers: 2, uGearCount: 85, uGearMetal: 0, uGearShine: 40, uSpin: 45, uGlow: 30, uZoom: 50,
+      uTeeth: 12, uGearSize: 28, uGearLayers: 2, uGearCount: 85, uGearMetal: 0, uGearShine: 40, uSpin: 45, uGlow: 30, uZoom: 50,
+      uGearMix: 30, uGearPlanets: 15, uGearOvals: 45, uGearRacks: 50,
     },
   },
   {
@@ -2259,7 +2267,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 35,
-      uTeeth: 16, uGearSize: 80, uGearLayers: 4, uGearCount: 50, uGearMetal: 75, uGearShine: 45, uSpin: 30, uGlow: 85, uZoom: 50, uGearsSteam: 80,
+      uTeeth: 16, uGearSize: 45, uGearLayers: 4, uGearCount: 50, uGearMetal: 75, uGearShine: 45, uSpin: 30, uGlow: 85, uZoom: 50, uGearsSteam: 80,
+      uGearMix: 80, uGearPlanets: 10, uGearOvals: 0, uGearRacks: 45,
     },
   },
   {
@@ -2267,7 +2276,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 22, uBrightness: 48, uSaturation: 78, uBloom: 45,
-      uTeeth: 24, uGearSize: 35, uGearLayers: 4, uGearCount: 60, uGearMetal: 5, uGearShine: 90, uSpin: 50, uGlow: 80, uZoom: 50, uGearsJewels: 80,
+      uTeeth: 24, uGearSize: 26, uGearLayers: 4, uGearCount: 60, uGearMetal: 5, uGearShine: 90, uSpin: 50, uGlow: 80, uZoom: 50, uGearsJewels: 80,
+      uGearMix: 25, uGearPlanets: 70, uGearOvals: 45, uGearRacks: 10,
     },
   },
   {
@@ -2986,7 +2996,7 @@ const PRESET_LIST = [
   {
     name: 'Jelly Nursery',
     shader: 'jelly',
-    values: { uSpeed: 13, uPalette: 31, uSwarm: 6, uBellSize: 48, uFrills: 65, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70 },
+    values: { uSwimUp: 40, uSwarmKinds: 80, uSpeed: 13, uPalette: 31, uSwarm: 6, uBellSize: 48, uFrills: 65, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70 },
   },
   {
     name: 'Crystal Season',
@@ -3001,7 +3011,7 @@ const PRESET_LIST = [
   {
     name: 'The Machine',
     shader: 'gears',
-    values: { uSpeed: 13, uPalette: 47, uTeeth: 34, uGearSize: 64, uGearCount: 75, uGearMetal: 35, uLifeAmount: 100, uLifeLength: 46 },
+    values: { uGearMix: 60, uGearPlanets: 40, uGearOvals: 25, uGearRacks: 30, uSpeed: 13, uPalette: 47, uTeeth: 34, uGearSize: 44, uGearCount: 75, uGearMetal: 35, uLifeAmount: 100, uLifeLength: 46 },
   },
   {
     name: 'Passing Storm',

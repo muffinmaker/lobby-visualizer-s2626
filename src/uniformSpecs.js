@@ -908,6 +908,8 @@ export const SHADER_UNIFORM_TEMPLATES = {
   jelly: {
     uPalette: fullPalette(35),
     uSwarm: { ...count(6, 1, 9), label: 'Jellyfish', help: 'How many jellyfish swim in the picture.' },
+    uSwimUp: { ...pct(40, 0, 1), label: 'Rising', help: 'How fast they swim up. When one leaves at the top, a new one comes up from below. 0 = they stay where they are.' },
+    uSwarmKinds: { ...pct(80, 0, 1), label: 'Different kinds', help: 'Mixes moon jellies, striped sea nettles, box jellies, lion\'s manes and more, small and big. 0 = all the same kind.' },
     uBellSize: { ...pct(45, 0.05, 0.24), label: 'Size' },
     uTentacleLength: { ...pct(50, 0.8, 5), label: 'Tentacles', help: 'How long the threads under the bell are.' },
     uFrills: { ...pct(55, 0, 1), label: 'Frilly arms', help: 'The soft lace arms in the middle. 0 = only thin threads.' },
@@ -920,9 +922,13 @@ export const SHADER_UNIFORM_TEMPLATES = {
   gears: {
     uPalette: fullPalette(42),
     uTeeth: { ...count(20, 8, 40), step: 4, label: 'Teeth', help: 'How many teeth each gear has. It goes in steps of 4, so all neighbors fit into each other.' },
-    uGearSize: { ...pct(50, 0.18, 0.75), label: 'Gear size' },
+    uGearSize: { ...pct(30, 0.18, 0.75), label: 'Gear size' },
     uGearLayers: { ...count(3, 1, 4), label: 'Layers', help: 'How many layers of gears lie behind each other.' },
     uGearCount: { ...pct(65, 0.15, 1), label: 'How many gears', help: 'Low leaves gaps to look through, high fills every place.' },
+    uGearMix: { ...pct(45, 0, 1), label: 'Big and small', help: 'Puts big wheels and tiny ones between the others. 0 = all wheels in a layer have the same size.' },
+    uGearPlanets: { ...pct(35, 0, 1), label: 'Planet gears', help: 'Rings with teeth on the inside. Small gears travel round in them, like planets round a sun. 0 = none.' },
+    uGearOvals: { ...pct(30, 0, 1), label: 'Oval gears', help: 'Pairs that are not round and still fit: one speeds up while the other slows down. 0 = none.' },
+    uGearRacks: { ...pct(25, 0, 1), label: 'Straight gears', help: 'Long bars with teeth that slide through the picture and turn wheels (a rack and pinion). 0 = none.' },
     uGearMetal: { ...pct(65, 0, 1), label: 'Real metal', help: 'High is brass, steel and copper. Low is painted in the colors of the palette.' },
     uGearShine: { ...pct(55, 0, 1.5), label: 'Shine' },
     uSpin: { ...pct(35, 0, 1.5), label: 'Turning', help: 'How fast the gears turn. 0 stops the machine.' },
