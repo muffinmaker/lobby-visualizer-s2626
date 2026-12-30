@@ -47,6 +47,7 @@ const GEAR_STYLES = ['Real gears', 'Plain', 'CAD model', 'CAD drawing', 'Bluepri
 // Draws itself (uGearsDraw): one round is a drawing that is made (1), gears that turn (RUNS), and lines that fade (FADES).
 const RUNS = 2;
 const FADES = 0.2;
+const FIRST_LINES = 0.24; // from here on every drawing soon has lines
 const SHEETS = 97; // after this many drawings the first one comes again
 const ease = (x) => { const f = Math.max(0, Math.min(1, x)); return f * f * (3 - 2 * f); };
 
@@ -62,10 +63,11 @@ function drawOn(u, step) {
     run.value = 0;
     return changed;
   }
-  if (changed) pen.clock = 0.24; // the first lines are there at once
-  pen.clock += step * (0.1 + 0.5 * u.uGearsDraw.value);
+  if (changed) pen.clock = FIRST_LINES; // they are there at once
+  // Many drawings have nothing to draw before that moment, so the pencil hurries to it: the paper is not empty for long.
+  pen.clock += step * (0.1 + 0.5 * u.uGearsDraw.value) * (pen.clock < FIRST_LINES + 0.05 ? 8 : 1);
   if (pen.clock >= 1 + RUNS + FADES) {
-    pen.clock = 0.1; // nothing is drawn much earlier, so the paper is not empty for long
+    pen.clock = 0.1; // nothing is drawn much earlier
     run.value = 0;
     sheet.value = (sheet.value + 1) % SHEETS;
   }

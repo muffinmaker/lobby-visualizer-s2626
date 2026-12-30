@@ -2091,6 +2091,12 @@ try {
     await until('gears that turn after the pencil', () => engine.world.scenes.gears?.turning === 1 && drawing.uGearsRun.value > 0.01);
     drawing.uGearsPen.clock = 3.19;
     await until('a new drawing', () => drawing.uGearsSheet.value === 1 && drawing.uGearsPen.value < 1);
+    // Nothing is drawn in the first quarter of most drawings, so that must be over soon, also at a calm pace.
+    change({ uGearsDraw: 45, uSpeed: 20 });
+    drawing.uGearsPen.clock = 0.1;
+    const emptySince = performance.now();
+    await until('the first lines of a new drawing', () => drawing.uGearsPen.clock > 0.28);
+    if (performance.now() - emptySince > 3000) wrong.push(`a new drawing that is empty for ${Math.round((performance.now() - emptySince) / 1000)} s`);
     back();
     await until('the whole drawing again', () => drawing.uGearsPen.value === 1 && drawing.uGearsSheet.value === 0);
     q.openVisual('skygarden');
