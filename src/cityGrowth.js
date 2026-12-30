@@ -19,6 +19,9 @@ const SINK = 1.7;
 const MOST_UP = 0.85; // of the plots, while the music goes on
 const QUIET_PACE = 3.5; // without music, it takes so many times longer until the next one
 
+/** Seconds that a building takes to rise, by Growing speed (0-1). */
+export const riseSeconds = (pace) => RISE[0] * (RISE[1] / RISE[0]) ** pace;
+
 const soft = (x) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
@@ -44,7 +47,7 @@ export class CityGrowth {
 
   /** bands: the 64 of the spectrum. live: 0-1, how much of them is real music. pace: Growing speed, 0-1. */
   update(dt, bands, live, pace) {
-    const rise = RISE[0] * (RISE[1] / RISE[0]) ** pace;
+    const rise = riseSeconds(pace);
     for (let i = 0; i < CITY_PLOTS; i += 1) this.ages[i] = Math.min(LIFE, this.ages[i] + dt / rise);
     const gap = (rise * LIFE) / (PLOTS_EACH * MOST_UP);
     VOICES.forEach(([from, to], voice) => {

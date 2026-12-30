@@ -1340,6 +1340,12 @@ try {
     }
     const hues = s.gui.folders.map((folder) => getComputedStyle(folder.$title).backgroundColor);
     if (new Set(hues).size !== hues.length) problems.push('two sections have the same color');
+    // The two settings picked for a visual are there on every preset, also one that doesn't use them.
+    window.__lobbyQA.openVisual('city');
+    window.__lobbyQA.goToPreset('Downtown');
+    s.markSimpleRows();
+    for (const key of ['uCityStyle', 'uCityMusic']) if (!s.simpleRows.some((row) => row.property === key)) problems.push(`${key} is missing in Simple`);
+    s.setShader(start);
     s.closeAllFolders();
     s.gui.close();
     return problems;
@@ -1351,8 +1357,32 @@ try {
   if (!(await simpleNow())) menuModes.push('someone new does not get Simple');
   // The welcome card makes room for the menu.
   await visitor.waitForSelector('#welcome-card', { timeout: 30000 }).catch(() => menuModes.push('someone new gets no welcome card'));
+  // The count belongs to the visual on the screen, and on a small phone the bar keeps its two lines.
+  await visitor.setViewportSize({ width: 360, height: 640 });
+  await sleep(500);
+  menuModes.push(...await visitor.evaluate(() => {
+    const problems = [];
+    const at = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const presets = document.querySelectorAll('.simple-row select')[1]?.options.length;
+    const count = document.querySelector('.phone-bar .transport-preset-btn').textContent;
+    if (presets && count !== `1/${presets}`) problems.push(`the bar says ${count}, there are ${presets} presets`);
+    if (Math.abs(at('.phone-bar .phone-settings-btn').top - at('.phone-bar .transport-preset-btn').top) > 8) problems.push('Settings falls on a line of its own on a small phone');
+    return problems;
+  }));
+  await visitor.setViewportSize({ width: 740, height: 360 });
+  await sleep(500);
+  if (await visitor.evaluate(() => document.querySelector('#welcome-card').getBoundingClientRect().top < 0)) menuModes.push('the welcome card sticks out above a phone held sideways');
+  const barLines = await visitor.evaluate(() => {
+    const seen = [...document.querySelectorAll('.phone-bar .transport-btn.phone-action')].filter((button) => button.getClientRects().length);
+    return new Set(seen.map((button) => Math.round(button.getBoundingClientRect().top))).size;
+  });
+  if (barLines !== 1) menuModes.push(`the bar takes ${barLines} lines on a phone held sideways`);
+  await visitor.setViewportSize({ width: 390, height: 664 });
+  await sleep(500);
   await visitor.tap('.phone-settings-btn');
   if (await visitor.$('#welcome-card')) menuModes.push('Settings leaves the welcome card over the menu');
+  // The arrow keys start on a setting: on the Pro button, one press of → would leave Simple.
+  if (await visitor.evaluate(() => document.querySelector('.menu-mode').classList.contains('gamepad-menu-focus'))) menuModes.push('the arrow keys start on the Pro button');
   await visitor.evaluate(() => document.querySelector('.menu-mode button').click());
   await visitor.reload({ waitUntil: 'load' });
   await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
@@ -1954,7 +1984,7 @@ try {
     return { heard: [...new Set(heard)], guests };
   });
   for (const want of ['move typewriter', 'changed false', 'changed true']) if (!calls.heard.includes(want)) soundProblems.push(`not heard: ${want} (${calls.heard})`);
-  if (!calls.guests.includes('city')) soundProblems.push('a layer does not join in');
+  if (!calls.guests.includes('skycity')) soundProblems.push(`a layer does not join in (${calls.guests})`); // a new City layer has the towers of the future
   await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Particles that make a galaxy sound like space, each kind its own way and the tour all of them; weather that
   // falls towards you is close by; and a seed always has the same tune.
@@ -1994,6 +2024,65 @@ try {
     return wrong;
   });
   soundProblems.push(...space.map((what) => `not heard: ${what}`));
+  // What happens in the picture is heard: towers that rise, jellyfish that come up, the endless zoom that goes
+  // from one visual to the next, night over the gardens and the new kinds of gears.
+  const events = await qa(async () => {
+    const q = window.__lobbyQA;
+    const { engine } = q.ownSound;
+    const wrong = [];
+    const until = async (what, test, tries = 150) => {
+      for (let i = 0; i < tries; i += 1) {
+        if (test()) return;
+        await new Promise((done) => { setTimeout(done, 100); });
+      }
+      wrong.push(what);
+    };
+    const heard = { tower: 0, swimIn: 0 };
+    for (const name of ['tower', 'swimIn']) {
+      const real = engine[name];
+      engine[name] = (about) => { heard[name] += 1; real.call(engine, about); };
+    }
+    const { step } = engine.stairs;
+    const stairs = [];
+    engine.stairs.step = (number, ...rest) => { stairs.push(number); step.call(engine.stairs, number, ...rest); };
+    // A preset remembers what is changed, so everything goes back for the checks that come after this one.
+    let before = {};
+    const back = () => Object.entries(before).forEach(([key, value]) => q.setValue(key, value));
+    const change = (values) => {
+      before = Object.fromEntries(Object.keys(values).map((key) => [key, q.values()[key]]));
+      Object.entries(values).forEach(([key, value]) => q.setValue(key, value));
+    };
+    q.openVisual('city');
+    change({ uCityStyle: 1, uCityMusic: 100, uCityPace: 100 });
+    await until('the city of the future', () => engine.current?.visual === 'skycity');
+    await until('a tower that rises', () => heard.tower > 0);
+    back();
+    q.openVisual('jelly');
+    change({ uSpeed: 100, uSwimUp: 100, uSwarm: 10 });
+    await until('a jellyfish that comes up', () => heard.swimIn > 0);
+    back();
+    q.openVisual('gears');
+    change({ uGearPlanets: 100 });
+    await until('planet gears', () => engine.world.scenes.gears?.planets > 0.9);
+    back();
+    q.openVisual('skygarden');
+    change({ uDayHour: 5 });
+    await until('crickets at night, and no birds', () => engine.airs.running.has('crickets') && engine.world.scenes.skygarden?.birds < 0.05);
+    back();
+    q.openVisual('mandala');
+    q.addLayer('marble');
+    change({ uDeepWay: 1, uDeepSpeed: 100, uDeepStep: 0 });
+    await until('the other visual in the endless zoom', () => engine.current?.page === 'marble');
+    await until('stairs that go down', () => stairs.length > 2);
+    if (stairs.some((number, i) => i && number >= stairs[i - 1])) wrong.push(`stairs that only go down: ${stairs}`);
+    back();
+    await until('the end of the zoom', () => !engine.world.deep);
+    for (const name of ['tower', 'swimIn']) delete engine[name];
+    delete engine.stairs.step;
+    return wrong;
+  });
+  soundProblems.push(...events.map((what) => `not heard: ${what}`));
+  await qa(() => [...document.querySelectorAll('.lil-gui .shader-remove')].pop()?.click());
   // Every visual has a recipe, and none of the settings end up in a look.
   const noRecipe = await qa(() => {
     const { shaderIds, ownSound, state, label } = window.__lobbyQA;

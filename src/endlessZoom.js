@@ -94,7 +94,9 @@ void main() {
     float wide = mix(0.97, uCorner * 1.03 / (1.0 - uSoft), open);
     float r = reach(q);
     float pixel = 3.0 / (scale * min(uAspect, 1.0) * uHeight);
-    color *= 1.0 - uShade * here * (1.0 - smoothstep(wide * 0.8, wide * 1.4, r));
+    // The shadow is a deeper shade of the picture's own color: only darker would be a gray ring in a light sky.
+    float dark = uShade * here * (1.0 - smoothstep(wide * 0.8, wide * 1.4, r));
+    if (dark > 0.0) color *= pow(clamp(color, 0.001, 1.0), vec3(1.5 * dark)) * (1.0 - 0.35 * dark);
     if (r > wide) continue;
     vec3 next = page(odd, q, scale);
     float solid = here * (1.0 - smoothstep(wide - max(wide * uSoft, pixel), wide, r));

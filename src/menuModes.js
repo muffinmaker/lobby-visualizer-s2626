@@ -81,13 +81,14 @@ export function saveMenuMode(mode) {
 
 /**
  * The names of the ten settings, from the top.
- * specs: the visual's own settings. has(key): is there a row for it that can be used now?
+ * specs: the visual's own settings. has(key, picked): is there a row for it that can be used now? picked: it is in SIMPLE_OWN.
  */
 export function simpleKeys(shaderId, specs, has) {
   const shared = new Set([...SIMPLE_ROWS, ...INSTEAD]);
-  const own = [...(SIMPLE_OWN[shaderId] ?? []), ...Object.keys(specs).filter((key) => !specs[key].extra && specs[key].kind !== 'rgb')]
-    .filter((key, index, all) => !shared.has(key) && all.indexOf(key) === index && has(key));
-  const keys = SIMPLE_ROWS.map((key) => (key === 'own' ? own.shift() : key)).filter((key) => key && has(key));
+  const picked = SIMPLE_OWN[shaderId] ?? [];
+  const own = [...picked, ...Object.keys(specs).filter((key) => !specs[key].extra && specs[key].kind !== 'rgb')]
+    .filter((key, index, all) => !shared.has(key) && all.indexOf(key) === index && has(key, picked.includes(key)));
+  const keys = SIMPLE_ROWS.map((key) => (key === 'own' ? own.shift() : key)).filter((key) => key && has(key, picked.includes(key)));
   const more = [...INSTEAD.filter(has), ...own];
   return [...keys, ...more].slice(0, SIMPLE_COUNT);
 }

@@ -105,6 +105,10 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
   let lastClick = -Infinity;
   let clicks = 0;
   let newLook = false; // another preset came on, and is not heard yet
+  let plots = null; // the buildings of the City: which are up, and how high they came
+  let swimmers = null; // how often each jellyfish has come up
+  let lastTower = [-Infinity, -Infinity]; // rising, sinking
+  let lastSwim = -Infinity;
   let seen = null; // the picture at the last look, to notice what is new
   const speaker = createSpeaker({
     onSpeaking(speaking) {
@@ -201,6 +205,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
         ...world,
         visual: settings.soundMood === 'match' ? world.visual : settings.soundMood,
         layers: settings.soundMood === 'match' ? world.layers : [],
+        scenes: settings.soundMood === 'match' ? world.scenes : {},
         full: settings.soundFull / 100,
         choir: settings.soundChoir / 100,
       });
@@ -219,14 +224,14 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
 
   /** Something happens that the voice may talk about. The weather and good players don't push away what is rarer. */
   function happens(what, visual) {
-    if (moment && ['storm', 'player', 'galaxy'].includes(what)) return;
+    if (moment && ['storm', 'player', 'galaxy', 'tower', 'swimmer'].includes(what)) return;
     moment = { what, visual, at: window.performance.now() };
   }
 
   /** Compare the picture with a moment ago. */
   function notice(world) {
     const { rain, snow, confetti = 0 } = world.weather;
-    const now = { visual: world.visual, galaxy: world.galaxy?.name, rain: rain > 0.05, snow: snow > 0.05, confetti: confetti > 0.05, strike: world.strike };
+    const now = { visual: world.visual, galaxy: world.galaxy?.name, rain: rain > 0.05, snow: snow > 0.05, confetti: confetti > 0.05, strike: world.strike, deep: Boolean(world.deep) };
     if (seen) {
       // A visual that was just opened comes with its preset: only the longer sound for that is played.
       const other = now.visual !== seen.visual;
@@ -235,10 +240,59 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       if ((other || (newLook && !flies)) && engine.ctx.state === 'running') engine.changed({ visual: other });
       if (now.galaxy && flies) happens('galaxy', now.galaxy);
       if (now.strike && now.strike !== seen.strike && !world.calm) happens('storm');
+      if (now.deep && !seen.deep) happens('deep');
       for (const what of ['rain', 'snow', 'confetti']) if (now[what] && !seen[what]) happens(what);
     }
     newLook = false;
     seen = now;
+    noticeTowers(world);
+    noticeSwimmers(world);
+  }
+
+  const mayPlay = () => engine.ctx.state === 'running' && heard().scape && settings.soundMood === 'match';
+
+  /** Buildings that start to rise or to sink. Not all of them: a big city would be a lot of notes. */
+  function noticeTowers({ towers }) {
+    if (!towers) {
+      plots = null;
+      return;
+    }
+    const { heights, seconds } = towers;
+    if (!plots) {
+      plots = Array.from(heights, (height) => ({ is: height > 0.02 ? 'up' : 'down', top: height }));
+      return;
+    }
+    const now = window.performance.now();
+    plots.forEach((plot, i) => {
+      const height = heights[i];
+      let news = '';
+      if (plot.is === 'down' && height > 0.02) news = 'up';
+      else if (plot.is === 'up' && height < plot.top * 0.9) news = 'sinking';
+      else if (plot.is === 'sinking' && height < 0.01) news = 'down';
+      plot.top = news === 'up' ? height : Math.max(plot.top, height);
+      if (!news) return;
+      plot.is = news;
+      // When the picture listens to this sound, the towers would raise themselves.
+      if (news === 'down' || !mayPlay() || getListening() === 'own') return;
+      const up = news === 'up';
+      if (now - lastTower[up ? 0 : 1] < (up ? 1400 : 3500)) return;
+      lastTower[up ? 0 : 1] = now;
+      engine.tower({ voice: Math.floor((i * 3) / plots.length), up, seconds, pan: ((i * 0.618) % 1) * 1.5 - 0.75 });
+      if (up) happens('tower');
+    });
+  }
+
+  /** A jellyfish that has left at the top comes up from below as another one. */
+  function noticeSwimmers({ swimmers: list }) {
+    const before = swimmers;
+    swimmers = list;
+    if (!list || !before) return;
+    const now = window.performance.now();
+    const fresh = list.find(({ turn }, i) => before[i] && turn === before[i].turn + 1);
+    if (!fresh || !mayPlay() || now - lastSwim < 2500) return;
+    lastSwim = now;
+    engine.swimIn({ size: fresh.size, pan: fresh.pan });
+    happens('swimmer');
   }
 
   // ---------- the spoken voice ----------
@@ -321,6 +375,8 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
         nextSpeechAt = window.performance.now() + 4000;
         lastVisual = '';
         seen = null;
+        plots = null;
+        swimmers = null;
         moment = null;
       }
       apply();
@@ -349,8 +405,8 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     },
     /** The visual on the screen grows, blooms or is born again (src/lifeCycle.js). */
     lived(event) {
-      const { visual, galaxy } = getWorld();
-      if (!api.playing || !heard().scape || event.visual !== (galaxy ? 'particles' : visual)) return;
+      const { visual, shown } = getWorld();
+      if (!api.playing || !heard().scape || event.visual !== shown) return;
       engine.lived(event);
       if (event.type === 'born') happens('born', visual);
       else if (event.type === 'stage' && ['blooming', 'old'].includes(event.stage)) happens(event.stage, visual);

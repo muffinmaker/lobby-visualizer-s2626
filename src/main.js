@@ -1550,7 +1550,7 @@ async function start() {
     presetManager.currentPreset.name,
     { changeShader: true },
   );
-  presetManager.setActiveShader(settings.state.shader);
+  refreshPresetTransportLabel(); // the toolbar was made before this visual was picked
 
   if (settings.state.liteMode) {
     settings.setLiteMode(true, { silent: true, skipSave: true, init: true });

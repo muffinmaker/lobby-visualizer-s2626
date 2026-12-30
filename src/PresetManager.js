@@ -2252,8 +2252,8 @@ const PRESET_LIST = [
     shader: 'jelly',
     values: {
       uSpeed: 12, uBrightness: 50, uSaturation: 72, uBloom: 40,
-      uSwarm: 2, uBellSize: 95, uTentacleLength: 45, uFrills: 100, uSwimPulse: 65, uCurrent: 35, uDeepWater: 70, uGlow: 60, uZoom: 50, uJellyPlankton: 80, uJellyDots: 40,
-      uSwimUp: 50, uSwarmKinds: 45,
+      uSwarm: 4, uBellSize: 95, uTentacleLength: 45, uFrills: 100, uSwimPulse: 65, uCurrent: 35, uDeepWater: 70, uGlow: 60, uZoom: 50, uJellyPlankton: 80, uJellyDots: 40,
+      uSwimUp: 35, uSwarmKinds: 45, // four, so there is always one in the picture while they rise
     },
   },
   {
@@ -3561,7 +3561,7 @@ const PRESET_LIST = [
     name: 'A City Is Born',
     shader: 'city',
     values: {
-      uSpeed: 14, uBrightness: 52, uSaturation: 66, uBloom: 22, uSkylineHeight: 62, uSkylineWidth: 36, uSkylineLevel: 14, uSkylineWindows: 62, uSkylineTint: 40, uSkylineHaze: 38, uCityTowers: 30, uOwnSky: 100, uOwnSkyHour: 24, uPalette: 47,
+      uSpeed: 14, uBrightness: 52, uSaturation: 66, uBloom: 22, uSkylineHeight: 80, uSkylineWidth: 50, uSkylineLevel: 20, uSkylineWindows: 62, uSkylineTint: 45, uSkylineHaze: 42, uCityTowers: 30, uCityStyle: 3, uCityPanes: 55, uCityLamps: 25, uCityTraffic: 30, uOwnSky: 100, uOwnSkyHour: 24, uPalette: 47,
       uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 65,
     },
   },

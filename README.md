@@ -211,6 +211,7 @@ flowchart TD
 | `src/sound/ownSound.js` | The visualizer's own sound: the switch, the volumes, when it must be silent, and when the voice speaks. |
 | `src/sound/soundscapes.js` | One recipe for each visual (mood, chords, instruments, the sounds of the place), and the composer that plays it. |
 | `src/sound/galaxySounds.js` | What each kind of galaxy changes in that music. |
+| `src/sound/sceneSounds.js`, `src/sound/pictureNow.js` | Sounds for what starts by itself in a picture (towers, jellyfish, the endless zoom), and what the picture shows at this moment. |
 | `src/sound/clickSounds.js` | What a click sounds like in each visual. |
 | `src/sound/instruments.js`, `src/sound/notes.js`, `src/sound/SoundEngine.js` | The instruments, made from plain waves and noise; which notes fit together; and the mixing desk with the limiter. |
 | `src/sound/speaker.js`, `src/sound/spokenLines.js` | The spoken voice and what it says. |
@@ -385,6 +386,8 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 
 - **Soundscape**: each visual has its own mood, chords, instruments, moving patterns and place: waves at the lake, crickets under the fireworks, drops in the cave. Nothing is a recording or a loop: it is made up while it plays. It starts with a few notes and grows for the first minutes, or together with the visual when that grows, blooms and gets old. **Mood** keeps one soundscape whatever is on the screen, **Liveliness** sets how much goes on, and **Singing** how much a choir joins in.
 - **Galaxies**: Particles sound like space while they make a galaxy, and every kind has its own sound: a ring goes round you, jets rush up and down, two that meet call and answer. On the Galaxy Tour one tune travels along, and every galaxy plays it on its own instrument.
+- **It follows the picture**: towers of the sci-fi city climb in notes while they rise and go down when they sink, every new jellyfish sings as it comes up (big ones low, small ones high), planet, oval and straight gears each have their own movement, and Sky Gardens, Sun Window and Garden Town change with the time of day, the water and the wind: birds by day, crickets by night.
+- **Endless zoom**: stairs of notes that go down for ever and never get lower, or up when it rises out. With layers, each visual plays the tune when you arrive in it.
 - **Seed**: every number of the Seed slider also has its own tune, always the same one.
 - **Clicks**: higher on the screen is a higher note, left and right are left and right, and all notes fit together. Where a click does something in the visual it sounds like it: a rocket, a stone in the water, cracking ice. The soundscape remembers what people play and uses it in its tunes.
 - **Weather**: rain, wind, thunder, snow, confetti, twinkles and floating lights, when Weather & Sparkle shows them. Thunder follows the flash. When it **Falls** towards you it is close and all around, and you softly hear it land; away from you it fades into the distance.
