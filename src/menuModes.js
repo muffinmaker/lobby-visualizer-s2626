@@ -30,7 +30,7 @@ const SIMPLE_OWN = {
   gardentown: ['uTownPlan', 'uDayHour'],
   fractals: ['uFractal', 'uDive'],
   frost: ['uIceArms', 'uIceBranch'],
-  gears: ['uGearCount', 'uGearMix'],
+  gears: ['uGearsStyle', 'uGearMix'],
   gem: ['uMineral', 'uStoneCount'],
   illusions: ['uIllusion', 'uTrick'],
   jelly: ['uSwarm', 'uSwarmKinds'],

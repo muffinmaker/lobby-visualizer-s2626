@@ -2311,6 +2311,51 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Plain Gears',
+    shader: 'gears',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 1,
+      uTeeth: 16, uGearSize: 34, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 35, uGlow: 40, uZoom: 50,
+      uGearMix: 50, uGearPlanets: 35, uGearOvals: 30, uGearRacks: 25,
+    },
+  },
+  {
+    name: 'CAD Assembly',
+    shader: 'gears',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 2,
+      uTeeth: 20, uGearSize: 38, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uGearShine: 55, uSpin: 30, uGlow: 45, uZoom: 50,
+      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+    },
+  },
+  {
+    name: 'CAD Lines',
+    shader: 'gears',
+    values: {
+      uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 20, uGearsStyle: 3,
+      uTeeth: 20, uGearSize: 42, uGearLayers: 2, uGearCount: 90, uGearMetal: 100, uSpin: 30, uGlow: 45, uZoom: 50,
+      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 30,
+    },
+  },
+  {
+    name: 'Gear Blueprint',
+    shader: 'gears',
+    values: {
+      uSpeed: 16, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 4, uGearsNotes: 65,
+      uTeeth: 20, uGearSize: 46, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 28, uGlow: 50, uZoom: 50,
+      uGearMix: 55, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+    },
+  },
+  {
+    name: 'Inventor\'s Sketch',
+    shader: 'gears',
+    values: {
+      uSpeed: 15, uBrightness: 50, uSaturation: 67, uBloom: 5, uGearsStyle: 5, uGearsNotes: 40,
+      uTeeth: 24, uGearSize: 46, uGearLayers: 2, uGearCount: 75, uGearMetal: 100, uSpin: 26, uGlow: 45, uZoom: 50,
+      uGearMix: 55, uGearPlanets: 50, uGearOvals: 45, uGearRacks: 20,
+    },
+  },
+  {
     name: 'Julia Drift',
     shader: 'fractals',
     values: {

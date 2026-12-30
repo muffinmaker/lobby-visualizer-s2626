@@ -3127,7 +3127,7 @@ export class SettingsPanel {
   /** Which extra looks does this look use? Those stay in sight. */
   markSpareRows(values) {
     this.spareKeys = (this.spareSpecs ?? [])
-      .filter(([key, spec]) => (values[key] ?? spec.value) === spec.value && !this.driftManager.isEnabled(key) && !this.rangeDrift.moves(key))
+      .filter(([key, spec]) => !spec.inSight && (values[key] ?? spec.value) === spec.value && !this.driftManager.isEnabled(key) && !this.rangeDrift.moves(key))
       .map(([key]) => key);
     this.setSpareRows(this.spareShown, { remember: false });
   }

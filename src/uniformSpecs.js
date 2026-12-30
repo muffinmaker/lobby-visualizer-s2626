@@ -1025,7 +1025,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGearPlanets: { ...pct(35, 0, 1), label: 'Planet gears', help: 'Rings with teeth on the inside. Small gears travel round in them, like planets round a sun. 0 = none.' },
     uGearOvals: { ...pct(30, 0, 1), label: 'Oval gears', help: 'Pairs that are not round and still fit: one speeds up while the other slows down. 0 = none.' },
     uGearRacks: { ...pct(25, 0, 1), label: 'Straight gears', help: 'Long bars with teeth that slide through the picture and turn wheels (a rack and pinion). 0 = none.' },
-    uGearMetal: { ...pct(65, 0, 1), label: 'Real metal', help: 'High is brass, steel and copper. Low is painted in the colors of the palette.' },
+    uGearMetal: { ...pct(65, 0, 1), label: 'Real metal', help: 'High is brass, steel and copper. Low is painted in the colors of the palette. In the drawings, high has the usual colors of such a drawing.' },
     uGearShine: { ...pct(55, 0, 1.5), label: 'Shine' },
     uSpin: { ...pct(35, 0, 1.5), label: 'Turning', help: 'How fast the gears turn. 0 stops the machine.' },
     uGlow: { ...pct(45, 0, 1.4), label: 'Glow', help: 'Warm light from behind the gears, and around the jewels.' },
