@@ -59,6 +59,7 @@ const SECTIONS = [
     title: 'Drift',
     body: `
       <p>Press <strong>Drift</strong> at the top of the menu, and every slider gets a line with two handles. Drag them to a lowest and a highest value: the slider then moves slowly from one to the other and back, on every visual. The numbers beside the line switch that slider off and on. <strong>Drift speed</strong> sets the pace. Press Drift again and everything stands still; the handles are remembered.</p>
+      <p>The <strong>arrows ◀ ▶</strong> beside a slider: one click and it creeps slowly that way, then stays where it ends up. The same arrow again stops it, the other one turns it around.</p>
       <p>The small square to the left of a slider lets it wander without the Drift button. Tick it and that value slowly wanders on its own: a pause, then a slow blend to a new value.</p>
       <p><strong>Auto for this section</strong> ticks every square in a section. <strong>Drift Timing (slow change)</strong> sets how long it waits and how long each blend takes.</p>
     `,
