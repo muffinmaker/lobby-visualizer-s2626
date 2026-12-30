@@ -52,7 +52,7 @@ export class CityGrowth {
       for (let i = from; i < to; i += 1) level += bands[i] / (to - from);
       const sudden = level > this.average[voice] + SUDDEN;
       this.average[voice] += (level - this.average[voice]) * (1 - Math.exp(-dt / 1.2));
-      const music = live > 0.5;
+      const music = live > 0.3; // a lone bass fills few of the bands, so it never gets to 1
       const loud = music ? Math.min(1, this.average[voice] * 2) : 0.5;
       this.loudness[voice] += (loud - this.loudness[voice]) * (1 - Math.exp(-dt / 2.5));
       this.waited[voice] += dt;

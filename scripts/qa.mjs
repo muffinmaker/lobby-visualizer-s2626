@@ -2670,7 +2670,7 @@ try {
       let fastest = 0;
       for (let t = 0; t < seconds; t += 1 / 30) {
         heard.freqData.fill(0);
-        heard.freqData.fill(40, 200, 300); // the room is never quite silent, or the picture goes by its own clock
+        heard.freqData.fill(90, 200, 300); // the room is never quite silent, or the picture goes by its own clock
         if (beats) heard.freqData.fill(Math.round(230 * Math.exp(-(t % 0.5) * 8)), 0, 8);
         const was = [...uCityRise.value];
         visualizer.updateSpectrum(1 / 30, heard);
@@ -2685,7 +2685,7 @@ try {
     addLayer('city');
     const [fresh] = mixerSnapshot().map((layer) => layer.values);
     if (fresh?.uCityStyle !== 3) problems.push('a new city layer does not start with the towers');
-    restoreMixer([{ on: true, shader: 'city', mix: 100, values: { uSkylineHeight: 48 } }]);
+    restoreMixer(mixerSnapshot().map((layer) => ({ ...layer, values: { uSkylineHeight: 48 } })));
     const [old] = mixerSnapshot().map((layer) => layer.values);
     if (old?.uCityStyle !== 0 || old.uCityMusic !== 0 || old.uSkylineWidth !== 40 || old.uSkylineHeight !== 48) problems.push(`an older city layer changed: ${JSON.stringify(old)}`);
     restoreMixer([]);
