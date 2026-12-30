@@ -25,7 +25,9 @@ import { EndlessZoom, TOGETHER, ZOOM_MAIN } from './endlessZoom.js';
 import { SEED_BLEND, SEED_KEY, seedSteps } from './seed.js';
 import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE, usesPlants } from './lifeCycle.js';
 
-const FX3D_DONUT = 6; // in the list Wrap onto (uFx3dShape)
+// In the list Wrap onto (uFx3dShape): 5 cube, 7 diamond and 8 room turn as a whole. On 6, the donut, and 9 and up,
+// its relatives, the picture runs along the ring.
+const isRing = (shape) => shape === 6 || shape > 8;
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
@@ -425,11 +427,114 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
   return at * 0.5;
 }
 
-// Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling, 5 and up see solidShape.
+// The relatives of the donut: 9 a knot, 10 a rope ring, 11 a twisted ring, 12 a Moebius ring, 13 two linked rings, 14 a coil ring.
+// All but the linked rings are strands that wind around a ring. One strand goes round several times before it meets
+// its own start, so the picture runs along the whole of it without a seam.
+// Gives the distance to the shape. spot: where on the picture; x is in picture widths, and even after the whole strand.
+float ringDistance(vec3 at, out vec2 spot) {
+  const float TURN = 6.2831853;
+  if (uFx3dShape > 12.5 && uFx3dShape < 13.5) {
+    vec3 a = vec3(at.x + 0.4, at.y, at.z);
+    vec3 b = vec3(at.x - 0.4, at.z, at.y);
+    vec2 tubeA = vec2(length(a.xy) - 0.8, a.z);
+    vec2 tubeB = vec2(length(b.xy) - 0.8, b.z);
+    bool first = dot(tubeA, tubeA) < dot(tubeB, tubeB);
+    vec2 tube = first ? tubeA : tubeB;
+    vec2 ring = first ? a.xy : b.xy;
+    spot = vec2(2.0 * atan(ring.y, ring.x) / TURN + (first ? 0.0 : 1.0), abs(atan(tube.y, tube.x)) / TURN - 0.25);
+    return length(tube) - 0.23;
+  }
+  float around = atan(at.y, at.x);
+  float far = max(length(at.xy), 0.05);
+  if (uFx3dShape > 13.5) {
+    // A wire wound 11 times around a ring that isn't there.
+    const float WINDS = 11.0;
+    vec2 tube = vec2(far - 1.0, at.z);
+    float angle = atan(tube.y, tube.x);
+    float off = around * WINDS - angle;
+    float wind = floor(off / TURN + 0.5);
+    float lean = far / WINDS;
+    vec2 wire = vec2(length(tube) - 0.33, (off - wind * TURN) * lean * 0.33 / sqrt(0.1089 + lean * lean));
+    spot = vec2((angle / TURN + wind) / WINDS * 12.0, abs(atan(wire.y, wire.x)) / TURN - 0.25);
+    return length(wire) - 0.105;
+  }
+  // strands: how many you see in a cut. winds: how often they wind around in one round; times strands it is one
+  // more than a multiple of strands, so after one round each strand goes on as the next one.
+  bool knot = uFx3dShape < 9.5;
+  bool rope = uFx3dShape > 9.5 && uFx3dShape < 10.5;
+  bool twisted = uFx3dShape > 10.5 && uFx3dShape < 11.5;
+  float strands = knot ? 2.0 : rope ? 3.0 : twisted ? 4.0 : 2.0;
+  float winds = knot ? 1.5 : rope ? 10.0 / 3.0 : twisted ? 1.25 : 0.5;
+  float middle = knot ? 0.88 : rope ? 1.0 : twisted ? 1.0 : 0.95;
+  float pictures = knot ? 6.0 : rope ? 10.0 : twisted ? 16.0 : 6.0;
+  vec2 cut = vec2(far - middle, at.z);
+  float strand = floor((atan(cut.y, cut.x) - winds * around) * strands / TURN + 0.5);
+  float turn = winds * around + strand * TURN / strands;
+  float c = cos(turn);
+  float s = sin(turn);
+  float steep = winds / far;
+  float slow = 1.0 / sqrt(1.0 + dot(cut, cut) * steep * steep);
+  cut = vec2(cut.x * c + cut.y * s, cut.y * c - cut.x * s);
+  spot.x = (around / TURN + mod(strand, strands)) / strands * pictures;
+  if (knot || rope) {
+    float out1 = knot ? 0.36 : 0.25;
+    cut.x -= out1;
+    float rise = winds * out1 / (middle + out1 * c); // a strand that leans is still round
+    cut.y /= sqrt(1.0 + rise * rise);
+    spot.y = abs(atan(cut.y, cut.x)) / TURN - 0.25;
+    return (length(cut) - (knot ? 0.23 : 0.2)) * 0.75;
+  }
+  vec2 size = twisted ? vec2(0.32) : vec2(0.045, 0.47);
+  spot.y = cut.y / size.y * 0.5;
+  vec2 over = abs(cut) - size + 0.03;
+  return (length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - 0.03) * slow;
+}
+
+vec2 ringShape(vec2 p, out float cover, out float light) {
+  const vec3 SUN = vec3(-0.42, 0.66, 0.62);
+  float lean = uFx3dShape < 9.5 ? 0.35 : uFx3dShape < 11.5 ? 0.85 : uFx3dShape < 12.5 ? -0.95 : uFx3dShape < 13.5 ? 0.6 : 0.85;
+  mat3 m = transpose(uShapeTurn) * turnXY(lean + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
+  vec3 ro = vec3(0.0, 0.0, 4.0) * m;
+  p *= max(1.0, 0.9 / uAspect); // on a tall screen the whole ring fits the width
+  vec3 rd = normalize(vec3(p * 0.82, -1.0)) * m;
+  cover = 0.0;
+  light = 0.0;
+  // Only rays that come near it have to look for it.
+  float mid = -dot(ro, rd);
+  float half2 = 2.4 - dot(ro, ro) + mid * mid;
+  if (half2 <= 0.0) return vec2(0.0);
+  float reach = sqrt(half2);
+  float t = mid - reach;
+  float near = 1.0;
+  vec2 spot;
+  vec3 at = ro;
+  for (int i = 0; i < 64; i++) {
+    at = ro + rd * t;
+    float d = ringDistance(at, spot);
+    near = min(near, d / t);
+    if (d < 0.001 || t > mid + reach) break;
+    t += d * 0.9;
+  }
+  cover = smoothstep(0.0025, 0.0005, near);
+  if (cover <= 0.0) return vec2(0.0);
+  vec2 e = vec2(1.0, -1.0) * 0.002;
+  vec2 skip;
+  vec3 n = normalize(e.xyy * ringDistance(at + e.xyy, skip) + e.yyx * ringDistance(at + e.yyx, skip)
+    + e.yxy * ringDistance(at + e.yxy, skip) + e.xxx * ringDistance(at + e.xxx, skip));
+  light = 0.16 + 0.84 * max(dot(n, SUN * m), 0.0);
+  // Darker where another strand is close by.
+  light *= mix(0.35, 1.0, clamp(ringDistance(at + n * 0.14, skip) / 0.11, 0.0, 1.0));
+  // A tall screen has narrow pictures: more of them, so they are not stretched.
+  return vec2(spot.x * max(1.0, floor(1.0 / uAspect + 0.5)) * uAspect + uTravel, spot.y);
+}
+
+// Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling, 5 to 8 see solidShape, 9 and up ringShape.
 vec2 wrapShape(vec2 p) {
   float cover = 1.0;
   float light = 1.0;
-  if (uFx3dShape > 4.5) {
+  if (uFx3dShape > 8.5) {
+    p = ringShape(p, cover, light);
+  } else if (uFx3dShape > 4.5) {
     p = solidShape(p, cover, light);
   } else if (uFx3dShape < 1.5) {
     vec2 g = p / 0.46;
@@ -3144,9 +3249,9 @@ export class Visualizer {
       cam.tiltY += phone.leanY;
     }
     // Motion over a 3D shape. The folded picture repeats every 2 heights (tunnel, floor)
-    // or 2 widths (globe, column, donut). The cube, diamond and room turn, so theirs is a full turn.
+    // or 2 widths (globe, column, donut and its relatives). The cube, diamond and room turn, so theirs is a full turn.
     const shape = smoothed.uFx3dShape ?? 0;
-    const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
+    const period = shape > 4.5 && !isRing(shape) ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
     // Turned by hand. The shader needs the way back: from the screen to the shape. A column only turns sideways.
     const [turnX, turnY] = [smoothed.uFx3dTurnX ?? 0, shape === 2 ? 0 : smoothed.uFx3dTurnY ?? 0];
@@ -3593,8 +3698,8 @@ export class Visualizer {
   /** `values` with what the life cycle and the seed make of them. ui: the same settings as slider values. */
   grown(shaderId, values, ui, specs) {
     const out = { ...values, ...this.life.numbers() };
-    // The middle of the picture lies in the hole of the donut: something small there would be a black screen.
-    if (ui.uFx3dShape === FX3D_DONUT && out.uLifeOn) out.uLifeGrow = 0.5 + 0.5 * out.uLifeGrow;
+    // The middle of the picture lies in the hole of the donut and its relatives: something small there would be a black screen.
+    if (isRing(ui.uFx3dShape) && out.uLifeOn) out.uLifeGrow = 0.5 + 0.5 * out.uLifeGrow;
     out.uLifeKind += this.seed;
     const all = seedSteps(shaderId, this.seed, specs, ui);
     for (const [key, steps] of Object.entries(this.life.steps(shaderId, specs, ui) ?? {})) all[key] = (all[key] ?? 0) + steps;

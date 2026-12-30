@@ -61,7 +61,7 @@ const EFFECTS = [
     'uFx3dCloth', 'uFx3dFloor', 'uFx3dSway', 'uFxFisheye', 'uFx3dRelief', 'uFx3dGlasses',
     'uFxSnow', 'uFxRain', 'uFxConfetti', 'uFxSparkle', 'uFxBokeh', 'uFxLeak', 'uFxLightning',
     'uFxDither', 'uFxCrt', 'uFxVhs', 'uFxRollBar', 'uFxStatic', 'uFxOldFilm'].map((key) => [key, { [key]: 70 }]),
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`shape${n}`, { uFx3dShape: n }]),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((n) => [`shape${n}`, { uFx3dShape: n }]),
   ...[1, 2, 3].map((n) => [`build${n}`, { uFx3dBuild: n }]),
   ...[1, 2, 3].map((n) => [`build${n}-high`, { uFx3dBuild: n, uFx3dHeight: 100, uFx3dBlock: 0 }]),
   ['build2-glasses', { uFx3dBuild: 2, uFx3dGlasses: 50 }],
