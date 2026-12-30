@@ -262,16 +262,18 @@
       .lil-gui {
         --background-color: rgb(31 31 31 / var(--menu-bg-alpha));
         --title-background-color: rgb(17 17 17 / var(--menu-bg-alpha));
-        --name-width: 44%;
-        --name-frac: 0.44; /* same as --name-width, as a number */
+        --name-width: 40%;
+        --name-frac: 0.4; /* same as --name-width, as a number */
         --spacing: 2px;
         /*
-         * The columns of a row: name | box | slider or choice | value.
-         * box = drift square, checkbox or ◀ (--check-size). value = number box (--value-width).
+         * The columns of a row: name | box | ◀ | slider or choice | ▶ | value.
+         * box = drift square or checkbox (--check-size). ◀ ▶ = the arrows (--arrow-size). value = number box (--value-width).
          * --inline-gap is the space between them.
          */
         --inline-gap: 2px;
         --check-size: 14px;
+        --arrow-size: 12px;
+        --before-slider: calc(var(--check-size) + var(--arrow-size) + 2 * var(--inline-gap));
         --checkbox-size: var(--check-size);
         --value-width: 36px;
         --head-icon: var(--widget-height); /* the ↻ and 🔒 columns of a section header */
@@ -284,7 +286,7 @@
       }
 
       .lil-gui.root:not(.phone-bar) {
-        --menu-width: 256px;
+        --menu-width: 284px;
         width: min(92vw, var(--menu-width));
         max-width: min(92vw, var(--menu-width));
       }
@@ -310,6 +312,7 @@
         --spacing: calc(2px * var(--menu-scale));
         --inline-gap: calc(2px * var(--menu-scale));
         --check-size: calc(14px * var(--menu-scale));
+        --arrow-size: calc(12px * var(--menu-scale));
         --padding: calc(4px * var(--menu-scale));
         --widget-padding: 0 0 0 calc(4.5px * var(--menu-scale));
         --title-height: calc(var(--widget-height) + var(--spacing) * 1.25);
@@ -627,6 +630,9 @@
         cursor: pointer;
       }
 
+      /* ◀ stands above the sliders' ◀, so the choice starts where a slider does. */
+      .lil-gui .controller.has-option-stepper .option-step:first-child { width: var(--arrow-size); margin-left: calc(var(--check-size) + var(--inline-gap)); }
+
       .lil-gui .controller.has-option-stepper .option-step:hover {
         background: var(--hover-color);
       }
@@ -659,7 +665,7 @@
         cursor: pointer;
       }
 
-      .lil-gui .controller.color-row .display { flex: 1 1 auto; width: auto; }
+      .lil-gui .controller.color-row .display { flex: 1 1 auto; width: auto; margin: 0 calc(var(--arrow-size) + var(--inline-gap)); }
 
       .lil-gui .controller.color-row input[type=text] {
         width: calc(var(--value-width) + 1.1rem);
@@ -672,9 +678,31 @@
 
       /* No drift square on this row: keep its place empty, so the slider still starts and ends
          where the others do. */
-      .lil-gui .controller.number.hasSlider:not(.param-row) .slider {
-        margin-left: calc(var(--check-size) + var(--inline-gap));
+      .lil-gui .controller.number.hasSlider:not(.param-row):not(.has-arrows) .slider { margin-left: var(--before-slider); }
+      .lil-gui .controller.number.hasSlider.param-row:not(.has-arrows) .slider { margin-left: calc(var(--arrow-size) + var(--inline-gap)); }
+      .lil-gui .controller.number.hasSlider:not(.has-arrows) .slider { margin-right: calc(var(--arrow-size) + var(--inline-gap)); }
+      .lil-gui .controller.has-arrows:not(.param-row) .slider-arrow:first-child { margin-left: calc(var(--check-size) + var(--inline-gap)); }
+
+      /* The arrows beside a slider: one click and it creeps that way. Quiet until used. */
+      .lil-gui .controller.has-arrows .slider { flex: 1 1 0; width: 0; min-width: 0; }
+      .lil-gui .slider-arrow {
+        flex: 0 0 var(--arrow-size);
+        width: var(--arrow-size);
+        height: var(--widget-height);
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--widget-border-radius);
+        background: none;
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 0.7em;
+        line-height: 1;
+        text-align: center;
+        cursor: pointer;
       }
+
+      .lil-gui .slider-arrow:hover { background: var(--hover-color); color: #fff; }
+      .lil-gui .slider-arrow.is-on { background: rgba(143, 211, 255, 0.28); color: #8fd3ff; }
 
       .lil-gui .controller.number.hasSlider input:not([type=checkbox]) {
         width: var(--value-width);
@@ -2249,6 +2277,7 @@
         --padding: 6px;
         --inline-gap: 4px;
         --check-size: 18px;
+        --arrow-size: 24px;
         position: fixed !important;
         width: min(92vw, 22rem) !important;
         max-width: min(92vw, 22rem) !important;
@@ -2261,6 +2290,7 @@
       /* Every section sets these again for itself (.lil-gui above), so give them the phone sizes. */
       body.phone-ui .lil-gui.root:not(.phone-bar) .lil-gui {
         --check-size: 20px;
+        --arrow-size: 24px;
         --value-width: 3.1rem;
       }
 
@@ -2484,13 +2514,14 @@
         flex: 0 0 100%;
         gap: var(--inline-gap);
         box-sizing: border-box;
-        padding-left: calc(var(--check-size) + var(--inline-gap));
+        padding-left: var(--before-slider);
       }
 
       .range-track {
         position: relative;
         flex: 1 1 0;
         height: 16px;
+        margin-right: calc(var(--arrow-size) + var(--inline-gap));
         cursor: ew-resize;
         touch-action: pan-y;
       }
