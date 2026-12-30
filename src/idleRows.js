@@ -25,7 +25,8 @@ const WEATHER = Object.keys(WEATHER_EFFECT_UNIFORMS).filter((key) => key !== 'uF
  */
 const SCENERY = ['landscape', 'city', 'water'];
 const NO_SCALE = ['aurora', 'coderain', 'cyclic', 'fireworks', 'frost', 'gears', 'gem', 'illusions', 'jelly', 'knot', 'lace', 'life',
-  'mandala', 'marble', 'orb', 'particles', 'rain', 'reaction', 'smoke', 'spectrum', 'tunnel', ...SCENERY];
+  'mandala', 'marble', 'orb', 'particles', 'rain', 'reaction', 'smoke', 'spectrum', 'tunnel',
+  'skygarden', 'sunwindow', 'gardentown', ...SCENERY];
 const NO_BACKGROUND = ['blocks', 'cave', 'flow', 'fractals', 'kaleido', 'layers', 'metaballs', 'mirrors', 'ribbons', 'wormhole',
   ...NO_SCALE.filter((id) => id !== 'fireworks' && id !== 'particles')];
 /** The main visual and the layers over it. */
@@ -78,6 +79,8 @@ const WAITING = {
   ...all(['uGalaxy', 'uParticlesView', 'uParticlesNatural', 'uParticlesClouds'], 'What they do on Galaxy', (v) => v.uDance === 1),
   ...all(['uParticlesDust'], 'What they do on Galaxy, not a Star ball', (v) => v.uDance === 1 && v.uGalaxy !== 8),
   ...all(['uParticlesArms', 'uParticlesWind'], 'What they do on Galaxy, with arms', (v) => v.uDance === 1 && v.uGalaxy !== 8 && v.uGalaxy !== 11),
+  ...all(['uWindPower'], 'Homes & windmills', (v) => v.uHomes > 0),
+  ...all(['uSunWander'], 'Sunlight', (v) => v.uDaylight > 0),
   ...all(['uCyclicDrop'], 'Seed drops', (v) => v.uSeeds > 0),
   ...all(['uTrailDecay', 'uTrailBlend'], 'Motion trails, in Display & Quality', (v) => v.motionTrails > 0),
   ...all(['uTrailGhost', 'uTrailPersist'], 'Trails stay for below 100, with Motion trails above 0', (v) => v.motionTrails > 0 && v.uTrailDecay < 100),

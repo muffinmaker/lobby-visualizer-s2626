@@ -288,13 +288,21 @@ The first time someone opens the site, a small card in the corner offers **Start
 - **Code Rain**: streams of made-up letters running down the screen. **Streams**, **Stream length** and **Mixed speeds** shape the rain; Sway, Stray letters, Scan line and Color by column are extras.
 - **Smoke**: slow colored smoke as **Clouds**, a **Rising column** or **Low fog**. **Thickness**, **Curls** and **Fine wisps** shape it; Light beams, Embers, Second color and Silver edges are extras.
 
+**Three solarpunk visuals**, where nature and clean technology live together. Each has seven presets, one of them living (🌱):
+
+- **Sky Gardens**: islands float over a sea of clouds, with woods, waterfalls, greenhouses, garden towers and windmills. **Time of day** goes from night with lit windows, through a golden evening, to a clear day. **Homes & windmills**, **Trees & vines** and **Waterfalls** set what is on them. Birds, Airships and Floating seeds are extras.
+- **Sun Window**: a stained-glass window with a sunflower, vines and hills. The sun wanders behind it, so other pieces of glass light up all the time. **Petals**, **Rays** and **Curves** change the drawing, **Lead lines** the metal between the glass. Extras: Shimmer, Sun panels (the petals become solar cells) and Border.
+- **Garden Town**: a green town seen from the air, with vegetable beds, orchards, corn, ponds, fields of sun panels and round homes with green roofs. **Town plan** is Open country, which slides by, or Round town, whose rings you sink into without ever landing. Little lights travel along the paths. Extras: Blossom, Clouds and Balloons.
+
+**Natural colors** on all three goes from real greens and golds to only the colors of the palette.
+
 **Scenery to put on top**: **Landscape** (quiet hills), **City** (a skyline with lit windows) and **Water** (mirrors the picture above it). They are see-through where there is nothing, so they are meant as layers: open Visual Settings & Layers, press **+ Add a layer** and pick one as its Visual. Put Water last, so it mirrors the other layers too. Performance and random picks leave them out.
 
 On their own they stand before a sky of their own: **Own sky** turns it on, and **Time of day** goes from deep night with a moon, through sunset, to a clear day. As a layer they start without it, because the picture below is their sky.
 
 **Scenes**: a preset can bring its own layers. Lights over the City and Cabin by the Lake (Aurora), Harbor Fireworks (Fireworks), Fireflies in the Valley (Particles), Giant Planet Rising (Orb) and Flower Sun at Sea (Mandala) are ready-made. **Save as my own preset** keeps the layers you have on, and so do a preset file and **Copy link to this look**. The next preset without layers puts your own layers back as they were. Presets you saved before this have none and leave your layers alone.
 
-The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
+The visual list is sorted into families: Lines & threads, Patterns, Places to travel through, Nature & scenes, Solarpunk, Scenery to put on top, Liquid & living, Objects & crystals, and Music.
 
 **Clicks inside a visual**: click or tap the picture and the visual itself does something at that spot. A drag does not count as a click.
 
@@ -321,7 +329,7 @@ More ripple options, all at today's normal look until you move them:
 Presets with a 🌱 in front of their name live. Every visual has at least one, such as **Bud to Seed** (Mandala), **From Spark to Smoke** (Smoke) or **Winter Window** (Crystal 2D), and there are living scenes: **City under Northern Lights**, **Fire in the Woods**, **World over the Sea** and **Fireworks over the Hills**. Every new life has other colors and another layout than the one before; **New each time** sets how much.
 
 - **Length of a life**: half a minute to half an hour, 4 minutes at 50. **New each time**: how different the next one is (the first is always the look you picked).
-- **Clicks feed it**: young ones grow faster and old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water and Spiro Marble something new grows where you click: a jellyfish egg, a drop, a star, a water lily, a drop of paint. It stays until that life ends.
+- **Clicks feed it**: young ones grow faster and old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water, Spiro Marble and Sky Gardens something new grows where you click: a jellyfish egg, an island, a drop, a star, a water lily, a drop of paint. It stays until that life ends.
 - **Go to the next stage** and **Start a new life** save you the waiting.
 - It is off in every look, so presets look as they always did, except eight new ones that are made for it: Bud to Seed, Jelly Nursery, Crystal Season, Birth of a World, The Machine, Passing Storm, Fireworks Evening, and One Drop, Many Drops.
 - In Performance, Kiosk and the website background each visual lives one life while it is on. **Shows grow and change** (Visual & Presets → Performance & kiosk options) turns that off. Looks you saved yourself stay just as you saved them.

@@ -198,6 +198,10 @@ export const choice = (value, label, names) => ({
   options: Object.fromEntries(names.map((name, index) => [name, index])),
 });
 
+/** What the solarpunk visuals share. */
+const dayHour = (value) => ({ ...pct(value, 0, 1), label: 'Time of day', help: 'Low is night with lit windows, the middle is a golden evening, 100 is a clear day.' });
+const natural = (value) => ({ ...pct(value, 0, 1), label: 'Natural colors', help: 'High: grass is green and gold is gold. Low: everything takes on the colors of the palette.' });
+
 /**
  * How a new mark combines with an older one under it (src/trailOverlap.js; same order as there).
  * Only the visuals that leave trails have it. `extra`, so Randomize never switches it on.
@@ -564,7 +568,7 @@ export const LIFE_UNIFORMS = Object.fromEntries(Object.entries({
   },
   uLifeFeed: {
     ...pct(50, 0, 2), label: 'Clicks feed it',
-    help: 'Every click or tap helps it along: young ones grow faster, old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water and Spiro Marble something new grows where you click. 50 is normal, 0 is off. Needs Life cycle above 0.',
+    help: 'Every click or tap helps it along: young ones grow faster, old ones bloom once more. In Jellyfish, Metaballs, Aurora, Water, Spiro Marble and Sky Gardens something new grows where you click. 50 is normal, 0 is off. Needs Life cycle above 0.',
   },
   uLifeDiffer: {
     ...pct(50, 0, 1), label: 'New each time',
@@ -915,6 +919,51 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uCurrent: { ...pct(40, 0, 1.6), label: 'Current', help: 'How much the water sways them from side to side. 0 = still water.' },
     uDeepWater: { ...pct(45, 0, 1), label: 'Depth', help: 'How deep down we are. Low is bright blue water, high is nearly black.' },
     uGlow: { ...pct(50, 0, 1.4), label: 'Glow' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  // Solarpunk. Sky Gardens and Garden Town share Time of day, and all three share Natural colors.
+  skygarden: {
+    uPalette: fullPalette(34),
+    uIslands: { ...count(5, 1, 8), label: 'Islands', help: 'How many islands float in the sky.' },
+    uIslandSize: { ...pct(45, 0.09, 0.42), label: 'Island size' },
+    uGreenery: { ...pct(70, 0, 1), label: 'Trees & vines', help: 'How much grows on the islands. 0 = only grass.' },
+    uHomes: { ...pct(65, 0, 1), label: 'Homes & windmills', help: 'How many islands have a greenhouse, a garden tower or a house with a sun roof, and a windmill. 0 = nobody lives there.' },
+    uWaterfalls: { ...pct(50, 0, 1), label: 'Waterfalls', help: 'How many islands have a brook that falls off the edge, and how wide it is. 0 = none.' },
+    uIslandDrift: { ...pct(35, 0, 1.6), label: 'Drifting', help: 'How fast the islands and the clouds glide by. 0 = they hang still.' },
+    uWindPower: { ...pct(40, 0, 1.6), label: 'Wind', help: 'How fast the windmills turn. 0 = no wind.' },
+    uDayHour: dayHour(78),
+    uCloudSea: { ...pct(55, 0, 1), label: 'Sea of clouds', help: 'How high the clouds under the islands reach. 0 = clear air.' },
+    uNatural: natural(85),
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow', help: 'The light around the sun, and in the windows in the evening.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  sunwindow: {
+    uPalette: fullPalette(39),
+    uSunPetals: { ...count(18, 8, 36), label: 'Petals', help: 'How many petals the sunflower has in each of its two rings.' },
+    uSunSize: { ...pct(50, 0.1, 0.42), label: 'Flower size' },
+    uRayPanes: { ...count(12, 4, 24), label: 'Rays', help: 'How many rays of glass run through each half of the sky.' },
+    uWhiplash: { ...pct(55, 0, 1), label: 'Curves', help: 'How much rays, hills and vines bend. 0 = straight and strict, 100 = like plants in the wind.' },
+    uVines: { ...pct(80, 0, 1), label: 'Vines', help: 'How high the plants climb on both sides. 0 = none.' },
+    uGlassHills: { ...pct(55, 0, 1), label: 'Hills', help: 'How high the green hills and the river stand. 0 = only sky.' },
+    uLead: { ...pct(40, 0, 0.009), label: 'Lead lines', help: 'How thick the dark metal between the pieces of glass is. 0 = none.' },
+    uDaylight: { ...pct(60, 0, 1), label: 'Sunlight', help: 'How strongly the sun shines through the window from outside.' },
+    uSunWander: { ...pct(35, 0, 1.6), label: 'Sun wanders', help: 'How fast the bright spot travels behind the glass. 0 = it stays where it is.' },
+    uNatural: natural(85),
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow', help: 'The warm haze where the sunlight comes through.' },
+    uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
+  },
+  gardentown: {
+    uPalette: fullPalette(54),
+    uTownPlan: { ...choice(0, 'Town plan', ['Open country', 'Round town']), help: 'Open country slides by under you. Round town lies in rings around a square, and you sink toward it without ever landing.' },
+    uPlotSize: { ...pct(45, 0.1, 0.5), label: 'Plot size', help: 'How big the gardens are. Low is high up in the air.' },
+    uRoofs: { ...pct(50, 0, 1), label: 'Homes', help: 'How many plots have round homes with green roofs. 0 = only gardens.' },
+    uSunPanels: { ...pct(45, 0, 1), label: 'Sun fields', help: 'How many plots have rows of sun panels. 0 = none.' },
+    uWaterways: { ...pct(40, 0, 1), label: 'Canals', help: 'How wide the water is that winds through the town. 0 = no canals.' },
+    uPathLights: { ...pct(50, 0, 1), label: 'Path lights', help: 'Little lights that travel along the paths between the gardens. 0 = none.' },
+    uTownFlight: { ...pct(35, 0, 1.6), label: 'Flying', help: 'How fast you fly over the town. 0 = you hang still in the air.' },
+    uDayHour: dayHour(80),
+    uNatural: natural(85),
+    uGlow: { ...pct(50, 0, 1.4), label: 'Glow', help: 'How brightly the lamps shine, most of all in the evening.' },
     uZoom: { ...pct(50, 0.4, 1.6), shaderFar: 6 },
   },
   gears: {

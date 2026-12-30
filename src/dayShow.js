@@ -44,6 +44,7 @@ export const DAY_PARTS = [
     palettes: [29, 33, 31, 30, 28],
     plays: [
       ['landscape', ['Forest from Seed'], { sky: true }],
+      ['skygarden', ['From Rock to Garden', 'Morning Islands', 'Little Farms'], { keep: true }],
       ['marble', ['Drops of Paint', 'Reef Marble', 'Soap Pearl']],
       ['metaballs', ['Mint Merge', 'One Drop, Many Drops']],
       ['lace', ['Pearl Net', 'Rose Window']],
@@ -64,6 +65,7 @@ export const DAY_PARTS = [
       ['gears', ['The Machine', 'Brass Works', 'Fine Watch'], { keep: true }],
       ['kaleido', ['Growing Crystal', 'Jade Carousel']],
       ['orb', ['World over the Sea', 'Birth of a World'], { keep: true }],
+      ['gardentown', ['A Town Takes Root', 'Gardens from Above', 'City of Canals'], { keep: true }],
       ['blocks', ['Waking Walls', 'Moving Stairs']],
       ['illusions', ['Magic Trick', 'Rolling Dots']],
       ['reaction', ['From Spot to Bone', 'Fingerprint']],
@@ -81,6 +83,7 @@ export const DAY_PARTS = [
       ['rain', ['Cafe Window'], { season: 'autumn', keep: true }],
       ['gears', ['Toy Factory', 'Neon Machine']],
       ['tunnel', ['Light in the Tunnel', 'Quiet Tunnel']],
+      ['sunwindow', ['Set Pane by Pane', 'Sunflower Window', 'Blue Sun Panels'], { keep: true }],
       ['fractals', ['Wild Fractal', 'Bubble Foam']],
       ['knot', ['Candy Rope', 'Oil Flower']],
       ['starspin', ['Rose Drift', 'Star Garden']],
@@ -102,9 +105,11 @@ export const DAY_PARTS = [
       ['rain', ['Holiday Lights'], { dates: [[12, 1, 26]], keep: true }],
       ['particles', ['Golden Fountain', 'Fireflies in the Valley'], { keep: true }],
       ['metaballs', ['Lava Lamp']],
+      ['skygarden', ['Sunset Harbor'], { keep: true }],
       ['fireworks', ['Fireworks Evening', 'Golden Willow'], { keep: true }],
       ['marble', ['Gold Veins']],
       ['city', ['Downtown'], { sky: true, keep: true }],
+      ['gardentown', ['Round Town at Dusk'], { keep: true }],
       ['orb', ['Ember Orb']],
       ['ribbons', ['Sunset Zigzag', 'Copper Lines']],
       ['cave', ['Firefly Grotto', 'Crystal Season']],
@@ -127,6 +132,7 @@ export const DAY_PARTS = [
       ['wormhole', ['A Star Opens', 'Slow Drift']],
       ['city', ['Sleeping City'], { sky: true, keep: true }],
       ['particles', ['Whirlpool', 'Ring of Stars', 'Sombrero']],
+      ['skygarden', ['Lamps over the Clouds'], { keep: true }],
       ['jelly', ['Moon Jellies']],
       ['cave', ['Crystal Lake', 'Amethyst Cave']],
     ],
@@ -178,6 +184,9 @@ export function programme(part, date, season = seasonOf(date)) {
 
 const dayNumber = (date) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 
+/** Visuals with an hour of their own (Time of day), next to those with Own sky. */
+const HAS_HOUR = new Set(['skygarden', 'gardentown']);
+
 /** What the time of day makes of a preset's values: pace, the Seed of this day and round, colors, weather. */
 export function dress(values, { part, item, look = 0, round, date, season, done = 0.5 }) {
   const out = { ...values };
@@ -188,7 +197,9 @@ export function dress(values, { part, item, look = 0, round, date, season, done 
     const from = Math.floor(gene((dayNumber(date) % 97) / 97, item.visual) * part.palettes.length);
     out.uPalette = part.palettes[(from + round + look) % part.palettes.length];
   }
-  if (out.uOwnSky > 0) out.uOwnSkyHour = Math.round(part.sky[0] + (part.sky[1] - part.sky[0]) * done);
+  const hour = Math.round(part.sky[0] + (part.sky[1] - part.sky[0]) * done);
+  if (out.uOwnSky > 0) out.uOwnSkyHour = hour;
+  if (HAS_HOUR.has(item.visual)) out.uDayHour = hour;
   if (item.sky && !WEATHER.some((key) => out[key] > 0)) Object.assign(out, SEASON_WEATHER[season]);
   return out;
 }
