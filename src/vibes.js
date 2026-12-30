@@ -237,7 +237,7 @@ export function dressVibe(values, { vibe, item, preset, look, round }) {
   if (item.saved) return values;
   const out = { ...values };
   const { speed } = answer(ENERGIES, vibe.energy);
-  if (out.uSpeed !== undefined) out.uSpeed = Math.min(100, Math.round(out.uSpeed * speed * 100) / 100);
+  if (out.uSpeed > 0) out.uSpeed = Math.max(1, Math.min(100, Math.round(out.uSpeed * speed))); // whole, as the slider is
   // The first round has the shapes as they were made. After that every round has its own.
   out.uVariant = round ? 1 + ((round * 13) % 100) : 0;
   const { palettes } = answer(COLORS, vibe.colors);
