@@ -23,7 +23,7 @@ import { createGamepadController, showGamepadToast } from './GamepadController.j
 import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
-import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { SHADERS, SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
 import { createSurprise } from './surprise.js';
 import { DayPlan, PREVIEW_SECONDS, createDayLabel, dress } from './dayShow.js';
 import { wheelRatio } from './mouseSensitivity.js';
@@ -84,6 +84,10 @@ import { AutoQuality } from './autoQuality.js';
 import { PhoneMotion, canUsePhoneMotion, savePhoneMotion } from './phoneMotion.js';
 import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from './backgroundMode.js';
 import { createKioskExit } from './kioskExit.js';
+import { createKioskSetup } from './kioskSetup.js';
+import { getSpecMap } from './uniformMap.js';
+import { FewAtATime } from './fewAtATime.js';
+import { AUTOS, BY_DAY, ENERGIES, MOODS, VibePlan, answer, dressVibe, loadVibe } from './vibes.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
 import { createSecondScreen } from './secondScreen.js';
@@ -793,6 +797,27 @@ async function start() {
     const enabled = settings.toggleDriftAll();
     transport?.setDriftAllActive?.(enabled);
     phoneBar?.setDriftAllActive?.(enabled);
+    if (enabled && settings.state.autoFew) settings.autoFewCtrl.setValue(false);
+  });
+
+  // ---- Auto, a few at a time (src/fewAtATime.js): on by its row in the menu, or for a Kiosk show ----
+  const fewAtATime = new FewAtATime({
+    specs: () => getSpecMap(settings.state.shader),
+    own: () => SHADERS[settings.state.shader]?.uniforms ?? {},
+    values: () => settings.state,
+    visual: () => settings.state.shader,
+    taken: (key) => settings.movesByItself(key) || settings.isPresetFolderLocked(settings.folderForPresetKey(key)),
+    warm: (values) => visualizer.prepareLook(settings.state.shader, values, { glide: true }),
+  });
+  /** options: how many and how fast. When it stops, the sliders go back to where the preset had them. */
+  function setFewAtATime(on, options) {
+    if (fewAtATime.on) settings.applyDrift(fewAtATime.home());
+    fewAtATime.setOn(on, options);
+  }
+  document.addEventListener('lobby-auto-few', () => {
+    const on = Boolean(settings.state.autoFew);
+    if (on && settings.isDriftAllEnabled()) document.dispatchEvent(new CustomEvent('lobby-drift-all')); // one or the other
+    if (!show.vibe) setFewAtATime(on);
   });
   document.addEventListener('lobby-smooth', () => {
     presetManager.setSmoothTransitions(!presetManager.smoothTransitions);
@@ -841,9 +866,10 @@ async function start() {
     const grows = performance.on && settings.state.performanceGrow !== false && !presetManager.currentPreset?.saved;
     // By the time of day a visual has as many looks as its line says (src/dayShow.js), and one life
     // for all of them, also in a look with a life of its own. A preview shows it grown.
-    const looks = dayPlan.item && !dayPlan.preview ? dayPlan.item.presets.length : SHOW_PRESETS;
+    const item = followsVibe() ? vibePlan.item : dayPlan.item;
+    const looks = item && !dayPlan.preview ? item.presets.length : SHOW_PRESETS;
     const seconds = looks * presetManager.cycleInterval; // a fade counts in this time
-    const day = dayPlan.preview ? { whole: true, from: 0.36, minutes: 0.6 } : { whole: Boolean(dayPlan.item) };
+    const day = dayPlan.preview ? { whole: true, from: 0.36, minutes: 0.6 } : { whole: Boolean(item) };
     visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60, ...day } : null;
   }
   document.addEventListener('lobby-performance-grow', updateLifeShow);
@@ -857,7 +883,48 @@ async function start() {
   const dayPlan = new DayPlan({
     playable: (visual, name) => !(skipsHeavy() && HEAVY.has(visual)) && builtinIndex(visual, name) >= 0,
   });
-  const followsDay = () => Boolean(dayPlan.preview || settings.state.performanceDay);
+  const followsDay = () => Boolean(dayPlan.preview || (show.vibe ? show.vibe.moods.includes(BY_DAY) : settings.state.performanceDay));
+
+  // ---- A Kiosk show with a vibe: a playlist from a few questions (src/vibes.js) ----
+  const show = { vibe: null }; // null: nobody answered them, and the show goes as Performance does
+  const presetIndex = (visual, name, saved) => presetManager.presets
+    .findIndex((preset) => preset.shader === visual && preset.name === name && Boolean(preset.saved) === Boolean(saved));
+  const vibePlan = new VibePlan({
+    presetsOf: (visual, saved) => presetManager.getPresetsForShader(visual)
+      .filter((preset) => Boolean(preset.saved) === saved && (saved || !preset.custom)).map(({ name }) => name),
+    savedVisuals: () => [...new Set(presetManager.presets.filter(({ saved }) => saved).map(({ shader }) => shader))],
+    playable: (visual, name, saved) => !(skipsHeavy() && HEAVY.has(visual)) && presetIndex(visual, name, saved) >= 0,
+  });
+  const followsVibe = () => Boolean(show.vibe) && !followsDay();
+  const vibeSeconds = (vibe) => (settings.state.performanceInterval ?? 18) * answer(ENERGIES, vibe.energy).seconds;
+
+  /** On to the next look of the playlist. False when there is nothing in it. */
+  function nextVibeLook() {
+    const next = vibePlan.next(presetManager.activeShader);
+    if (!next) return false;
+    if (next.visual !== presetManager.activeShader) presetManager.setActiveShader(next.visual);
+    presetManager.dress = (values) => dressVibe(values, next);
+    try {
+      presetManager.goTo(presetIndex(next.visual, next.preset, next.saved), { immediate: next.first, randomize: false });
+    } finally {
+      presetManager.dress = null;
+    }
+    if (settings.state.performanceIncludeOverlay && !settings.inScene) applyPerformanceOverlay(true);
+    return true;
+  }
+
+  /** Kiosk starts or stops: the answers of the questions, or null. Before Performance goes on, after it goes off. */
+  function setVibe(vibe) {
+    show.vibe = vibe;
+    vibePlan.stop();
+    if (!vibe) {
+      setFewAtATime(Boolean(settings.state.autoFew));
+      return;
+    }
+    vibePlan.start(vibe);
+    const { voices } = answer(AUTOS, vibe.auto);
+    setFewAtATime(voices > 0, { most: voices, phrase: answer(ENERGIES, vibe.energy).phrase });
+  }
 
   /** On to the next look of this time of day. False when there is none: the show then goes on as usual. */
   function nextDayLook() {
@@ -948,13 +1015,15 @@ async function start() {
       performance.left.set(performance.visual, presetManager.currentPreset);
       presetManager.randomizeOnCycle = false;
       performance.mixers = settings.getOwnLayers();
-      presetManager.cycleInterval = settings.state.performanceInterval ?? 18;
+      presetManager.cycleInterval = followsVibe() ? vibeSeconds(show.vibe) : settings.state.performanceInterval ?? 18;
       settings.state.cycleInterval = presetManager.cycleInterval;
       presetManager.setSmoothTransitions(true, { remember: false });
       if (settings.state.performanceIncludeOverlay) applyPerformanceOverlay(true);
       presetManager.setAutoCycle(true);
-      performance.driftKeys = settings.setPerformanceDrift(true);
+      // With a vibe, the sliders that move are chosen by src/fewAtATime.js.
+      performance.driftKeys = show.vibe ? [] : settings.setPerformanceDrift(true);
       if (followsDay()) nextDayLook();
+      else if (followsVibe()) nextVibeLook();
       if (!dayPlan.preview) showGamepadToast('Performance on');
     } else {
       dayPlan.stop();
@@ -1113,7 +1182,7 @@ async function start() {
   const toggleClip = () => clipRecorder.toggle();
   document.addEventListener('lobby-record-clip', toggleClip);
   clipBadge.addEventListener('click', toggleClip);
-  document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
+  document.addEventListener('lobby-kiosk', () => toggleKiosk());
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-layout', () => midi?.refresh());
   document.addEventListener('lobby-midi-on', () => setMidiEnabled(true));
@@ -1446,6 +1515,7 @@ async function start() {
   // Three presets, each for its full time, and on to the next visual instead of a fourth.
   presetManager.nextInCycle = () => {
     if (!performance.on) return false;
+    if (followsVibe() && nextVibeLook()) return true;
     if (followsDay()) {
       if (nextDayLook()) return true;
       if (preview) {
@@ -1463,6 +1533,12 @@ async function start() {
     if (!performance.on || presetManager.cycleInterval - presetManager.elapsed > early) return;
     if (warmedFor === presetManager.currentPreset) return;
     warmedFor = presetManager.currentPreset;
+    if (followsVibe()) {
+      const coming = vibePlan.peek(presetManager.activeShader);
+      const preset = coming && presetManager.presets[presetIndex(coming.visual, coming.preset, coming.saved)];
+      if (preset) visualizer.prepareLook(coming.visual, dressVibe(presetManager.buildState(preset, false).values, coming), { glide: !coming.first });
+      return;
+    }
     const next = followsDay() ? dayPlan.peek(presetManager.activeShader) : null;
     if (next) {
       const preset = presetManager.presets[builtinIndex(next.visual, next.preset)];
@@ -1491,7 +1567,7 @@ async function start() {
       // On the way to another visual the menu is still on the old one, and this label goes by the
       // menu: it would turn the switch back. The preset that follows updates it.
       if (detail.shader === settings.state.shader) refreshPresetTransportLabel();
-      if (performance.on) {
+      if (performance.on && !show.vibe) {
         performance.driftKeys.push(...settings.setPerformanceDrift(true));
       }
     }
@@ -1591,6 +1667,7 @@ async function start() {
   });
 
   presetManager.subscribe((event, detail) => {
+    if (event === 'transitionStart' || event === 'preset') fewAtATime.forget();
     if (event === 'transitionStart') {
       const values = settings.withoutLockedPresetValues(detail.toState.values);
       // Shapes and other choices change right away: blend them over instead of a jump.
@@ -1790,9 +1867,10 @@ async function start() {
       : null;
     const rangeValues = presetManager.isTransitioning ? null : settings.moveRanges(dt);
     const creepValues = settings.moveCreeps(dt, presetManager.isTransitioning);
-    if (driftValues || rangeValues || creepValues) {
+    const fewValues = presetManager.isTransitioning ? null : fewAtATime.update(dt, { calm: visualizer.calm });
+    if (driftValues || rangeValues || creepValues || fewValues) {
       // The two handles win from a drift square, and an arrow that someone clicked wins from both.
-      settings.applyDrift({ ...driftValues, ...rangeValues, ...creepValues });
+      settings.applyDrift({ ...fewValues, ...driftValues, ...rangeValues, ...creepValues });
     }
 
     logoPack.update(dt);
@@ -2084,7 +2162,31 @@ async function start() {
     settings.onPauseWhenInactiveChange?.(enabled);
   }
 
-  function setKioskMode(on) {
+  const kioskSetup = createKioskSetup({
+    onStart: (vibe) => setKioskMode(true, vibe),
+    measure: (vibe) => {
+      if (vibe.moods.includes(BY_DAY)) return null;
+      const looks = vibePlan.playlist(vibe).reduce((sum, line) => sum + line.presets.length, 0);
+      return { looks, minutes: (looks * vibeSeconds(vibe)) / 60 };
+    },
+    hasOwn: () => presetManager.presets.some(({ saved }) => saved),
+    followsDay: () => Boolean(settings.state.performanceDay),
+  });
+
+  /** K and the menu: leave the show, or first ask what it should feel like (src/kioskSetup.js). */
+  function toggleKiosk() {
+    if (kiosk.on) {
+      setKioskMode(false);
+      return;
+    }
+    closeWelcome();
+    tutorial.close();
+    keysHelp.close();
+    kioskSetup.open();
+  }
+
+  /** vibe: the answers of the questions; null plays all visuals in turn, or by the time of day. */
+  function setKioskMode(on, vibe = null) {
     if (on === kiosk.on) return;
     kiosk.on = on;
     document.body.classList.toggle('kiosk', on);
@@ -2094,6 +2196,8 @@ async function start() {
       kiosk.pauseWas = Boolean(settings.state.pauseWhenInactive);
       setUserPaused(false);
       setPauseWhenInactiveLive(false);
+      if (vibe && performance.on) setPerformanceMode(false); // it starts anew, with the playlist
+      setVibe(vibe);
       setPerformanceMode(true);
       if (instrument.on) instrument.setOn(false); // its badge and keys don't belong on a lobby screen
       tutorial.close();
@@ -2106,7 +2210,12 @@ async function start() {
       else showFullscreenHelp();
     } else {
       setPauseWhenInactiveLive(kiosk.pauseWas);
-      if (!kiosk.performanceWas) setPerformanceMode(false);
+      const hadVibe = Boolean(show.vibe);
+      if (hadVibe || !kiosk.performanceWas) setPerformanceMode(false);
+      if (hadVibe) {
+        setVibe(null);
+        if (kiosk.performanceWas) setPerformanceMode(true); // the show from before, in its own way
+      }
       setUiHidden(false);
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       showGamepadToast('Kiosk off');
@@ -2243,7 +2352,7 @@ async function start() {
     if (e.code === 'KeyS' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
       && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) toggleSound();
     if (e.code === 'KeyK' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-      setKioskMode(!kiosk.on);
+      toggleKiosk();
     }
     if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
       const label = settings.cycleMenuPosition();
@@ -2313,6 +2422,12 @@ async function start() {
         return performance.on;
       },
       dayPlan,
+      MOODS,
+      vibePlan,
+      fewAtATime,
+      show,
+      kioskSetup,
+      startKiosk: (vibe) => setKioskMode(true, vibe),
       get midiEnabled() {
         return Boolean(midi?.enabled);
       },
@@ -2441,9 +2556,10 @@ async function start() {
     updateRunState();
   });
 
-  // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode.
+  // Bookmark the site with ?kiosk (e.g. .../?kiosk) and it starts straight in Kiosk mode, with the
+  // answers of last time (src/kioskSetup.js).
   // Fullscreen then kicks in on the first click or key press (a browser rule).
-  if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true);
+  if (new URLSearchParams(window.location.search).has('kiosk')) setKioskMode(true, new URLSearchParams(window.location.search).has('day') ? null : loadVibe());
   // …/?calm starts with Calm on (for this visit; the menu switch is what remembers it).
   if (new URLSearchParams(window.location.search).has('calm')) settings.setCalm(true);
   // …/?sound starts with sound (a page is silent otherwise). Most browsers wait for the first click or key.
@@ -2473,7 +2589,7 @@ async function start() {
   const params = new URLSearchParams(window.location.search);
   if (!params.has('kiosk') && !params.has('qa') && !isBackgroundMode()) {
     closeWelcome = showWelcomeOnce({
-      kiosk: () => setKioskMode(true),
+      kiosk: () => toggleKiosk(),
       tour: () => tutorial.open(),
       // Same path as the phone bar's Settings button, so phones get their settings sheet.
       menu: () => showMenu(),

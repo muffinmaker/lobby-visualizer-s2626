@@ -12,7 +12,7 @@ const SECTIONS = [
     body: `
       <p>The menu starts as <strong>Simple</strong>: ten controls that change the most. <strong>Pro menu: show everything</strong> at the top opens all the colored sections below, and <strong>Simple menu</strong> goes back. In Pro, every setting is at most two clicks away.</p>
       <ul class="tutorial-keys">
-        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen), MIDI. In <em>Performance &amp; kiosk options</em>, <strong>Follow the time of day</strong> lets a show go from dawn to a night full of galaxies. <em>Slideshow</em> changes presets on a timer.</li>
+        <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen: pick a mood and it makes a playlist), MIDI. <strong>Auto, a few at a time</strong> lets sliders take turns, like instruments. In <em>Performance &amp; kiosk options</em>, <strong>Follow the time of day</strong> lets a show go from dawn to a night full of galaxies. <em>Slideshow</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position, a second screen, and recording a clip. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
         <li><strong>Visual Settings &amp; Layers</strong> The mixer: one fader for each visual. The first is the main visual, and + lays another one on top. Below are the main visual's own sliders, then each layer's.</li>
         <li><strong>Look &amp; Colors</strong> <em>Overall Look</em>: speed, size, brightness, glow and place, and <strong>Seed</strong>: every number is another version of the same look, in the same colors. <em>Colors</em>: palettes and color tweaks.</li>
@@ -95,7 +95,7 @@ const SECTIONS = [
         <li><kbd>F</kbd> Fullscreen</li>
         <li><kbd>S</kbd> Sound on or off</li>
         <li><kbd>T</kbd> Tap the beat: press it in time with the music, four times or more</li>
-        <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
+        <li><kbd>K</kbd> Kiosk: pick a mood, press K or Enter, and it plays full screen without the menu (K again to leave, or move the mouse and hold the button at the top right)</li>
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
         <li><kbd>H</kbd> Hide the menu and the fps line. H again brings them back with a <strong>history</strong> of your latest changes under the fps line; once more hides the history</li>
         <li><kbd>N</kbd> Show the whole menu in columns with every section open (N again puts it back)</li>

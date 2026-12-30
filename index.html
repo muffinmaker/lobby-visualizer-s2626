@@ -233,6 +233,54 @@
       .kiosk-exit.is-held { background-size: 100% 100%, auto; transition: background-size var(--hold) linear; }
       body.kiosk .kiosk-exit { display: block; }
       html.cursor-idle .kiosk-exit { display: none; }
+      /* The questions before Kiosk (src/kioskSetup.js): over the picture, which keeps moving behind them. */
+      .kiosk-setup {
+        position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+        padding: 16px; background: rgba(6, 7, 12, 0.35);
+        font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #eef0f6;
+      }
+      .kiosk-setup-card {
+        position: relative; display: flex; flex-direction: column; width: min(860px, 100%); max-height: calc(100dvh - 32px);
+        border-radius: 14px; background: rgba(14, 16, 24, 0.94); box-shadow: 0 16px 60px rgba(0, 0, 0, 0.55); overflow: hidden;
+      }
+      .kiosk-setup h2 { margin: 0; padding: 18px 48px 10px 22px; font-size: 20px; line-height: 1.2; }
+      .kiosk-setup .welcome-close {
+        position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; background: none; color: #c8ccd8;
+        font-size: 24px; line-height: 1; cursor: pointer;
+      }
+      .kiosk-setup-questions { padding: 0 22px 6px; overflow-y: auto; }
+      .vibe-question { margin-bottom: 14px; }
+      .vibe-question[hidden] { display: none; }
+      .vibe-question h3 { margin: 0 0 7px; font-size: 14px; }
+      .vibe-question h3 span { font-weight: 400; color: #aeb4c4; }
+      .vibe-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+      .is-wide .vibe-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); }
+      .vibe-chip {
+        display: grid; align-content: center; gap: 1px; min-height: 40px; padding: 7px 13px; text-align: left; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit;
+      }
+      .vibe-chip strong { font-weight: 600; }
+      .vibe-chip span { color: #aeb4c4; font-size: 12.5px; }
+      .vibe-chip:hover { background: rgba(255, 255, 255, 0.13); }
+      .vibe-chip[aria-pressed='true'] { border-color: #8fd3ff; background: rgba(90, 170, 235, 0.3); }
+      .vibe-chip[aria-pressed='true'] span { color: #d6e6f5; }
+      .kiosk-setup-foot {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 22px 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .kiosk-setup-foot p { margin: 0; color: #c8ccd8; }
+      .vibe-start {
+        flex: none; min-height: 44px; padding: 0 22px; border: 0; border-radius: 9px; background: #8fd3ff; color: #0a1420;
+        font: 600 15px/1 system-ui, sans-serif; cursor: pointer;
+      }
+      .vibe-start:hover { background: #b4e2ff; }
+      .kiosk-setup button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+      @media (max-width: 560px) {
+        .kiosk-setup { padding: 8px; }
+        .kiosk-setup-card { max-height: calc(100dvh - 16px); }
+        .is-wide .vibe-chips { grid-template-columns: 1fr 1fr; }
+        .kiosk-setup-foot { flex-direction: column; align-items: stretch; }
+      }
       /* ?background: only the picture, for behind another website (src/backgroundMode.js).
          :not(#x#y) matches everything; it only makes this rule win over the phone bar's own. */
       body.background-only > :not(canvas):not(#x#y) { display: none !important; }

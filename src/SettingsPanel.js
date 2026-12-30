@@ -137,6 +137,7 @@ const RESET_ALL_NORMAL = {
   musicResponse: 55,
   musicDriveBpm: 0,
   performanceDay: false,
+  autoFew: false,
 };
 const asSpecs = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
 /** Two clicks on a choice closer together than this count as a double-click (reset). */
@@ -1465,6 +1466,10 @@ export class SettingsPanel {
     const driftAllBtn = menu.add({ driftAll: () => fire('lobby-drift-all') }, 'driftAll').name('Auto');
     driftAllBtn.domElement.classList.add('drift-all-wide');
     driftAllBtn.domElement.dataset.help = tipFor('driftAll');
+    this.state.autoFew = false; // off when a page starts, like Auto
+    const autoFewCtrl = menu.add(this.state, 'autoFew').name('Auto, a few at a time').onChange(() => fire('lobby-auto-few'));
+    autoFewCtrl.domElement.dataset.help = tipFor('autoFew');
+    this.autoFewCtrl = autoFewCtrl;
     const smoothCtrl = menu.add({ smooth: () => fire('lobby-smooth') }, 'smooth').name('Smooth transitions');
     this.addFadeLength(menu, 'Fade length (s)');
     const autoplayCtrl = menu.add({ autoCycle: () => fire('lobby-autocycle') }, 'autoCycle').name('Slideshow');
@@ -1472,7 +1477,7 @@ export class SettingsPanel {
     this.performanceCtrl.domElement.classList.add('drift-all-wide');
     const fullscreenCtrl = menu.add({ fullscreen: () => fire('lobby-fullscreen') }, 'fullscreen').name('Full screen');
     fullscreenCtrl.domElement.dataset.help = tipFor('fullscreen');
-    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby screen)');
+    this.kioskCtrl = menu.add({ kiosk: () => fire('lobby-kiosk') }, 'kiosk').name('Kiosk (lobby screen)…');
     this.kioskCtrl.domElement.classList.add('drift-all-wide');
     this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');
     // Fine-tuning for Performance and Kiosk lives one level down, so the main list stays short.
@@ -3564,6 +3569,12 @@ export class SettingsPanel {
   }
 
   /** Every frame: the main visual's sliders that creep, or null. A layer's own ones are put in place here. */
+  /** Does Auto, a drift square, Drift or an arrow move this slider right now? */
+  movesByItself(key) {
+    const row = this.uniformControllers.get(key);
+    return this.driftManager.isEnabled(key) || this.rangeDrift.moves(key) || Boolean(row && this.creeps.way(row));
+  }
+
   moveCreeps(dt, newLook) {
     if (!this.creeps.size) return null;
     if (newLook) {

@@ -113,6 +113,10 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
 
 **Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.
+- K and the menu first ask what the show should feel like (`src/kioskSetup.js`); `?kiosk` starts at once with the answers of last time. The answers are kept in this browser, and Reset all leaves them alone.
+- `src/vibes.js` turns them into a playlist. A mood is a list of built-in presets by name: rename one there too. A new visual or a good new preset gets a place in the moods it suits. Pace, colors and Seed go in `dressVibe()`, never in the presets, and saved presets play as they were saved. Without answers a show goes as Performance does.
+
+**Auto, a few at a time** (`src/fewAtATime.js`, also in a Kiosk show): two to four sliders at once, each from the preset's value and back to it. It finds a visual's sliders by itself, and its guests in `STORIES`. A slider that the shader multiplies by its clock must be in `SWINGS_IN` there, or the picture swings round after an hour. What a look has switched off stays off, and it lets go of whatever something else moves.
 
 **Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
 
@@ -143,4 +147,4 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 
 **Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer. To make something lighter, compare it with `scripts/frame-time.mjs`, also at extreme settings (`--cases`), and look at the pictures that differ: the looks must stay the same.
 
-**The next look of a show is built early** (`src/warmUp.js`, `warmUpNext` in `src/main.js`): four seconds before a show goes to another visual, its shaders are built in the background, or the change starts with a hitch. A show that chooses in a new way needs a function that says what comes next without going there (`peek` in `src/dayShow.js`, `afterThisVisual`).
+**The next look of a show is built early** (`src/warmUp.js`, `warmUpNext` in `src/main.js`): four seconds before a show goes to another visual, its shaders are built in the background, or the change starts with a hitch. A show that chooses in a new way needs a function that says what comes next without going there (`peek` in `src/dayShow.js` and `src/vibes.js`, `afterThisVisual`).

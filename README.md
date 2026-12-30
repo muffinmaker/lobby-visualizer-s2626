@@ -162,6 +162,7 @@ flowchart TD
 | `src/liquidTrails.js` | Spiro Flow's **Melt together** and **Wet shine**: turns the finished trails into rounded, glossy liquid. |
 | `src/shaders/index.js` | Built-in modes: Spirograph, Spiro Flow, Kaleidoscope, Flow Field, Metaballs, Wormhole, Ripple Layers. |
 | `src/shaders/custom/` | Extra modes loaded at startup: Ribbons, Orb, Tunnel, Mirror Room, Block Hall, Crystal Cave, Star Spin, Spectrum, Mandala, Reaction, Life, Cyclic, Fractals, Optical Illusions, Spiro Knot, Spiro Lace, Spiro Marble, Crystal 2D, Crystal 3D, Aurora, Fireworks, Particles, Landscape, City, Water, Rainy Window, Jellyfish, Clockwork, Code Rain, and Smoke. The list's families are in `VISUAL_GROUPS` in `src/shaders/index.js`. |
+| `src/ownColors.js` | Which presets always keep their own colors, for Surprise me and the Kiosk playlists. |
 | `src/surprise.js` | Surprise me: picks another visual, one of its presets and new colors (looks named after a color keep theirs). |
 | `src/dayShow.js` | Follow the time of day: what a show plays from dawn to night (`DAY_PARTS`), the weather of each season, and the preview of a whole day. |
 | `src/lifeCycle.js` | Grow & change: the clock of a life, the story of every visual (`STORIES`), and the shader parts that let things grow. |
@@ -178,6 +179,9 @@ flowchart TD
 | `src/idleRows.js` | Dims menu rows that wait for another setting, and says which one. |
 | `src/menuModes.js` | The Simple and the Pro menu: which ten settings Simple shows, and the headings that keep Pro two clicks deep. |
 | `src/menuSearch.js` | The **Find a setting** box at the top of the menu. |
+| `src/vibes.js` | The moods of a Kiosk show, which presets they play, and the playlist. |
+| `src/kioskSetup.js` | The questions before Kiosk starts. |
+| `src/fewAtATime.js` | Auto, a few at a time: sliders that take turns. |
 | `src/kioskExit.js` | The button that leaves Kiosk without a keyboard. |
 | `src/launchkey.js` | The ready-made Launchkey Mini MK3 layout: pads, knobs, strips, keys and pad lights. |
 | `src/minilogue.js` | The ready-made Korg minilogue xd layout: which setting each knob and switch moves, joystick and keys. |
@@ -235,7 +239,7 @@ In Pro every setting is at most two clicks away: a colored section, then a secti
 
 | Section | What's in it |
 | --- | --- |
-| **Visual & Presets** | Pick the visual and a preset, **Surprise me** (another visual, a preset and new colors with one press; Ctrl/⌘+Z goes back, locked sections stay), save your own, Performance (hands-free), Kiosk (lobby screen), MIDI, Instrument mode, the list of keys, and *Slideshow* (step through presets on a timer; **Change on the beat** makes each change wait for the music). |
+| **Visual & Presets** | Pick the visual and a preset, **Surprise me** (another visual, a preset and new colors with one press; Ctrl/⌘+Z goes back, locked sections stay), save your own, Performance (hands-free), Kiosk (lobby screen: asks for a mood and makes a playlist), MIDI, Instrument mode, the list of keys, and *Slideshow* (step through presets on a timer; **Change on the beat** makes each change wait for the music). |
 | **Display & Quality** | Quality (Full, Balanced, Lite), **Auto quality**, FPS lock, resolution, trails, menu size and position, **Picture on a second screen**, **Record a clip**, and **Click effects**. |
 | **Visual Settings & Layers** | The mixer: one fader for each visual in the picture. The first is the main visual, and **+** lays up to four more on top. Where a layer is dark and empty, the visuals below show through, so all of them can be at full strength (**Blend** also has Cover, Add and Multiply). Below the faders are the main visual's own sliders, then a section with each layer's own settings. Ribbons has **Swirl** (bends the ribbons into slow whirlpools), **Softness** (veils instead of bright lines) and **Randomness** (how differently the ribbons move) there. |
 | **Look & Colors** | *Overall Look*: speed, scale, complexity, brightness, bloom and panning, for every visual, and **Seed** (0 is the look as it was made; every other number is another version of it, with other shapes and places in the same colors, and the same number always gives the same one). *Colors*: 56 palettes (the last one, Custom, uses your own three colors), where the colors change across the picture (**Color along**: rings, spiral, side to side, checkers, marble and more), invert and color tweaks. |
@@ -377,7 +381,18 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 
 **Pause / Play** (the button after the preset number in the menu bar) freezes the picture and starts it again. Changing a setting or preset also starts it again, so you can see the change. The browser may let the screen sleep while paused.
 
-**Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. It goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Without a keyboard: move the mouse or touch the screen, then hold **Hold to leave the show** at the top right for a second and a half (a short tap does nothing, so passers-by don't stop the show). The FPS line is hidden too. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+**Kiosk (lobby screen)** (the K key, or the button in Visual & Presets) is one switch for a lobby screen. First it asks **What should the show feel like?** (see below). Then it goes fullscreen, turns on Performance mode, hides the menu, turns off Pause when not active (so the screen stays awake), and hides the mouse pointer when it stops moving. Press K again to put everything back. Without a keyboard: move the mouse or touch the screen, then hold **Hold to leave the show** at the top right for a second and a half (a short tap does nothing, so passers-by don't stop the show). The FPS line is hidden too. Opening the site as https://s2626.netlify.app/?kiosk starts in Kiosk mode right away, with the answers of last time; fullscreen then begins at the first click or key press, because browsers only allow fullscreen after one.
+
+**The vibe of a Kiosk show.** K opens four questions, with your last answers already picked, so K and then Enter (or K twice) starts the same show again:
+
+- **Mood**: one or more of Calm & dreamy, Nature, Space, Cozy evening, Elegant, Fresh & hopeful, Playful, Party, Futuristic and Hypnotic, or My own presets. The presets of those moods become a playlist, and moods take turns. **A bit of everything** plays every visual, and **By the time of day** follows the clock.
+- **Energy**: how fast things move and how long each look stays (Slow is about 40 seconds, Lively about 20; Seconds per preset stretches all of them).
+- **Colors**: as the presets are, or warm, cool, soft, bright or gold. Looks that only make sense in their own colors, such as brass gears, keep them.
+- **Sliders play by themselves**: off, a few at a time, or more.
+
+The line at the bottom says how long the playlist is. After the last look it starts again in another order, with other shapes.
+
+**Auto, a few at a time** (Visual & Presets, under Auto) does the same for the look you are on, without a show. Sliders play like instruments: one comes in, then another, and then the first goes back to where the preset had it. Soft guests, such as floating lights or twinkles, come and go too. Auto moves every slider at once; this moves about three. It leaves alone what you move yourself and what is locked. Switch it off and everything is back where the preset had it.
 
 **Background of a website**: https://s2626.netlify.app/?background shows only the picture, with no menu, messages, keys or gestures, and plays the hands-free show. Add `&calm` for a slow one, or a look from **Copy link to this look** (`?background#look=…`) to stay on one picture. The website is its own project and shows this address in an `<iframe>` behind its content, so either can change without touching the other's code. It draws at 65% resolution to go easy on visitors' computers.
 
@@ -449,7 +464,7 @@ These work on a computer when the notepad is closed.
 | **S** | Its own [sound](#sound) on or off. |
 | **T** | Tap the beat: press it in time with the music, four times or more, and the picture follows that beat. No microphone needed. |
 | **P** | Performance mode on or off (cycles presets on its own). |
-| **K** | Kiosk mode on or off: fullscreen, Performance, menu hidden, never pauses. |
+| **K** | Kiosk: asks what the show should feel like, and K or Enter starts it. K again leaves. fullscreen, Performance, menu hidden, never pauses. |
 | **I** | Instrument mode on or off: letters and numbers play presets, so the other letter keys below wait until it is off. |
 | **/** | Open or close the list of every key and button (Shift + 7 on a Finnish keyboard). |
 | **?** | Open or close the tutorial. |

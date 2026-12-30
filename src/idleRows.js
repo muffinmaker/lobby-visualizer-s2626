@@ -135,6 +135,11 @@ const WAITING = {
   ...text(['textCycleSeconds'], 'Rotate messages', (v) => v.textCycle),
 };
 
+/** Can this setting do anything with these values (the menu's, and `shader`)? */
+export function worksNow(key, values) {
+  return WAITING[key]?.works(values) ?? true;
+}
+
 /** Dim or undim one row of the menu. Does nothing for rows that always work. */
 export function markIdle(controller, values) {
   const rule = WAITING[controller.idleKey ?? controller.property];
