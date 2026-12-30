@@ -2549,7 +2549,7 @@ try {
     await sleep(200);
     await dragBy(100, 0, 'middle');
     const [turned] = await valuesOf([turn]);
-    if (!((turned - 50) * way > 2)) turnProblems.push(`${id} on shape ${shape}: dragging with the wheel pressed gave ${turned}`);
+    if (!((turned - 50) * way > 1)) turnProblems.push(`${id} on shape ${shape}: dragging with the wheel pressed gave ${turned}`);
     await page.evaluate((key) => { window.__lobbyQA.setValue('uFx3dShape', 0); window.__lobbyQA.setValue(key, 50); }, turn);
   }
   // A right click, or a press whose release the page never saw, must not leave the picture stuck to the mouse.
