@@ -40,8 +40,6 @@ const WAITING = {
   ...notOn(['uComplexity'], [...NO_SCALE, 'spocks', 'starspin'], 'This visual has no use for it. Its own sliders do this.'),
   ...notOn(['uBgRed', 'uBgGreen', 'uBgBlue'], NO_BACKGROUND, 'This visual fills the whole screen, so no background is left to see.'),
   ...notOn(['uBloom', 'uColorMode'], SCENERY, 'Landscape, City and Water have no use for it.'),
-  // Trails stay for took over its work. The row is still there for looks that were saved with it.
-  uTrailAlpha: { says: 'It does nothing any more: Trails stay for does this now.', works: () => false },
   ...all(['uPal0R', 'uPal0G', 'uPal0B', 'uPal1R', 'uPal1G', 'uPal1B', 'uPal2R', 'uPal2G', 'uPal2B'],
     'Colors (palette) on Custom', (v) => v.uPalette === SPIRO_PALETTE_OPTIONS.Custom),
   ...all(['uColorPhase'], 'Color along on anything but Along path', (v) => v.uColorMode > 0),

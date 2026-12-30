@@ -84,8 +84,16 @@ const OLD_LOOKS = {
   kaleido: { without: 'uKaleidoHeavyInk', now: (v) => ({ uKaleidoHeavyInk: 1, uCenterStrength: v.uCenterStrength < 1.85 ? 54 : 65 }) },
 };
 
+/** Settings that are gone. A look that was saved with one gets what draws the same picture without it. */
+function dropRetired(values) {
+  if (!values || !('uTrailAlpha' in values)) return values;
+  // Trail strength (Flow Field) had stopped doing anything: Trails stay for does its work.
+  const { uTrailAlpha, ...rest } = values;
+  return rest;
+}
+
 export function upgradeSavedLook(values, shaderId) {
-  const upgraded = upgradeTrailValues(values);
+  const upgraded = dropRetired(upgradeTrailValues(values));
   const old = OLD_LOOKS[shaderId];
   if (!old || !upgraded || !Object.keys(upgraded).length || upgraded[old.without] !== undefined) return upgraded;
   return { ...upgraded, ...old.now(upgraded) };

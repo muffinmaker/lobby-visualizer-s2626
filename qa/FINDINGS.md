@@ -18,7 +18,6 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Suggested fix |
 |---|---|---|
-| 1 | **Trail strength** (Flow Field) does nothing any more; Trails stay for does its job. The row is dimmed and says so. | Drop it. Captain J chooses. |
 | 2 | **Keep trail color** (Spirograph) gives the same picture as Trails stay for at 100. | Merge the two. Captain J chooses. |
 | 3 | **Lights over the City** and **City under Northern Lights** (Aurora) are the same scene with nearly the same name; only the second one lives. | Keep one, or rename. Captain J chooses. |
 | 4 | **Nursery** and **Jelly Nursery** (Jellyfish) are easy to mix up by name. | Call the first one Tiny Jellyfish. Captain J chooses. |
@@ -26,6 +25,7 @@ on a real one (marked "speed: to be measured").
 
 ## Done in this round
 
+- **Trail strength** (Flow Field) is gone. It did nothing any more: Trails stay for does its job.
 - **A computer starts on Sky Gardens** instead of Flow Field's large, blurry dots. Another one: change `COMPUTER_STARTS_ON` in `src/main.js`. The background of a website still starts on Flow Field.
 - **Every visual opens on a preset.** Before, about half kept the sliders of the visual before it, while the menu named a preset that wasn't the one on screen. To carry colors or zoom along, lock that section (🔒).
 - **Metaballs** opens on the new Lava Lamp instead of a mostly white picture. The noise in the middle of the balls is gone, and there is a Ball size slider and a second new preset, Neon Drops.

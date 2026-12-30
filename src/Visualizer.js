@@ -2948,8 +2948,6 @@ export class Visualizer {
     let baseDecay;
     if (values.uTrailDecay !== undefined) {
       baseDecay = values.uTrailDecay;
-    } else if (values.uTrailAlpha !== undefined) {
-      baseDecay = 1 - values.uTrailAlpha;
     } else {
       baseDecay = 0.9;
     }

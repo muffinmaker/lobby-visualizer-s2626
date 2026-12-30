@@ -747,7 +747,6 @@ export const SHADER_UNIFORM_TEMPLATES = {
     },
     uFieldScale: pct(40, 0.5, 6),
     uNoiseScale: pct(32, 0.3, 5),
-    uTrailAlpha: pct(24, 0.02, 0.25),
     ...trailControls(),
     uHueShift: pct(22, 0, 1),
     uColorSpeed: pct(40, 0, 2),

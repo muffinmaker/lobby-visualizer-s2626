@@ -204,7 +204,7 @@ const DEFAULT_BLEND = 'See-through';
 const knownBlend = (blend) => (blend in LAYER_BLENDS ? blend : DEFAULT_BLEND);
 
 // A layer moves with the main visual, takes its colors, and has no trails of its own.
-const NOT_A_LAYER_SETTING = new Set(['uTrailDecay', 'uTrailGhost', 'uTrailBlend', 'uTrailAlpha', 'uTrailPersist', ...FLOW_LOGO_COLLIDER_KEYS]);
+const NOT_A_LAYER_SETTING = new Set(['uTrailDecay', 'uTrailGhost', 'uTrailBlend', 'uTrailPersist', ...FLOW_LOGO_COLLIDER_KEYS]);
 
 /** The settings a visual keeps for itself when it is a layer. */
 function layerSpecs(shaderId) {
@@ -3833,7 +3833,6 @@ export class SettingsPanel {
       uHeightRand: 'Random heights',
       // Plain names for first-time users (the keys stay the same, so presets are unaffected).
       uParticleCount: 'Number of dots',
-      uTrailAlpha: 'Trail strength',
       uFieldScale: 'Flow size',
       uNoiseScale: 'Flow detail',
       uDepthPulse: 'Depth Pulse',

@@ -254,8 +254,7 @@ export const STORIES = {
     is: 'A swarm hatches in the middle, spreads out and lets go one by one.',
     stages: ['hatching', 'spreading out', 'the whole swarm', 'letting go', 'the last few'],
     small: { uParticleCount: -10 },
-    bloom: { uFlowTwinkle: 45, uTrailAlpha: 8 },
-    old: { uTrailAlpha: -8 },
+    bloom: { uFlowTwinkle: 45 },
     genes: { uPalette: [34, 32, 28, 26, 33, 44], uFieldShape: [0, 1, 2, 3, 4, 5, 7, 8], uMotion: 'any', uFlowDotShape: 'any', uSizeSpread: 45 },
   },
   metaballs: {
