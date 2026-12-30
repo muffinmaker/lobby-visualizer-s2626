@@ -38,7 +38,7 @@ export function showWelcomeOnce({ tour, kiosk, menu, phone = false }) {
   card.innerHTML = `
     <button type="button" class="welcome-close" aria-label="Close" data-act="close">×</button>
     <h2 id="welcome-title">Welcome to the Lobby Visualizer</h2>
-    <p>A moving picture for screens in a lobby, room or event. Try anything: every change shows at once, and ↻ on a menu section puts it back.</p>
+    <p>A moving picture for screens in a lobby, room or event. Try anything: every change shows at once, and Undo takes it back.</p>
     <div class="welcome-actions">
       <button type="button" data-act="kiosk"><strong>Start the lobby show</strong><span>Full screen, no menu, runs on its own</span></button>
       <button type="button" data-act="menu"><strong>Play with it</strong><span>Open the menu: visuals, presets, effects</span></button>

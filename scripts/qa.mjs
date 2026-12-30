@@ -1314,6 +1314,11 @@ try {
     }
     const hues = s.gui.folders.map((folder) => getComputedStyle(folder.$title).backgroundColor);
     if (new Set(hues).size !== hues.length) problems.push('two sections have the same color');
+    // The two settings picked for a visual are there on every preset, also one that doesn't use them.
+    q.openVisual('city');
+    q.goToPreset('Downtown');
+    s.markSimpleRows();
+    for (const key of ['uCityStyle', 'uCityMusic']) if (!s.simpleRows.some((row) => row.property === key)) problems.push(`${key} is missing in Simple`);
     s.closeAllFolders();
     s.gui.close();
     return problems;
@@ -1325,8 +1330,27 @@ try {
   if (!(await simpleNow())) menuModes.push('someone new does not get Simple');
   // The welcome card makes room for the menu.
   await visitor.waitForSelector('#welcome-card', { timeout: 30000 }).catch(() => menuModes.push('someone new gets no welcome card'));
+  // The count belongs to the visual on the screen, and on a small phone the bar keeps its two lines.
+  await visitor.setViewportSize({ width: 360, height: 640 });
+  await sleep(500);
+  menuModes.push(...await visitor.evaluate(() => {
+    const problems = [];
+    const at = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const presets = document.querySelectorAll('.simple-row select')[1]?.options.length;
+    const count = document.querySelector('.phone-bar .transport-preset-btn').textContent;
+    if (presets && count !== `1/${presets}`) problems.push(`the bar says ${count}, there are ${presets} presets`);
+    if (Math.abs(at('.phone-bar .phone-settings-btn').top - at('.phone-bar .transport-preset-btn').top) > 8) problems.push('Settings falls on a line of its own on a small phone');
+    return problems;
+  }));
+  await visitor.setViewportSize({ width: 740, height: 360 });
+  await sleep(500);
+  if (await visitor.evaluate(() => document.querySelector('#welcome-card').getBoundingClientRect().top < 0)) menuModes.push('the welcome card sticks out above a phone held sideways');
+  await visitor.setViewportSize({ width: 390, height: 664 });
+  await sleep(500);
   await visitor.tap('.phone-settings-btn');
   if (await visitor.$('#welcome-card')) menuModes.push('Settings leaves the welcome card over the menu');
+  // The arrow keys start on a setting: on the Pro button, one press of → would leave Simple.
+  if (await visitor.evaluate(() => document.querySelector('.menu-mode').classList.contains('gamepad-menu-focus'))) menuModes.push('the arrow keys start on the Pro button');
   await visitor.evaluate(() => document.querySelector('.menu-mode button').click());
   await visitor.reload({ waitUntil: 'load' });
   await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });

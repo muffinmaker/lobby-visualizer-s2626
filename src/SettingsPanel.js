@@ -4592,6 +4592,8 @@ export class SettingsPanel {
     this.gui.$children.scrollTop = 0;
     this.gui.domElement.scrollTop = 0;
     this.refreshNavigableItems();
+    // The arrow keys start on the first setting: → on the Pro button would leave Simple at once.
+    if (this.showsSimple && this.navigableItems[this.gamepadFocusIndex]?.controller === this.menuModeCtrl) this.setGamepadFocusIndex(1, { scroll: false });
   }
 
   showMenuMode() {
@@ -4608,7 +4610,9 @@ export class SettingsPanel {
     }
     const others = new Map([...this.menuFolder.controllers, this.musicEnabledCtrl].filter(Boolean).map((row) => [row.property, row]));
     const rowOf = (key) => this.uniformControllers.get(key) ?? others.get(key);
-    const has = (key) => Boolean(rowOf(key)) && !rowOf(key).domElement.matches('.is-idle, .is-hidden');
+    // A setting picked for this visual (SIMPLE_OWN) is there too when the look doesn't use it yet (.is-spare).
+    const has = (key, picked = false) => Boolean(rowOf(key))
+      && !rowOf(key).domElement.matches(picked ? '.is-idle, .is-hidden:not(.is-spare)' : '.is-idle, .is-hidden');
     this.simpleRows = simpleKeys(this.state.shader, SHADERS[this.state.shader].uniforms, has).map(rowOf);
     this.simpleRows.forEach((row, index) => {
       row.domElement.classList.add('simple-row');

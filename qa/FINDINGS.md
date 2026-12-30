@@ -12,7 +12,9 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Why it matters | Suggested fix |
 |---|---|---|---|
-| – | Nothing open. | | |
+| 1 | On a computer the first picture is Flow Field: large, blurry dots. | It is what people judge the whole thing by, and the newer visuals look much better. | Open on another one, such as Sky Gardens or Skyline of Sound. Captain J chooses. |
+| 2 | The Simple menu shows none of the newest things: Endless zoom, Drift, Echo. | Someone new never finds out they exist. | One row "Surprise me" or Endless zoom in place of Wrap onto. Captain J chooses. |
+| 3 | A phone held sideways: the bar takes two lines, a third of the screen, and the menu shows five rows. | Hardly any picture is left to look at. | One line while the menu is open. |
 
 ## Open: smaller things
 
@@ -22,6 +24,8 @@ on a real one (marked "speed: to be measured").
 | 2 | **Keep trail color** (Spirograph) gives the same picture as Trails stay for at 100. | Merge the two. Captain J chooses. |
 | 3 | **Lights over the City** and **City under Northern Lights** (Aurora) are the same scene with nearly the same name; only the second one lives. | Keep one, or rename. Captain J chooses. |
 | 4 | **Nursery** and **Jelly Nursery** (Jellyfish) are easy to mix up by name. | Call the first one Tiny Jellyfish. Captain J chooses. |
+| 5 | **Endless zoom** draws a gray ring around the opening on bright pictures, such as Sky Gardens. | Make Shadow at the edge a darker shade of the picture there, or lighter on bright pictures. |
+| 6 | In Mirror Room, Block Hall and Crystal Cave, Shift and drag tips the whole room over; looking round is a plain drag. | Let both look round, and leave tipping to the slider. |
 
 ## Done in this round
 
@@ -71,6 +75,16 @@ on a real one (marked "speed: to be measured").
 - **Reset** on Landscape, City and Water left a black screen. It keeps their own sky on now.
 - **More rows say what they wait for:** the trail settings, and Color speed and Round shapes on Flow Field. The tutorial explains Seed.
 - **Day show:** Spiro Flow in the morning and Spectrum in the afternoon turned large and white in the palettes of the hour; they keep their own colors. All its looks were checked for flashes, New Year's Eve included: at most 1.3 times a second (`scripts/flicker.mjs --day 12-31`).
+
+### Second look at the new things: Simple and Pro, drift, endless zoom, 3D, echo, city, jellyfish, solarpunk
+
+- **The arrow keys threw you out of Simple:** they started on the Pro button, so → opened Pro. They start on the first setting now.
+- **City in the Simple menu** has Buildings and Grow with music; it showed two older sliders.
+- **The Big One** (Jellyfish) left the screen empty while its giant swam away. There are four now.
+- **A City Is Born** is a sci-fi city. It still had the plain houses.
+- **Phones:** the preset count is right from the start (it said 1/8 on Mandala); on small ones Settings stays in the top line; sideways the welcome card fits; the hint no longer lies under the menu.
+- **Search** knows solarpunk, nature, skyscraper, sci-fi, gears, infinite, ghost, feedback, tempo, gif, range and fader.
+- The welcome card says that Undo takes a change back; it pointed to a sign that Simple doesn't have. Messages no longer cover the fps line.
 
 ## Looks broken, but isn't
 

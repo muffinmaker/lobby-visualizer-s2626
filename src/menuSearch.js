@@ -14,6 +14,9 @@ const SAME = {
   shuffle: 'random', flicker: 'flash', strobe: 'flash', blinking: 'flash', quiet: 'calm', relax: 'calm', slower: 'speed', faster: 'speed', slow: 'speed', fast: 'speed',
   volume: 'loudness', noise: 'sound', voice: 'voices', talk: 'voices', brighter: 'brightness', darker: 'brightness', dark: 'brightness', dim: 'brightness',
   bigger: 'zoom', smaller: 'zoom', closer: 'zoom', rotate: 'turn', share: 'link', url: 'link', sharp: 'quality', blurry: 'quality', lag: 'quality', fps: 'quality',
+  solar: 'garden', solarpunk: 'garden', nature: 'garden', eco: 'garden', skyscraper: 'city', skyline: 'city', dubai: 'city', 'sci-fi': 'city', scifi: 'city',
+  gears: 'clockwork', gear: 'clockwork', cogs: 'clockwork', underwater: 'jellyfish', infinite: 'endless', infinity: 'endless', forever: 'endless',
+  ghost: 'echo', delay: 'echo', feedback: 'echo', tempo: 'beat', gif: 'clip', film: 'clip', creep: 'drift', range: 'drift', fader: 'layer',
   winter: 'snow', storm: 'rain', party: 'confetti', name: 'text', words: 'text', title: 'text', picture: 'image',
 };
 
