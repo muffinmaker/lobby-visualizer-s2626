@@ -101,7 +101,7 @@ const TIPS = {
   menuScale: 'Size of this menu. Phone uses the screen width.',
   driftAll: 'Every slider slowly wanders on its own. Press again to stop.',
   rangeDrift: 'Shows two handles under every slider. Drag them to a lowest and a highest value, and the slider moves slowly from one to the other and back, on every visual. Press again: everything stands still and the handles are gone, but remembered.',
-  rangeDriftSpeed: 'How fast the sliders go from one handle to the other. 0 takes 5 minutes, 50 about 24 seconds, 100 takes 2 seconds. Calm takes at least 20 seconds.',
+  rangeDriftSpeed: 'How fast sliders go from one handle to the other while Drift is on, and how fast the arrows beside a slider move it. 0 takes 5 minutes, 50 about 24 seconds, 100 takes 2 seconds. Calm takes at least 20 seconds.',
   resetAll: 'Everything back to how the visualizer starts: the look, Auto, layers, display, logo, text style and more. Locked sections, your saved presets, your words and MIDI stay. Ctrl+Z (⌘Z on a Mac) brings it all back.',
   shareLook: 'Copies a web link that opens this exact mode, preset and slider settings on any computer or phone. Add ?kiosk before the # to start that screen in Kiosk mode.',
   calm: 'For lobbies where people stand still a long time: keeps Speed low, turns off Beat punch, Glitch, Zoom pulse, lightning, TV static and ripple flashes, keeps ripples slow and few, slows camera spin, sway and Invisible hand, and keeps its own sound soft. Your sliders stay as they are; turn Calm off to get them back. Open the site with ?calm to start this way.',

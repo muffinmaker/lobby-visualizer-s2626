@@ -3402,7 +3402,6 @@ export class SettingsPanel {
     this.rangeSpeedCtrl.domElement.dataset.help = tipFor('rangeDriftSpeed');
     this.rangeNote = document.createElement('p');
     this.rangeNote.className = 'range-note';
-    this.rangeSpeedCtrl.hide();
     this.rangeNote.hidden = true;
   }
 
@@ -3412,7 +3411,6 @@ export class SettingsPanel {
     drift.setOn(on);
     this.setControlActive(this.rangeDriftCtrl, on);
     this.rangeDriftCtrl.$button.setAttribute('aria-pressed', String(on));
-    this.rangeSpeedCtrl.show(on);
     this.rangeNote.hidden = !on;
     // A drift square on the same slider goes on from where it is now, and doesn't jump back.
     for (const key of Object.keys(drift.ranges)) {
