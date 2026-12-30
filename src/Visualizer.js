@@ -549,15 +549,27 @@ vec2 ringShape(vec2 p, out float cover, out float light) {
   vec2 spot;
   vec2 other;
   vec3 at = ro;
+  // A ray that only touches the rim takes its color from where it came nearest, not from where it ended up behind it.
+  vec3 best = ro;
+  vec2 bestSpot = vec2(0.0);
+  vec2 bestOther = vec2(0.0);
   for (int i = 0; i < 64; i++) {
     at = ro + rd * t;
     float d = ringDistance(at, spot, other);
-    near = min(near, d / t);
+    if (d / t < near) {
+      near = d / t;
+      best = at;
+      bestSpot = spot;
+      bestOther = other;
+    }
     if (d < 0.001 || t > mid + reach) break;
     t += d * 0.9;
   }
   cover = smoothstep(0.0025, 0.0005, near);
   if (cover <= 0.0) return vec2(0.0);
+  at = best;
+  spot = bestSpot;
+  other = bestOther;
   vec2 e = vec2(1.0, -1.0) * 0.002;
   vec2 skip;
   vec2 skip2;
@@ -1801,7 +1813,8 @@ float retroBend(inout vec2 uv) {
 }
 
 // A 3D shape shows the picture a few times smaller. One spot per pixel would skip parts of a thin line, so this
-// takes four, spread over what the pixel covers. Where two ends of the picture meet, that jumps: not further than a bit.
+// takes four, spread over what the pixel covers. So do the rings (9 and up), where the picture gets
+// very narrow at the rim. Where two ends of the picture meet, that jumps: not further than a bit.
 vec3 fineLines(sampler2D tex, vec2 q) {
   vec2 a = dFdx(q), b = dFdy(q);
   a *= min(1.0, 0.012 / max(length(a), 1e-6));
@@ -1816,7 +1829,7 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
   vec2 q = cameraUv(uv + gDrop.xy);
   vec2 c = uv - 0.5;
   vec2 flatQ = q;
-  vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : uFx3dShape > 0.5 && uFineLines > 0.5 ? fineLines(tex, q) : sampleFold(tex, q);
+  vec3 color = uFx3dBuild > 0.5 ? standOut(tex, q, uEye) : uFx3dShape > 0.5 && (uFineLines > 0.5 || uFx3dShape > 8.5 || uFx3dFlow > 0.5) ? fineLines(tex, q) : sampleFold(tex, q);
   // Video tape: colors smear sideways a little.
   if (uFxVhs > 0.001) {
     vec2 bleed = vec2(0.0035 * uFxVhs, 0.0);
