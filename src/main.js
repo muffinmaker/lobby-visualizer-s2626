@@ -1573,7 +1573,7 @@ async function start() {
   // Nothing is drawn while paused, so a change (slider, preset, visual, MIDI...) could not be
   // seen. A light check a few times a second notices one and starts playing again.
   let pauseWatch = 0;
-  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled()]);
+  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled(), settings.rangeDrift.on, settings.rangeDrift.ranges]);
 
   function setUserPaused(on) {
     if (on === userPaused) return;
@@ -1670,8 +1670,9 @@ async function start() {
     const driftValues = !presetManager.isTransitioning && driftManager.active
       ? driftManager.update(dt, settings.getValues())
       : null;
-    if (driftValues) {
-      settings.applyDrift(driftValues);
+    const rangeValues = presetManager.isTransitioning ? null : settings.moveRanges(dt);
+    if (driftValues || rangeValues) {
+      settings.applyDrift({ ...driftValues, ...rangeValues }); // the two handles win from a drift square
     }
 
     logoPack.update(dt);
@@ -2283,6 +2284,7 @@ async function start() {
       get driftAll() {
         return settings.isDriftAllEnabled();
       },
+      rangeDrift: settings.rangeDrift,
       get mixerCount() {
         return settings.state.mixers?.length ?? 0;
       },

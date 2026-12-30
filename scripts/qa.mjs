@@ -581,6 +581,38 @@ try {
   await buttonCheck('Next preset', () => window.__lobbyQA.presetName, changed, { wait: 600 });
   await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
   await buttonCheck('Auto', () => window.__lobbyQA.driftAll, changed, { again: true });
+  await buttonCheck('Drift', () => window.__lobbyQA.rangeDrift.on, changed, { again: true });
+  // Drift: two handles make a slider move between them, the others stay, and off means everything stands still.
+  const drift = await qa(async () => {
+    const { rangeDrift, state, controllers } = window.__lobbyQA;
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const button = document.querySelector('.range-button button');
+    const before = { ...state };
+    const ranges = rangeDrift.ranges;
+    const speed = controllers().find((row) => row.property === 'rangeDriftSpeed');
+    rangeDrift.setRanges({ uSaturation: { from: 40, to: 60, on: true } });
+    button.click();
+    speed.setValue(100);
+    const lines = document.querySelectorAll('.range-line').length;
+    const seen = [];
+    for (let i = 0; i < 40; i += 1) {
+      seen.push(state.uSaturation);
+      await wait(100);
+    }
+    const others = Object.keys(before).filter((key) => /^u[A-Z]/.test(key) && key !== 'uSaturation' && state[key] !== before[key]);
+    button.click();
+    const stopped = state.uSaturation;
+    await wait(400);
+    const result = {
+      lines, others, still: state.uSaturation === stopped, gone: !document.querySelector('.range-line'),
+      moved: new Set(seen).size, inside: seen.slice(-10).every((value) => value >= 40 && value <= 60),
+    };
+    speed.setValue(speed._defaultValue ?? 50);
+    rangeDrift.setRanges(ranges);
+    window.__lobbyQA.setValue('uSaturation', before.uSaturation);
+    return result;
+  });
+  buttonChecks.push(`${drift.lines > 20 && !drift.others.length && drift.still && drift.gone && drift.moved > 5 && drift.inside ? 'ok' : 'BROKEN'}: Drift between two handles ${JSON.stringify(drift)}`);
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
   await buttonCheck('Slideshow', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });

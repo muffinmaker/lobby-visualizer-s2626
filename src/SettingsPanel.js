@@ -43,6 +43,8 @@ import {
   changesInSteps, loadSmoothSections, saveSmoothSections, SMOOTH_SPEED_DEFAULT, sweepSeconds,
 } from './smoothChanges.js';
 import { DRIFT_MODES } from './DriftManager.js';
+import { RangeDrift, SWEEP_SPEED_DEFAULT } from './rangeDrift.js';
+import { addRangeRow } from './rangeDriftRows.js';
 import { tipFor } from './helpTips.js';
 import {
   applyLiteLimits,
@@ -111,6 +113,7 @@ const RESET_ALL_NORMAL = {
   ...DRIFT_NORMAL,
   ...TEXT_DEFAULTS,
   driftMode: 'Random',
+  rangeDriftSpeed: SWEEP_SPEED_DEFAULT,
   fpsLock: false,
   fpsTarget: 30,
   easeSeconds: 0.8,
@@ -459,6 +462,8 @@ export class SettingsPanel {
     this.shaderFolder = null;
     this.uniformControllers = new Map();
     this.driftToggles = new Map();
+    this.rangeDrift = new RangeDrift();
+    this.rangeRows = new Map();
     this.folderDriftActions = [];
     this.smoothSections = loadSmoothSections();
     this.liteRestore = null;
@@ -509,6 +514,7 @@ export class SettingsPanel {
       driftSpeedAuto: driftManager.speedAuto,
       driftMode: 'Random',
       driftLimit: driftManager.limit,
+      rangeDriftSpeed: this.rangeDrift.speed,
       motionTrails: 100,
       trailsNeverDecay: false,
       ...loadOverlayPrefs(),
@@ -644,6 +650,10 @@ export class SettingsPanel {
         this.restoreLook(step);
         return step.label;
       }
+      if (step.ranges) {
+        this.setDriftRanges(step.ranges);
+        return step.label;
+      }
       if (step.all) {
         this.undoResetAll(step.all);
         return step.label;
@@ -715,31 +725,37 @@ export class SettingsPanel {
     const mixers = this.isPresetFolderLocked('Overlay') ? [] : this.getMixerSnapshot();
     // The main visual's own fader counts too, also when there are no other layers.
     const layered = mixers.length > 0 || Boolean(mixers.main && (!mixers.main.on || mixers.main.mix < 100));
+    const { on: ranged, ranges } = this.rangeDrift;
+    const hasRanges = ranged || Object.keys(ranges).length > 0;
     const steps = this.undoStack.length;
     this.quiet = true;
     try {
       this.setDriftFor(drifting, false);
+      this.setRangeDrift(false);
+      this.setDriftRanges({});
       for (const { row, normal } of rows) row.setValue(normal);
       if (layered) this.restoreMixerSnapshot([]);
       const changed = this.resetToDefaults();
-      if (!changed && !rows.length && !drifting.length && !layered) return false;
+      if (!changed && !rows.length && !drifting.length && !layered && !hasRanges) return false;
     } finally {
       this.quiet = false;
     }
     this.undoStack.length = Math.min(steps, this.undoStack.length); // one step instead of the one Reset made
-    this.undoStack.push({ all: { look, rows, drifting, mixers: layered ? mixers : null }, label: 'Reset all' });
+    this.undoStack.push({ all: { look, rows, drifting, ranged, ranges, mixers: layered ? mixers : null }, label: 'Reset all' });
     this.undoGestureKeys.clear();
     this.history.addNote('Reset all');
     return true;
   }
 
-  undoResetAll({ look, rows, drifting, mixers }) {
+  undoResetAll({ look, rows, drifting, ranged, ranges, mixers }) {
     this.quiet = true;
     try {
       for (const { row, before } of rows) row.setValue(before);
       if (mixers) this.restoreMixerSnapshot(mixers);
       this.applyLookValues(look);
       this.setDriftFor(drifting, true);
+      this.setDriftRanges(ranges);
+      this.setRangeDrift(ranged);
     } finally {
       this.quiet = false;
     }
@@ -1383,6 +1399,7 @@ export class SettingsPanel {
       .name('Reset all');
     this.resetAllCtrl.domElement.classList.add('collapse-all', 'reset-all');
     this.resetAllCtrl.domElement.dataset.help = tipFor('resetAll');
+    this.buildRangeDrift();
     this.search = createMenuSearch({ getItems: () => this.searchItems() });
 
     const menu = this.gui.addFolder('Visual & Presets');
@@ -2248,8 +2265,9 @@ export class SettingsPanel {
     this.motionFolder.$children.prepend(this.cameraFolder.domElement);
     if (this.textFolder) this.wordsFolder.$children.prepend(this.textFolder.domElement);
     const searchEl = this.search?.el;
-    if (searchEl) collapseEl.after(searchEl);
-    let cursor = searchEl ?? collapseEl;
+    collapseEl.after(this.rangeDriftCtrl.domElement, this.rangeSpeedCtrl.domElement, this.rangeNote);
+    if (searchEl) this.rangeNote.after(searchEl);
+    let cursor = searchEl ?? this.rangeNote;
     for (const folder of order) {
       const el = folder?.domElement;
       if (!el) continue;
@@ -2421,6 +2439,12 @@ export class SettingsPanel {
       }
     };
     walk(this.gui, []);
+    items.push({
+      name: 'Drift (from one side to the other)',
+      place: 'Top of the menu',
+      help: tipFor('rangeDrift'),
+      open: () => show(this.gui, this.rangeDriftCtrl.domElement),
+    });
     for (const preset of pm.presets) {
       items.push({
         name: preset.name,
@@ -3023,7 +3047,7 @@ export class SettingsPanel {
   /** Which extra looks does this look use? Those stay in sight. */
   markSpareRows(values) {
     this.spareKeys = (this.spareSpecs ?? [])
-      .filter(([key, spec]) => (values[key] ?? spec.value) === spec.value && !this.driftManager.isEnabled(key))
+      .filter(([key, spec]) => (values[key] ?? spec.value) === spec.value && !this.driftManager.isEnabled(key) && !this.rangeDrift.moves(key))
       .map(([key]) => key);
     this.setSpareRows(this.spareShown, { remember: false });
   }
@@ -3324,6 +3348,99 @@ export class SettingsPanel {
     this.driftToggles.set(key, checkbox);
   }
 
+  /**
+   * The Drift button at the top of the menu (src/rangeDrift.js), its speed, and a line that says what
+   * to do. While it is on, every slider has two handles (src/rangeDriftRows.js).
+   */
+  buildRangeDrift() {
+    this.rangeDriftCtrl = this.gui
+      .add({ rangeDrift: () => {
+        this.setRangeDrift(!this.rangeDrift.on);
+        this.history.addNote('Drift', this.rangeDrift.on ? 'Off → On' : 'On → Off');
+      } }, 'rangeDrift')
+      .name('Drift');
+    this.rangeDriftCtrl.domElement.classList.add('range-button');
+    this.rangeDriftCtrl.domElement.dataset.help = tipFor('rangeDrift');
+    this.rangeDriftCtrl.$button.setAttribute('aria-pressed', 'false');
+    this.rangeDriftCtrl.$button.addEventListener('mousedown', (event) => event.preventDefault()); // the keys go on working
+    addRowIcon(this.rangeDriftCtrl, 'drift');
+    this.rangeSpeedCtrl = this.gui.add(this.state, 'rangeDriftSpeed', 0, 100, 1).name('Drift speed').onChange((speed) => {
+      this.rangeDrift.speed = speed;
+      this.rangeDrift.save();
+    });
+    this.rangeSpeedCtrl.domElement.dataset.help = tipFor('rangeDriftSpeed');
+    this.rangeNote = document.createElement('p');
+    this.rangeNote.className = 'range-note';
+    this.rangeSpeedCtrl.hide();
+    this.rangeNote.hidden = true;
+  }
+
+  setRangeDrift(on) {
+    const drift = this.rangeDrift;
+    if (on === drift.on) return;
+    drift.setOn(on);
+    this.setControlActive(this.rangeDriftCtrl, on);
+    this.rangeDriftCtrl.$button.setAttribute('aria-pressed', String(on));
+    this.rangeSpeedCtrl.show(on);
+    this.rangeNote.hidden = !on;
+    // A drift square on the same slider goes on from where it is now, and doesn't jump back.
+    for (const key of Object.keys(drift.ranges)) this.driftManager.resetFrom(key, this.state[key]);
+    this.showRangeRows();
+    this.markSpareRows(this.state);
+    this.refreshNavigableItems();
+  }
+
+  /** The handles under the sliders: there while Drift is on, for every row that is in the menu now. */
+  showRangeRows() {
+    for (const { remove } of this.rangeRows.values()) remove();
+    this.rangeRows.clear();
+    this.gui.domElement.classList.toggle('has-ranges', this.rangeDrift.on);
+    if (!this.rangeDrift.on) return;
+    const specs = getSpecMap(this.state.shader);
+    for (const [key, controller] of this.uniformControllers) {
+      const spec = specs[key];
+      if (!canDrift(spec) || !controller._hasSlider) continue;
+      this.rangeRows.set(key, addRangeRow({
+        controller,
+        key,
+        spec,
+        name: controller._name,
+        drift: this.rangeDrift,
+        onMove: () => this.noteRanges(),
+        onChange: (name, before) => {
+          this.undoStack.push({ ranges: before, label: `${name}, drift` });
+          if (this.undoStack.length > 30) this.undoStack.shift();
+          const { from, to, on } = this.rangeDrift.ranges[key];
+          this.history.addNote(`${name}, drift`, on ? `${from} ↔ ${to}` : 'Off');
+          if (!on) this.driftManager.resetFrom(key, this.state[key]);
+          this.rangeDrift.save();
+        },
+      }));
+    }
+    this.noteRanges();
+  }
+
+  setDriftRanges(ranges) {
+    this.rangeDrift.setRanges(ranges);
+    this.rangeDrift.save();
+    for (const { draw } of this.rangeRows.values()) draw();
+    this.noteRanges();
+  }
+
+  noteRanges() {
+    const moving = [...this.rangeRows.keys()].filter((key) => this.rangeDrift.moves(key)).length;
+    const text = moving
+      ? `${moving} slider${moving === 1 ? ' moves' : 's move'} between ${moving === 1 ? 'its' : 'their'} two handles.`
+      : 'Drag the two handles under a slider: it then moves from one to the other and back.';
+    if (this.rangeNote.textContent !== text) this.rangeNote.textContent = text;
+  }
+
+  /** Every frame: where the sliders with two handles are now, or null. */
+  moveRanges(dt) {
+    if (!this.rangeDrift.on) return null;
+    return this.rangeDrift.update(dt, this.state, getSpecMap(this.state.shader), this.visualizer.calm);
+  }
+
   setFolderDrift(specs, enabled) {
     const entries = Object.entries(specs).filter(([, spec]) => inDriftAll(spec));
     this.driftManager.setEnabledMany(entries, enabled, this.getValues());
@@ -3540,6 +3657,7 @@ export class SettingsPanel {
     this.refreshGamepadMenuAfterRebuild(focusKey);
     this.refreshMidiTargets();
     this.notifyDriftStateChange();
+    this.showRangeRows();
   }
 
   labelFor(key, spec) {

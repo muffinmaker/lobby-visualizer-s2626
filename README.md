@@ -183,6 +183,7 @@ flowchart TD
 | `src/paletteGlsl.js` | Shared color palettes, including whiteness and blackness. Three-color palettes such as Sunrise are listed in `BLEND_PALETTES` in `src/uniformSpecs.js`. |
 | `src/SettingsPanel.js` | The menu. Display is first. Colors has its own folder. Folders start closed. |
 | `src/PresetManager.js` | Built-in presets and smooth changes between them. |
+| `src/rangeDrift.js`, `src/rangeDriftRows.js` | The Drift button: sliders that move between their two handles, and those handles in the menu. |
 | `src/DriftManager.js` | Slow motion of sliders: random, left to right, right to left, or ping-pong, with a 1–5 limit. |
 | `src/smoothChanges.js` | Smooth changes: sliders that glide, and blending from the old picture to the new one. |
 | `src/MusicMode.js` | Microphone or tab audio, bands, and channels that can drive settings. |
@@ -237,6 +238,8 @@ A closed section says what is inside, and has a colored **dot** while something 
 Each section header has **↻** (reset the section to its defaults) and **🔓/🔒** (lock: keep the section as it is when a preset loads). Picking a preset puts every unlocked section back to normal first, so mirrors, filters or camera moves from the look before don't carry over.
 
 **Choices** (boxes with ↕ at the end, and on/off switches) click through: one click moves to the next choice, a double-click puts the normal setting back, and the ↕ end opens the whole list. The small square left of a slider is its **drift** switch.
+
+**Drift** (the button at the top of the menu) makes sliders move slowly from one side to the other and back. While it is on, every slider has a line with two handles under it: drag them to the lowest and the highest value, and that slider starts to move. The numbers at the end of the line switch it off and on. **Drift speed** sets the pace for all of them, from 5 minutes (0) through about 24 seconds (50) to 2 seconds (100) from side to side. It works on every visual, and a slider that visuals share, such as Zoom, keeps its handles when you go to another one. Press Drift again and everything stands still. This browser remembers the handles; the button itself is off when the page starts.
 
 **Smooth changes** (at the top of each section, on until you turn it off) makes every change there gradual, as if you dragged the slider slowly: sliders glide, colors mix from one palette into the next, mirror slices are added one at a time, and shapes blend over. **Change speed** under it goes from one step every 0.1 seconds (0) to at once (100). For whole presets and visuals, **Smooth transitions** in Visual & Presets does the same (also on until you turn it off), and **Fade length (s)** under it sets how long it takes. This browser remembers all of them.
 

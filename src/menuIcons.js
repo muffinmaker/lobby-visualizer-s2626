@@ -13,6 +13,8 @@ export const ICONS = {
   undo: line('<path d="M8.5 4 4 8.5 8.5 13M4 8.5h9.5a5.75 5.75 0 0 1 0 11.5H7"/>'),
   smooth: line('<path d="M3 12c2.2-8.5 6.4-8.5 9 0s6.8 8.5 9 0"/>'),
   autoplay: line('<path d="M20 12a8 8 0 1 1-2.6-5.9M20.5 3.5v4.5H16"/>'),
+  // An arrow both ways between two ends.
+  drift: line('<path d="M3 5v14M21 5v14M6.5 12h11M9.5 8.5 6 12l3.5 3.5M14.5 8.5 18 12l-3.5 3.5"/>'),
   save: line('<path d="M4 4h12l4 4v12H4zM8 4v5h7V4M8 20v-6.5h8V20"/>'),
   upload: line('<path d="M12 20V4M5.5 10.5 12 4l6.5 6.5"/>'),
   info: line('<circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.5M12 7.5v.01"/>'),

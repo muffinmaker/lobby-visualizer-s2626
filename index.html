@@ -2460,6 +2460,90 @@
         margin-right: 0.25rem;
       }
 
+      /* The Drift button, its speed and its one line of explanation, at the top of the menu. */
+      .lil-gui .controller.range-button.is-active button {
+        background: rgba(143, 211, 255, 0.28);
+        box-shadow: 0 0 0 1px #8fd3ff inset;
+        color: #fff;
+      }
+
+      .lil-gui .range-note {
+        margin: 0;
+        padding: 2px 8px 5px;
+        color: rgba(255, 255, 255, 0.8);
+        line-height: 1.35;
+      }
+
+      /* While Drift is on: a line with two handles under every slider, in the slider's own column. */
+      .lil-gui.has-ranges .controller:has(.range-line) { align-items: flex-start; height: auto; }
+      .lil-gui.has-ranges .controller:has(.range-line) > .name { min-height: var(--widget-height); display: flex; align-items: center; }
+      .lil-gui.has-ranges .controller > .widget:has(.range-line) { flex-wrap: wrap; row-gap: 0; min-height: 0; }
+      .lil-gui.has-ranges .controller > .widget:has(.range-line) > .slider { flex: 1 1 0; width: 0; min-width: 0; }
+      .range-line {
+        display: flex;
+        flex: 0 0 100%;
+        gap: var(--inline-gap);
+        box-sizing: border-box;
+        padding-left: calc(var(--check-size) + var(--inline-gap));
+      }
+
+      .range-track {
+        position: relative;
+        flex: 1 1 0;
+        height: 16px;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+
+      .range-track::before,
+      .range-span {
+        content: '';
+        position: absolute;
+        top: 7px;
+        height: 2px;
+        border-radius: 1px;
+        background: rgba(255, 255, 255, 0.22);
+      }
+
+      .range-track::before { left: 0; right: 0; }
+      .range-handle {
+        position: absolute;
+        top: 2px;
+        width: 6px;
+        height: 12px;
+        margin-left: -3px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.5);
+      }
+
+      .range-handle:focus-visible { outline: 2px solid #8fd3ff; outline-offset: 1px; }
+      .range-line.is-on .range-span { background: #8fd3ff; }
+      .range-line.is-on .range-handle { background: #8fd3ff; }
+      .lil-gui .range-line .range-numbers {
+        flex: 0 0 var(--value-width);
+        width: var(--value-width);
+        height: 16px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 0.8em;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.03em;
+        line-height: 16px;
+        text-align: right;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .lil-gui .range-line.is-on .range-numbers { color: #8fd3ff; }
+      .lil-gui .range-line .range-numbers:hover { color: #fff; }
+      body.phone-ui .range-track { height: 30px; }
+      body.phone-ui .range-track::before,
+      body.phone-ui .range-span { top: 14px; }
+      body.phone-ui .range-handle { top: 4px; width: 12px; height: 22px; margin-left: -6px; border-radius: 4px; }
+      body.phone-ui .lil-gui .range-line .range-numbers { height: 30px; line-height: 30px; }
+
       /* Per-slider drift boxes: quiet until used. */
       .lil-gui .controller .drift-toggle {
         opacity: 0.45;
