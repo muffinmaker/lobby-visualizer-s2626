@@ -2399,6 +2399,42 @@ try {
     seen.set(name, picture);
     for (const key of Object.keys(values)) await set(key, defaults[key]);
   }
+  // Flow into the next: halfway it is neither shape, at the end it is the next one, and switched off it is the chosen one again.
+  const flowProblems = [];
+  // A 3D shape rocks a little all the time: hold its clock, or two pictures of the same shape differ.
+  await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, get: () => 3, set() {} }));
+  await set('uFx3dShape', 9);
+  const knotAlone = await settled();
+  // A changed shape comes in under a fade, and a busy computer takes longer over it: look until it is so, 8 seconds at most.
+  const soon = async (isSo) => {
+    for (let i = 0; i < 32; i += 1) {
+      if (isSo(await grab())) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  const isKnot = (picture) => difference(knotAlone, picture) < 0.1;
+  await set('uFx3dStay', 100);
+  await set('uFx3dFlow', 1);
+  await sleep(1000);
+  if (!(await soon(isKnot))) flowProblems.push('it does not start as the chosen shape');
+  const flowTo = (at, going) => page.evaluate(([a, g]) => Object.assign(window.__lobbyQA.visualizer.camera.flow, { at: a, going: g, rested: 0 }), [at, going]);
+  await flowTo(2, 0);
+  await sleep(500);
+  const coil = await settled();
+  if (isKnot(coil)) flowProblems.push('the next shape looks like the one before');
+  await flowTo(1, 0.4);
+  if (!(await soon((picture) => difference(picture, knotAlone) > 0.5 && difference(picture, coil) > 0.5))) flowProblems.push('halfway looks like one of the two');
+  await flowTo(1, 0.99);
+  await page.waitForFunction(() => window.__lobbyQA.visualizer.camera.flow.at === 2, null, { timeout: 20000 }).catch(() => flowProblems.push('it does not arrive at the next shape'));
+  if (!(await soon((picture) => difference(picture, coil) < 0.1))) flowProblems.push('it arrives as another shape');
+  await set('uFx3dFlow', 0);
+  if (!(await soon(isKnot))) flowProblems.push('switched off, the chosen shape does not come back');
+  await set('uFx3dStay', 30);
+  await set('uFx3dShape', 0);
+  await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, enumerable: true, writable: true, value: 3 }));
+  const flowErrors = takeErrors();
+  check('Flow into the next: one 3D shape melts into another', flowProblems.length === 0 && flowErrors.length === 0, `${flowProblems.join(', ')} ${flowErrors.slice(0, 2).join(' | ')}`);
   const restored = difference(plain, await settled());
 
   // Weather: the settings all effects share each change still snow, and do nothing without weather.

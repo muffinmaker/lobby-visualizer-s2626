@@ -2867,6 +2867,17 @@ const PRESET_LIST = [
     shader: 'marble',
     values: { uSpeed: 12, uFx3dShape: 14, uFx3dShade: 80, uFx3dTravel: 58 },
   },
+  // One shape melts into the next.
+  {
+    name: 'Marble Metamorphosis',
+    shader: 'marble',
+    values: { uSpeed: 11, uFx3dShape: 6, uFx3dFlow: 1, uFx3dStay: 12, uFx3dShade: 80, uFx3dTravel: 55 },
+  },
+  {
+    name: 'Melting Rings',
+    shader: 'metaballs',
+    values: { uSpeed: 11, uFx3dShape: 9, uFx3dFlow: 1, uFx3dStay: 12, uFx3dShade: 80, uFx3dTravel: 56, uFx3dFloor: 35 },
+  },
   // Balls you can see as balls: small ones, with dark space around them.
   {
     name: 'Neon Drops',
@@ -3900,6 +3911,8 @@ const PRESET_COLOR_PROFILES = {
   'Clockwork Band': { uPalette: 48 },
   'Neon Links': { uPalette: 44 },
   'Candy Coil': { uPalette: 14 },
+  'Marble Metamorphosis': { uPalette: 33 },
+  'Melting Rings': { uPalette: 9 },
 };
 
 /** Built-in presets that got another name: old name -> new name. Shared links still have the old one. */

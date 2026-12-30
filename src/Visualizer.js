@@ -28,6 +28,11 @@ import { GO_ROUND, LIFE_OFF, LifeCycle, REBIRTH_BLEND, SHOW_LIFE_FROM, START_AGE
 // In the list Wrap onto (uFx3dShape): 5 cube, 7 diamond and 8 room turn as a whole. On 6, the donut, and 9 and up,
 // its relatives, the picture runs along the ring.
 const isRing = (shape) => shape === 6 || shape > 8;
+// "Flow into the next" (uFx3dFlow): these change into each other in this order, round and round, from the chosen one on.
+// Neighbors are chosen so that nothing breaks into pieces on the way. The linked rings (13) stand between two donuts:
+// a donut splits into them.
+const FLOW_ORDER = [6, 9, 14, 10, 12, 11, 6, 13];
+const FLOW_SECONDS = 16; // how long one change takes
 const SIM_CLASSES = {
   reactionDiffusion: ReactionDiffusionSim,
   life: LifeSim,
@@ -127,6 +132,8 @@ uniform float uFxTileStyle;
 uniform float uFxBorder;
 uniform float uFx3dShape;
 uniform float uFx3dShade;
+uniform float uFx3dFlow;
+uniform vec3 uFlow; // the shape it was, the shape it becomes, and how far it is (0 to 1)
 uniform float uFx3dRelief;
 uniform float uFx3dGlasses;
 uniform float uFx3dBuild;
@@ -265,6 +272,11 @@ float hash12(vec2 p) {
 vec3 wheelColor(float hue) {
   return 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.6667, 0.3333)));
 }
+
+// While one shape flows into the next, a pixel shows a spot of the picture for each: how far the other spot is
+// from the first, and how much of it shows. sampleFold mixes them, so every effect works on both.
+vec2 gOther = vec2(0.0);
+float gFlow = 0.0;
 
 // Depth shading for this pixel, set by tiltPlane and wrapShape (1 = full brightness).
 float gShade = 1.0;
@@ -431,22 +443,32 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
 // All but the linked rings are strands that wind around a ring. One strand goes round several times before it meets
 // its own start, so the picture runs along the whole of it without a seam.
 // Gives the distance to the shape. spot: where on the picture; x is in picture widths, and even after the whole strand.
-float ringDistance(vec3 at, out vec2 spot) {
+// whole: how much of it is this shape, 1 unless it is flowing into another one.
+float oneRing(float shape, float whole, vec3 at, out vec2 spot) {
   const float TURN = 6.2831853;
-  if (uFx3dShape > 12.5 && uFx3dShape < 13.5) {
-    vec3 a = vec3(at.x + 0.4, at.y, at.z);
-    vec3 b = vec3(at.x - 0.4, at.z, at.y);
-    vec2 tubeA = vec2(length(a.xy) - 0.8, a.z);
-    vec2 tubeB = vec2(length(b.xy) - 0.8, b.z);
+  if (uFx3dFlow > 0.5 && shape < 8.5) { // the donut itself, for when it flows into another one
+    vec2 tube = vec2(length(at.xy) - 1.0, at.z);
+    spot = vec2(atan(at.y, at.x), atan(tube.y, tube.x)) * 2.0 / TURN;
+    return length(tube) - 0.45;
+  }
+  if (shape > 12.5 && shape < 13.5) {
+    // whole: 1 is linked, 0 is both in the same place, as one donut.
+    float far = 0.4 * whole;
+    float size = 1.0 - 0.2 * whole;
+    float tip = 0.25 * TURN * whole;
+    vec3 a = vec3(at.x + far, at.y, at.z);
+    vec3 b = vec3(at.x - far, at.y * cos(tip) + at.z * sin(tip), at.z * cos(tip) - at.y * sin(tip));
+    vec2 tubeA = vec2(length(a.xy) - size, a.z);
+    vec2 tubeB = vec2(length(b.xy) - size, b.z);
     bool first = dot(tubeA, tubeA) < dot(tubeB, tubeB);
     vec2 tube = first ? tubeA : tubeB;
     vec2 ring = first ? a.xy : b.xy;
     spot = vec2(2.0 * atan(ring.y, ring.x) / TURN + (first ? 0.0 : 1.0), abs(atan(tube.y, tube.x)) / TURN - 0.25);
-    return length(tube) - 0.23;
+    return length(tube) - mix(0.45, 0.23, whole);
   }
   float around = atan(at.y, at.x);
   float far = max(length(at.xy), 0.05);
-  if (uFx3dShape > 13.5) {
+  if (shape > 13.5) {
     // A wire wound 11 times around a ring that isn't there.
     const float WINDS = 11.0;
     vec2 tube = vec2(far - 1.0, at.z);
@@ -460,9 +482,9 @@ float ringDistance(vec3 at, out vec2 spot) {
   }
   // strands: how many you see in a cut. winds: how often they wind around in one round; times strands it is one
   // more than a multiple of strands, so after one round each strand goes on as the next one.
-  bool knot = uFx3dShape < 9.5;
-  bool rope = uFx3dShape > 9.5 && uFx3dShape < 10.5;
-  bool twisted = uFx3dShape > 10.5 && uFx3dShape < 11.5;
+  bool knot = shape < 9.5;
+  bool rope = shape > 9.5 && shape < 10.5;
+  bool twisted = shape > 10.5 && shape < 11.5;
   float strands = knot ? 2.0 : rope ? 3.0 : twisted ? 4.0 : 2.0;
   float winds = knot ? 1.5 : rope ? 10.0 / 3.0 : twisted ? 1.25 : 0.5;
   float middle = knot ? 0.88 : rope ? 1.0 : twisted ? 1.0 : 0.95;
@@ -479,7 +501,8 @@ float ringDistance(vec3 at, out vec2 spot) {
   if (knot || rope) {
     float out1 = knot ? 0.36 : 0.25;
     cut.x -= out1;
-    float rise = winds * out1 / (middle + out1 * c); // a strand that leans is still round
+    // A strand that leans is still round. While it melts, all strands get the same correction, or cracks show between them.
+    float rise = winds * out1 / (middle + out1 * c * pow(whole, 6.0));
     cut.y /= sqrt(1.0 + rise * rise);
     spot.y = abs(atan(cut.y, cut.x)) / TURN - 0.25;
     return (length(cut) - (knot ? 0.23 : 0.2)) * 0.75;
@@ -490,9 +513,26 @@ float ringDistance(vec3 at, out vec2 spot) {
   return (length(max(over, 0.0)) + min(max(over.x, over.y), 0.0) - 0.03) * slow;
 }
 
+// The same for the shape of this moment: halfway between two of them it is a bit fatter, or thin parts would vanish.
+// other: the spot on the shape it becomes.
+float ringDistance(vec3 at, out vec2 spot, out vec2 other) {
+  other = vec2(0.0);
+  if (uFx3dFlow < 0.5) return oneRing(uFx3dShape, 1.0, at, spot);
+  float d = oneRing(uFlow.x, 1.0 - uFlow.z, at, spot);
+  if (uFlow.z <= 0.0) return d;
+  float next = oneRing(uFlow.y, uFlow.z, at, other);
+  if (uFlow.x > 12.5 && uFlow.x < 13.5) return d; // the linked rings become a donut by themselves
+  if (uFlow.y > 12.5 && uFlow.y < 13.5) return next;
+  return mix(d, next, uFlow.z) - 0.3 * uFlow.z * (1.0 - uFlow.z) * min(1.0, length(at.xy) * 2.5); // not in the hole, where nothing is near
+}
+
+float ringLean(float shape) {
+  return shape < 8.5 ? 0.95 : shape < 9.5 ? 0.35 : shape < 11.5 ? 0.85 : shape < 12.5 ? -0.95 : shape < 13.5 ? 0.6 : 0.85;
+}
+
 vec2 ringShape(vec2 p, out float cover, out float light) {
   const vec3 SUN = vec3(-0.42, 0.66, 0.62);
-  float lean = uFx3dShape < 9.5 ? 0.35 : uFx3dShape < 11.5 ? 0.85 : uFx3dShape < 12.5 ? -0.95 : uFx3dShape < 13.5 ? 0.6 : 0.85;
+  float lean = uFx3dFlow < 0.5 ? ringLean(uFx3dShape) : mix(ringLean(uFlow.x), ringLean(uFlow.y), uFlow.z);
   mat3 m = transpose(uShapeTurn) * turnXY(lean + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
   vec3 ro = vec3(0.0, 0.0, 4.0) * m;
   p *= max(1.0, 0.9 / uAspect); // on a tall screen the whole ring fits the width
@@ -507,10 +547,11 @@ vec2 ringShape(vec2 p, out float cover, out float light) {
   float t = mid - reach;
   float near = 1.0;
   vec2 spot;
+  vec2 other;
   vec3 at = ro;
   for (int i = 0; i < 64; i++) {
     at = ro + rd * t;
-    float d = ringDistance(at, spot);
+    float d = ringDistance(at, spot, other);
     near = min(near, d / t);
     if (d < 0.001 || t > mid + reach) break;
     t += d * 0.9;
@@ -519,20 +560,26 @@ vec2 ringShape(vec2 p, out float cover, out float light) {
   if (cover <= 0.0) return vec2(0.0);
   vec2 e = vec2(1.0, -1.0) * 0.002;
   vec2 skip;
-  vec3 n = normalize(e.xyy * ringDistance(at + e.xyy, skip) + e.yyx * ringDistance(at + e.yyx, skip)
-    + e.yxy * ringDistance(at + e.yxy, skip) + e.xxx * ringDistance(at + e.xxx, skip));
+  vec2 skip2;
+  vec3 n = normalize(e.xyy * ringDistance(at + e.xyy, skip, skip2) + e.yyx * ringDistance(at + e.yyx, skip, skip2)
+    + e.yxy * ringDistance(at + e.yxy, skip, skip2) + e.xxx * ringDistance(at + e.xxx, skip, skip2));
   light = 0.16 + 0.84 * max(dot(n, SUN * m), 0.0);
   // Darker where another strand is close by.
-  light *= mix(0.35, 1.0, clamp(ringDistance(at + n * 0.14, skip) / 0.11, 0.0, 1.0));
+  light *= mix(0.35, 1.0, clamp(ringDistance(at + n * 0.14, skip, skip2) / 0.11, 0.0, 1.0));
   // A tall screen has narrow pictures: more of them, so they are not stretched.
-  return vec2(spot.x * max(1.0, floor(1.0 / uAspect + 0.5)) * uAspect + uTravel, spot.y);
+  vec2 wide = vec2(max(1.0, floor(1.0 / uAspect + 0.5)) * uAspect, 1.0);
+  if (uFx3dFlow > 0.5) {
+    gFlow = uFlow.z;
+    gOther = other * wide + vec2(uTravel, 0.0);
+  }
+  return spot * wide + vec2(uTravel, 0.0);
 }
 
 // Wrap the picture onto a shape: 1 globe, 2 column, 3 tunnel, 4 floor and ceiling, 5 to 8 see solidShape, 9 and up ringShape.
 vec2 wrapShape(vec2 p) {
   float cover = 1.0;
   float light = 1.0;
-  if (uFx3dShape > 8.5) {
+  if (uFx3dShape > 8.5 || (uFx3dFlow > 0.5 && uFx3dShape > 5.5 && uFx3dShape < 6.5)) {
     p = ringShape(p, cover, light);
   } else if (uFx3dShape > 4.5) {
     p = solidShape(p, cover, light);
@@ -602,6 +649,30 @@ vec2 mirrorUv(vec2 q) {
   }
   k = mat2(c, s, -s, c) * k * side;
   return k / vec2(uAspect, 1.0) + mid;
+}
+
+// Everything that happens on the picture itself, after the camera and the 3D shape.
+vec2 ontoPicture(vec2 p) {
+  p.x /= uAspect;
+  vec2 q = p + 0.5;
+  // On a 3D shape the picture runs on past its own edges, so fold it back into view first.
+  if (uFx3dShape > 0.5) q = foldUv(q);
+  if (uFxTile > 1.5) q = tileUv(q);
+  if (uFxMirror > 0.5) q = mirrorUv(q);
+  // Glitch: a few horizontal slices jump sideways now and then.
+  if (uFxGlitch > 0.02) {
+    float t = floor(uClock * 8.0);
+    float band = floor(q.y * 18.0);
+    float jump = hash12(vec2(band, t));
+    if (jump > 1.0 - 0.35 * uFxGlitch) q.x += (hash12(vec2(t, band)) - 0.5) * 0.18 * uFxGlitch;
+  }
+  // Pixelate: snap to blocks up to about 1/40 of the screen height.
+  if (uFxPixelate > 0.001) {
+    float blocks = mix(uResolution.y * 0.5, 24.0, pow(uFxPixelate, 0.6));
+    vec2 cells = vec2(blocks * uAspect, blocks);
+    q = (floor(q * cells) + 0.5) / cells;
+  }
+  return q;
 }
 
 vec2 cameraUv(vec2 uv) {
@@ -692,29 +763,12 @@ vec2 cameraUv(vec2 uv) {
     p += uFxWarp * 0.045 * vec2(sin(p.y * 9.0 + uClock * 1.3), sin(p.x * 7.0 - uClock * 1.1));
   }
   if (uFx3dShape > 0.5) p = wrapShape(p);
-  p.x /= uAspect;
-  vec2 q = p + 0.5;
-  // On a 3D shape the picture runs on past its own edges, so fold it back into view first.
-  if (uFx3dShape > 0.5) q = foldUv(q);
-  if (uFxTile > 1.5) q = tileUv(q);
-  if (uFxMirror > 0.5) q = mirrorUv(q);
-  // Glitch: a few horizontal slices jump sideways now and then.
-  if (uFxGlitch > 0.02) {
-    float t = floor(uClock * 8.0);
-    float band = floor(q.y * 18.0);
-    float jump = hash12(vec2(band, t));
-    if (jump > 1.0 - 0.35 * uFxGlitch) q.x += (hash12(vec2(t, band)) - 0.5) * 0.18 * uFxGlitch;
-  }
-  // Pixelate: snap to blocks up to about 1/40 of the screen height.
-  if (uFxPixelate > 0.001) {
-    float blocks = mix(uResolution.y * 0.5, 24.0, pow(uFxPixelate, 0.6));
-    vec2 cells = vec2(blocks * uAspect, blocks);
-    q = (floor(q * cells) + 0.5) / cells;
-  }
-  return q;
+  p = ontoPicture(p);
+  if (uFx3dFlow > 0.5 && gFlow > 0.0) gOther = ontoPicture(gOther) - p;
+  return p;
 }
 
-vec3 sampleFold(sampler2D tex, vec2 uv) {
+vec3 sampleOnce(sampler2D tex, vec2 uv) {
   // Past the edges: 0 mirror, 1 repeat, 2 stretch the edge, 3 black.
   if (uFxBorder < 0.5) return texture2D(tex, foldUv(uv)).rgb;
   if (uFxBorder < 1.5) return texture2D(tex, fract(uv)).rgb;
@@ -723,6 +777,12 @@ vec3 sampleFold(sampler2D tex, vec2 uv) {
     vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
     color *= inside.x * inside.y;
   }
+  return color;
+}
+
+vec3 sampleFold(sampler2D tex, vec2 uv) {
+  vec3 color = sampleOnce(tex, uv);
+  if (uFx3dFlow > 0.5 && gFlow > 0.0) color = mix(color, sampleOnce(tex, uv + gOther), gFlow);
   return color;
 }
 
@@ -1816,7 +1876,11 @@ vec3 applyPost(sampler2D tex, vec2 uv) {
     color = mix(color, color * 0.35 + edge * 2.2, uFxEdges * 0.85);
   }
   if (uSurfShine < 0.999) color = matte(color);
-  if (uSurfTexture > 0.5) color = onMaterial(color, q);
+  if (uSurfTexture > 0.5) {
+    vec3 bare = color;
+    color = onMaterial(bare, q);
+    if (uFx3dFlow > 0.5 && gFlow > 0.0) color = mix(color, onMaterial(bare, q + gOther), gFlow);
+  }
   // Raised surface: light from the top left, using brightness as height.
   if (uFx3dRelief > 0.001) {
     vec2 o = vec2(-px.x, px.y) * 2.0;
@@ -1983,7 +2047,7 @@ function isTrailBlended(shaderId, points) {
 
 const POST_EXTRAS = {
   ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS, uViewRippleColor: CAMERA_UNIFORMS.uViewRippleColor,
-  ...Object.fromEntries(['uFx3dShape', 'uFx3dBuild', 'uFx3dCloth', 'uFx3dFloor'].map((key) => [key, DEPTH_UNIFORMS[key]])),
+  ...Object.fromEntries(['uFx3dShape', 'uFx3dFlow', 'uFx3dBuild', 'uFx3dCloth', 'uFx3dFloor'].map((key) => [key, DEPTH_UNIFORMS[key]])),
 };
 const shaderDefaults = new WeakMap();
 
@@ -2307,6 +2371,7 @@ export class Visualizer {
         uCamOffset: { value: new THREE.Vector2(0, 0) },
         uTilt: { value: new THREE.Vector2(0, 0) },
         uTravel: { value: 0 },
+        uFlow: { value: new THREE.Vector3() },
         uShapeTurn: { value: new THREE.Matrix3() },
         uShapeTurned: { value: 0 },
         uFineLines: { value: 0 },
@@ -3151,6 +3216,7 @@ export class Visualizer {
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
       uniforms.uTravel.value = cam.travel;
+      uniforms.uFlow.value.copy(cam.flow.now);
       uniforms.uShapeTurn.value = cam.shapeTurn.matrix;
       uniforms.uShapeTurned.value = cam.shapeTurn.far;
       // The eye that looks at the raised picture: it wanders a little, and leans along with the tilt.
@@ -3268,6 +3334,7 @@ export class Visualizer {
     const shape = smoothed.uFx3dShape ?? 0;
     const period = shape > 4.5 && !isRing(shape) ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
+    this.updateShapeFlow(cam, shape, dt, smoothed);
     // Turned by hand. The shader needs the way back: from the screen to the shape. A column only turns sideways.
     const [turnX, turnY] = [smoothed.uFx3dTurnX ?? 0, shape === 2 ? 0 : smoothed.uFx3dTurnY ?? 0];
     cam.shapeTurn ??= { matrix: new THREE.Matrix3(), spare: [new THREE.Matrix4(), new THREE.Matrix4()], far: 0 };
@@ -3275,6 +3342,29 @@ export class Visualizer {
     const away = Math.min(1, Math.acos(Math.max(-1, Math.min(1, Math.cos(turnX) * Math.cos(turnY)))) / 1.4);
     cam.shapeTurn.far = away * away * (3 - 2 * away);
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
+  }
+
+  /** The donut and its relatives change into each other: which two, and how far it is. A newly chosen shape starts there. */
+  updateShapeFlow(cam, shape, dt, smoothed) {
+    cam.flow ??= { from: 0, at: 0, rested: 0, going: 0, now: new THREE.Vector3() };
+    const flow = cam.flow;
+    if (!(smoothed.uFx3dFlow > 0.5) || flow.from !== shape) {
+      flow.from = shape;
+      flow.at = Math.max(0, FLOW_ORDER.indexOf(shape));
+      flow.rested = 0;
+      flow.going = 0;
+    } else if (flow.rested < smoothed.uFx3dStay && flow.going === 0) {
+      flow.rested += dt;
+    } else {
+      flow.going += dt / FLOW_SECONDS; // once it is on its way, the slider for how long it stays leaves it alone
+    }
+    if (flow.going >= 1) {
+      flow.at = (flow.at + 1) % FLOW_ORDER.length;
+      flow.rested = 0;
+      flow.going = 0;
+    }
+    const x = flow.going;
+    flow.now.set(FLOW_ORDER[flow.at], FLOW_ORDER[(flow.at + 1) % FLOW_ORDER.length], x * x * (3 - 2 * x));
   }
 
   /**
