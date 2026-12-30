@@ -1388,20 +1388,28 @@ async function start() {
     phoneBar?.setShaderLabel?.(label);
   }
 
-  /** Goes on to the next visual of the show. False when there is no other one. */
-  function nextPerformanceVisual() {
+  /** The next visual of the show and which of its presets: { nextId, index, list }. Null when there is no other one. */
+  function afterThisVisual() {
     const skipHeavy = skipsHeavy();
     const pool = SHOW_IDS().filter((id) => !(skipHeavy && HEAVY.has(id)));
     const list = pool.length ? pool : SHADER_IDS;
     const idx = Math.max(0, list.indexOf(presetManager.activeShader));
     const nextId = list[(idx + 1) % list.length];
-    if (nextId === presetManager.activeShader) return false;
+    if (nextId === presetManager.activeShader) return null;
     // Its first presets the first time, and the ones after those when it comes round again: whoever
     // sits in a lobby all day sees them all.
     const own = presetManager.getShaderPresetIndices(nextId);
     const last = own.indexOf(presetManager.presets.indexOf(performance.left.get(nextId)));
+    return { nextId, index: own[(last + 1) % own.length], list };
+  }
+
+  /** Goes on to the next visual of the show. False when there is no other one. */
+  function nextPerformanceVisual() {
+    const next = afterThisVisual();
+    if (!next) return false;
+    const { nextId, index, list } = next;
     presetManager.setActiveShader(nextId);
-    presetManager.goTo(own[(last + 1) % own.length], { immediate: true, randomize: false });
+    presetManager.goTo(index, { immediate: true, randomize: false });
     if (settings.state.performanceIncludeOverlay && !settings.inScene) {
       const layer = list.find((id) => id !== nextId) || nextId;
       settings.setFirstLayer({ shader: layer });
@@ -1420,6 +1428,23 @@ async function start() {
     }
     return performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
   };
+
+  /** Shortly before the show goes to another visual: have that look built already, so it starts without a hitch. */
+  let warmedFor = null;
+  function warmUpNext() {
+    const early = Math.min(4, presetManager.cycleInterval / 2);
+    if (!performance.on || presetManager.cycleInterval - presetManager.elapsed > early) return;
+    if (warmedFor === presetManager.currentPreset) return;
+    warmedFor = presetManager.currentPreset;
+    const next = followsDay() ? dayPlan.peek(presetManager.activeShader) : null;
+    if (next) {
+      const preset = presetManager.presets[builtinIndex(next.visual, next.preset)];
+      if (next.first && preset) visualizer.prepareLook(next.visual, dress(presetManager.buildState(preset, false).values, next));
+      return;
+    }
+    const other = performance.shown >= SHOW_PRESETS ? afterThisVisual() : null;
+    if (other) visualizer.prepareLook(other.nextId, presetManager.buildState(presetManager.presets[other.index], false).values);
+  }
 
   presetManager.subscribe((event, detail) => {
     if (event === 'autoCycleChanged') {
@@ -1748,6 +1773,7 @@ async function start() {
       });
     }
 
+    warmUpNext();
     const transition = presetManager.update(dt);
 
     // Collecting every setting takes a while on a slow phone, so only when something needs them.

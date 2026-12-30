@@ -136,3 +136,5 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Weather in layers** (Depth, or Falls towards or away from you) limits a 4K picture to 5 million pixels while there is a lot of it (`WEATHER_BUDGET` in `src/Visualizer.js`). A normal screen never notices.
 
 **Speed** matters: no visual may get more than 20% slower (`npm run qa` checks). Passes don't use a depth buffer. To make something lighter, compare it with `scripts/frame-time.mjs`, also at extreme settings (`--cases`), and look at the pictures that differ: the looks must stay the same.
+
+**The next look of a show is built early** (`src/warmUp.js`, `warmUpNext` in `src/main.js`): four seconds before a show goes to another visual, its shaders are built in the background, or the change starts with a hitch. A show that chooses in a new way needs a function that says what comes next without going there (`peek` in `src/dayShow.js`, `afterThisVisual`).

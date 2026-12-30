@@ -232,6 +232,12 @@ export class DayPlan {
     return this.preview ? this.nextInPreview() : this.nextInDay(showing);
   }
 
+  /** What next() is going to say, without going there. */
+  peek(showing) {
+    const ahead = Object.assign(new DayPlan(this), this, { preview: this.preview && { ...this.preview } });
+    return ahead.next(showing);
+  }
+
   nextInDay(showing) {
     const date = this.now();
     const season = seasonOf(date);

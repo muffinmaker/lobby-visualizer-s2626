@@ -19,6 +19,7 @@ import { ParticleSim } from './particleSim.js';
 import { SURFACE_POST_GLSL } from './surface.js';
 import { SurfaceMaps } from './surfaceMaps.js';
 import { LookAhead } from './lookAhead.js';
+import { WarmUp } from './warmUp.js';
 import { SpotFinder, Taps, usesTaps } from './taps.js';
 import { EndlessZoom, TOGETHER, ZOOM_MAIN } from './endlessZoom.js';
 import { SEED_BLEND, SEED_KEY, seedSteps } from './seed.js';
@@ -2421,6 +2422,31 @@ export class Visualizer {
     material.userData.fixing = { sources, entries, mask: -1 };
   }
 
+  /** Which keys of this material are fixed numbers with these values: one letter for each, 1 is fixed. */
+  fixedKeys({ entries, lifeKeys }, values) {
+    let mask = '';
+    const live = WEATHER_GROUPS.map((group) => weatherGroupLive(group, values));
+    for (const [key, spec] of entries) {
+      const group = WEATHER_GROUP_OF[key];
+      const value = values[key];
+      // While it lives, whatever its story moves stays a real uniform: no rebuilding halfway.
+      const fixed = this.life?.running && lifeKeys?.has(key) ? false : group !== undefined ? !live[group]
+        : value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7;
+      mask += fixed ? '1' : '0';
+    }
+    return mask;
+  }
+
+  fixedTexts({ sources, entries }, mask) {
+    const fixed = entries
+      .filter((_, index) => mask[index] === '1')
+      .map(([key, spec]) => [key, shaderDefault(spec)]);
+    return {
+      vertexShader: fixUniforms(sources.vertex, fixed),
+      fragmentShader: wrapFragment(fixUniforms(sources.fragment, fixed)),
+    };
+  }
+
   /**
    * Rebuild the material's shaders when the set of keys at their defaults changes. `values` are
    * this frame's shader values; a key missing from them counts as at its default.
@@ -2428,24 +2454,27 @@ export class Visualizer {
   fixDefaults(material, values) {
     const fixing = material?.userData?.fixing;
     if (!fixing || !fixing.entries.length) return;
-    let mask = ''; // one letter for each key: 1 is fixed
-    const live = WEATHER_GROUPS.map((group) => weatherGroupLive(group, values));
-    for (const [key, spec] of fixing.entries) {
-      const group = WEATHER_GROUP_OF[key];
-      const value = values[key];
-      // While it lives, whatever its story moves stays a real uniform: no rebuilding halfway.
-      const fixed = this.life?.running && fixing.lifeKeys?.has(key) ? false : group !== undefined ? !live[group]
-        : value === undefined || Math.abs(value - shaderDefault(spec)) < 1e-7;
-      mask += fixed ? '1' : '0';
-    }
+    const mask = this.fixedKeys(fixing, values);
     if (mask === fixing.mask) return;
     fixing.mask = mask;
-    const fixed = fixing.entries
-      .filter((_, index) => mask[index] === '1')
-      .map(([key, spec]) => [key, shaderDefault(spec)]);
-    material.vertexShader = fixUniforms(fixing.sources.vertex, fixed);
-    material.fragmentShader = wrapFragment(fixUniforms(fixing.sources.fragment, fixed));
+    Object.assign(material, this.fixedTexts(fixing, mask));
     material.needsUpdate = true;
+  }
+
+  /** A show is about to go to this look: have its shaders built in the background (src/warmUp.js). */
+  prepareLook(shaderId, uiValues) {
+    const mesh = this.meshes[shaderId];
+    if (!mesh) return;
+    this.warmUp ??= new WarmUp(this.renderer);
+    const values = toShaderValues(this.calm ? calmValues(uiValues, shaderId) : uiValues, shaderId);
+    const build = (each, wanted, options) => {
+      const { fixing } = each.material.userData;
+      if (fixing?.entries.length) this.warmUp.build(each, this.fixedTexts(fixing, this.fixedKeys(fixing, wanted)), options);
+      else this.warmUp.build(each, { vertexShader: each.material.vertexShader, fragmentShader: each.material.fragmentShader }, options);
+    };
+    build(mesh, values);
+    const post = SHADERS[shaderId].surface ? { ...values, uSurfTexture: 0 } : values;
+    build(this.compositeScene.children[0], post, { toScreen: true });
   }
 
   /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
