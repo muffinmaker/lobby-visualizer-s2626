@@ -453,6 +453,9 @@ export default {
       line = max(line, stroke(r - pitch, wide, px) * dashDot(a / TAU * floor(max(size, 0.25) * 40.0)) * inked(0.12, 0.35, fract(a / TAU + rnd.y * 3.0)));
       vec4 marks = vec4(ink, line * 0.75);
       if (size < 0.45 || layerDeep > 1.5 || fract(rnd.x * 31.0 + rnd.y * 17.0) >= uGearsNotes) return marks;
+      // Not every wheel is measured at the same place: across the pitch circle, the tips of the teeth or the inner circle.
+      float place = fract(rnd.x * 13.0 + rnd.y * 5.0);
+      if (place > 0.36) size = place > 0.68 && size < 0.7 ? size * 0.81 : size + high * 0.87;
       float way = layerTurn + (rnd.y < 0.5 ? 0.55 : -0.55);
       vec2 to = vec2(cos(way), sin(way));
       vec2 q = vec2(dot(d, to), dot(d, vec2(-to.y, to.x)));
