@@ -19,14 +19,14 @@ on a real one (marked "speed: to be measured").
 | # | What is wrong | Suggested fix |
 |---|---|---|
 | 5 | In Mirror Room, Block Hall and Crystal Cave, Shift and drag tips the whole room over; looking round is a plain drag. | Let both look round, and leave tipping to the slider. |
-| 6 | Plain Gears, CAD Assembly and Gear Blueprint show the same gears in the same places, only drawn differently. | Give each its own Gear size, Teeth and Big and small, as CAD Lines and Inventor's Sketch have now. |
-| 7 | Nearly every measurement in a drawing says the same number (ø40), because gears of one size are measured. | Measure the different gears first. |
-| 8 | The rim of the shapes under Wrap onto has loose colored dots on fine patterns (Marble Knot, Silk Rope). | Soften the picture where the surface turns away. Costs a little speed: to be measured. |
-| 9 | Silk Rope: the lines run together in black points at the top of the strands. | Another Shape motion or fewer lines in the preset. |
-| 10 | On Drawing Board, the first new gears take a few seconds, so a passer-by may see a nearly empty sheet. | A higher Draws itself in the preset. |
 
 ## Done in this round
 
+- **Plain Gears, CAD Assembly and Gear Blueprint** each have their own gears; they were the same ones, drawn differently.
+- **Measurements in gear drawings** are taken at different places (tips of the teeth, pitch circle, inner circle), so they no longer all say ø40.
+- **The rim of the ring shapes** (Wrap onto, Knot and further) is clean; fine patterns had loose colored dots there.
+- **Silk Rope** has no black points any more.
+- **Drawing Board** has its first lines while it is still fading in, so nothing was changed there.
 - **CAD Lines and Inventor's Sketch** have thicker lines that can be seen across a room, and their own gears instead of the ones in Gear Blueprint.
 - **Clockwork Band** is lighter; its gears were lost in the dark.
 - **Lotus Mandala** (where a phone starts) is darker and calmer, with thinner white rings.
