@@ -12,7 +12,6 @@ on a real one (marked "speed: to be measured").
 
 | # | What is wrong | Why it matters | Suggested fix |
 |---|---|---|---|
-| 1 | On a computer the first picture is Flow Field: large, blurry dots. | It is what people judge the whole thing by, and the newer visuals look much better. | Open on another one, such as Sky Gardens or Skyline of Sound. Captain J chooses. |
 | 2 | The Simple menu shows none of the newest things: Endless zoom, Drift, Echo. | Someone new never finds out they exist. | One row "Surprise me" or Endless zoom in place of Wrap onto. Captain J chooses. |
 
 ## Open: smaller things
@@ -27,6 +26,7 @@ on a real one (marked "speed: to be measured").
 
 ## Done in this round
 
+- **A computer starts on Sky Gardens** instead of Flow Field's large, blurry dots. Another one: change `COMPUTER_STARTS_ON` in `src/main.js`. The background of a website still starts on Flow Field.
 - **Every visual opens on a preset.** Before, about half kept the sliders of the visual before it, while the menu named a preset that wasn't the one on screen. To carry colors or zoom along, lock that section (🔒).
 - **Metaballs** opens on the new Lava Lamp instead of a mostly white picture. The noise in the middle of the balls is gone, and there is a Ball size slider and a second new preset, Neon Drops.
 - **Rows that wait for another setting are dimmed**, and hovering over one says what it waits for (84 rows on Kaleidoscope).
@@ -59,7 +59,7 @@ on a real one (marked "speed: to be measured").
 - **Bright colors keep their color** in Metaballs, Ripple Layers, Wormhole, Ribbons and Star Spin (Captain J: "Keep it easy on the eyes"). Pink, gold and blue used to end up pure white, yellow or cyan. Saved looks on these five get calmer too.
 - **Mercury Pool** was the only one of 288 presets with a large white area (two thirds of the screen). It is silver now.
 - **The text effect Shatter is lighter:** its splinters have no soft shadow any more, which cost a 4K screen up to 14 pictures a second.
-- **A phone starts on Mandala** (Lotus Mandala) instead of Flow Field, whose dots are large and blurry there. Mandala is sharp, fills an upright screen and is light to draw. Another one: change `PHONE_STARTS_ON` in `src/main.js`; `'flow'` puts back how it was, and Jellyfish (`'jelly'`) looks great too but is heavier. Computers, lobby shows on a big screen and websites still start on Flow Field.
+- **A phone starts on Mandala** (Lotus Mandala) instead of Flow Field, whose dots are large and blurry there. Mandala is sharp, fills an upright screen and is light to draw. Another one: change `PHONE_STARTS_ON` in `src/main.js`; `'flow'` puts back how it was, and Jellyfish (`'jelly'`) looks great too but is heavier.
 - **Crystal 2D opens on Window Frost**, which fills the screen with stars within half a minute. Snow Star, one small star on a dark screen, is second now.
 - **Mirror Donut is never black.** The donut has a hole where a young flower stands, so on a donut a life starts half grown.
 - **Metaballs' Edge glow** says in its help text that there is no rim to light up while the balls fill the whole screen. It draws the same, so saved looks don't change.

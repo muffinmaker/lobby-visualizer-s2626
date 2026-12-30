@@ -13,7 +13,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 ## How the visualizer must behave
 
 **Presets**
-- Opening a visual starts on its first preset, or on the one it was on before (`openVisual` in `src/SettingsPanel.js`), so the name in the menu is always the look on screen. A computer starts on Flow Field, a phone on Mandala (`PHONE_STARTS_ON` in `src/main.js`). The first preset is what people judge a visual by: put its best one there.
+- Opening a visual starts on its first preset, or on the one it was on before (`openVisual` in `src/SettingsPanel.js`), so the name in the menu is always the look on screen. A computer starts on Sky Gardens, a phone on Mandala (`COMPUTER_STARTS_ON` and `PHONE_STARTS_ON` in `src/main.js`), and `?background` on Flow Field. The first preset is what people judge a visual by: put its best one there.
 - Easy on the eyes (Captain J's words): no large white areas in a preset. A shader whose brightness can go past the top ends with `keepColor(col)` (`src/paletteGlsl.js`), so gold stays gold instead of turning white.
 - Picking a preset starts every setting from its normal value first: visual sliders, camera, ripples, Invisible hand, mirroring, 3D, filters, weather, retro. Nothing is left over from the look before.
 - A locked section (🔒) keeps its values. Logo, text overlay, click effects, its own sound, Mouse sensitivity, Phone motion, Calm and the display settings are not part of a preset.

@@ -1535,12 +1535,14 @@ async function start() {
     }
   }
 
-  // A phone starts on something with a clear shape: Flow Field's dots are large and blurry on a small
-  // screen. Any visual's id will do here ('flow' is what computers start on).
+  // The first picture. Any visual's id will do here. A phone gets something with a clear shape that is light
+  // to draw. The background of a website still starts on Flow Field, so those sites stay as they are.
   const PHONE_STARTS_ON = 'mandala';
-  if (isPhoneLayout() && !isBackgroundMode()) {
-    presetManager.setActiveShader(PHONE_STARTS_ON);
-    [presetManager.currentIndex] = presetManager.getShaderPresetIndices(PHONE_STARTS_ON);
+  const COMPUTER_STARTS_ON = 'skygarden';
+  if (!isBackgroundMode()) {
+    const startsOn = isPhoneLayout() ? PHONE_STARTS_ON : COMPUTER_STARTS_ON;
+    presetManager.setActiveShader(startsOn);
+    [presetManager.currentIndex] = presetManager.getShaderPresetIndices(startsOn);
   }
   applyPresetState(
     {
