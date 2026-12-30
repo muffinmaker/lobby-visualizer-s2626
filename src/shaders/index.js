@@ -2074,7 +2074,7 @@ export const VISUAL_GROUPS = [
   ['Music', ['spectrum']],
 ];
 
-const SCENERY = new Set(['landscape', 'city', 'water']);
+export const SCENERY = new Set(['landscape', 'city', 'water']);
 
 /** The visuals that can carry a picture by themselves: shows and random picks leave the scenery out. */
 export const SHOW_IDS = () => SHADER_IDS.filter((id) => !SCENERY.has(id));

@@ -28,7 +28,7 @@ import {
   midiNoteAction,
   saveMidiMap,
 } from './midiInput.js';
-import { BASE_PALETTE_OPTIONS, LIFE_UNIFORMS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
+import { BASE_PALETTE_OPTIONS, DEEP_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, SPIRO_PALETTE_OPTIONS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { RD_PATTERN_OPTIONS, SPECTRUM_LAYOUT_OPTIONS, COLOR_ALONG_OPTIONS, FIELD_SHAPE_OPTIONS, FLOW_MOTION_OPTIONS, PATTERN_OPTIONS, POINT_SHAPE_OPTIONS, RIBBON_SHAPE_OPTIONS, RIBBON_SPIN_OPTIONS, SHAPE_OPTIONS, SPACING_OPTIONS, SPIRO_MOTION_OPTIONS, STAMP_SHAPE_OPTIONS, STAR_MOTION_OPTIONS, SYMMETRY_OPTIONS, TRAIL_SHAPE_OPTIONS } from './shapeOptions.js';
 import { TEXT_ALIGNS, TEXT_COLORS, TEXT_DEFAULTS, TEXT_DRIFT_DIRECTIONS, TEXT_EFFECTS, TEXT_FONTS, TEXT_OPTIONS, TEXT_SIZE_MAX, TEXT_SIZE_MIN } from './textOverlay.js';
 import { CLICK_SOUNDS } from './sound/clickSounds.js';
@@ -143,7 +143,7 @@ const DOUBLE_CLICK_MS = 280;
 /** Settings whose section gets a dot in the menu when they are not at their normal value: effects, camera, life. */
 const FILTERS_IN_USE = {
   ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS,
-  ...CAMERA_UNIFORMS, ...MOUSE_UNIFORMS, ...LIFE_UNIFORMS,
+  ...CAMERA_UNIFORMS, ...MOUSE_UNIFORMS, ...LIFE_UNIFORMS, ...DEEP_UNIFORMS,
 };
 const FLOW_LOGO_COLLIDER_KEYS = new Set(['uLogoCollider', 'uLogoColliderBounce']);
 
@@ -1071,6 +1071,7 @@ export class SettingsPanel {
     this.attachPresetOverride(this.cameraFolder, 'Camera');
     this.attachPresetOverride(this.mouseFolder, 'Auto mouse');
     this.attachPresetOverride(this.lifeFolder, 'Life cycle');
+    this.attachPresetOverride(this.deepFolder, 'Endless zoom');
     this.attachPresetOverride(this.driftFolder, 'Drift Timing');
     this.attachPresetOverride(this.logoFolder, 'Logo');
     this.attachPresetOverride(this.textFolder, 'Text Overlay');
@@ -1114,6 +1115,7 @@ export class SettingsPanel {
     if (CAMERA_UNIFORMS[key]) return 'Camera';
     if (MOUSE_UNIFORMS[key]) return 'Auto mouse';
     if (LIFE_UNIFORMS[key]) return 'Life cycle';
+    if (DEEP_UNIFORMS[key]) return 'Endless zoom';
     if (key.startsWith('u') && (GLOBAL_UNIFORMS[key] || BACKGROUND_UNIFORMS[key])) return 'Global';
     if (key.startsWith('u')) return 'Mode';
     return null;
@@ -1397,7 +1399,7 @@ export class SettingsPanel {
       return folder;
     };
     this.lookFolder = group('Look & Colors', 'Overall Look, Colors');
-    this.motionFolder = group('Movement', 'Camera & Motion, Grow & change, Drift Timing');
+    this.motionFolder = group('Movement', 'Camera & Motion, Endless zoom, Grow & change, Drift Timing');
     this.effectsFolder = group('Effects', 'Mirroring & Pattern, 3D Effects, Post Effects, Weather & Sparkle, Retro & TV, Surface & Texture');
     this.wordsFolder = group('Text & Logo', 'Text Overlay, Logo Overlay');
   }
@@ -2096,6 +2098,7 @@ export class SettingsPanel {
     this.globalFolder = this.lookFolder.addFolder('Overall Look');
     this.addUniformControls(this.globalFolder, this.globalSpecs, 'global');
     this.buildCameraSection();
+    this.buildDeepSection();
     this.buildLifeSection();
     this.mirrorFolder = this.buildFinalPassSection('Mirroring & Pattern', MIRROR_UNIFORMS);
     this.depthFolder = this.buildFinalPassSection('3D Effects', DEPTH_UNIFORMS);
@@ -2171,6 +2174,13 @@ export class SettingsPanel {
     for (const [key, spec] of Object.entries(MOUSE_UNIFORMS)) {
       this.addUniformRow(this.mouseFolder, key, spec);
     }
+  }
+
+  /** Endless zoom (src/endlessZoom.js): the pictures of the mixer lie in each other, and the view sinks into them. */
+  buildDeepSection() {
+    this.deepFolder = this.motionFolder.addFolder('Endless zoom');
+    this.addSmoothControls(this.deepFolder, 'deep');
+    for (const [key, spec] of Object.entries(DEEP_UNIFORMS)) this.addUniformRow(this.deepFolder, key, spec);
   }
 
   /** The life cycle (src/lifeCycle.js): its settings, two buttons, and a line that says where the picture is in its life. */
@@ -2339,6 +2349,7 @@ export class SettingsPanel {
       [this.cameraFolder, { ...CAMERA_UNIFORMS, mouseSensitivity: { value: MOUSE_SENSITIVITY_DEFAULT } }],
       [this.mouseFolder, MOUSE_UNIFORMS],
       [this.lifeFolder, LIFE_UNIFORMS],
+      [this.deepFolder, DEEP_UNIFORMS],
       [this.effectsFolder, { ...MIRROR_UNIFORMS, ...DEPTH_UNIFORMS, ...FILTER_UNIFORMS, ...WEATHER_UNIFORMS, ...RETRO_UNIFORMS, ...SURFACE_UNIFORMS }],
       [this.shaderFolder, SHADERS[this.state.shader]?.uniforms],
       [this.displayFolder, asSpecs(DISPLAY_NORMAL)],
@@ -3691,7 +3702,7 @@ export class SettingsPanel {
     if (this.shaderFolder) {
       for (const key of [...this.uniformControllers.keys()]) {
         // Only the old visual's own settings go; Global, Post Effects and Camera rows stay.
-        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key] && !MOUSE_UNIFORMS[key] && !LIFE_UNIFORMS[key]) {
+        if (!GLOBAL_UNIFORMS[key] && !POST_UNIFORMS[key] && !CAMERA_UNIFORMS[key] && !MOUSE_UNIFORMS[key] && !LIFE_UNIFORMS[key] && !DEEP_UNIFORMS[key]) {
           if (this.driftManager.isEnabled(key)) savedDrift.set(key, true);
           this.uniformControllers.delete(key);
           this.driftToggles.delete(key);

@@ -572,6 +572,46 @@ export const LIFE_UNIFORMS = Object.fromEntries(Object.entries({
   },
 }).map(([key, spec]) => [key, { ...spec, extra: true }]));
 
+/**
+ * "Endless zoom", inside Movement: the pictures of the mixer lie in each other and the view sinks into them
+ * (src/endlessZoom.js, which reads these keys; no visual does). Off by default. `extra`, so Randomize and
+ * Auto leave it alone.
+ */
+export const DEEP_UNIFORMS = Object.fromEntries(Object.entries({
+  uDeepWay: {
+    ...choice(0, 'Endless zoom', ['Off', 'Sink in', 'Rise out']),
+    help: 'In the middle of the picture is the next picture, and the view sinks into it, on and on. With one visual it lies in itself. Add layers in Visual Settings & Layers and it goes from one visual to the next, and then back to the first. Rise out goes the other way.',
+  },
+  uDeepSpeed: {
+    ...pct(30, 0, 0.45), label: 'Zoom speed',
+    help: 'How fast it sinks in or rises out. 30 is slow and easy on the eyes, 0 stands still. Needs Endless zoom.',
+  },
+  uDeepStep: {
+    ...pct(40, 0.8, 2.6), label: 'Distance apart',
+    help: 'How deep one picture lies in the other. Low is many pictures close together, high is a small one far away. Far apart also looks softer, because each picture is magnified more. Needs Endless zoom.',
+  },
+  uDeepShape: {
+    ...choice(0, 'Window', ['Round', 'Picture frame', 'Diamond', 'Flower', 'Cloud', 'Melt in']),
+    help: 'The shape of the opening to the next picture. Melt in lets only the bright parts of it show until you are close. Needs Endless zoom.',
+  },
+  uDeepSoft: {
+    ...pct(45, 0, 0.85), label: 'Soft edge',
+    help: 'How softly one picture goes over into the next. 0 is a sharp edge. Needs Endless zoom.',
+  },
+  uDeepTwist: {
+    ...center(50, -1.5708, 1.5708), label: 'Twist',
+    help: 'Turns every next picture a bit further, so you sink in along a spiral. 50 is straight. Needs Endless zoom.',
+  },
+  uDeepShade: {
+    ...pct(30, 0, 0.9), label: 'Shadow at the edge',
+    help: 'Darkens the picture around the opening, so the next one looks deeper. 0 is no shadow. Needs Endless zoom.',
+  },
+  uDeepWhat: {
+    ...choice(0, 'What sinks in', ['One after another', 'All together']),
+    help: 'One after another gives every visual in the mixer its own turn. All together keeps the layers on top of each other and lays that whole picture in itself. Landscape, City and Water always stay on the main visual. Needs Endless zoom and a layer.',
+  },
+}).map(([key, spec]) => [key, { ...spec, extra: true }]));
+
 export const GLOBAL_UNIFORMS = {
   ...BACKGROUND_UNIFORMS,
   uSpeed: { value: 13, min: 0, max: 100, step: 1, kind: 'speed', shaderMin: 0, shaderMax: 1.2 },

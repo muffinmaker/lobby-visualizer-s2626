@@ -1950,7 +1950,7 @@ try {
     uSpeed: 0, uPanX: 56, uPanY: 46, uViewZoom: 40, uFx3dTravel: 50,
     uZoom: 80, uRings: 5,
     uViewRotate: 50, uViewSpin: 50, uViewPulse: 0, uViewOrbit: 0, uViewSway: 0, uViewFollow: 0,
-    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0,
+    uBrightness: 60, uBeatPunch: 0, uFxWarp: 0, uFxGlitch: 0, uDeepWay: 0,
   };
   const before3d = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, window.__lobbyQA.state[k]])), Object.keys(stillLook));
   for (const [key, value] of Object.entries(stillLook)) await set(key, value);
@@ -2693,6 +2693,87 @@ try {
   }, SEED_STEPS);
   const seedErrors = takeErrors();
   check('Seed: every visual has other versions, the same number gives the same one, 0 is the look as made', seedProblems.length === 0 && seedErrors.length === 0, `${seedProblems.join(', ')} ${seedErrors.slice(0, 2).join(' | ')}`);
+
+  // Endless zoom (src/endlessZoom.js): nothing jumps when the next picture takes over, all visuals get their turn,
+  // no more than two are drawn a frame, and clicks land in the picture that is there.
+  const deepProblems = await page.evaluate(async () => {
+    const api = window.__lobbyQA;
+    const { visualizer: viz } = api;
+    const { deep } = viz;
+    const problems = [];
+    const expect = (ok, what) => { if (!ok) problems.push(what); };
+    const was = api.shader;
+    const layersWere = api.mixerSnapshot();
+    const canvas = new OffscreenCanvas(96, 54);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const realDelta = viz.clock.getDelta;
+    // Drawn by hand, one frame at a time, with the clock standing still where the pictures are compared.
+    const draw = (dt = 0) => { viz.clock.getDelta = () => dt; viz.render(); };
+    const shot = (into) => {
+      deep.into = into;
+      draw();
+      ctx.drawImage(viz.renderer.domElement, 0, 0, 96, 54);
+      return ctx.getImageData(0, 0, 96, 54).data;
+    };
+    const differ = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+    try {
+      for (const [name, layers, way, twist] of [['one', [], 1, 70], ['two', ['orb'], 1, 40], ['three', ['orb', 'kaleido'], 1, 60], ['out', ['orb', 'kaleido'], 2, 50]]) {
+        api.openVisual('mandala');
+        api.restoreMixer([]);
+        for (const id of layers) api.addLayer(id);
+        for (const [key, value] of Object.entries({ uDeepWay: way, uDeepTwist: twist, uDeepShape: 0 })) api.setValue(key, value);
+        viz.endSmoothChanges({ pictureToo: true });
+        for (let i = 0; i < 40; i += 1) draw(0.05);
+        const order = [];
+        for (let i = 0; i <= layers.length; i += 1) {
+          const last = shot(0.9999);
+          const { next } = deep;
+          order.push(deep.top.split(' ').at(-1));
+          deep.top = next;
+          const first = shot(0.0001);
+          const jump = differ(last, first);
+          expect(jump < 1.5, `${name}: a jump of ${jump.toFixed(1)} when ${next} takes over`);
+          expect(deep.needed.length <= 2, `${name}: ${deep.needed.length} visuals in one frame`);
+        }
+        expect(order.length === new Set(order).size, `${name}: went ${order.join(', ')}`);
+        expect(deep.top.split(' ').at(-1) === order[0], `${name}: does not come back to the first`);
+        // By itself it goes on, the right way.
+        deep.into = 0.5;
+        deep.pace = 0;
+        draw(0.05);
+        expect((deep.into > 0.5) === (way === 1) && deep.into !== 0.5, `${name}: went the wrong way`);
+      }
+      // A click in the middle is for the picture in the middle, one at the edge for the one around it.
+      deep.into = 0.4;
+      const inner = deep.find(0.5, 0.5, 16 / 9);
+      const outer = deep.find(0.02, 0.5, 16 / 9);
+      expect(inner.page === deep.next && outer.page === deep.top, 'a click goes to the wrong picture');
+      expect(Math.abs(inner.x - 0.5) < 0.01 && outer.x > 0.1 && outer.x < 0.5, 'a click lands on the wrong spot');
+      // Scenery stays on the main visual, and All together makes one picture of everything.
+      api.restoreMixer([]);
+      api.addLayer('city');
+      draw();
+      expect(deep.pages.length === 1, 'the city got a turn of its own');
+      api.addLayer('orb');
+      draw();
+      expect(deep.pages.length === 2, 'a new layer got no turn');
+      expect(deep.next.endsWith('orb'), 'a new layer is not the next to come');
+      api.setValue('uDeepWhat', 1);
+      for (let i = 0; i < 3; i += 1) draw(0.05);
+      expect(deep.pages.length === 1, 'All together still takes turns');
+      api.openVisual('ribbons');
+      draw(0.05);
+      draw(0.05);
+      expect(!deep.on && deep.small.length === 0, 'it goes on after another visual was opened');
+    } finally {
+      viz.clock.getDelta = realDelta;
+      api.restoreMixer(layersWere);
+      api.openVisual(was);
+    }
+    return problems;
+  });
+  const deepErrors = takeErrors();
+  check('Endless zoom: no jumps, every visual gets its turn, at most two drawn at once', deepProblems.length === 0 && deepErrors.length === 0, `${deepProblems.join(', ')} ${deepErrors.slice(0, 2).join(' | ')}`);
 
   // Scenes: a preset brings its own layers, and takes them along when the next one comes.
   const sceneProblems = await page.evaluate(async () => {

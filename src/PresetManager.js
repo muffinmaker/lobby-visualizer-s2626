@@ -3070,6 +3070,34 @@ const PRESET_LIST = [
       { shader: 'water', values: { uShoreLevel: 55, uShoreMirror: 90, uShoreWaves: 45, uShoreWaveSize: 50, uShoreBlur: 30, uWaterSparkle: 45 } },
     ],
   },
+  // Endless zoom (src/endlessZoom.js): one visual that lies in itself, or several that take turns.
+  {
+    name: 'Endless Petals',
+    shader: 'mandala',
+    values: { uSpeed: 11, uPalette: 28, uPetals: 12, uRings: 5, uSpin: 14, uGlow: 45, uLineWidth: 24, uZoom: 50, uDeepWay: 1, uDeepSpeed: 28, uDeepShape: 3, uDeepSoft: 45, uDeepTwist: 58 },
+  },
+  {
+    name: 'Kaleidoscope without End',
+    shader: 'kaleido',
+    values: { uSpeed: 10, uPalette: 34, uSaturation: 55, uDeepWay: 1, uDeepSpeed: 26, uDeepStep: 45, uDeepSoft: 60, uDeepTwist: 56 },
+  },
+  {
+    name: 'Paint in Paint',
+    shader: 'marble',
+    values: { uSpeed: 10, uDeepWay: 2, uDeepSpeed: 24, uDeepStep: 50, uDeepShape: 4, uDeepSoft: 30, uDeepTwist: 44, uDeepShade: 45 },
+  },
+  {
+    name: 'Worlds within Worlds',
+    shader: 'orb',
+    values: { uSpeed: 12, uPalette: 33, uDetail: 20, uWarp: 6, uGlow: 50, uZoom: 46, uOrbHalo: 30, uOrbSparkles: 40, uDeepWay: 1, uDeepSpeed: 32, uDeepStep: 55, uDeepSoft: 55 },
+    layers: [{ shader: 'fractals', mix: 100 }, { shader: 'mandala', mix: 100 }, { shader: 'smoke', mix: 100 }],
+  },
+  {
+    name: 'Through the Wormhole and Back',
+    shader: 'wormhole',
+    values: { uSpeed: 11, uPalette: 34, uDeepWay: 1, uDeepSpeed: 30, uDeepStep: 50, uDeepShape: 5, uDeepSoft: 60, uDeepTwist: 60 },
+    layers: [{ shader: 'marble', mix: 100 }],
+  },
   // Every visual has at least one preset that lives. These go through their whole story in 2 to 4 minutes.
   {
     name: 'Ring by Ring',

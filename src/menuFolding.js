@@ -18,6 +18,7 @@ const HINTS = {
   Colors: 'palette, hue, background',
   'Camera & Motion': 'zoom, turn, sway, clicks',
   'Grow & change': 'a life, from seed to old age',
+  'Endless zoom': 'sink into the picture for ever',
   'Drift Timing (slow change)': 'how Auto moves sliders',
   'Mirroring & Pattern': 'mirror, kaleidoscope, repeat',
   '3D Effects': 'globe, blocks, cloth, tilt',
