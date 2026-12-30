@@ -1335,6 +1335,30 @@ try {
   const modeErrors = takeErrors();
   check('Simple menu: ten settings; Pro menu: at most two clicks', menuModes.length === 0 && modeErrors.length === 0, `${menuModes.join(', ')} ${modeErrors.slice(0, 2).join(' | ')}`);
 
+  // The Preset list in the menu really changes the look, also while presets glide into each other.
+  const listed = await page.evaluate(async () => {
+    const q = window.__lobbyQA;
+    const before = { shader: q.shader, preset: q.presetName, layers: q.mixerSnapshot() };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    q.openVisual('wormhole');
+    await wait(600);
+    const pick = (name) => {
+      const { $select } = q.settings.presetController;
+      $select.value = name;
+      $select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pick('Through the Wormhole and Back');
+    await wait(1500);
+    const there = q.state.uDeepWay === 1 && q.mixerSnapshot()[0]?.shader === 'marble';
+    pick('Stargate Transit');
+    await wait(1500);
+    const back = q.state.uDeepWay === 0 && q.mixerSnapshot().length === before.layers.length;
+    q.openVisual(before.shader);
+    q.restoreMixer(before.layers);
+    return { there, back };
+  });
+  check('The Preset list in the menu changes the picture', listed.there && listed.back, JSON.stringify(listed));
+
   // Rows that come and go above the lit one: the light stays on its row, and never on two.
   const litRows = await qa(() => {
     const { settings } = window.__lobbyQA;

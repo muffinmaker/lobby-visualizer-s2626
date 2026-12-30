@@ -1444,8 +1444,8 @@ export class SettingsPanel {
       .name('Preset')
       .onChange((name) => {
         this.rememberLook(`back from ${name}`);
+        // goTo() does nothing for the preset that is on already, so don't mark this one as current first.
         pm.setActiveShader(this.state.shader);
-        pm.syncCurrentIndexForShader(name);
         pm.goToByName(name, { randomize: false, shader: this.state.shader });
       });
     this.stepIfDropdown(menu, this.presetController, 'preset');
