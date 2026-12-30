@@ -1134,6 +1134,7 @@ try {
   });
   await page.keyboard.press('Home');
   const firstFocus = await focusName();
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter'); // Close all sections, so the walk below meets only closed ones
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
   const movedFocus = await focusName();
@@ -1166,6 +1167,59 @@ try {
       && !(await focusName()) && keyErrors2.length === 0,
     `first "${firstFocus}", then "${movedFocus}", Speed ${speedBefore}→${speedAfter} ${keyErrors2.slice(0, 2).join(' | ')}`,
   );
+
+  // Simple shows ten settings on every visual, Pro everything, and nothing in Pro is deeper than two clicks.
+  const menuModes = await qa(async () => {
+    const problems = [];
+    const { settings: s, shaderIds, openMenu } = window.__lobbyQA;
+    const seen = () => s.gui.controllersRecursive().filter((row) => row.domElement.getClientRects().length);
+    const button = document.querySelector('.menu-mode button');
+    openMenu();
+    const start = s.state.shader;
+    button.click();
+    for (const id of shaderIds) {
+      s.setShader(id);
+      const names = seen().filter((row) => row !== s.menuModeCtrl).map((row) => row._name);
+      if (names.length !== 10) problems.push(`${id} shows ${names.length}: ${names.join(', ')}`);
+      if (new Set(names).size !== names.length) problems.push(`${id} shows a name twice`);
+    }
+    if (s.navigableItems.length !== 11) problems.push(`the arrow keys reach ${s.navigableItems.length} rows`);
+    s.setShader(start);
+    s.setColumns(true);
+    if (seen().length < 100) problems.push('columns do not show everything');
+    s.setColumns(false);
+    if (seen().length !== 11) problems.push('Simple is gone after columns');
+    // A knob leaves the menu as it is; a search or a Launchkey pad needs the sections.
+    s.goToMidiRow(s.uniformControllers.get('uContrast').domElement, s.globalFolder);
+    if (s.menuMode !== 'simple') problems.push('a knob left Simple');
+    s.openMidiSection(s.weatherFolder);
+    if (s.menuMode !== 'pro' || !s.weatherFolder.$title.getClientRects().length) problems.push('a pad did not open its section');
+    for (const top of s.gui.folders) {
+      for (const section of top.folders) {
+        for (const deep of section.foldersRecursive()) {
+          deep.close();
+          if (!deep.isHeading || deep._closed) problems.push(`${deep._title} can fold, three clicks deep`);
+        }
+      }
+    }
+    const hues = s.gui.folders.map((folder) => getComputedStyle(folder.$title).backgroundColor);
+    if (new Set(hues).size !== hues.length) problems.push('two sections have the same color');
+    s.closeAllFolders();
+    s.gui.close();
+    return problems;
+  });
+  const visitor = await browser.newPage({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  await visitor.goto(`${base}/`, { waitUntil: 'load' });
+  await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
+  const simpleNow = () => visitor.evaluate(() => Boolean(document.querySelector('.menu-simple')));
+  if (!(await simpleNow())) menuModes.push('someone new does not get Simple');
+  await visitor.evaluate(() => document.querySelector('.menu-mode button').click());
+  await visitor.reload({ waitUntil: 'load' });
+  await visitor.waitForSelector('.menu-mode', { state: 'attached', timeout: 30000 });
+  if (await simpleNow()) menuModes.push('Pro is not remembered');
+  await visitor.close();
+  const modeErrors = takeErrors();
+  check('Simple menu: ten settings; Pro menu: at most two clicks', menuModes.length === 0 && modeErrors.length === 0, `${menuModes.join(', ')} ${modeErrors.slice(0, 2).join(' | ')}`);
 
   // Rows that come and go above the lit one: the light stays on its row, and never on two.
   const litRows = await qa(() => {

@@ -473,7 +473,6 @@
       .lil-gui:not(.root) > .title.gamepad-menu-focus {
         outline: 2px solid rgba(120, 200, 255, 0.9);
         outline-offset: 1px;
-        background: rgba(120, 200, 255, 0.14);
       }
 
       .lil-gui:not(.root).closed > .title.gamepad-menu-focus::after {
@@ -2337,8 +2336,16 @@
         min-height: 2.25rem;
       }
 
+      /* The ten rows of Simple fit on most phones without scrolling. */
+      body.phone-ui:not(.phone-landscape) .lil-gui.root.menu-simple:not(.phone-bar) {
+        --spacing: 2px;
+        max-height: min(68dvh, calc(100dvh - var(--phone-bar-h, 4rem) - 1.2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))) !important;
+      }
+      body.phone-ui .lil-gui.root.menu-simple:not(.phone-bar) .controller.simple-row { --name-width: 31%; min-height: 2.25rem; height: auto; margin: 1px 0; }
+      body.phone-ui .lil-gui.root.menu-simple:not(.phone-bar) .controller.simple-row .slider { height: 2rem; min-height: 2rem; }
+
       /* ---- Clean menu theme (Dec 2026) ----
-         Dark section headers with a thin colored stripe instead of bright pastel bars,
+         A colored bar for each top section, a dark shade of it for what is inside,
          softer buttons and one accent color for numbers and focus. */
       .lil-gui.root {
         --text-color: #e9e9f0;
@@ -2353,31 +2360,92 @@
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       }
 
+      /* Every top section has its own color (--hue, set in paintFolderHeaders); --accent is what a click effect takes. */
+      .lil-gui.section-top { --accent: hsl(var(--hue) 85% 66%); }
+
       .lil-gui .title.section-title {
-        background: rgba(255, 255, 255, 0.035);
-        color: rgba(255, 255, 255, 0.86);
+        background: hsl(var(--hue, 220) 42% 24% / 0.82);
+        color: hsl(var(--hue, 220) 85% 90%);
         font-weight: 600;
         letter-spacing: 0.01em;
         border-left: 3px solid var(--accent, #7aa2ff);
         transition: background 0.15s ease;
       }
 
+      .lil-gui .title.section-title:hover { background: hsl(var(--hue, 220) 42% 31% / 0.9); }
+
       .lil-gui.section-top > .title.section-title {
-        background: rgba(255, 255, 255, 0.07);
-        color: #fff;
+        --head-icon-color: rgba(20, 10, 30, 0.72);
+        background: hsl(var(--hue) 74% 78%);
+        color: #1a1024;
         font-weight: 700;
         margin-top: 2px;
       }
 
-      .lil-gui .lil-gui .lil-gui > .title.section-title {
-        border-left-width: 2px;
-        background: transparent;
-        color: rgba(255, 255, 255, 0.72);
-        font-weight: 600;
-      }
+      .lil-gui.section-top > .title.section-title:hover { background: hsl(var(--hue) 82% 84%); }
+      .lil-gui.section-top > .title.section-title > .preset-override:not(:has(input:checked)) { filter: brightness(0.25) saturate(0); opacity: 0.7; }
+      .lil-gui.section-top > .title > .section-hint { color: rgba(20, 10, 30, 0.7); }
+      .lil-gui.section-top > .title > .section-on { background: #1a1024; }
 
-      .lil-gui .title.section-title:hover {
-        background: rgba(255, 255, 255, 0.12);
+      /* The deepest level can't fold (src/menuModes.js): a heading above its rows, which start where the others do. */
+      .lil-gui .lil-gui .is-heading { margin-left: 0; }
+      .lil-gui .lil-gui .lil-gui .is-heading > .children { margin-left: 0; border-left: 0; }
+      .lil-gui .lil-gui .lil-gui .is-heading.is-heading .controller > .name {
+        flex-basis: calc(var(--name-width) - (1 - var(--name-frac)) * var(--nest-step));
+        width: calc(var(--name-width) - (1 - var(--name-frac)) * var(--nest-step));
+      }
+      .lil-gui .is-heading > .title.section-title {
+        padding-left: var(--padding);
+        border-left-width: 0;
+        border-bottom: 1px solid hsl(var(--hue, 220) 60% 60% / 0.5);
+        background: none;
+        color: hsl(var(--hue, 220) 85% 80%);
+        cursor: default;
+      }
+      .lil-gui .is-heading > .title.section-title::before { content: none; }
+
+      /* Simple and Pro. */
+      .lil-gui .controller.menu-mode {
+        height: calc(var(--widget-height) + 14px);
+        margin: 0;
+        padding: 6px var(--padding) 4px;
+      }
+      .lil-gui .controller.menu-mode button {
+        height: 100%;
+        background: rgba(143, 211, 255, 0.24);
+        color: #fff;
+        font-weight: 700;
+      }
+      .lil-gui .controller.menu-mode button:hover { background: rgba(143, 211, 255, 0.36); }
+
+      /*
+       * Simple: the sections step aside (display: contents), so the ten rows marked .simple-row stand
+       * in one list, in the order markSimpleRows gave them. Everything else is out of sight.
+       */
+      .lil-gui.root.menu-simple > .children { display: flex; flex-direction: column; }
+      .lil-gui.root.menu-simple.closed:not(.transition) > .children { display: none; }
+      .lil-gui.root.menu-simple > .children .lil-gui,
+      .lil-gui.root.menu-simple > .children .lil-gui > .children { display: contents; }
+      .lil-gui.root.menu-simple > .children .title,
+      .lil-gui.root.menu-simple > .children > :not(.lil-gui, .menu-mode),
+      .lil-gui.root.menu-simple > .children .lil-gui > .children > :not(.lil-gui, .simple-row) { display: none !important; }
+      .lil-gui.root.menu-simple .controller.menu-mode {
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        flex: none;
+        order: 0;
+        background: #111;
+      }
+      .lil-gui.root.menu-simple .controller.simple-row {
+        flex: none;
+        margin: 2px 0;
+        border: 0;
+        border-left: 3px solid var(--accent, #7aa2ff);
+      }
+      .lil-gui.root.menu-simple .controller.simple-row > .name {
+        flex-basis: var(--name-width);
+        width: var(--name-width);
       }
 
       .lil-gui .controller.function button {
@@ -2393,8 +2461,9 @@
         outline: 2px solid #8fd3ff;
         outline-offset: -1px;
         border-radius: 3px;
-        background: rgba(143, 211, 255, 0.14);
       }
+
+      .lil-gui .controller.gamepad-menu-focus { background: rgba(143, 211, 255, 0.14); }
 
       /*
        * Section headers: name on the left (one line), then two fixed columns on the right:
@@ -2431,7 +2500,7 @@
         border: 0;
         border-radius: 4px;
         background: transparent;
-        color: rgba(255, 255, 255, 0.55);
+        color: var(--head-icon-color, rgba(255, 255, 255, 0.6));
         font: inherit;
         font-size: var(--font-size);
         font-weight: 600;
