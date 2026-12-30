@@ -622,7 +622,8 @@ try {
     const speed = controllers().find((each) => each.property === 'rangeDriftSpeed');
     speed.setValue(100);
     const start = state.uSaturation;
-    press(1);
+    const way = start > (row._min + row._max) / 2 ? -1 : 1; // the long way
+    press(way);
     const seen = [];
     for (let i = 0; i < 200 && settings.creeps.size; i += 1) {
       seen.push(state.uSaturation);
@@ -632,17 +633,17 @@ try {
     const end = state.uSaturation;
     settings.undoLastChange();
     const undone = state.uSaturation;
-    press(-1);
-    await wait(300);
-    press(-1);
+    press(-way);
+    await wait(100);
+    press(-way);
     const stopped = state.uSaturation;
     await wait(400);
-    const result = { start, end, max: row._max, steps: new Set(seen).size, undone, still: state.uSaturation === stopped };
+    const result = { start, end, goal: way < 0 ? row._min : row._max, steps: new Set(seen).size, undone, still: state.uSaturation === stopped };
     settings.undoLastChange();
     speed.setValue(speed._defaultValue ?? 50);
     return result;
   });
-  buttonChecks.push(`${creep.end === creep.max && creep.steps > 5 && creep.undone === creep.start && creep.still ? 'ok' : 'BROKEN'}: Arrows beside a slider ${JSON.stringify(creep)}`);
+  buttonChecks.push(`${creep.end === creep.goal && creep.steps > 5 && creep.undone === creep.start && creep.still ? 'ok' : 'BROKEN'}: Arrows beside a slider ${JSON.stringify(creep)}`);
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
   await buttonCheck('Slideshow', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
