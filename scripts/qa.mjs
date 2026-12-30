@@ -2092,7 +2092,8 @@ try {
     drawing.uGearsPen.clock = 3.19;
     await until('a new drawing', () => drawing.uGearsSheet.value === 1 && drawing.uGearsPen.value < 1);
     // Nothing is drawn in the first quarter of most drawings, so that must be over soon, also at a calm pace.
-    change({ uGearsDraw: 45, uSpeed: 20 });
+    q.setValue('uGearsDraw', 45); // not change(): back() still has to know the values from before the drawing
+    q.setValue('uSpeed', 20);
     drawing.uGearsPen.clock = 0.1;
     const emptySince = performance.now();
     await until('the first lines of a new drawing', () => drawing.uGearsPen.clock > 0.28);
