@@ -1346,6 +1346,11 @@ try {
   await visitor.setViewportSize({ width: 740, height: 360 });
   await sleep(500);
   if (await visitor.evaluate(() => document.querySelector('#welcome-card').getBoundingClientRect().top < 0)) menuModes.push('the welcome card sticks out above a phone held sideways');
+  const barLines = await visitor.evaluate(() => {
+    const seen = [...document.querySelectorAll('.phone-bar .transport-btn.phone-action')].filter((button) => button.getClientRects().length);
+    return new Set(seen.map((button) => Math.round(button.getBoundingClientRect().top))).size;
+  });
+  if (barLines !== 1) menuModes.push(`the bar takes ${barLines} lines on a phone held sideways`);
   await visitor.setViewportSize({ width: 390, height: 664 });
   await sleep(500);
   await visitor.tap('.phone-settings-btn');
