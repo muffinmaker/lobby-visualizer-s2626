@@ -102,6 +102,8 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.
 - After a change run `node scripts/sound-check.mjs`: it finds what is silent, too loud or distorted.
 
+**3D shapes that melt into each other** (Flow into the next, `FLOW_ORDER` in `src/Visualizer.js`): two thin shapes after each other break into pieces halfway, so keep a fat one between them. While it melts, a pixel shows a spot of the picture for each shape, and `sampleFold` mixes them: an effect in the final pass reads the picture only through `sampleFold`.
+
 **Echo** (`src/echo.js`) works on the finished mix, before the final pass. It goes by the clock, not by the frame, is never brighter than the picture that left it (`lighter` in the shader, or colors turn white), and has no targets while it is off.
 
 **Tapped beat** (T, `src/tapTempo.js`) is a source of Music Mode that listens to nothing: `update()` in `src/MusicMode.js` makes the beat. Its own sound keeps playing with it.

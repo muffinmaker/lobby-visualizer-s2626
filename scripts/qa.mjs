@@ -2390,6 +2390,8 @@ try {
   }
   // Flow into the next: halfway it is neither shape, at the end it is the next one, and switched off it is the chosen one again.
   const flowProblems = [];
+  // A 3D shape rocks a little all the time: hold its clock, or two pictures of the same shape differ.
+  await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, get: () => 3, set() {} }));
   await set('uFx3dShape', 9);
   const knotAlone = await settled();
   await set('uFx3dFlow', 1);
@@ -2409,6 +2411,7 @@ try {
   if (difference(knotAlone, await settled()) > 0.1) flowProblems.push('switched off, the chosen shape does not come back');
   await set('uFx3dStay', 30);
   await set('uFx3dShape', 0);
+  await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, enumerable: true, writable: true, value: 3 }));
   const flowErrors = takeErrors();
   check('Flow into the next: one 3D shape melts into another', flowProblems.length === 0 && flowErrors.length === 0, `${flowProblems.join(', ')} ${flowErrors.slice(0, 2).join(' | ')}`);
   const restored = difference(plain, await settled());
