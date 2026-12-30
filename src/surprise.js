@@ -28,10 +28,11 @@ export function createSurprise() {
   return function surprise({ visuals, now, presetsOf }) {
     const others = visuals.filter((id) => id !== now && presetsOf(id).length);
     if (!others.length) return null;
+    if (seen.at(-1) !== now) seen.push(now); // the visual that someone chose themselves counts too
+    while (seen.length > REMEMBERED) seen.shift();
     const fresh = others.filter((id) => !seen.includes(id));
     const visual = pick(fresh.length ? fresh : others);
     seen.push(visual);
-    if (seen.length > REMEMBERED) seen.shift();
 
     const preset = pick(presetsOf(visual));
     const own = preset.values.uPalette;
