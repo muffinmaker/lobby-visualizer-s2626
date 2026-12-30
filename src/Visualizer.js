@@ -2206,7 +2206,7 @@ export class Visualizer {
     this.blackout = false;
     this.strobe = false;
     this.played = null;
-    /** Extra turning from the Launchkey's pitch strip, radians a second. */
+    /** Extra turning from a MIDI pitch strip or joystick, radians a second. */
     this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
     this.overlayLayers = [];
@@ -2843,7 +2843,7 @@ export class Visualizer {
     return shaderValues;
   }
 
-  /** What held Launchkey keys add on top of the menu's values (src/launchkey.js). null: nothing. */
+  /** What held MIDI keys add on top of the menu's values (src/midiPlay.js). null: nothing. */
   playOnTop(played) {
     if (!played && !this.played) return;
     const keys = new Set([played, this.played].flatMap((each) => (each ? Object.keys(each.add) : [])));

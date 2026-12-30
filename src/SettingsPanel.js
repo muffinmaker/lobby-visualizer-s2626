@@ -4261,6 +4261,7 @@ export class SettingsPanel {
   buildMidiMapFolder(menu) {
     this.midiMap = loadMidiMap();
     this.midiMap.launchkey ??= true;
+    this.midiMap.minilogue ??= true;
     this.midiRows = [];
     this.midiLearn = null;
     const folder = menu.addFolder('MIDI controller setup');
@@ -4276,11 +4277,17 @@ export class SettingsPanel {
     this.midiHeardCtrl.domElement.classList.add('midi-readout');
     this.midiHeardCtrl.domElement.dataset.help = 'The last knob (CC) or pad (note) your controller sent, and what it does now.';
 
-    this.midiLayoutCtrl = folder.add(this.midiMap, 'launchkey').name('Launchkey layout').onChange(() => {
-      saveMidiMap(this.midiMap);
-      document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
+    this.midiLayoutCtrls = [
+      ['launchkey', 'Launchkey layout', 'Ready-made layout for a Launchkey Mini MK3: pads open menu sections, knobs move the sliders of the open section, keys play effects. The whole list is in Keys & buttons (/). Off: the two lists below decide what everything does.'],
+      ['minilogue', 'Minilogue xd layout', 'Ready-made layout for a Korg minilogue xd: its knobs and switches move the look, the joystick and keys play the picture. The whole list is in Keys & buttons (/). A knob you put in the list below yourself does that instead. Off: the two lists decide what everything does.'],
+    ].map(([key, name, help]) => {
+      const layout = folder.add(this.midiMap, key).name(name).onChange(() => {
+        saveMidiMap(this.midiMap);
+        document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
+      });
+      layout.domElement.dataset.help = help;
+      return layout;
     });
-    this.midiLayoutCtrl.domElement.dataset.help = 'Ready-made layout for a Launchkey Mini MK3: pads open menu sections, knobs move the sliders of the open section, keys play effects. The whole list is in Keys & buttons (/). Off: the two lists below decide what everything does.';
 
     this.midiKnobFolder = folder.addFolder('Knobs & faders');
     this.midiKnobFolder.domElement.dataset.help = 'Knobs and faders send CC numbers. Pick which setting each one moves.';
@@ -4298,14 +4305,16 @@ export class SettingsPanel {
 
     const reset = folder.add({ reset: () => this.resetMidiMap() }, 'reset').name('Reset to defaults');
     reset.domElement.classList.add('drift-all-wide');
-    reset.domElement.dataset.help = 'Back to the built-in layout for a Launchkey Mini and a DDJ-FLX4.';
+    reset.domElement.dataset.help = 'Back to the built-in layouts for a Launchkey Mini, a minilogue xd and a DDJ-FLX4.';
   }
 
   resetMidiMap() {
     this.midiMap = defaultMidiMap();
     saveMidiMap(this.midiMap);
-    this.midiLayoutCtrl.object = this.midiMap;
-    this.midiLayoutCtrl.updateDisplay();
+    for (const layout of this.midiLayoutCtrls) {
+      layout.object = this.midiMap;
+      layout.updateDisplay();
+    }
     document.dispatchEvent(new CustomEvent('lobby-midi-layout'));
     this.buildMidiRows();
     showGamepadToast('MIDI mapping reset');

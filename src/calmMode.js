@@ -80,7 +80,7 @@ const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6,
 /** The Drift button (src/rangeDrift.js): a slider takes at least this long from one side to the other. */
 export const CALM_SWEEP_SECONDS = 20;
 
-/** Launchkey keys and pitch strip (src/launchkey.js): weaker, slower, and none of the sudden ones. */
+/** MIDI keys, pitch strip and joystick (src/midiPlay.js): weaker, slower, and none of the sudden ones. */
 export const CALM_PLAY = { amount: 0.35, seconds: 1.5, spin: 0.1 };
 
 /**

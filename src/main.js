@@ -15,6 +15,8 @@ import { mountHelpMode } from './helpMode.js';
 import { mountMobileBar } from './MobileBar.js';
 import { mountTouchGestures } from './touchGestures.js';
 import { createLaunchkey } from './launchkey.js';
+import { createMidiPlayer } from './midiPlay.js';
+import { createMinilogue, XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS } from './minilogue.js';
 import { createMidiInput, midiCcTarget, midiNoteAction } from './midiInput.js';
 import { applyMenuScale, loadMenuScale } from './menuBigMode.js';
 import { createGamepadController, showGamepadToast } from './GamepadController.js';
@@ -967,33 +969,42 @@ async function start() {
   }
 
   let midi = null;
-  const launchkey = createLaunchkey({
+  function setInvert(on) {
+    settings.state.uInvert = on ? 1 : 0;
+    settings.ensureInvertRow();
+    settings.handleValueChange();
+    showGamepadToast(on ? 'Invert on' : 'Invert off');
+  }
+
+  const midiPlayer = createMidiPlayer({ settings, visualizer });
+  const layoutParts = {
     settings,
     visualizer,
+    player: midiPlayer,
     actions: {
       prevPreset: () => onPresetPrev(),
       nextPreset: () => onPresetNext(),
       prevVisual: () => onShaderPrev(),
       nextVisual: () => onShaderNext(),
       playPause: () => setUserPaused(!paused),
+      invert: setInvert,
+      performance: (on) => on !== performance.on && setPerformanceMode(on),
     },
-  });
+  };
+  const midiLayouts = [createLaunchkey(layoutParts), createMinilogue(layoutParts)];
   let lastMidiNoteAt = 0;
 
   function setMidiEnabled(on) {
     if (!midi) {
       midi = createMidiInput({
-        launchkey,
+        layouts: midiLayouts,
         onNote(note, _velocity, down) {
           // While a mapping row is learning, the pad is assigned instead of acting.
           if (down && settings.noteIncomingMidi({ note })) return;
           const action = midiNoteAction(settings.midiMap, note);
           if (action === 'invert') {
             if (!down) return;
-            settings.state.uInvert = Number(settings.state.uInvert) > 0.5 ? 0 : 1;
-            settings.ensureInvertRow();
-            settings.handleValueChange();
-            showGamepadToast(settings.state.uInvert ? 'Invert on' : 'Invert off');
+            setInvert(!(Number(settings.state.uInvert) > 0.5));
             return;
           }
           if (action === 'blackout') {
@@ -1644,7 +1655,7 @@ async function start() {
     settings.pushOverlay(musicMode);
     const dt = visualizer.render();
     updateAutoQuality();
-    launchkey.update(Math.min(visualizer.frameSeconds, 0.2)); // real time: on a slow screen a pad's effect must not hang on
+    midiPlayer.update(Math.min(visualizer.frameSeconds, 0.2)); // real time: on a slow screen a pad's effect must not hang on
     perfFrames += 1;
     // The real time: dt stops at 0.05, which would show a very slow picture as 20 fps.
     perfAccum += visualizer.frameSeconds;
@@ -2194,6 +2205,7 @@ async function start() {
       get midiEnabled() {
         return Boolean(midi?.enabled);
       },
+      minilogue: { XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS },
       history: settings.history,
       ownSound,
       musicMode,
