@@ -79,7 +79,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const uniforms = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value }]));
     const sim = new GemSim();
     sim.grown = 0;
-    const size = () => sim.reach.slice(0, 55).reduce((sum, { x, y, z, w }) => sum + x + y + z + w, 0);
+    // Faces that quartz doesn't have are far away (100000): they don't count.
+    const size = () => sim.reach.slice(0, 55).flatMap((each) => each.toArray()).filter((far) => far < 1e4).reduce((sum, far) => sum + far, 0);
     let seconds = 0;
     let before = 0;
     while (sim.phase === 'grow' && seconds < 900) {
