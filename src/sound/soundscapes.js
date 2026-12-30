@@ -66,6 +66,10 @@ export const SOUNDSCAPES = {
   rain: { mood: 'Warm inside', home: 'A', roads: ['A', 'F', 'C', 'E'], chord: 16, pad: 'pad', under: 0.5, carpet: 0.7, tune: 'keys', light: 0.4, busy: 1.3, air: { rain: 1 }, now: [{ what: 'drip', every: [3, 10] }] },
   jelly: { mood: 'Under the sea', home: 'F', roads: ['F', 'A', 'C', 'D'], chord: 19, pad: 'sing', under: 0.7, tune: 'glass', light: 0.35, busy: 0.7, roll: { what: 'glass', shape: 'wave', step: 0.9, level: 0.7, high: 6 }, air: { deepSea: 1 }, now: [{ what: 'bubbles', every: [4, 11] }, { what: 'whale', every: [30, 70] }] },
   smoke: { mood: 'Smoky room', home: 'A', roads: ['A', 'D', 'F', 'E'], chord: 17, pad: 'pad', high: -3, under: 0.8, tune: 'reed', light: 0.2, busy: 0.8, air: { embers: 0.5, wind: 0.2 }, now: [{ what: 'gust', every: [8, 20] }] },
+  // Solarpunk
+  skygarden: { mood: 'Islands in the wind', home: 'G', roads: ['G', 'C', 'A', 'F'], chord: 16, pad: 'glass', high: 3, under: 0.2, carpet: 0.6, tune: 'flute', light: 0.7, busy: 1.2, roll: { what: 'harp', shape: 'up', step: 0.48, level: 0.7, high: 7 }, air: { wind: 0.5, stream: 0.3 }, now: [{ what: 'bird', every: [7, 20] }, { what: 'gust', every: [14, 32] }] },
+  sunwindow: { mood: 'Light through glass', home: 'C', roads: ['C', 'F', 'G', 'A'], chord: 21, pad: 'organ', high: 0, under: 0.9, carpet: 0.9, tune: 'glass', light: 0.55, busy: 0.8, roll: { what: 'bell', shape: 'wave', step: 1.1, level: 0.5, high: 11 }, air: {}, now: [{ what: 'glint', every: [6, 16] }] },
+  gardentown: { mood: 'Market garden', home: 'F', roads: ['F', 'C', 'D', 'G'], chord: 12, pad: 'strings', high: 1, under: 0.3, carpet: 0.5, tune: 'thumb', light: 0.6, busy: 1.6, roll: { what: 'wood', shape: 'circle', step: 0.32, level: 0.7, high: 5 }, air: { stream: 0.4, crickets: 0.3 }, now: [{ what: 'bird', every: [6, 16] }] },
   // Scenery to put on top
   landscape: { mood: 'Morning hills', home: 'C', roads: ['C', 'G', 'F', 'A'], chord: 18, pad: 'strings', high: 2, under: 0.4, tune: 'flute', light: 0.6, busy: 1, air: { wind: 0.4 }, now: [{ what: 'bird', every: [3, 11] }] },
   city: { mood: 'City at night', home: 'D', roads: ['D', 'G', 'C', 'A'], chord: 12.8, pad: 'pad', high: 4, under: 0.4, carpet: 0.7, tune: 'keys', light: 0.5, busy: 1.6, air: { city: 0.8 }, now: [{ what: 'pass', every: [8, 22] }], beat: { bpm: 75, thump: '1.........1.....', tick: '1.2.1.2.1.2.1.22', level: 0.5 } },
@@ -90,6 +94,7 @@ const LOUDER = {
   spocks: 0.9, spiro: 1.1, knot: 5.3, ribbons: 0.7, starspin: 4.4, mandala: 3.4, layers: -1.3, fractals: -1.8,
   illusions: 4.4, coderain: 1.6, wormhole: -4.1, tunnel: 2.2, mirrors: -1.1, blocks: 3.5, cave: 3.1, aurora: -3,
   fireworks: 4, particles: 2.7, rain: 2.2, jelly: -3.8, smoke: 5.7, city: -0.9, water: -3.5, metaballs: 3.6,
+  skygarden: -0.8, sunwindow: -0.4, gardentown: 0.3,
   marble: -6, reaction: -1.1, life: 4.9, cyclic: 1.6, gears: 2.7, frost: -1.4, gem: -1.7, spectrum: 1.4,
   galaxy: -1, 'galaxy Spiral': 1.2, 'galaxy Grand spiral': 1.3, 'galaxy Barred spiral': 1.5, 'galaxy Feathery': -3, 'galaxy Ring': 3.2, 'galaxy Wheel': 3,
   'galaxy Sombrero': 1.2, 'galaxy Star ball': 1.5, 'galaxy Two meeting': 1.4, 'galaxy With jets': 0.8, 'galaxy Star cloud': 0,

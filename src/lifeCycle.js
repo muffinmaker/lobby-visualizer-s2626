@@ -172,6 +172,28 @@ export const STORIES = {
     old: { uMarbleBubbles: 35, uGloss: -20 },
     genes: { uPalette: [33, 38, 31, 39, 45, 28, 40], uStirrers: 4, uPaint: 'any', uStirSize: 25, uStripes: 25 },
   },
+  skygarden: {
+    is: 'Bare rocks float up out of the clouds and turn into gardens where people live. A click raises another island.',
+    stages: ['bare rocks', 'grass and trees come', 'a whole archipelago in blossom', 'autumn in the sky', 'sinking into the clouds'],
+    small: { uCloudSea: 14 },
+    bloom: { uSkygardenBirds: 70, uSkygardenSeeds: 40, uGlow: 10 },
+    old: { uDayHour: -30, uGreenery: -20, uSkygardenShips: 0 },
+    genes: { uPalette: [54, 33, 29, 26, 31], uGlobalHue: 4, uIslands: 2, uIslandSize: 14, uDayHour: 14, uCloudSea: 25 },
+  },
+  sunwindow: {
+    is: 'A window is set pane by pane, from the sunflower outward, until the sun shines through all of it.',
+    stages: ['the first pieces of glass', 'being set in lead', 'the sun shines through it', 'evening falls outside', 'dark glass'],
+    bloom: { uSunwindowShimmer: 55, uDaylight: 22, uGlow: 12 },
+    old: { uDaylight: -40, uGlow: -20 },
+    genes: { uPalette: [39, 33, 36, 37, 53, 31], uGlobalHue: 8, uSunPetals: 9, uRayPanes: 6, uWhiplash: 40, uSunSize: 18, uGlassHills: 22 },
+  },
+  gardentown: {
+    is: 'Meadows become gardens, fields and homes, plot by plot, and in the end the meadow takes them back.',
+    stages: ['a wide meadow', 'the first gardens are laid out', 'the whole town is in blossom', 'autumn, and early evenings', 'meadow again'],
+    bloom: { uGardentownBlossom: 70, uGardentownBalloons: 45, uPathLights: 20 },
+    old: { uDayHour: -34, uGardentownClouds: 40 },
+    genes: { uPalette: [54, 33, 29, 36, 31], uGlobalHue: 4, uTownPlan: 'any', uPlotSize: 16, uWaterways: 30, uDayHour: 10 },
+  },
   landscape: {
     is: 'A bare hill turns into a wood with a few lit cabins, from dawn till dusk.',
     stages: ['bare hills at dawn', 'the wood is growing', 'a full wood in daylight', 'evening', 'night'],

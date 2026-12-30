@@ -2068,6 +2068,7 @@ export const VISUAL_GROUPS = [
   ['Patterns', ['kaleido', 'mandala', 'layers', 'fractals', 'illusions', 'coderain']],
   ['Places to travel through', ['wormhole', 'tunnel', 'mirrors', 'blocks', 'cave']],
   ['Nature & scenes', ['aurora', 'fireworks', 'particles', 'rain', 'jelly', 'smoke']],
+  ['Solarpunk', ['skygarden', 'sunwindow', 'gardentown']],
   ['Scenery to put on top', ['landscape', 'city', 'water']],
   ['Liquid & living', ['metaballs', 'marble', 'reaction', 'life', 'cyclic']],
   ['Objects & crystals', ['orb', 'gears', 'frost', 'gem']],

@@ -137,6 +137,30 @@ const SPECIAL = {
       t += 0.34 - i * 0.045;
     }
   },
+  // A flock takes off: wings, and calls that climb and get smaller.
+  skygarden(kit, { step, at, pan, size, light }) {
+    const { random } = kit;
+    for (let i = 0; i < 6; i += 1) kit.whoosh({ at: at + i * 0.13 + random() * 0.04, length: 0.16, from: 500, to: 1100, level: 0.09 * Math.sqrt(size) * (1 - i / 8), pan: pan * (1 - i / 10), peak: 0.3, narrow: 0.8, echo: 0.4 });
+    for (let i = 0; i < 5; i += 1) kit.flute({ at: at + 0.1 + i * 0.21 + random() * 0.05, freq: noteToFreq(safeStep(safeIndex(step) + 4 + i + Math.floor(random() * 2))), level: 0.095 * (1 - i / 7), length: 0.14, attack: 0.02, pan: pan + (random() - 0.5) * 0.5, light, echo: 1 });
+  },
+  // The ring of light runs over the panes, and each one rings a little.
+  sunwindow(kit, { step, at, pan, size, light }) {
+    const from = safeIndex(step);
+    const count = Math.round(6 + 4 * size);
+    kit.glass({ at, freq: noteToFreq(step), level: 0.06, length: 2.2, pan, light, echo: 1 });
+    for (let i = 0; i < count; i += 1) {
+      kit.bell({ at: at + 0.06 + i * 0.16, freq: noteToFreq(safeStep(from + [0, 3, 1, 4, 2, 5][i % 6] + 2 * Math.floor(i / 6))), level: 0.05 * (1 - i / (count * 1.2)), pan: pan + (i % 2 ? 1 : -1) * 0.7 * (i / count), light, ring: 2, echo: 1 });
+    }
+  },
+  // The lamps go on, one plot after the other.
+  gardentown(kit, { step, at, pan, size, light }) {
+    const { random } = kit;
+    const count = Math.round(7 + 4 * size);
+    for (let i = 0; i < count; i += 1) {
+      const out = i / count;
+      kit.thumb({ at: at + out * 1.5 + random() * 0.05, freq: noteToFreq(safeStep(safeIndex(step) + Math.floor(i / 2) + Math.floor(random() * 3))), level: 0.085 * (1 - out * 0.75), pan: pan + (i % 2 ? 1 : -1) * out * 0.8, light, ring: 1, echo: 0.6 });
+    }
+  },
   // Bubbles go up, and somebody down there says "ooh".
   jelly(kit, { step, at, pan, size }) {
     const { random } = kit;

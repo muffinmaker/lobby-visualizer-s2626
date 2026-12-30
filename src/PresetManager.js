@@ -3058,6 +3058,175 @@ const PRESET_LIST = [
     shader: 'metaballs',
     values: { uSpeed: 13, uScale: 13, uSaturation: 85, uBallCount: 9, uSoftness: 30, uZoom: 45, uLifeAmount: 100, uLifeLength: 40, uLifeFeed: 70 },
   },
+  // Solarpunk: nature and clean technology together.
+  {
+    name: 'Morning Islands',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 33, uIslands: 5, uIslandSize: 58, uGreenery: 75, uHomes: 75, uWaterfalls: 55, uDayHour: 86, uSkygardenBirds: 70,
+    },
+  },
+  {
+    name: 'Sunset Harbor',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 26, uIslands: 6, uIslandSize: 46, uHomes: 85, uWaterfalls: 40, uDayHour: 46, uCloudSea: 45, uGlow: 60, uSkygardenShips: 70, uSkygardenBirds: 40,
+    },
+  },
+  {
+    name: 'Lamps over the Clouds',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 47, uIslands: 5, uIslandSize: 62, uHomes: 100, uWaterfalls: 60, uDayHour: 8, uCloudSea: 60, uGlow: 75, uSkygardenSeeds: 45,
+    },
+  },
+  {
+    name: 'The Old Greenhouse',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 60, uPalette: 54, uIslands: 1, uIslandSize: 95, uGreenery: 85, uHomes: 100, uWaterfalls: 100, uDayHour: 66, uCloudSea: 70, uSkygardenSeeds: 35, uVariant: 3,
+    },
+  },
+  {
+    name: 'Little Farms',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uNatural: 100, uPalette: 29, uIslands: 8, uIslandSize: 30, uGreenery: 55, uHomes: 100, uWaterfalls: 25, uWindPower: 65, uDayHour: 100, uCloudSea: 15, uSkygardenBirds: 50,
+    },
+  },
+  {
+    name: 'Candy Archipelago',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 46, uIslands: 6, uIslandSize: 55, uGreenery: 90, uHomes: 60, uWaterfalls: 80, uDayHour: 74, uCloudSea: 80, uNatural: 5, uSkygardenShips: 50,
+    },
+  },
+  {
+    name: 'From Rock to Garden',
+    shader: 'skygarden',
+    values: {
+      uSpeed: 15, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 54, uIslands: 5, uIslandSize: 60, uGreenery: 80, uHomes: 90, uWaterfalls: 65, uDayHour: 80, uLifeAmount: 100, uLifeLength: 48, uLifeFeed: 70,
+    },
+  },
+  {
+    name: 'Sunflower Window',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 39, uSunPetals: 18, uSunSize: 52, uRayPanes: 12, uDaylight: 65, uSunwindowShimmer: 30,
+    },
+  },
+  {
+    name: 'Blue Sun Panels',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 33, uSunPetals: 24, uSunSize: 75, uRayPanes: 9, uVines: 55, uGlassHills: 40, uSunwindowCells: 100, uSunwindowFrame: 45,
+    },
+  },
+  {
+    name: 'Rose Chapel',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 62, uBloom: 25,
+      uZoom: 50, uPalette: 38, uSunPetals: 12, uSunSize: 90, uRayPanes: 6, uWhiplash: 80, uVines: 0, uGlassHills: 0, uDaylight: 90, uGlow: 75, uNatural: 0, uSunwindowShimmer: 60,
+    },
+  },
+  {
+    name: 'Straight and Golden',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 51, uSunPetals: 18, uSunSize: 58, uRayPanes: 20, uWhiplash: 0, uVines: 0, uGlassHills: 70, uLead: 40, uNatural: 25, uDaylight: 70, uSunwindowFrame: 80,
+    },
+  },
+  {
+    name: 'Meadow in Glass',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 54, uSunPetals: 10, uSunSize: 18, uRayPanes: 8, uWhiplash: 100, uVines: 100, uGlassHills: 95, uLead: 30, uDaylight: 75, uNatural: 60,
+    },
+  },
+  {
+    name: 'Evening Glass',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 52, uBloom: 25,
+      uZoom: 50, uPalette: 53, uSunPetals: 16, uSunSize: 60, uRayPanes: 15, uVines: 70, uGlassHills: 50, uLead: 50, uDaylight: 100, uSunWander: 60, uGlow: 90, uNatural: 30, uSunwindowShimmer: 90,
+    },
+  },
+  {
+    name: 'Set Pane by Pane',
+    shader: 'sunwindow',
+    values: {
+      uSpeed: 15, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 39, uSunPetals: 20, uSunSize: 55, uRayPanes: 13, uVines: 90, uDaylight: 65, uLifeAmount: 100, uLifeLength: 46, uLifeDiffer: 75,
+    },
+  },
+  {
+    name: 'Gardens from Above',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 54, uTownPlan: 0, uPlotSize: 42, uRoofs: 55, uDayHour: 82, uGardentownBlossom: 45, uGardentownClouds: 35,
+    },
+  },
+  {
+    name: 'Round Town at Dusk',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 36, uTownPlan: 1, uPlotSize: 38, uRoofs: 65, uSunPanels: 40, uWaterways: 35, uPathLights: 75, uDayHour: 36, uGlow: 60,
+    },
+  },
+  {
+    name: 'Lanterns Going Home',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 16, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 47, uTownPlan: 0, uPlotSize: 30, uRoofs: 90, uSunPanels: 20, uWaterways: 45, uPathLights: 100, uDayHour: 6, uGlow: 80,
+    },
+  },
+  {
+    name: 'Balloon Morning',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 30, uTownPlan: 0, uPlotSize: 60, uRoofs: 40, uSunPanels: 25, uWaterways: 30, uPathLights: 25, uDayHour: 66, uGardentownBalloons: 75, uGardentownBlossom: 100, uGardentownClouds: 50,
+    },
+  },
+  {
+    name: 'City of Canals',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 33, uTownPlan: 0, uPlotSize: 24, uRoofs: 100, uSunPanels: 30, uWaterways: 100, uPathLights: 60, uDayHour: 94,
+    },
+  },
+  {
+    name: 'Paper Map',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 20, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 31, uTownPlan: 1, uPlotSize: 20, uRoofs: 35, uSunPanels: 35, uWaterways: 55, uPathLights: 0, uTownFlight: 25, uDayHour: 100, uNatural: 0,
+    },
+  },
+  {
+    name: 'A Town Takes Root',
+    shader: 'gardentown',
+    values: {
+      uSpeed: 15, uBrightness: 48, uSaturation: 68, uBloom: 25,
+      uZoom: 50, uPalette: 54, uPlotSize: 44, uRoofs: 60, uDayHour: 78, uPathLights: 60, uLifeAmount: 100, uLifeLength: 48, uLifeDiffer: 70,
+    },
+  },
   // Scenes: presets that bring their own layers (src/presetLayers.js). The first layer lies lowest.
   {
     name: 'Lights over the City',

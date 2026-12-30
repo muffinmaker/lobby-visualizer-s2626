@@ -2458,7 +2458,7 @@ try {
   if ((await tapsNow()).length) tapProblems.push('Click action 0 still did something');
   await set('uViewTap', 50);
   await sleep(1500);
-  for (const id of ['fireworks', 'life', 'cyclic', 'reaction', 'frost', 'flow', 'metaballs', 'marble', 'aurora', 'water', 'rain', 'jelly', 'particles']) {
+  for (const id of ['fireworks', 'life', 'cyclic', 'reaction', 'frost', 'flow', 'metaballs', 'marble', 'aurora', 'water', 'rain', 'jelly', 'particles', 'skygarden', 'sunwindow', 'gardentown']) {
     await qa((name) => window.__lobbyQA.openVisual(name), id);
     await sleep(600);
     await page.mouse.click(700, 500);
