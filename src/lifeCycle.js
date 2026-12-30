@@ -659,11 +659,15 @@ export class LifeCycle {
     };
   }
 
-  /** For simulations that grow something themselves (src/crystalSims.js): how far it should be. Null while there is no life. */
+  /**
+   * For simulations that grow something themselves (src/crystalSims.js): how far it should be. Null while
+   * there is no life. slow: the same for something that keeps growing until it gets old.
+   */
   growth() {
     if (!this.running) return null;
     const { uLifeGrow, uLifeOld } = this.numbers();
-    return { grow: uLifeGrow, old: uLifeOld, seconds: this.seconds };
+    const slow = 1 - (1 - clamp01(this.age / STAGE_START.old)) * this.strength;
+    return { grow: uLifeGrow, slow, old: uLifeOld, seconds: this.seconds };
   }
 
   /** How far a plant has come: it grows for a while, and goes with everything else. */

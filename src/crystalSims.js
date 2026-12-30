@@ -449,6 +449,10 @@ export const MINERALS = [
   { faces: [...DODECA.map((n) => [n, () => 0.5]), ...CUBE.map((n) => [n, (c) => 0.707 - 0.24 * c])] },
 ];
 
+/** Keep growing at 100 makes the growth of Crystal 3D last this many times as long. */
+const LONGEST = 12;
+const longer = (keep) => 1 + (LONGEST - 1) * keep;
+
 /** The same "random" number every time for the same pair, from 0 to 1. */
 const dice = (a, b) => {
   const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -481,16 +485,18 @@ export class GemSim {
     if (frameId === this.lastStep) return;
     this.lastStep = frameId;
     const pace = hurry(u.uSpeed.value);
+    const keep = u.uGemKeep.value;
     this.angle = (this.angle + dt * pace * u.uSpin.value) % (Math.PI * 2);
     this.sway = (this.sway + dt * pace * 0.17) % (Math.PI * 2);
     if (life) {
       // Life cycle: as big as this life says. It gets there gently, also when it was just switched on.
-      const wanted = Math.max(0.1, life.grow * (1 - 0.9 * life.old));
+      // With Keep growing it isn't done when it blooms, but goes on until it gets old.
+      const wanted = Math.max(0.1, (life.grow + (life.slow - life.grow) * Math.min(1, keep * 2)) * (1 - 0.9 * life.old));
       this.grown += Math.max(-dt * 0.3, Math.min(dt * 0.3, wanted - this.grown));
       this.phase = 'stay';
       this.wait = 0;
     } else if (this.phase === 'grow') {
-      this.grown = Math.min(1, this.grown + (dt * pace) / u.uGrowTime.value);
+      this.grown = Math.min(1, this.grown + (dt * pace) / (u.uGrowTime.value * longer(keep)));
       if (this.grown >= 1) { this.phase = 'stay'; this.wait = 0; }
     } else if (this.phase === 'stay') {
       this.wait += dt * Math.min(1, pace);
@@ -540,6 +546,21 @@ export class GemSim {
     const [turnX, turnY] = [u.uTurnX?.value ?? 0, u.uTurnY?.value ?? 0];
     if (turnX || turnY) this.world.premultiply(turnMatrix(this.hand, this.m, turnX, turnY, 1));
 
+    // Keep growing: the growth lasts long times as long. New crystals keep coming all that time (from all
+    // sides in turn, or in a bundle from the middle out), and the ones that are there never stop. 0 = all of them in one go, then done.
+    const keep = u.uGemKeep.value;
+    const long = longer(keep);
+    const slowPart = 0.5 * (1 - 1 / long);
+    const past = 1 + 0.25 * keep; // in the end it is a bit bigger than without
+    const now = this.grown * long;
+    let stride = Math.max(1, Math.round(count * 0.382));
+    while (count % stride === 0 && stride > 1) stride -= 1;
+    const turnOf = Array(count).fill(-1);
+    for (let turn = 0, i = 0; turn < count; turn += 1, i = (i + stride) % count) {
+      while (turnOf[i] >= 0) i = (i + 1) % count;
+      turnOf[i] = turn;
+    }
+
     const gems = [];
     // The fully grown cluster: how high, how low and how wide it gets.
     let top = -9;
@@ -558,9 +579,11 @@ export class GemSim {
       dir.normalize();
       const size = 1 - (i === 0 ? 0 : variety * 0.72 * roll(4));
       // Seeds don't all start at once. Growth is quick at first and slows down as the solution runs out.
-      const born = lone ? 0 : (i / count) * 0.45;
-      const age = clamp((this.grown - born) / (1 - born), 0, 1);
-      const grown = 1 - (1 - age) ** 1.8;
+      const early = lone ? 0 : (i / count) * 0.45;
+      const born = early + (lone ? 0 : ((i + (turnOf[i] - i) * spread) / count) ** 1.4 * 0.8 * (long - 1));
+      const age = clamp((now - born) / (1 - early), 0, 1);
+      const slow = clamp((now - born) / (long - born), 0, 1);
+      const grown = ((1 - (1 - age) ** 1.8) * (1 - slowPart) + slow * slowPart) * past;
       const thick = size * grown ** 1.15;
       const tall = size * grown ** 0.8;
       // In a bundle the crystals stand side by side; when spread out they share one root.

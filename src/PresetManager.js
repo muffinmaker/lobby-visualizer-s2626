@@ -2435,7 +2435,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
-      uMineral: 0, uStoneCount: 11, uLength: 42, uCorners: 35, uUneven: 30, uVariety: 55, uFan: 80, uGrowTime: 60, uGrownStay: 25, uClear: 70, uSpin: 30, uGlow: 55, uZoom: 60,
+      uMineral: 0, uStoneCount: 11, uLength: 42, uCorners: 35, uUneven: 30, uVariety: 55, uFan: 80, uGrowTime: 60, uGemKeep: 60, uGrownStay: 25, uClear: 70, uSpin: 30, uGlow: 55, uZoom: 60,
     },
   },
   {
@@ -2443,7 +2443,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 16, uBrightness: 52, uSaturation: 70, uBloom: 35,
-      uMineral: 0, uStoneCount: 7, uLength: 70, uCorners: 55, uUneven: 45, uVariety: 60, uFan: 40, uGrowTime: 55, uGrownStay: 25, uClear: 95, uSpin: 28, uGlow: 25, uZoom: 50, uGemFire: 25, uGemLayers: 40,
+      uMineral: 0, uStoneCount: 7, uLength: 70, uCorners: 55, uUneven: 45, uVariety: 60, uFan: 40, uGrowTime: 55, uGemKeep: 60, uGrownStay: 25, uClear: 95, uSpin: 28, uGlow: 25, uZoom: 50, uGemFire: 25, uGemLayers: 40,
     },
   },
   {
@@ -2451,7 +2451,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 16, uBrightness: 52, uSaturation: 74, uBloom: 35,
-      uMineral: 1, uStoneCount: 9, uLength: 60, uCorners: 30, uUneven: 20, uVariety: 65, uFan: 15, uGrowTime: 60, uGrownStay: 30, uClear: 75, uSpin: 25, uGlow: 50, uZoom: 50, uGemLines: 35,
+      uMineral: 1, uStoneCount: 9, uLength: 60, uCorners: 30, uUneven: 20, uVariety: 65, uFan: 15, uGrowTime: 60, uGemKeep: 60, uGrownStay: 30, uClear: 75, uSpin: 25, uGlow: 50, uZoom: 50, uGemLines: 35,
     },
   },
   {
@@ -2459,7 +2459,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 74, uBloom: 40,
-      uMineral: 2, uStoneCount: 5, uLength: 35, uCorners: 55, uUneven: 25, uVariety: 45, uFan: 60, uGrowTime: 60, uGrownStay: 30, uClear: 80, uSpin: 30, uGlow: 60, uZoom: 50, uGemLines: 50,
+      uMineral: 2, uStoneCount: 5, uLength: 35, uCorners: 55, uUneven: 25, uVariety: 45, uFan: 60, uGrowTime: 60, uGemKeep: 60, uGrownStay: 30, uClear: 80, uSpin: 30, uGlow: 60, uZoom: 50, uGemLines: 50,
     },
   },
   {
@@ -2467,7 +2467,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 48, uSaturation: 72, uBloom: 35,
-      uMineral: 3, uStoneCount: 12, uLength: 40, uCorners: 10, uUneven: 25, uVariety: 45, uFan: 100, uGrowTime: 60, uGrownStay: 25, uClear: 35, uSpin: 30, uGlow: 60, uZoom: 50,
+      uMineral: 3, uStoneCount: 12, uLength: 40, uCorners: 10, uUneven: 25, uVariety: 45, uFan: 100, uGrowTime: 60, uGemKeep: 60, uGrownStay: 25, uClear: 35, uSpin: 30, uGlow: 60, uZoom: 50,
     },
   },
   {
@@ -2475,7 +2475,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 16, uBrightness: 52, uSaturation: 74, uBloom: 35,
-      uMineral: 4, uStoneCount: 10, uLength: 38, uCorners: 20, uUneven: 20, uVariety: 65, uFan: 75, uGrowTime: 60, uGrownStay: 30, uClear: 75, uSpin: 28, uGlow: 45, uZoom: 50, uGemLayers: 60,
+      uMineral: 4, uStoneCount: 10, uLength: 38, uCorners: 20, uUneven: 20, uVariety: 65, uFan: 75, uGrowTime: 60, uGemKeep: 60, uGrownStay: 30, uClear: 75, uSpin: 28, uGlow: 45, uZoom: 50, uGemLayers: 60,
     },
   },
   {
@@ -2483,7 +2483,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 52, uSaturation: 78, uBloom: 45,
-      uMineral: 5, uStoneCount: 6, uLength: 30, uCorners: 45, uUneven: 15, uVariety: 60, uFan: 90, uGrowTime: 65, uGrownStay: 30, uClear: 100, uSpin: 35, uGlow: 20, uZoom: 50, uGemFire: 90,
+      uMineral: 5, uStoneCount: 6, uLength: 30, uCorners: 45, uUneven: 15, uVariety: 60, uFan: 90, uGrowTime: 65, uGemKeep: 60, uGrownStay: 30, uClear: 100, uSpin: 35, uGlow: 20, uZoom: 50, uGemFire: 90,
     },
   },
   {
@@ -2491,7 +2491,7 @@ const PRESET_LIST = [
     shader: 'gem',
     values: {
       uSpeed: 18, uBrightness: 52, uSaturation: 74, uBloom: 35,
-      uMineral: 6, uStoneCount: 9, uLength: 30, uCorners: 30, uUneven: 25, uVariety: 60, uFan: 85, uGrowTime: 60, uGrownStay: 25, uClear: 55, uSpin: 28, uGlow: 65, uZoom: 50,
+      uMineral: 6, uStoneCount: 9, uLength: 30, uCorners: 30, uUneven: 25, uVariety: 60, uFan: 85, uGrowTime: 60, uGemKeep: 60, uGrownStay: 25, uClear: 55, uSpin: 28, uGlow: 65, uZoom: 50,
     },
   },
   {
@@ -3537,7 +3537,7 @@ const PRESET_LIST = [
     name: 'Stone to Gem',
     shader: 'gem',
     values: {
-      uSpeed: 16, uBrightness: 52, uSaturation: 76, uBloom: 36, uMineral: 1, uStoneCount: 10, uLength: 50, uFan: 74, uVariety: 60, uClear: 68, uGlow: 50, uPalette: 53,
+      uSpeed: 16, uBrightness: 52, uSaturation: 76, uBloom: 36, uMineral: 1, uStoneCount: 10, uLength: 50, uFan: 74, uVariety: 60, uClear: 68, uGemKeep: 60, uGlow: 50, uPalette: 53,
       uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
     },
   },
