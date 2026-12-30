@@ -1194,6 +1194,22 @@ try {
   };
   const oldForever = await openOldLook({ uTrailDecay: 92 });
   const oldFading = await openOldLook({ uTrailDecay: 70 });
+  // Looks saved with something that is gone or renamed since still open as they were.
+  const openLink = async (look) => {
+    await page.evaluate((h) => { window.location.hash = `look=${h}`; }, Buffer.from(JSON.stringify(look)).toString('base64url'));
+    await sleep(500);
+    return qa(() => ({ shader: window.__lobbyQA.shader, preset: window.__lobbyQA.presetName, values: window.__lobbyQA.values() }));
+  };
+  const keptColor = await openLink({ s: 'spocks', n: '', v: { uTrailDecay: 60, uTrailBlend: 0, uTrailPersist: 1 } });
+  const notKept = await openLink({ s: 'spocks', n: '', v: { uTrailDecay: 60, uTrailBlend: 0, uTrailPersist: 0 } });
+  const nursery = await openLink({ s: 'jelly', n: 'Nursery', v: { uSwimUp: 50, uBellSize: 12 } });
+  const removed = [
+    keptColor.values.uTrailDecay !== 100 && `Keep trail color opens at ${keptColor.values.uTrailDecay}`,
+    notKept.values.uTrailDecay !== 60 && `without Keep trail color it opens at ${notKept.values.uTrailDecay}`,
+    ('uTrailPersist' in keptColor.values) && 'the removed setting came back',
+    nursery.preset !== 'Tiny Jellyfish' && `Nursery opens as ${nursery.preset}`,
+  ].filter(Boolean);
+  check('Looks saved with a removed setting or an old preset name open as they were', removed.length === 0, removed.join('; '));
   await page.evaluate((s) => window.__lobbyQA.setShader(s), trailShader);
   const trailErrors = takeErrors();
   check(
