@@ -141,7 +141,14 @@ try {
       keys: (...bytes) => keys.onmidimessage?.({ data: new Uint8Array(bytes) }),
       daw: (...bytes) => daw.onmidimessage?.({ data: new Uint8Array(bytes) }),
     };
-    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw]]);
+    // And a fake Korg minilogue xd: __qaMinilogue.panel plays it, .din is something plugged into its MIDI IN.
+    const xd = { id: 'xd', name: 'minilogue xd KBD/KNOB' };
+    const xdDin = { id: 'xd-din', name: 'minilogue xd MIDI IN' };
+    window.__qaMinilogue = {
+      panel: (...bytes) => xd.onmidimessage?.({ data: new Uint8Array(bytes) }),
+      din: (...bytes) => xdDin.onmidimessage?.({ data: new Uint8Array(bytes) }),
+    };
+    const inputs = new Map([['qa-midi', input], ['lk-keys', keys], ['lk-daw', daw], ['xd', xd], ['xd-din', xdDin]]);
     navigator.requestMIDIAccess = async () => ({ inputs, outputs: new Map([['lk-out', dawOut]]), onstatechange: null });
     window.__qaMidiSend = (bytes) => listeners[0]?.({ data: new Uint8Array(bytes) });
   });
@@ -541,6 +548,109 @@ try {
   });
   const layoutBroken = Object.keys(layout).filter((key) => !layout[key]);
   check('Launchkey layout: pads, knobs, buttons, strips and keys', layoutBroken.length === 0, layoutBroken.join(', ') || `${Object.keys(layout).length} parts`);
+  // The ready-made minilogue xd layout.
+  const xdLayout = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const qa = window.__lobbyQA;
+    const { settings, visualizer, state } = qa;
+    const { panel, din } = window.__qaMinilogue;
+    const knob = (cc, value) => { panel(0xb0, 63, 5); panel(0xb0, cc, value); };
+    const line = () => document.getElementById('perf-readout').textContent;
+    const out = {};
+    // Every knob moves what it should, starts without a jump and reaches both ends.
+    const { XD_KNOBS, XD_SWITCHES, XD_VISUAL_KNOBS } = qa.minilogue;
+    const stuck = [];
+    for (const [cc, key] of Object.entries(XD_KNOBS)) {
+      if (!settings.uniformControllers.has(key)) { stuck.push(`${key} missing`); continue; }
+      const before = state[key];
+      knob(+cc, 60);
+      if (state[key] !== before) stuck.push(`${key} jumped`);
+      knob(+cc, 127);
+      const top = state[key];
+      knob(+cc, 0);
+      if (!(top > state[key])) stuck.push(key);
+      qa.setValue(key, before);
+    }
+    for (const [cc, [key, positions]] of Object.entries(XD_SWITCHES)) {
+      if (!settings.uniformControllers.has(key)) { stuck.push(`${key} missing`); continue; }
+      const before = state[key];
+      const sent = { 3: [0, 64, 127], 4: [0, 42, 84, 127] }[positions.length];
+      sent.forEach((value, i) => {
+        panel(0xb0, +cc, value);
+        if (state[key] !== positions[i]) stuck.push(`${key} ${value}`);
+      });
+      settings.uniformControllers.get(key).setValue(before);
+    }
+    out[`knobs and switches ${stuck}`] = !stuck.length;
+    panel(0xb0, 81, 127);
+    out.ring = state.uInvert === 1;
+    panel(0xb0, 81, 0);
+    out.ringOff = state.uInvert === 0;
+    knob(XD_VISUAL_KNOBS[0], 60);
+    out.ownSlider = line().length > 0 && Boolean(document.querySelector('.midi-moved'));
+    const main = state.mainLayer.mix;
+    knob(39, 60);
+    knob(39, 0);
+    out.mixer = state.mainLayer.mix === 0;
+    qa.setMainLayer({ mix: main, on: true });
+    knob(39, 127);
+    // Keys add glow for as long as they are held; no preset or slider changes.
+    await wait(1200);
+    const preset = qa.presetName;
+    const bloom = state.uBloom;
+    const sent = qa.sent('uBloom');
+    panel(0x90, 60, 110);
+    await wait(500);
+    out.note = qa.sent('uBloom') > sent + 0.05 && state.uBloom === bloom;
+    panel(0x80, 60, 64);
+    await wait(1200);
+    out.noteEnds = Math.abs(qa.sent('uBloom') - sent) < 1e-6 && qa.presetName === preset;
+    panel(0xe0, 127, 127);
+    out.stickTurns = visualizer.playSpin > 1;
+    panel(0xe0, 0, 64);
+    out.stickStops = visualizer.playSpin === 0;
+    const zoom = qa.sent('uViewZoom');
+    panel(0xb0, 1, 127);
+    await wait(700);
+    out.stickUp = Math.abs(qa.sent('uViewZoom') - zoom) > 0.05;
+    panel(0xb0, 1, 0);
+    await wait(900);
+    out.stickBack = Math.abs(qa.sent('uViewZoom') - zoom) < 1e-6;
+    panel(0xc0, 10);
+    await wait(500);
+    out.nextPreset = qa.presetName !== preset;
+    panel(0xc0, 9);
+    await wait(500);
+    out.previousPreset = qa.presetName === preset;
+    panel(0xb0, 80, 127);
+    out.performance = qa.performanceOn;
+    panel(0xb0, 80, 0);
+    out.performanceOff = !qa.performanceOn;
+    await wait(500);
+    // Learn hears the knob and not the helper message before it, and a learned row goes before the layout.
+    settings.addMidiMapping('cc');
+    knob(43, 64);
+    const row = settings.midiMap.cc.at(-1);
+    out.learn = row.cc === 43 && !settings.midiLearn;
+    row.target = 'uContrast';
+    knob(43, 127);
+    out.ownRow = state.uContrast === 100;
+    settings.removeMidiMapping({ kind: 'cc', index: settings.midiMap.cc.length - 1 });
+    qa.setValue('uContrast', 50);
+    // Off: the lists decide. The synth's MIDI IN port always follows the lists.
+    din(0xb0, 26, 127);
+    out.midiIn = state.uContrast === 100;
+    qa.setValue('uContrast', 50);
+    const layout = settings.midiLayoutCtrls[1];
+    layout.setValue(false);
+    knob(26, 0);
+    out.off = state.uContrast === 0;
+    layout.setValue(true);
+    qa.setValue('uContrast', 50);
+    return out;
+  });
+  const xdBroken = Object.keys(xdLayout).filter((key) => !xdLayout[key]);
+  check('Minilogue xd layout: knobs, switches, joystick, keys and Learn', xdBroken.length === 0, xdBroken.join(', ') || `${Object.keys(xdLayout).length} parts`);
   const midiErrors = takeErrors();
   check('MIDI input causes no errors', midiErrors.length === 0, midiErrors.slice(0, 3).join(' | '));
 

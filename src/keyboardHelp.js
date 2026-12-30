@@ -100,6 +100,29 @@ const LAUNCHKEY = [
   ['Other black keys', 'A short pop, from the left: fisheye, kaleidoscope, pixels, color split, glowing edges, dots, glitch, inverted colors'],
 ];
 
+// The layout itself is in src/minilogue.js.
+const MINILOGUE = [
+  ['VCO 1, VCO 2, Cross mod, Multi shape', 'The first 6 sliders of the visual itself, left to right. Shift + Multi shape: the 7th'],
+  ['Multi engine Type knob', 'Colors (palette)'],
+  ['Mixer: VCO 1, VCO 2, Multi', 'How strong the main visual, layer 1 and layer 2 are'],
+  ['Cutoff, Resonance', 'Brightness, bloom'],
+  ['Amp EG', 'Color strength, hue, contrast, dark edges'],
+  ['EG', 'Camera zoom, tilt back/forward, turn left/right'],
+  ['LFO Rate, Int', 'Speed, wave warp'],
+  ['Mod effect Time, Depth', 'Keep turning, color split'],
+  ['Delay Time, Depth, Dry/wet', 'Orbit drift, fisheye, pixels'],
+  ['Reverb Time, Depth, Dry/wet', 'Snow, floating lights, soft glow'],
+  ['Portamento, Voice mode depth', 'Sway, repeat picture'],
+  ['VCO 1 switches', 'Octave: mirror. Wave: stand out in 3D'],
+  ['VCO 2 switches', 'Octave: texture. Wave: retro colors'],
+  ['Multi engine, Drive, Keytrack switches', 'Fewer colors, dots, glowing edges'],
+  ['EG and LFO switches', 'EG target: wrap onto a globe or tunnel. LFO wave: moves by itself. LFO mode: ripples (BPM: on the beat). LFO target: waving cloth'],
+  ['Ring, Sync', 'Inverted colors, Performance'],
+  ['Joystick', 'Left or right turns the picture, up zooms in, down raises the surface. Let go and it comes back'],
+  ['Keys', 'Low ones push the picture closer, middle ones glow, high ones twinkle'],
+  ['Program/Value knob', 'Another sound: the next or previous preset (needs MIDI Tx Prog Chg on)'],
+];
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
@@ -238,6 +261,10 @@ export function createKeyboardHelp({ getInstrument } = {}) {
       <section class="tutorial-section">
         <h3>Launchkey Mini MK3 (with MIDI on)</h3>
         <ul class="keys-help-list">${rows(LAUNCHKEY)}</ul>
+      </section>
+      <section class="tutorial-section">
+        <h3>Korg minilogue xd (with MIDI on)</h3>
+        <ul class="keys-help-list">${rows(MINILOGUE)}</ul>
       </section>
     `;
   }
