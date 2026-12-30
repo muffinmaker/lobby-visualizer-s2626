@@ -12,7 +12,7 @@ export default {
   ownAlpha: true,
   label: 'Crystal 3D',
   simulation: 'gem',
-  fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXSlabs', 'uXRoot'],
+  fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXSlabs', 'uXRoot', 'uXOrder'],
   uniforms: {
     uGemLayers: {
       ...pct(0, 0, 1), label: 'Ghost layers',
@@ -54,6 +54,7 @@ export default {
     uniform vec3 uXNormal[${MAX_SLABS}];          // where each pair of opposite faces looks
     uniform vec4 uXReach[${MAX_GEMS * Math.ceil(MAX_SLABS / 2)}]; // how far each face has grown
     uniform vec3 uXRoot; // where the cluster started
+    uniform int uXOrder[${MAX_GEMS}]; // the crystals from front to back
     uniform int uXCount;
     uniform int uXSlabs;
     ${SURFACE_GLSL}
@@ -94,20 +95,69 @@ export default {
       return tOut > max(tIn, 0.0);
     }
 
+    // The same for the ray from the eye, that only wants to know about crystals nearer than limit: most
+    // are given up after a face or two. slabs: which face it comes in by and which it leaves by.
+    bool sees(int gem, vec3 o, vec3 d, float limit, out float tIn, out float tOut, out ivec2 slabs) {
+      tIn = -FAR; tOut = FAR; slabs = ivec2(0);
+      for (int s = 0; s < ${MAX_SLABS}; s++) {
+        if (s >= uXSlabs) break;
+        vec3 n = uXNormal[s];
+        vec2 h = reachOf(gem, s);
+        float nd = dot(n, d);
+        nd = abs(nd) < 1e-5 ? 1e-5 : nd;
+        float no = dot(n, o);
+        float a = (h.x - no) / nd;
+        float b = (-h.y - no) / nd;
+        float near = min(a, b), far = max(a, b);
+        if (near > tIn) { tIn = near; slabs.x = s; }
+        if (far < tOut) { tOut = far; slabs.y = s; }
+        if (tIn >= tOut || tIn >= limit) return false;
+      }
+      return tOut > 0.0;
+    }
+
+    // The nearest crystal a ray from the eye meets, leaving out one. -1: none.
+    int nearest(vec3 ro, vec3 rd, int except, out float tA, out float outA, out ivec2 slabs) {
+      int hit = -1;
+      tA = FAR; outA = 0.0; slabs = ivec2(0);
+      for (int k = 0; k < ${MAX_GEMS}; k++) {
+        if (k >= uXCount) break;
+        int i = uXOrder[k];
+        if (i == except) continue;
+        vec3 c = uXCenter[i].xyz - ro;
+        float mid = dot(c, rd);
+        float ball = uXCenter[i].w;
+        float deep = ball * ball - (dot(c, c) - mid * mid);
+        if (deep < 0.0 || mid - sqrt(deep) > tA) continue; // past it, or behind what is already found
+        mat3 f = frameOf(i);
+        float tIn, tOut; ivec2 at;
+        if (!sees(i, -c * f, rd * f, tA, tIn, tOut, at)) continue;
+        hit = i; tA = tIn; outA = tOut; slabs = at;
+      }
+      return hit;
+    }
+
+    // The way out of face slab for a ray that goes along d.
+    vec3 outOf(int slab, vec3 d) {
+      vec3 n = uXNormal[slab];
+      return dot(n, d) < 0.0 ? -n : n;
+    }
+
     // From inside: how far to the face where the ray gets out.
     float leave(int gem, vec3 o, vec3 d, out vec3 nOut) {
       float tOut = FAR;
-      nOut = vec3(0.0);
+      int face = -1;
+      float way = 1.0;
       for (int s = 0; s < ${MAX_SLABS}; s++) {
         if (s >= uXSlabs) break;
         vec3 n = uXNormal[s];
         vec2 h = reachOf(gem, s);
         float nd = dot(n, d);
         if (abs(nd) < 1e-5) continue;
-        float side = sign(nd);
         float far = ((nd > 0.0 ? h.x : -h.y) - dot(n, o)) / nd;
-        if (far < tOut) { tOut = far; nOut = n * side; }
+        if (far < tOut) { tOut = far; face = s; way = nd; }
       }
+      nOut = face < 0 ? vec3(0.0) : uXNormal[face] * sign(way);
       return max(tOut, 0.0);
     }
 
@@ -148,10 +198,9 @@ export default {
       return ink / (1.0 + 0.3 * ink);
     }
 
-    vec3 plainStone(int gem, vec3 p, vec3 n, vec3 nw, vec3 rd, vec2 screen) {
+    vec3 plainStone(vec3 ink, vec3 nw, vec3 mirrored) {
       float light = clamp(dot(nw, normalize(vec3(-0.5, 0.75, -0.55))), 0.0, 1.0);
-      vec3 ink = inkOf(gem, p, screen);
-      return ink * (0.10 + 0.75 * light) + studio(reflect(rd, nw)) * 0.10 * surfShine;
+      return ink * (0.10 + 0.75 * light) + mirrored * 0.10 * surfShine;
     }
 
     void main() {
@@ -165,41 +214,35 @@ export default {
       float r2 = dot(p, p);
       vec3 back = halo * (0.05 * exp(-r2 * 1.6) + 0.11 * uGlow * exp(-r2 * 3.5)) + vec3(0.006, 0.007, 0.012);
 
-      // The nearest crystal, and the one behind it for soft edges.
-      int hit = -1, next = -1;
-      float tA = FAR, tB = FAR, outA = 0.0;
-      vec3 nA = vec3(0.0), nB = vec3(0.0), nLeave = vec3(0.0);
-      for (int i = 0; i < ${MAX_GEMS}; i++) {
-        if (i >= uXCount) break;
-        vec3 c = uXCenter[i].xyz - ro;
-        float mid = dot(c, rd);
-        float ball = uXCenter[i].w;
-        if (dot(c, c) - mid * mid > ball * ball) continue;
-        mat3 f = frameOf(i);
-        float tIn, tOut; vec3 nIn, nOut;
-        if (!through(i, -c * f, rd * f, tIn, tOut, nIn, nOut)) continue;
-        if (tIn < tA) {
-          next = hit; tB = tA; nB = nA;
-          hit = i; tA = tIn; nA = nIn; outA = tOut; nLeave = nOut;
-        } else if (tIn < tB) { next = i; tB = tIn; nB = nIn; }
-      }
+      float tA, outA;
+      ivec2 slabs;
+      int hit = nearest(ro, rd, -1, tA, outA, slabs);
 
       vec3 col = back;
-      float solidity = next >= 0 ? 1.0 : 0.0; // where there is a stone, for use as a layer
-      if (next >= 0) {
-        mat3 f = frameOf(next);
-        vec3 q = (ro + rd * tB - uXCenter[next].xyz) * f;
-        col = plainStone(next, q, nB, f * nB, rd, p);
-      }
+      float solidity = 0.0; // where there is a stone, for use as a layer
       if (hit >= 0) {
         mat3 f = frameOf(hit);
         vec3 d = rd * f;
         vec3 q = (ro + rd * tA - uXCenter[hit].xyz) * f;
         float px = pixel * 0.60 * tA;
+        vec3 nA = -outOf(slabs.x, d), nLeave = outOf(slabs.y, d);
         // Exactly how much of this pixel the crystal covers, from how fast it gets thinner here.
         vec3 g = nA / dot(nA, d) - nLeave / dot(nLeave, d);
         g -= d * dot(g, d);
         float cover = clamp((outA - tA) / max(length(g) * px, 1e-6), 0.0, 1.0);
+        if (cover < 1.0) {
+          // A soft edge: the crystal behind it shows through, so only here does anyone need to look for it.
+          float tB, outB;
+          ivec2 slabsB;
+          int next = nearest(ro, rd, hit, tB, outB, slabsB);
+          if (next >= 0) {
+            mat3 fB = frameOf(next);
+            vec3 qB = (ro + rd * tB - uXCenter[next].xyz) * fB;
+            vec3 nB = fB * -outOf(slabsB.x, rd * fB);
+            col = plainStone(inkOf(next, qB, p), nB, studio(reflect(rd, nB)));
+            solidity = 1.0;
+          }
+        }
 
         vec3 n = nA;
         float facing = clamp(-dot(n, d), 0.0, 1.0);
@@ -215,7 +258,8 @@ export default {
         float fres = 0.05 + 0.95 * pow(1.0 - clamp(-dot(n, d), 0.0, 1.0), 5.0);
 
         // Solid look.
-        vec3 solid = plainStone(hit, q, n, nw, rd, p) * 1.15;
+        vec3 mirrored = studio(reflect(rd, nw));
+        vec3 solid = plainStone(ink, nw, mirrored) * 1.15;
 
         // Clear look: bend into the stone, bounce around inside, and collect what comes in.
         vec3 inside = vec3(0.0);
@@ -269,7 +313,7 @@ export default {
           }
         }
         // A matte stone lets less light through, like glass that was sanded.
-        vec3 stone = mix(solid, inside, uClear * (0.45 + 0.55 * surfShine)) + studio(reflect(rd, nw)) * mix(0.12, 1.0, fres) * surfShine;
+        vec3 stone = mix(solid, inside, uClear * (0.45 + 0.55 * surfShine)) + mirrored * mix(0.12, 1.0, fres) * surfShine;
         stone = surfPaint(stone);
 
         // Edges catch the light.
