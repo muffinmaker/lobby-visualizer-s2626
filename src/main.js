@@ -24,6 +24,7 @@ import { createGamepadChaos } from './gamepadChaos.js';
 import { canGoFullscreen, isHomeScreenApp, showFullscreenHelp } from './fullscreenHelp.js';
 import { createGamepadPsyche } from './gamepadPsyche.js';
 import { SHOW_IDS, getShaderChoices, getShaderLabel } from './shaders/index.js';
+import { createSurprise } from './surprise.js';
 import { DayPlan, PREVIEW_SECONDS, createDayLabel, dress } from './dayShow.js';
 import { wheelRatio } from './mouseSensitivity.js';
 import { WHEEL_SECONDS } from './UniformSmoother.js';
@@ -785,6 +786,7 @@ async function start() {
   document.addEventListener('lobby-shader-next', onShaderNext);
   document.addEventListener('lobby-shader-changed', () => refreshShaderTransportLabel());
   document.addEventListener('lobby-preset-next', onPresetNext);
+  document.addEventListener('lobby-surprise', onSurprise);
   document.addEventListener('lobby-save-preset', onSavePreset);
   document.addEventListener('lobby-reset-all', onResetAll);
   document.addEventListener('lobby-drift-all', () => {
@@ -1388,6 +1390,29 @@ async function start() {
     const label = getShaderLabel(shaderId);
     transport?.setShaderLabel?.(label);
     phoneBar?.setShaderLabel?.(label);
+  }
+
+  const surprise = createSurprise();
+
+  /** Surprise me: another visual, one of its presets and other colors. One undo brings the old look back. */
+  function onSurprise() {
+    const skipHeavy = skipsHeavy();
+    const next = surprise({
+      visuals: SHOW_IDS().filter((id) => !(skipHeavy && HEAVY.has(id))),
+      now: presetManager.activeShader,
+      presetsOf: (id) => presetManager.getShaderPresetIndices(id).map((index) => presetManager.presets[index]),
+    });
+    if (!next) return;
+    settings.rememberLook('surprise');
+    settings.openVisual(next.visual);
+    if (next.palette !== null) presetManager.dress = (values) => ({ ...values, uPalette: next.palette });
+    try {
+      presetManager.goTo(presetManager.presets.indexOf(next.preset), { immediate: true, randomize: false });
+    } finally {
+      presetManager.dress = null;
+    }
+    refreshGamepadLabels();
+    showGamepadToast(`${getShaderLabel(next.visual)} · ${next.preset.name}`);
   }
 
   /** The next visual of the show and which of its presets: { nextId, index, list }. Null when there is no other one. */

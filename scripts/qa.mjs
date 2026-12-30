@@ -24,6 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GemSim } from '../src/crystalSims.js';
 import { SEED_STEPS } from '../src/seed.js';
+import { createSurprise } from '../src/surprise.js';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,6 +70,27 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Surprise me: what it picks (no browser) ----------
+{
+  const looks = ['Emerald Columns', 'Green Fire', 'Melting Rings', 'Mine'];
+  const visuals = [...Array(14).keys()].map(String);
+  const surprise = createSurprise();
+  const problems = new Set();
+  const before = ['0'];
+  for (let i = 0; i < 2000; i += 1) {
+    const { visual, preset, palette } = surprise({
+      visuals,
+      now: before.at(-1),
+      presetsOf: () => looks.map((name) => ({ name, values: { uPalette: 29 }, saved: name === 'Mine' })),
+    });
+    if (before.slice(-10).includes(visual)) problems.add('a visual comes back within ten');
+    if ((palette === null) !== (preset.name !== 'Melting Rings')) problems.add(`${preset.name} gets ${palette === null ? 'no new' : 'new'} colors`);
+    if (palette === 29) problems.add('the new colors are the old ones');
+    before.push(visual);
+  }
+  check('Surprise me: ten visuals before one comes back, and looks named after a color keep it', !problems.size, [...problems].join('; '));
+}
 
 // ---------- Crystal 3D: how long it grows (only numbers, no browser) ----------
 {
@@ -716,6 +738,18 @@ try {
   }
   const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
   await buttonCheck('Next preset', () => window.__lobbyQA.presetName, changed, { wait: 600 });
+  // Surprise me: another visual, and one undo brings the old look back, and locked Colors stay.
+  const surpriseLook = () => { const { shader, presetName, state } = window.__lobbyQA; return [shader, presetName, state.uPalette]; };
+  const beforeSurprise = await qa(surpriseLook);
+  await buttonCheck('Surprise me', surpriseLook, (a, b) => a[0] !== b[0], { wait: 600 });
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(600);
+  buttonChecks.push(`${JSON.stringify(await qa(surpriseLook)) === JSON.stringify(beforeSurprise) ? 'ok' : 'BROKEN'}: Surprise me, then undo`);
+  await qa(() => { window.__lobbyQA.settings.presetOverrides.Colors = true; });
+  await buttonCheck('Surprise me', surpriseLook, (a, b) => a[0] !== b[0] && a[2] === b[2], { wait: 600 });
+  await qa(() => { window.__lobbyQA.settings.presetOverrides.Colors = false; });
+  await page.keyboard.press('Control+KeyZ');
+  await sleep(600);
   await buttonCheck('Undo my changes to this preset', () => window.__lobbyQA.presetName, (a, b) => a === b);
   await buttonCheck('Auto', () => window.__lobbyQA.driftAll, changed, { again: true });
   await buttonCheck('Drift', () => window.__lobbyQA.rangeDrift.on, changed, { again: true });

@@ -1454,6 +1454,8 @@ export class SettingsPanel {
       .name('Undo my changes to this preset');
 
     menu.add({ cyclePreset: () => fire('lobby-preset-next') }, 'cyclePreset').name('Next preset');
+    const surpriseCtrl = menu.add({ surprise: () => fire('lobby-surprise') }, 'surprise').name('Surprise me');
+    surpriseCtrl.domElement.dataset.help = tipFor('surprise');
     const saveCtrl = menu.add({ savePreset: () => fire('lobby-save-preset') }, 'savePreset').name('Save as my own preset');
     this.renamePresetCtrl = menu.add({ renamePreset: () => fire('lobby-rename-preset') }, 'renamePreset').name('Rename my preset…');
     this.deletePresetCtrl = menu.add({ deletePreset: () => fire('lobby-delete-preset') }, 'deletePreset').name('Delete my preset');

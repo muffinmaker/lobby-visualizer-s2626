@@ -142,7 +142,7 @@ Each line is one small experiment: what to try, and how you know it worked. The 
 
 **More fun**
 
-- [ ] **Surprise me**: one button for a random visual, preset and colors together.
+- [x] **Surprise me**: one button for a random visual, preset and colors together. Done 2026-12-30 on branch `claude/surprise-me`: Visual & Presets → Surprise me. Locked sections stay, one Ctrl+Z goes back, and ten visuals go by before one comes back.
 - [ ] **Fireworks on the beat**: one rocket per kick drum. Try it with real music.
 - [ ] **Draw on the wet window** with a finger in Rainy Window.
 - [ ] **Touch a jellyfish** and it swims away.

@@ -111,6 +111,7 @@ const TIPS = {
   trailsNeverDecay: 'When on, marks stay forever on every visual, whatever Trails stay for says.',
   menuScale: 'Size of this menu. Phone uses the screen width.',
   driftAll: 'Every slider slowly wanders on its own. Press again to stop.',
+  surprise: 'Another visual, one of its presets and new colors, all with one press. Looks named after a color, such as Green Fire, keep theirs. A locked section (🔒) stays as it is, and Ctrl+Z (⌘Z on a Mac) brings back what you had.',
   rangeDrift: 'Shows two handles under every slider. Drag them to a lowest and a highest value, and the slider moves slowly from one to the other and back, on every visual. Press again: everything stands still and the handles are gone, but remembered.',
   rangeDriftSpeed: 'How fast sliders go from one handle to the other while Drift is on, and how fast the arrows beside a slider move it. 0 takes 5 minutes, 50 about 24 seconds, 100 takes 2 seconds. Calm takes at least 20 seconds.',
   resetAll: 'Everything back to how the visualizer starts: the look, Auto, layers, display, logo, text style and more. Locked sections, your saved presets, your words and MIDI stay. Ctrl+Z (⌘Z on a Mac) brings it all back.',

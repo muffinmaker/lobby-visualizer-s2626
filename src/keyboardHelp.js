@@ -58,6 +58,7 @@ const MENU_BUTTONS = [
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],
   ['Undo my changes to this preset', 'Put the preset back the way it came'],
   ['Next preset', 'Go to the next preset of this visual'],
+  ['Surprise me', 'Another visual, one of its presets and new colors, all at once. Ctrl+Z (⌘Z) goes back'],
   ['Save as my own preset', 'Keep what is on screen as a new preset'],
   ['Rename / Delete my preset', 'Shown while one of your own presets is on screen'],
   ['Load a preset file…', 'Open a preset someone shared with you'],
