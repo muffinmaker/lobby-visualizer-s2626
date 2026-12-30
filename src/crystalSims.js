@@ -461,6 +461,7 @@ export class GemSim {
     this.normals = Array.from({ length: MAX_SLABS }, () => new THREE.Vector3(0, 0, 1));
     // Two faces and their two twins per vec4, so it fits in the uniforms of any phone.
     this.reach = Array.from({ length: MAX_GEMS * Math.ceil(MAX_SLABS / 2) }, () => new THREE.Vector4());
+    this.order = Array.from({ length: MAX_GEMS }, (_, i) => i);
     this.lastStep = -1;
     this.angle = 0.4;
     this.sway = 0;
@@ -604,6 +605,10 @@ export class GemSim {
       this.turns[i * 2 + 1].copy(y).applyMatrix4(this.world);
     });
     this.root.set(0, -lift * fit, 0).applyMatrix4(this.world);
+    // From front to back (the eye is at z = -4), so that the shader finds the nearest one first and can skip the rest.
+    const front = ({ x, y, z, w }) => Math.hypot(x, y, z + 4) - w;
+    this.order = gems.map((_, i) => i).sort((a, b) => front(this.centers[a]) - front(this.centers[b]));
+    while (this.order.length < MAX_GEMS) this.order.push(0);
     this.count = count;
     this.slabs = faces.length;
   }
@@ -614,6 +619,7 @@ export class GemSim {
     u.uXNormal.value = this.normals;
     u.uXReach.value = this.reach;
     u.uXRoot.value = this.root;
+    u.uXOrder.value = this.order;
     u.uXCount.value = this.count;
     u.uXSlabs.value = this.slabs;
   }
