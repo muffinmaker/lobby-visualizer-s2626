@@ -45,6 +45,7 @@ import {
 import { DRIFT_MODES } from './DriftManager.js';
 import { RangeDrift, SWEEP_SPEED_DEFAULT } from './rangeDrift.js';
 import { addRangeRow } from './rangeDriftRows.js';
+import { SliderCreeps, addSliderArrows } from './sliderArrows.js';
 import { tipFor } from './helpTips.js';
 import {
   applyLiteLimits,
@@ -464,6 +465,7 @@ export class SettingsPanel {
     this.driftToggles = new Map();
     this.rangeDrift = new RangeDrift();
     this.rangeRows = new Map();
+    this.creeps = new SliderCreeps();
     this.folderDriftActions = [];
     this.smoothSections = loadSmoothSections();
     this.liteRestore = null;
@@ -652,6 +654,11 @@ export class SettingsPanel {
       }
       if (step.ranges) {
         this.setDriftRanges(step.ranges);
+        return step.label;
+      }
+      if (step.creep) {
+        if (!step.creep.controller.domElement.isConnected) continue;
+        this.undoCreep(step.creep);
         return step.label;
       }
       if (step.all) {
@@ -1576,7 +1583,10 @@ export class SettingsPanel {
       // The main visual may have a setting of the same name: these belong to the layer.
       controller._layerSpec = spec;
       controller._layerStart = start[key];
-      if (!choices) configureNumberController(controller);
+      if (!choices) {
+        configureNumberController(controller);
+        addSliderArrows(controller, (way) => this.creep(controller, way));
+      }
       controller.domElement.dataset.help = tipFor(key, label, spec);
       this.stepIfDropdown(folder, controller, label);
       return controller;
@@ -3318,6 +3328,7 @@ export class SettingsPanel {
 
     if (canDrift(spec)) {
       this.attachDriftToggle(controller, key, spec);
+      addSliderArrows(controller, (way) => this.creep(controller, way));
     }
     this.stepIfDropdown(folder, controller, label);
   }
@@ -3384,7 +3395,10 @@ export class SettingsPanel {
     this.rangeSpeedCtrl.show(on);
     this.rangeNote.hidden = !on;
     // A drift square on the same slider goes on from where it is now, and doesn't jump back.
-    for (const key of Object.keys(drift.ranges)) this.driftManager.resetFrom(key, this.state[key]);
+    for (const key of Object.keys(drift.ranges)) {
+      this.driftManager.resetFrom(key, this.state[key]);
+      this.uniformControllers.get(key)?.updateDisplay();
+    }
     this.showRangeRows();
     this.markSpareRows(this.state);
     this.refreshNavigableItems();
@@ -3439,6 +3453,63 @@ export class SettingsPanel {
   moveRanges(dt) {
     if (!this.rangeDrift.on) return null;
     return this.rangeDrift.update(dt, this.state, getSpecMap(this.state.shader), this.visualizer.calm);
+  }
+
+  /** An arrow beside a slider was clicked (src/sliderArrows.js): creep that way, or stop. */
+  creep(controller, way) {
+    if (this.creeps.way(controller) === way) {
+      this.creeps.stop(controller);
+      return;
+    }
+    const key = controller.property;
+    const main = !controller._layerSpec;
+    // While Drift is on, the two handles are the ends. It stays there, so Drift lets go of this slider.
+    const range = main && this.rangeDrift.on ? this.rangeDrift.ranges[key] : null;
+    const { _min: min, _max: max } = controller;
+    const end = way < 0 ? range?.from ?? min : range?.to ?? max;
+    const before = controller.getValue();
+    const ranges = range?.on ? this.rangeDrift.ranges : null;
+    const drifting = main && this.driftManager.isEnabled(key);
+    if (ranges) this.setDriftRanges({ ...ranges, [key]: { ...range, on: false } });
+    if (drifting) this.setDriftFor([key], false);
+    this.creeps.start(controller, way, Math.max(min, Math.min(max, end)), main || controller._layerSpec.kind === 'count');
+    if (!this.creeps.way(controller) && !ranges && !drifting) return; // it was there already
+    const label = controller._name;
+    this.undoStack.push({ creep: { controller, key, before, ranges, drifting }, label });
+    if (this.undoStack.length > 30) this.undoStack.shift();
+    this.history.addNote(label, `${way < 0 ? '◀' : '▶'} ${Math.round(end)}`);
+  }
+
+  undoCreep({ controller, key, before, ranges, drifting }) {
+    this.creeps.stop(controller);
+    this.undoing = true;
+    try {
+      controller.setValue(before);
+    } finally {
+      this.undoing = false;
+    }
+    if (ranges) this.setDriftRanges(ranges);
+    if (drifting) this.setDriftFor([key], true);
+    this.undoGestureKeys.clear();
+  }
+
+  /** Every frame: the main visual's sliders that creep, or null. A layer's own ones are put in place here. */
+  moveCreeps(dt, newLook) {
+    if (!this.creeps.size) return null;
+    if (newLook) {
+      this.creeps.stopAll();
+      return null;
+    }
+    let values = null;
+    const redraw = this.guiRefreshDue('creep');
+    this.creeps.update(dt, this.rangeDrift.speed, this.visualizer.calm, (controller, value, done) => {
+      if (controller._layerSpec) controller.object[controller.property] = value; // pushOverlay takes it along
+      else (values ??= {})[controller.property] = value;
+      if (done) queueMicrotask(() => controller.updateDisplay()); // after the value is in place
+      else if (redraw) controller.updateDisplay();
+      if (done && controller._layerSpec) saveOverlayPrefs(this.state);
+    });
+    return values;
   }
 
   setFolderDrift(specs, enabled) {

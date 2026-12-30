@@ -1573,7 +1573,7 @@ async function start() {
   // Nothing is drawn while paused, so a change (slider, preset, visual, MIDI...) could not be
   // seen. A light check a few times a second notices one and starts playing again.
   let pauseWatch = 0;
-  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled(), settings.rangeDrift.on, settings.rangeDrift.ranges]);
+  const lookNow = () => JSON.stringify([settings.state, settings.isDriftAllEnabled(), settings.rangeDrift.on, settings.rangeDrift.ranges, settings.creeps.size]);
 
   function setUserPaused(on) {
     if (on === userPaused) return;
@@ -1671,8 +1671,10 @@ async function start() {
       ? driftManager.update(dt, settings.getValues())
       : null;
     const rangeValues = presetManager.isTransitioning ? null : settings.moveRanges(dt);
-    if (driftValues || rangeValues) {
-      settings.applyDrift({ ...driftValues, ...rangeValues }); // the two handles win from a drift square
+    const creepValues = settings.moveCreeps(dt, presetManager.isTransitioning);
+    if (driftValues || rangeValues || creepValues) {
+      // The two handles win from a drift square, and an arrow that someone clicked wins from both.
+      settings.applyDrift({ ...driftValues, ...rangeValues, ...creepValues });
     }
 
     logoPack.update(dt);

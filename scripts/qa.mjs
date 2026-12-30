@@ -613,6 +613,36 @@ try {
     return result;
   });
   buttonChecks.push(`${drift.lines > 20 && !drift.others.length && drift.still && drift.gone && drift.moved > 5 && drift.inside ? 'ok' : 'BROKEN'}: Drift between two handles ${JSON.stringify(drift)}`);
+  // The arrows beside a slider: it creeps that way, stays at the end, and undo brings it back.
+  const creep = await qa(async () => {
+    const { state, settings, controllers } = window.__lobbyQA;
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const row = settings.uniformControllers.get('uSaturation');
+    const press = (way) => row.domElement.querySelector(`.slider-arrow[data-way="${way}"]`).click();
+    const speed = controllers().find((each) => each.property === 'rangeDriftSpeed');
+    speed.setValue(100);
+    const start = state.uSaturation;
+    press(1);
+    const seen = [];
+    for (let i = 0; i < 200 && settings.creeps.size; i += 1) {
+      seen.push(state.uSaturation);
+      await wait(100);
+    }
+    await wait(500);
+    const end = state.uSaturation;
+    settings.undoLastChange();
+    const undone = state.uSaturation;
+    press(-1);
+    await wait(300);
+    press(-1);
+    const stopped = state.uSaturation;
+    await wait(400);
+    const result = { start, end, max: row._max, steps: new Set(seen).size, undone, still: state.uSaturation === stopped };
+    settings.undoLastChange();
+    speed.setValue(speed._defaultValue ?? 50);
+    return result;
+  });
+  buttonChecks.push(`${creep.end === creep.max && creep.steps > 5 && creep.undone === creep.start && creep.still ? 'ok' : 'BROKEN'}: Arrows beside a slider ${JSON.stringify(creep)}`);
   await buttonCheck('Smooth transitions', () => window.__lobbyQA.smoothTransitions, changed, { again: true });
   await buttonCheck('Slideshow', () => window.__lobbyQA.autoCycle, changed, { again: true });
   await buttonCheck('Performance (hands-free show)', () => window.__lobbyQA.performanceOn, changed, { again: true });
