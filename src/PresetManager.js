@@ -2855,7 +2855,7 @@ const PRESET_LIST = [
   {
     name: 'Clockwork Band',
     shader: 'gears',
-    values: { uSpeed: 13, uFx3dShape: 12, uFx3dShade: 75, uFx3dTravel: 56 },
+    values: { uSpeed: 13, uBrightness: 62, uFx3dShape: 12, uFx3dShade: 50, uFx3dTravel: 56 },
   },
   {
     name: 'Neon Links',
