@@ -48,6 +48,7 @@ const WAITING = {
   ...all(['uMirAngle', 'uMirX', 'uMirY', 'uMirFlip'], 'Mirror', (v) => v.uFxMirror > 0),
   ...all(['uMirSlices'], 'Mirror on Kaleidoscope or Spin copies', (v) => v.uFxMirror === 4 || v.uFxMirror === 6),
   ...all(['uOwnSkyHour'], 'Own sky', (v) => v.uOwnSky > 0),
+  ...all(['uCityPace'], 'Grow with music', (v) => v.uCityMusic > 0),
   ...all(['uLifeLength', 'uLifeFeed', 'uLifeDiffer'], 'Life cycle', (v) => v.uLifeAmount > 0),
   ...all(Object.keys(DEEP_UNIFORMS).filter((key) => key !== 'uDeepWay' && key !== 'uDeepWhat'), 'Endless zoom', (v) => v.uDeepWay > 0),
   ...all(['uDeepWhat'], 'Endless zoom, and a layer in Visual Settings & Layers', (v) => v.uDeepWay > 0 && (v.mixers ?? []).some((slot) => slot.on)),

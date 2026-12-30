@@ -2115,6 +2115,36 @@ const PRESET_LIST = [
     },
   },
   {
+    name: 'Skyline of Sound',
+    shader: 'city',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 66, uBloom: 22,
+      uSkylineHeight: 88, uSkylineWidth: 58, uSkylineLevel: 25, uSkylineWindows: 58, uSkylineTint: 55, uSkylineHaze: 55, uZoom: 50,
+      uCityStyle: 3, uCityMusic: 100, uCityPace: 35, uCityPanes: 55, uCityLamps: 35, uCityTraffic: 40, uCityTowers: 30,
+      uOwnSky: 100, uOwnSkyHour: 24,
+    },
+  },
+  {
+    name: 'Desert Skyline',
+    shader: 'city',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 64, uBloom: 22,
+      uSkylineHeight: 92, uSkylineWidth: 52, uSkylineLevel: 22, uSkylineWindows: 52, uSkylineTint: 45, uSkylineHaze: 50, uZoom: 50,
+      uCityStyle: 1, uCityMusic: 70, uCityPace: 25, uCityPanes: 60, uCityLamps: 22, uCityTraffic: 0, uCityTowers: 35,
+      uOwnSky: 100, uOwnSkyHour: 37,
+    },
+  },
+  {
+    name: 'Planet City',
+    shader: 'city',
+    values: {
+      uSpeed: 16, uBrightness: 52, uSaturation: 70, uBloom: 25,
+      uSkylineHeight: 80, uSkylineWidth: 66, uSkylineLevel: 45, uSkylineWindows: 78, uSkylineTint: 65, uSkylineHaze: 70, uZoom: 50,
+      uCityStyle: 2, uCityMusic: 60, uCityPace: 30, uCityPanes: 72, uCityLamps: 50, uCityTraffic: 85, uCityTowers: 20,
+      uOwnSky: 100, uOwnSkyHour: 32,
+    },
+  },
+  {
     name: 'Sleeping City',
     shader: 'city',
     values: {
@@ -3537,6 +3567,9 @@ const PRESET_COLOR_PROFILES = {
   'Chain Reaction': { uPalette: 36 },
   'Quiet Hills': { uPalette: 34 },
   'Winter Forest': { uPalette: 35 },
+  'Skyline of Sound': { uPalette: 47 },
+  'Desert Skyline': { uPalette: 26 },
+  'Planet City': { uPalette: 53 },
   'Sleeping City': { uPalette: 8 },
   'Downtown': { uPalette: 44 },
   'Still Water': { uPalette: 34 },

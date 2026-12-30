@@ -71,6 +71,10 @@ const OLD_LOOKS = {
   starspin: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: 0, uColorSpread: 70, uPointShape: { 0: 0, 1: 1, 4: 10 }[v.uPointShape ?? 4] ?? 0 }) },
   // The field shape was squeezed sideways. The triangle, diamond, star and heart were drawn wrong as well: those are new.
   flow: { without: 'uRoundShapes', now: (v) => ({ uRoundShapes: [2, 3, 5, 7].includes(v.uFieldShape) ? 100 : 0 }) },
+  // Only houses, until the towers of the future came. A layer must not take them from today's first preset either.
+  city: { without: 'uCityStyle', now: (v) => ({
+    uSkylineHeight: 40, uSkylineWidth: 40, uSkylineLevel: 25, uSkylineWindows: 40, uSkylineTint: 35, uSkylineHaze: 35, uCityTowers: 0, uCityPanes: 50, uCityLamps: 0, uCityTraffic: 0, uCityMusic: 0, uCityPace: 35, ...v, uCityStyle: 0,
+  }) },
   metaballs: { without: 'uMetaballsFine', now: () => ({ uMetaballsFine: 1 }) },
   // Center Strength did nothing, except that 0 and 1 were a little weaker.
   kaleido: { without: 'uKaleidoHeavyInk', now: (v) => ({ uKaleidoHeavyInk: 1, uCenterStrength: v.uCenterStrength < 1.85 ? 54 : 65 }) },

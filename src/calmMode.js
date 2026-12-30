@@ -47,6 +47,8 @@ export const CALM_CAPS = {
   uParticlesTwinkle: 50,
   uRidgeTravel: 40,
   uSwimPulse: 60,
+  uCityPace: 35,
+  uCityTraffic: 60,
   uGearsTick: 0,
   uDeepSpeed: 25,
   uWxSpeed: 50,

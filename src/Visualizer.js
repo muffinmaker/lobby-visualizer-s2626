@@ -2311,6 +2311,7 @@ export class Visualizer {
       material.uniforms.uBands = { value: this.spectrum.bands };
       material.uniforms.uPeaks = { value: this.spectrum.peaks };
     }
+    shader.hear?.(material.uniforms, 0, this.spectrum);
     if (shader.simulation) {
       material.uniforms.uState = { value: null };
       material.uniforms.uTunnelRun = { value: 0 }; // Tunnel only
@@ -3447,19 +3448,14 @@ export class Visualizer {
   }
 
   /**
-   * Feed audio bands to spectrum shaders. Called once a frame from main.js with
-   * Music Mode (or null). Skipped when no audio shader is showing.
+   * Feed audio bands to spectrum shaders, and to visuals with a hear() function (City). Called once a
+   * frame from main.js with Music Mode (or null). Skipped when no such shader is showing.
    */
   updateSpectrum(dt, music) {
-    let needed = false;
-    for (const [id, shader] of Object.entries(SHADERS)) {
-      if (shader.audio && this.shaderOnScreen(id)) {
-        needed = true;
-        break;
-      }
-    }
-    if (!needed) return;
+    const listening = Object.entries(SHADERS).filter(([id, shader]) => (shader.audio || shader.hear) && this.shaderOnScreen(id));
+    if (!listening.length) return;
     this.spectrum.update(dt, music, this.audioBeat ?? 0);
+    for (const [id, shader] of listening) shader.hear?.(this.materials[id].uniforms, dt, this.spectrum);
   }
 
   /** Move the life cycle on by one frame, and put what it does on top of this frame's values. */
