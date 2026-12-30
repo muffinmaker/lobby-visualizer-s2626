@@ -24,7 +24,7 @@ export default {
     },
     uCityMusic: {
       ...pct(0, 0, 1), label: 'Grow with music',
-      help: 'Buildings slowly rise when something is heard and sink again later: the big ones at the back with the bass, the middle row with voices and melody, the slim ones in front with the hi-hats. Turn on Music Mode for it. Without music a few take turns by themselves. 0 = the city stands still.',
+      help: 'Buildings slowly rise when something is heard and sink again later: the big ones at the back with the bass, the middle row with voices and melody, the slim ones in front with the hi-hats. Turn on Listen to music for it. Without music a few take turns by themselves. 0 = the city stands still.',
     },
     uCityPace: {
       ...pct(35, 0, 1), label: 'Growing speed',
