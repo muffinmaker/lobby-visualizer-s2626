@@ -2783,6 +2783,41 @@ const PRESET_LIST = [
     shader: 'lace',
     values: { uSpeed: 12, uFx3dCloth: 65, uFx3dShade: 85 },
   },
+  // The relatives of the donut (Wrap onto).
+  {
+    name: 'Marble Knot',
+    shader: 'marble',
+    values: { uSpeed: 12, uFx3dShape: 9, uFx3dShade: 80, uFx3dTravel: 56 },
+  },
+  {
+    name: 'Silk Rope',
+    shader: 'lace',
+    values: { uSpeed: 12, uFx3dShape: 10, uFx3dShade: 85, uFx3dTravel: 56 },
+  },
+  {
+    name: 'Mandala Twist',
+    shader: 'mandala',
+    values: {
+      uSpeed: 13, uBrightness: 62, uSaturation: 88, uBloom: 34,
+      uPetals: 10, uRings: 6, uSpin: 24, uDetail: 65, uGlow: 45, uWarp: 25, uLineWidth: 28, uZoom: 72,
+      uFx3dShape: 11, uFx3dTravel: 58,
+    },
+  },
+  {
+    name: 'Clockwork Band',
+    shader: 'gears',
+    values: { uSpeed: 13, uFx3dShape: 12, uFx3dShade: 75, uFx3dTravel: 56 },
+  },
+  {
+    name: 'Neon Links',
+    shader: 'metaballs',
+    values: { uSpeed: 12, uFx3dShape: 13, uFx3dShade: 80, uFx3dTravel: 58, uFx3dFloor: 40 },
+  },
+  {
+    name: 'Candy Coil',
+    shader: 'marble',
+    values: { uSpeed: 12, uFx3dShape: 14, uFx3dShade: 80, uFx3dTravel: 58 },
+  },
   // Balls you can see as balls: small ones, with dark space around them.
   {
     name: 'Neon Drops',
@@ -3819,6 +3854,12 @@ const PRESET_COLOR_PROFILES = {
   'Mirror Donut': { uPalette: 44 },
   'Marble Cube': { uPalette: 42 },
   'Silk Banner': { uPalette: 33 },
+  'Marble Knot': { uPalette: 2 },
+  'Silk Rope': { uPalette: 11 },
+  'Mandala Twist': { uPalette: 12 },
+  'Clockwork Band': { uPalette: 48 },
+  'Neon Links': { uPalette: 44 },
+  'Candy Coil': { uPalette: 14 },
 };
 
 export const PRESETS = PRESET_LIST.map((preset) => {

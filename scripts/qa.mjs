@@ -2235,7 +2235,7 @@ try {
     ['Other side', { uFxMirror: 1, uMirFlip: 1 }],
     ...[0, 1, 2].map((v) => [`Repeat style ${v}`, { uFxTile: 3, uFxTileStyle: v }]),
     ...[1, 2, 3].map((v) => [`Past the edges ${v}`, { uFxBorder: v }]),
-    ...[1, 2, 3, 4, 5, 6, 7, 8].map((v) => [`3D shape ${v}`, { uFx3dShape: v }]),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((v) => [`3D shape ${v}`, { uFx3dShape: v }]),
     ['Tilt', { uFx3dTiltX: 75, uFx3dTiltY: 30 }],
     ...[1, 2, 3].map((v) => [`Stand out in 3D ${v}`, { uFx3dBuild: v }]),
     ['Raised surface', { uFx3dRelief: 100 }],
