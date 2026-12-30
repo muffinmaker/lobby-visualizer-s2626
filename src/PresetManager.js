@@ -2310,8 +2310,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 1,
-      uTeeth: 16, uGearSize: 34, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 35, uGlow: 40, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 35, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 12, uGearSize: 24, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 35, uGlow: 40, uZoom: 50,
+      uGearMix: 85, uGearPlanets: 15, uGearOvals: 0, uGearRacks: 0,
     },
   },
   {
@@ -2319,8 +2319,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 18, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 2,
-      uTeeth: 20, uGearSize: 38, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uGearShine: 55, uSpin: 30, uGlow: 45, uZoom: 50,
-      uGearMix: 50, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 16, uGearSize: 55, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uGearShine: 55, uSpin: 30, uGlow: 45, uZoom: 50,
+      uGearMix: 90, uGearPlanets: 60, uGearOvals: 0, uGearRacks: 40,
     },
   },
   {
@@ -2337,8 +2337,8 @@ const PRESET_LIST = [
     shader: 'gears',
     values: {
       uSpeed: 16, uBrightness: 50, uSaturation: 67, uBloom: 10, uGearsStyle: 4, uGearsNotes: 65,
-      uTeeth: 20, uGearSize: 46, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 28, uGlow: 50, uZoom: 50,
-      uGearMix: 55, uGearPlanets: 45, uGearOvals: 30, uGearRacks: 25,
+      uTeeth: 28, uGearSize: 52, uGearLayers: 2, uGearCount: 85, uGearMetal: 100, uSpin: 28, uGlow: 50, uZoom: 50,
+      uGearMix: 20, uGearPlanets: 30, uGearOvals: 20, uGearRacks: 60,
     },
   },
   {
