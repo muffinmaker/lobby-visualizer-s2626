@@ -624,6 +624,11 @@ export class GemSim {
         if (s % 2) { slot.z = up; slot.w = down; } else { slot.x = up; slot.y = down; }
         radius = Math.max(radius, up, down);
       }
+      // The shader always walks along all the faces: those this mineral doesn't have are out of the way.
+      for (let s = faces.length; s < MAX_SLABS; s += 1) {
+        const slot = this.reach[i * 5 + (s >> 1)];
+        if (s % 2) slot.z = slot.w = 1e5; else slot.x = slot.y = 1e5;
+      }
       // Corners stick out past the faces; this ball surely holds them all.
       const ball = Math.hypot(thick * 0.85, tip * thick + Math.max(0, stretch) * tall) * fit * (1.05 + uneven * 0.6);
       center.y -= lift;
@@ -638,7 +643,6 @@ export class GemSim {
     this.order = gems.map((_, i) => i).sort((a, b) => front(this.centers[a]) - front(this.centers[b]));
     while (this.order.length < MAX_GEMS) this.order.push(0);
     this.count = count;
-    this.slabs = faces.length;
   }
 
   apply(u) {
@@ -649,7 +653,6 @@ export class GemSim {
     u.uXRoot.value = this.root;
     u.uXOrder.value = this.order;
     u.uXCount.value = this.count;
-    u.uXSlabs.value = this.slabs;
   }
 
   dispose() {}

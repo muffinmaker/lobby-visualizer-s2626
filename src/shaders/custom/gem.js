@@ -13,7 +13,7 @@ export default {
   ownAlpha: true,
   label: 'Crystal 3D',
   simulation: 'gem',
-  fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXSlabs', 'uXRoot', 'uXOrder'],
+  fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXRoot', 'uXOrder'],
   uniforms: {
     ...THING_TURNS,
     uGemLayers: {
@@ -58,7 +58,6 @@ export default {
     uniform vec3 uXRoot; // where the cluster started
     uniform int uXOrder[${MAX_GEMS}]; // the crystals from front to back
     uniform int uXCount;
-    uniform int uXSlabs;
     ${SURFACE_GLSL}
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
@@ -66,53 +65,34 @@ export default {
     varying vec2 vUv;
 
     const float FAR = 1e5;
-
-    vec2 reachOf(int gem, int slab) {
-      vec4 r = uXReach[gem * 5 + (slab >> 1)];
-      return (slab & 1) == 0 ? r.xy : r.zw;
-    }
+    // Every walk along the faces takes two at a time, as they lie in uXReach, and always all of them: a graphics
+    // card is quicker that way. A mineral with fewer faces has the others FAR away (GemSim.build in src/crystalSims.js).
+    const int PAIRS = ${Math.ceil(MAX_SLABS / 2)};
 
     mat3 frameOf(int gem) {
       vec3 x = uXTurn[gem * 2], y = uXTurn[gem * 2 + 1];
       return mat3(x, y, cross(x, y));
     }
 
-    // Where a ray enters and leaves one crystal (in the crystal's own directions).
-    bool through(int gem, vec3 o, vec3 d, out float tIn, out float tOut, out vec3 nIn, out vec3 nOut) {
-      tIn = -FAR; tOut = FAR; nIn = vec3(0.0); nOut = vec3(0.0);
-      for (int s = 0; s < ${MAX_SLABS}; s++) {
-        if (s >= uXSlabs) break;
-        vec3 n = uXNormal[s];
-        vec2 h = reachOf(gem, s);
-        float nd = dot(n, d);
-        nd = abs(nd) < 1e-5 ? 1e-5 : nd;
-        float no = dot(n, o);
-        float a = (h.x - no) / nd;
-        float b = (-h.y - no) / nd;
-        float side = sign(nd);
-        float near = min(a, b), far = max(a, b);
-        if (near > tIn) { tIn = near; nIn = -n * side; }
-        if (far < tOut) { tOut = far; nOut = n * side; }
-      }
-      return tOut > max(tIn, 0.0);
-    }
+    vec4 gReach[PAIRS]; // the faces of the crystal this pixel shows
 
-    // The same for the ray from the eye, that only wants to know about crystals nearer than limit: most
-    // are given up after a face or two. slabs: which face it comes in by and which it leaves by.
+    // Where a ray from the eye enters and leaves one crystal (in the crystal's own directions). It only wants
+    // to know about crystals nearer than limit: most are given up after a face or two. slabs: which face it comes in by and which it leaves by.
     bool sees(int gem, vec3 o, vec3 d, float limit, out float tIn, out float tOut, out ivec2 slabs) {
       tIn = -FAR; tOut = FAR; slabs = ivec2(0);
-      for (int s = 0; s < ${MAX_SLABS}; s++) {
-        if (s >= uXSlabs) break;
-        vec3 n = uXNormal[s];
-        vec2 h = reachOf(gem, s);
-        float nd = dot(n, d);
-        nd = abs(nd) < 1e-5 ? 1e-5 : nd;
-        float no = dot(n, o);
-        float a = (h.x - no) / nd;
-        float b = (-h.y - no) / nd;
-        float near = min(a, b), far = max(a, b);
-        if (near > tIn) { tIn = near; slabs.x = s; }
-        if (far < tOut) { tOut = far; slabs.y = s; }
+      for (int k = 0; k < PAIRS; k++) {
+        vec4 r = uXReach[gem * PAIRS + k];
+        vec3 n0 = uXNormal[k * 2], n1 = uXNormal[k * 2 + 1];
+        vec2 nd = vec2(dot(n0, d), dot(n1, d));
+        nd = mix(nd, vec2(1e-5), vec2(lessThan(abs(nd), vec2(1e-5))));
+        vec2 no = vec2(dot(n0, o), dot(n1, o));
+        vec2 a = (r.xz - no) / nd;
+        vec2 b = (-r.yw - no) / nd;
+        vec2 near = min(a, b), far = max(a, b);
+        if (near.x > tIn) { tIn = near.x; slabs.x = k * 2; }
+        if (near.y > tIn) { tIn = near.y; slabs.x = k * 2 + 1; }
+        if (far.x < tOut) { tOut = far.x; slabs.y = k * 2; }
+        if (far.y < tOut) { tOut = far.y; slabs.y = k * 2 + 1; }
         if (tIn >= tOut || tIn >= limit) return false;
       }
       return tOut > 0.0;
@@ -148,35 +128,106 @@ export default {
     // From inside: how far to the face where the ray gets out.
     float leave(int gem, vec3 o, vec3 d, out vec3 nOut) {
       float tOut = FAR;
-      int face = -1;
+      vec3 best = vec3(0.0);
       float way = 1.0;
-      for (int s = 0; s < ${MAX_SLABS}; s++) {
-        if (s >= uXSlabs) break;
-        vec3 n = uXNormal[s];
-        vec2 h = reachOf(gem, s);
-        float nd = dot(n, d);
-        if (abs(nd) < 1e-5) continue;
-        float far = ((nd > 0.0 ? h.x : -h.y) - dot(n, o)) / nd;
-        if (far < tOut) { tOut = far; face = s; way = nd; }
+      for (int k = 0; k < PAIRS; k++) {
+        vec4 r = gReach[k];
+        vec3 n0 = uXNormal[k * 2], n1 = uXNormal[k * 2 + 1];
+        vec2 nd = vec2(dot(n0, d), dot(n1, d));
+        vec2 no = vec2(dot(n0, o), dot(n1, o));
+        vec2 at = mix(-r.yw, r.xz, step(0.0, nd));
+        vec2 far = (at - no) / nd;
+        far = mix(far, vec2(FAR), vec2(lessThan(abs(nd), vec2(1e-5))));
+        if (far.x < tOut) { tOut = far.x; best = n0; way = nd.x; }
+        if (far.y < tOut) { tOut = far.y; best = n1; way = nd.y; }
       }
-      nOut = face < 0 ? vec3(0.0) : uXNormal[face] * sign(way);
+      nOut = best * sign(way);
       return max(tOut, 0.0);
     }
 
     // How far a spot on one face is from the nearest edge with another face.
     float toEdge(int gem, vec3 p, vec3 n) {
       float best = FAR;
-      for (int s = 0; s < ${MAX_SLABS}; s++) {
-        if (s >= uXSlabs) break;
-        vec3 m = uXNormal[s];
-        vec2 h = reachOf(gem, s);
-        float c = dot(m, n);
-        float slant = sqrt(max(1.0 - c * c, 1e-6));
-        if (slant < 0.01) continue;
-        float at = dot(m, p);
-        best = min(best, min(h.x - at, h.y + at) / slant);
+      for (int k = 0; k < PAIRS; k++) {
+        vec4 r = gReach[k];
+        vec3 m0 = uXNormal[k * 2], m1 = uXNormal[k * 2 + 1];
+        vec2 c = vec2(dot(m0, n), dot(m1, n));
+        vec2 slant2 = 1.0 - c * c;
+        vec2 at = vec2(dot(m0, p), dot(m1, p));
+        vec2 far = min(r.xz - at, r.yw + at) * inversesqrt(max(slant2, 1e-6));
+        far = mix(vec2(FAR), far, step(1e-4, slant2)); // not the face itself
+        best = min(best, min(far.x, far.y));
       }
       return best;
+    }
+
+    // The same as leave(), and with it the ghost layers: how much is seen of three older outlines of the crystal,
+    // with the same faces, less far grown. One walk for all four, because only how far each face is from the
+    // middle differs.
+    float leaveGhosts(int gem, vec3 o, vec3 d, out vec3 nOut, out float veil) {
+      const vec4 SIZES = vec4(1.0, 0.8, 0.6, 0.4);
+      vec4 tIn = vec4(-FAR), tOut = vec4(FAR);
+      vec3 n0 = vec3(0.0), n1 = vec3(0.0), n2 = vec3(0.0); // the faces where the ray enters the older ones
+      nOut = vec3(0.0);
+      veil = 0.0;
+      float nd, no, way;
+      vec4 a, b, near, far;
+      for (int k = 0; k < PAIRS; k++) {
+        vec4 r = gReach[k];
+        vec3 nA = uXNormal[k * 2], nB = uXNormal[k * 2 + 1];
+        nd = dot(nA, d);
+        way = nd;
+        nd = abs(nd) < 1e-5 ? 1e-5 : nd;
+        no = dot(nA, o);
+        a = (r.x * SIZES - no) / nd;
+        b = (-r.y * SIZES - no) / nd;
+        near = min(a, b);
+        far = max(a, b);
+        if (far.x < tOut.x) nOut = nA * sign(way);
+        if (near.y > tIn.y) n0 = nA;
+        if (near.z > tIn.z) n1 = nA;
+        if (near.w > tIn.w) n2 = nA;
+        tIn = max(tIn, near);
+        tOut = min(tOut, far);
+        nd = dot(nB, d);
+        way = nd;
+        nd = abs(nd) < 1e-5 ? 1e-5 : nd;
+        no = dot(nB, o);
+        a = (r.z * SIZES - no) / nd;
+        b = (-r.w * SIZES - no) / nd;
+        near = min(a, b);
+        far = max(a, b);
+        if (far.x < tOut.x) nOut = nB * sign(way);
+        if (near.y > tIn.y) n0 = nB;
+        if (near.z > tIn.z) n1 = nB;
+        if (near.w > tIn.w) n2 = nB;
+        tIn = max(tIn, near);
+        tOut = min(tOut, far);
+      }
+      float t = max(tOut.x, 0.0);
+      vec3 there = vec3(greaterThan(tOut.yzw, max(tIn.yzw, 0.0)));
+      if (there.x < 0.5) return t; // they lie inside each other: past the largest one there is nothing to see
+      // How far the three spots are from the nearest edge, as in toEdge().
+      vec3 p0 = (o + d * tIn.y) / SIZES.y, p1 = (o + d * tIn.z) / SIZES.z, p2 = (o + d * tIn.w) / SIZES.w;
+      vec3 edge = vec3(FAR);
+      vec3 c, slant2, at, away;
+      for (int k = 0; k < PAIRS; k++) {
+        vec4 r = gReach[k];
+        vec3 nA = uXNormal[k * 2], nB = uXNormal[k * 2 + 1];
+        c = vec3(dot(nA, n0), dot(nA, n1), dot(nA, n2));
+        slant2 = 1.0 - c * c;
+        at = vec3(dot(nA, p0), dot(nA, p1), dot(nA, p2));
+        away = min(r.x - at, r.y + at) * inversesqrt(max(slant2, 1e-6));
+        edge = min(edge, mix(vec3(FAR), away, step(1e-4, slant2)));
+        c = vec3(dot(nB, n0), dot(nB, n1), dot(nB, n2));
+        slant2 = 1.0 - c * c;
+        at = vec3(dot(nB, p0), dot(nB, p1), dot(nB, p2));
+        away = min(r.z - at, r.w + at) * inversesqrt(max(slant2, 1e-6));
+        edge = min(edge, mix(vec3(FAR), away, step(1e-4, slant2)));
+      }
+      vec3 flatness = 1.0 - abs(vec3(dot(n0, d), dot(n1, d), dot(n2, d)));
+      veil = dot(there, 0.12 + 0.5 * flatness * flatness + 0.25 * smoothstep(0.05, 0.0, edge));
+      return t;
     }
 
     // The dark studio around the stones: a big window, a strip of light and a glow from below.
@@ -191,6 +242,34 @@ export default {
       float lamps = smoothstep(0.70, 0.95, sin(d.x * 24.0 + 1.0) * sin(d.y * 24.0 + 0.6)) * smoothstep(-0.35, 0.1, d.y);
       return vec3(1.0) * (window * 1.3 + lamps * 0.55) + mix(vec3(1.0), a, 0.4) * strip * 1.2
         + b * 0.32 * smoothstep(0.1, -0.9, d.y) + a * 0.20 * smoothstep(0.0, 1.0, d.y)
+        + b * 0.16 * behind;
+    }
+
+    // The palette with another hue for red, green and blue.
+    vec3 splitPalette(vec3 hue) {
+      if (uPalMix > 0.0 || uPalCurve.w > 0.5) {
+        return vec3(namedPalette(hue.r, uPalette).r, namedPalette(hue.g, uPalette).g, namedPalette(hue.b, uPalette).b);
+      }
+      vec3 h = hue * uPalCurve.z;
+      if (uPalBend.y > 0.0) h += sin(h * uPalBend.x) * uPalBend.y;
+      // As in spiroNeon().
+      vec3 s = abs(1.0 - 2.0 * fract(uPalOffset + h * uPalCurve.x));
+      vec3 q = sqrt(s);
+      return tonePalette(s * q * (0.77384 + q * (4.12085 + q * (-8.93432 + q * (14.26522 + q * (-14.08078 + q * 4.85521))))) * uPalCurve.y);
+    }
+
+    // studio() for light that is split in colors: red comes from one direction, green and blue from two others.
+    // x holds the x of all three directions, and so on. Keep it the same as studio().
+    vec3 splitStudio(vec3 x, vec3 y, vec3 z) {
+      vec3 window = smoothstep(0.42, 0.34, abs(x + 0.45)) * smoothstep(0.38, 0.30, abs(y - 0.55));
+      window *= 0.72 + 0.28 * smoothstep(0.02, 0.035, abs(x + 0.45));
+      vec3 strip = smoothstep(0.10, 0.05, abs(x - 0.72 + y * 0.2)) * smoothstep(0.85, 0.5, abs(y));
+      vec3 behind = smoothstep(-0.2, 1.0, z);
+      vec3 a = splitPalette(0.12 + y * 0.18 + uTime * 0.02);
+      vec3 b = splitPalette(0.58 + x * 0.15 + uTime * 0.02);
+      vec3 lamps = smoothstep(0.70, 0.95, sin(x * 24.0 + 1.0) * sin(y * 24.0 + 0.6)) * smoothstep(-0.35, 0.1, y);
+      return window * 1.3 + lamps * 0.55 + mix(vec3(1.0), a, 0.4) * strip * 1.2
+        + b * 0.32 * smoothstep(0.1, -0.9, y) + a * 0.20 * smoothstep(0.0, 1.0, y)
         + b * 0.16 * behind;
     }
 
@@ -223,6 +302,7 @@ export default {
       vec3 col = back;
       float solidity = 0.0; // where there is a stone, for use as a layer
       if (hit >= 0) {
+        for (int k = 0; k < PAIRS; k++) gReach[k] = uXReach[hit * PAIRS + k];
         mat3 f = frameOf(hit);
         vec3 d = rd * f;
         vec3 q = (ro + rd * tA - uXCenter[hit].xyz) * f;
@@ -273,18 +353,12 @@ export default {
           vec3 root = (uXRoot - uXCenter[hit].xyz) * f;
           for (int b = 0; b < 4; b++) {
             vec3 m;
-            float t = leave(hit, pos, dir, m);
+            float t, veil;
+            bool ghosts = uGemLayers > 0.001 && b == 0;
+            if (ghosts) t = leaveGhosts(hit, pos, dir, m, veil);
+            else t = leave(hit, pos, dir, m);
             vec3 end = pos + dir * t;
-            if (uGemLayers > 0.001 && b == 0) {
-              // Older outlines of the same crystal: the same faces, less far grown.
-              float veil = 0.0;
-              for (int k = 1; k < 4; k++) {
-                float shrink = 1.0 - float(k) * 0.2;
-                float a, c; vec3 na, nc;
-                if (through(hit, pos / shrink, dir / shrink, a, c, na, nc)) {
-                  veil += 0.12 + 0.5 * pow(1.0 - abs(dot(na, dir)), 2.0) + 0.25 * smoothstep(0.05, 0.0, toEdge(hit, (pos + dir * a) / shrink, na));
-                }
-              }
+            if (ghosts) {
               inside += keep * mix(ink, vec3(1.0), 0.5) * veil * uGemLayers * 0.42;
               keep *= 1.0 - 0.18 * min(veil, 1.0) * uGemLayers;
             }
@@ -300,7 +374,8 @@ export default {
               vec3 seen;
               if (uGemFire > 0.001) {
                 vec3 split = f * m * 0.16 * uGemFire;
-                seen = vec3(studio(normalize(outw - split)).r, studio(outw).g, studio(normalize(outw + split)).b);
+                vec3 red = normalize(outw - split), blue = normalize(outw + split);
+                seen = splitStudio(vec3(red.x, outw.x, blue.x), vec3(red.y, outw.y, blue.y), vec3(red.z, outw.z, blue.z));
                 float hue = dot(outw, vec3(3.1, 4.3, 2.0));
                 seen += (0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.33, 0.67)))) * uGemFire * 0.35 * smoothstep(0.2, 0.9, dot(dir, m));
               } else {
