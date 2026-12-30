@@ -22,6 +22,7 @@ import { createServer } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GemSim } from '../src/crystalSims.js';
 import { SEED_STEPS } from '../src/seed.js';
 import { chromium } from 'playwright';
 
@@ -68,6 +69,31 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Crystal 3D: how long it grows (only numbers, no browser) ----------
+{
+  const problems = [];
+  const secondsOf = {};
+  for (const keep of [0, 0.6, 1]) {
+    const settings = { uSpeed: 0.06, uSpin: 0, uGrowTime: 27, uGrownStay: 15, uMineral: 0, uStoneCount: 11, uFan: 0.8, uVariety: 0.55, uUneven: 0.3, uCorners: 0.35, uLength: 0.42, uGemKeep: keep };
+    const uniforms = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value }]));
+    const sim = new GemSim();
+    sim.grown = 0;
+    const size = () => sim.reach.slice(0, 55).reduce((sum, { x, y, z, w }) => sum + x + y + z + w, 0);
+    let seconds = 0;
+    let before = 0;
+    while (sim.phase === 'grow' && seconds < 900) {
+      sim.step(0.1, { uniforms }, seconds);
+      seconds += 0.1;
+      if (Math.round(seconds * 10) % 100) continue;
+      if (!(size() > before * 1.002)) problems.push(`Keep growing ${keep * 100}: stands still at ${Math.round(seconds)} s`);
+      before = size();
+    }
+    secondsOf[keep] = Math.round(seconds);
+  }
+  if (Math.abs(secondsOf[0] - 27) > 1 || secondsOf[0.6] < 180 || secondsOf[1] < 300) problems.push(`seconds: ${JSON.stringify(secondsOf)}`);
+  check('Crystal 3D: Keep growing makes it grow for minutes without standing still', problems.length === 0, problems.slice(0, 3).join('; ') || Object.values(secondsOf).join(', ') + ' s');
+}
 
 // ---------- 1. build ----------
 if (!SKIP_BUILD) {

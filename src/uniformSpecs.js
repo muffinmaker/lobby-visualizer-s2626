@@ -1118,7 +1118,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uGlow: { ...pct(35, 0, 1.4), label: 'Glow' },
     uZoom: { ...pct(50, 0.5, 2.5) },
   },
-  // Crystal 2D and Crystal 3D: 15 settings each besides colors and zoom, counting the extras in custom/frost.js and gem.js.
+  // Crystal 2D and Crystal 3D: 15 and 16 settings besides colors and zoom, counting the extras in custom/frost.js and gem.js.
   frost: {
     uPalette: fullPalette(15),
     uIceArms: { ...count(6, 3, 10), label: 'Arms', help: 'In how many directions the ice likes to grow. Real snow always has 6. Changing it starts a new crystal.' },
@@ -1146,6 +1146,7 @@ export const SHADER_UNIFORM_TEMPLATES = {
     uVariety: { ...pct(55, 0, 1), label: 'Big and small', help: 'Mixes big and small crystals. 0 = all the same size.' },
     uFan: { ...pct(70, 0, 1), label: 'Spread', help: 'Low stands the crystals side by side in a bundle, high lets them burst out in all directions.' },
     uGrowTime: { ...pct(60, 60, 5), label: 'Growth speed', help: 'How fast the crystals grow: from a minute down to 5 seconds. Speed at the top changes it too.' },
+    uGemKeep: { ...pct(0, 0, 1), label: 'Keep growing', help: 'How long the crystals go on growing: up to 12 times as long. New ones keep coming in between, and the ones that are there keep getting bigger. 0 = one short growth.' },
     uGrownStay: { ...pct(30, 1, 60), label: 'Stay time', help: 'How long the finished crystals stay before they melt and new ones start: from 1 to 60 seconds.' },
     uClear: { ...pct(65, 0, 1), label: 'Clearness', help: 'Low is solid stone, high is clear glass that bends the light.' },
     uSpin: { ...pct(30, 0, 0.8), label: 'Spin' },
