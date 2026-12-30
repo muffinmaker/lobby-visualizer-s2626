@@ -175,6 +175,11 @@ export const FILTER_UNIFORMS = {
   uFxHalftone: { ...pct(0, 0, 1), label: 'Halftone dots' },
   uFxWarp: { ...pct(0, 0, 1), label: 'Wave warp' },
   uFxGlitch: { ...pct(0, 0, 1), label: 'Glitch' },
+  // Copies that every picture leaves behind (src/echo.js).
+  uFxEcho: { ...pct(0, 0, 1), label: 'Echo', extra: true },
+  uFxEchoZoom: { ...center(65, -1, 1), label: 'Echo in or out', extra: true },
+  uFxEchoTurn: { ...center(50, -1, 1), label: 'Echo turn', extra: true },
+  uFxEchoColor: { ...pct(0, 0, 1), label: 'Echo color', extra: true },
 };
 
 /**

@@ -51,6 +51,7 @@ const WAITING = {
   ...all(['uLifeLength', 'uLifeFeed', 'uLifeDiffer'], 'Life cycle', (v) => v.uLifeAmount > 0),
   ...all(Object.keys(DEEP_UNIFORMS).filter((key) => key !== 'uDeepWay' && key !== 'uDeepWhat'), 'Endless zoom', (v) => v.uDeepWay > 0),
   ...all(['uDeepWhat'], 'Endless zoom, and a layer in Visual Settings & Layers', (v) => v.uDeepWay > 0 && (v.mixers ?? []).some((slot) => slot.on)),
+  ...all(['uFxEchoZoom', 'uFxEchoTurn', 'uFxEchoColor'], 'Echo', (v) => v.uFxEcho > 0),
   ...all(['uFxTileStyle'], 'Repeat picture at 2 or more', (v) => v.uFxTile > 1),
   ...all(['uFx3dTravel', 'uFx3dTurnX'], 'Wrap onto', (v) => v.uFx3dShape > 0),
   ...all(['uFx3dTurnY'], 'Wrap onto on anything but Column', (v) => v.uFx3dShape > 0 && v.uFx3dShape !== 2),

@@ -4,7 +4,7 @@ const SECTIONS = [
     body: `
       <p>This is a fullscreen visualizer for lobby screens. Press <kbd>Space</kbd> to open the menu, again for every setting, and again to hide it.</p>
       <p>Pick a <strong>Visual</strong> (the style of picture), then a <strong>Preset</strong> (a ready-made look for it). Then change anything you like with the sliders.</p>
-      <p>Click or tap the picture to send a ripple through it. Many visuals do more: Fireworks shoots a rocket to that spot, Life drops a seed bomb, Rainy Window gets a big drop. Drag with the mouse to move it, turn the scroll wheel to zoom, and press the scroll wheel and drag to turn it (or hold <kbd>Shift</kbd> and drag). On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
+      <p>Click or tap the picture to send a ripple through it. Many visuals do more: Fireworks shoots a rocket to that spot, Life drops a seed bomb, Rainy Window gets a big drop. Drag with the mouse to move it, turn the scroll wheel to zoom, and press the scroll wheel and drag to turn it (or hold <kbd>Shift</kbd> and drag). Orb, Spiro Knot, Crystal 3D and Particles turn in 3D, so you can see them from behind, and in the rooms and the Tunnel you look all the way round. On a phone, swipe with one finger to make it turn and drag with two to move it. Pinch to zoom.</p>
     `,
   },
   {
@@ -42,7 +42,7 @@ const SECTIONS = [
     title: 'Phone',
     body: `
       <p>On a phone the bar at the bottom has <strong>◀ ▶</strong> to change the visual, the preset number to step presets, and a row of buttons. <strong>Settings</strong> opens every option (a double-tap on the picture does the same). <strong>Hide</strong> puts the bar and the fps line away; tap <strong>Menu</strong> to bring it back.</p>
-      <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The Orb rolls the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
+      <p><strong>Swipe with one finger</strong> to make the picture keep turning: a longer swipe is faster, right is clockwise and left the other way. Swipe back to stop it. The 3D visuals roll the way you swipe. <strong>Drag with two fingers</strong> to move the picture, <strong>pinch</strong> to zoom (fingers apart zooms in), <strong>tap</strong> for a ripple.</p>
       <p><strong>Phone motion</strong> (the button with the leaning phone): tilt to look around in the picture, move the phone to make it swing, shake it for the next preset. An iPhone asks if the site may use the motion sensors: choose Allow. Change how much, or what a shake does, in <strong>Settings → Movement → Camera &amp; Motion → Phone motion</strong>.</p>
       <p><strong>Full screen on an iPhone:</strong> Safari can't hide its address bar for a web page. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open <strong>Visualizer</strong> from there: it has no address bar. Presets saved in Safari stay in Safari.</p>
     `,
@@ -93,6 +93,7 @@ const SECTIONS = [
         <li><kbd>Space</kbd> Toolbar → options → hide (cycles)</li>
         <li><kbd>F</kbd> Fullscreen</li>
         <li><kbd>S</kbd> Sound on or off</li>
+        <li><kbd>T</kbd> Tap the beat: press it in time with the music, four times or more</li>
         <li><kbd>K</kbd> Kiosk: fullscreen + Performance + menu hidden, never pauses (K again to leave, or move the mouse and hold the button at the top right)</li>
         <li><kbd>P</kbd> Performance: a hands-free show that changes presets by itself (P again stops it)</li>
         <li><kbd>H</kbd> Hide the menu and the fps line. H again brings them back with a <strong>history</strong> of your latest changes under the fps line; once more hides the history</li>
@@ -157,6 +158,7 @@ const SECTIONS = [
       <p><strong>Microphone</strong> (default) — picks up room / PA sound. Allow mic access when prompted.</p>
       <p><strong>Tab / screen audio</strong> — share a browser tab playing music and enable <em>Share tab audio</em> in the picker.</p>
       <p><strong>Its own sound</strong>: the picture moves to the music it makes itself. Needs no microphone.</p>
+      <p><strong>A beat you tap</strong>: press <kbd>T</kbd> (or <strong>Tap the beat</strong>) in time with the music, four times or more, and the picture follows that beat. Needs no microphone, so it also works where the room is too loud or too quiet. Tap again to put it back in step.</p>
       <p>While it listens to your music its own sound is silent, so it doesn't hear itself. <strong>While it listens</strong> changes that.</p>
     `,
   },
@@ -170,6 +172,7 @@ const SECTIONS = [
       <p><strong>Kaleidoscope</strong> presets such as <strong>Jade Carousel</strong>, <strong>Ember Fold</strong>, and <strong>Crystal Swap</strong> showcase multi-shape morph (Shape Count 2–4 + Shape Morph). Saturation and Bloom vary the color theme per preset.</p>
       <p>The toolbar has <strong>◀ ▶</strong> around the visual name to switch visual styles (and which sliders appear). Click the <strong>name</strong> for the next one, or its <strong>↕</strong> to pick from the list. Press the <strong>preset number</strong> (e.g. <strong>3/11</strong>) for the next preset. The pause bars freeze the picture. <strong>Auto</strong> toggles drift on every slider (global + visual); <strong>∿</strong> toggles smooth preset cross-fades; <strong>⟳</strong> toggles the slideshow. <strong>Reset</strong> puts every setting of the picture back to normal, except locked sections, logo, text and display; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings them back. <strong>Reset all</strong>, at the top of the menu, also resets display, layers, logo, text style and Auto. <strong>Undo my changes to this preset</strong> in Visual &amp; Presets puts the preset back the way it came.</p>
       <p><strong>Background Red / Green / Blue</strong> (Look &amp; Colors → Colors) sets the color behind the picture, which trails fade into. The palette stays as it is.</p>
+      <p><strong>Picture on a second screen</strong> (Display &amp; Quality) opens a window with only the picture, for a projector; the menu stays here. Drag it to the other screen and double-click it. <strong>Record a clip</strong> under it saves the picture as a video file, without text and logo.</p>
       <p><strong>Logo</strong> — choose a single <strong>Image</strong>, or a <strong>Pack</strong> (e.g. Pride, Music or Pixel Arcade). <strong>Scale %</strong> and <strong>Opacity %</strong> apply to both. Pack: use <strong>◀ Prev</strong> / <strong>Next ▶</strong> or keyboard <kbd>[</kbd> <kbd>]</kbd> to step symbols; <strong>Pack drift</strong> auto-cycles with its own <strong>Pack drift speed</strong> slider. Toggle <strong>Show pack text</strong> to display symbol meaning text that auto-syncs to the current pack logo. <strong>Movement &amp; Music</strong> makes it bounce, jiggle, glitch or shatter to the beat.</p>
       <p><strong>Text</strong> — pick a <strong>Ready-made style</strong> for a whole look in one click, then change what you like. <strong>Move with the Music</strong> picks which part of the music drives it (turn on Listen to music first).</p>
     `,

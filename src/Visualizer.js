@@ -9,6 +9,7 @@ import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { Echo } from './echo.js';
 import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smoothChanges.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
@@ -2255,6 +2256,7 @@ export class Visualizer {
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
     this.deep = new EndlessZoom(this.renderer);
+    this.echo = new Echo(this.renderer);
     this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
@@ -3336,6 +3338,8 @@ export class Visualizer {
   }
 
   present(texture) {
+    if (this.postFx?.uFxEcho > 0.002) texture = this.echo.render(texture, this.postFx, this.lastDt ?? 0);
+    else this.echo.release();
     this.compositeMaterial.uniforms.uMap.value = texture;
     this.compositeMaterial.uniforms.uInvert.value = this.invertColors ? 1 : 0;
     this.compositeMaterial.uniforms.uBlackout.value = this.blackout ? 1 : 0;
@@ -3967,6 +3971,7 @@ export class Visualizer {
     this.black.dispose();
     this.pictureDissolve.dispose();
     this.deep.dispose();
+    this.echo.dispose();
     this.compositeMaterial.dispose();
     this.spotFinder.dispose();
     this.renderer.dispose();

@@ -25,6 +25,7 @@ export const CALM_CAPS = {
   uViewRippleDrag: 30,
   uViewRippleRain: 50,
   uFxWarp: 40,
+  uFxEchoColor: 30,
   uFx3dSway: 30,
   uFx3dCloth: 60,
   uFxLightning: 0,
@@ -73,7 +74,7 @@ const CALM_VISUAL = {
 };
 
 /** Centred sliders (50 = still): keep them within this distance of 50. */
-const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uTurnSpinX: 10, uTurnSpinY: 10, uLookSpin: 16, uIllusionsSpin: 15, uDeepTwist: 25 };
+const CALM_CENTRED = { uViewSpin: 6, uFx3dTravel: 6, uOrbSpinX: 6, uOrbSpinY: 6, uTurnSpinX: 10, uTurnSpinY: 10, uLookSpin: 16, uIllusionsSpin: 15, uDeepTwist: 25, uFxEchoZoom: 20, uFxEchoTurn: 15 };
 
 /** The Drift button (src/rangeDrift.js): a slider takes at least this long from one side to the other. */
 export const CALM_SWEEP_SECONDS = 20;
