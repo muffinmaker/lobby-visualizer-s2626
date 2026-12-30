@@ -38,6 +38,7 @@ const IMMEDIATE_KEYS = new Set([
   'uFxTileStyle',
   'uFxBorder',
   'uFx3dShape',
+  'uFx3dFlow',
   'uFx3dBuild',
   'uMousePoints',
   'uVariant',

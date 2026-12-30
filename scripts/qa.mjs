@@ -2394,21 +2394,31 @@ try {
   await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, get: () => 3, set() {} }));
   await set('uFx3dShape', 9);
   const knotAlone = await settled();
-  await set('uFx3dFlow', 1);
+  // A changed shape comes in under a fade, and a busy computer takes longer over it: look until it is so, 8 seconds at most.
+  const soon = async (isSo) => {
+    for (let i = 0; i < 32; i += 1) {
+      if (isSo(await grab())) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  const isKnot = (picture) => difference(knotAlone, picture) < 0.1;
   await set('uFx3dStay', 100);
+  await set('uFx3dFlow', 1);
+  await sleep(1000);
+  if (!(await soon(isKnot))) flowProblems.push('it does not start as the chosen shape');
   const flowTo = (at, going) => page.evaluate(([a, g]) => Object.assign(window.__lobbyQA.visualizer.camera.flow, { at: a, going: g, rested: 0 }), [at, going]);
-  if (difference(knotAlone, await settled()) > 0.1) flowProblems.push('it does not start as the chosen shape');
-  await flowTo(1, 0.5);
-  await sleep(300);
-  const halfway = await grab();
   await flowTo(2, 0);
-  await sleep(300);
-  const coil = await grab();
-  if (difference(halfway, knotAlone) < 0.1 || difference(halfway, coil) < 0.1) flowProblems.push('halfway looks like one of the two');
+  await sleep(500);
+  const coil = await settled();
+  if (isKnot(coil)) flowProblems.push('the next shape looks like the one before');
+  await flowTo(1, 0.4);
+  if (!(await soon((picture) => difference(picture, knotAlone) > 0.5 && difference(picture, coil) > 0.5))) flowProblems.push('halfway looks like one of the two');
   await flowTo(1, 0.99);
   await page.waitForFunction(() => window.__lobbyQA.visualizer.camera.flow.at === 2, null, { timeout: 20000 }).catch(() => flowProblems.push('it does not arrive at the next shape'));
+  if (!(await soon((picture) => difference(picture, coil) < 0.1))) flowProblems.push('it arrives as another shape');
   await set('uFx3dFlow', 0);
-  if (difference(knotAlone, await settled()) > 0.1) flowProblems.push('switched off, the chosen shape does not come back');
+  if (!(await soon(isKnot))) flowProblems.push('switched off, the chosen shape does not come back');
   await set('uFx3dStay', 30);
   await set('uFx3dShape', 0);
   await page.evaluate(() => Object.defineProperty(window.__lobbyQA.visualizer.camera, 'clock', { configurable: true, enumerable: true, writable: true, value: 3 }));
