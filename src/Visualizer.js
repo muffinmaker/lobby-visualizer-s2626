@@ -2064,6 +2064,7 @@ const PIXEL_BUDGET = {
 // Weather with Depth, or that falls towards you or away, is drawn in many layers over every pixel. With enough
 // of it on, every visual has this limit. Snow and confetti are the heavy ones; one light effect alone is no trouble.
 const WEATHER_BUDGET = 5e6;
+// So has the endless zoom from one visual to another: it draws two of them in every frame.
 const WEATHER_WEIGHT = { uFxSnow: 2, uFxConfetti: 2, uFxRain: 1, uFxSparkle: 1, uFxBokeh: 1 };
 const WEATHER_CALM_SECONDS = 5; // so long after it is over, the picture is sharp again
 
@@ -2462,12 +2463,23 @@ export class Visualizer {
     material.needsUpdate = true;
   }
 
-  /** A show is about to go to this look: have its shaders built in the background (src/warmUp.js). */
-  prepareLook(shaderId, uiValues) {
+  /**
+   * A show is about to go to this look: have its shaders built in the background (src/warmUp.js).
+   * glide: the look on screen is of the same visual, and its sliders move over to the new one. On the way,
+   * whatever is not at its normal value in one of the two looks has to be a real uniform.
+   */
+  prepareLook(shaderId, uiValues, { glide = false } = {}) {
     const mesh = this.meshes[shaderId];
     if (!mesh) return;
     this.warmUp ??= new WarmUp(this.renderer);
     const values = toShaderValues(this.calm ? calmValues(uiValues, shaderId) : uiValues, shaderId);
+    if (glide) {
+      const { entries = [] } = mesh.material.userData.fixing ?? {};
+      for (const [key, spec] of [...entries, ...(this.compositeScene.children[0].material.userData.fixing?.entries ?? [])]) {
+        const now = this.lastSmoothed[key];
+        if (now !== undefined && Math.abs(now - shaderDefault(spec)) >= 1e-7) values[key] = now;
+      }
+    }
     const build = (each, wanted, options) => {
       const { fixing } = each.material.userData;
       if (fixing?.entries.length) this.warmUp.build(each, this.fixedTexts(fixing, this.fixedKeys(fixing, wanted)), options);
@@ -2475,7 +2487,11 @@ export class Visualizer {
     };
     build(mesh, values);
     const post = SHADERS[shaderId].surface ? { ...values, uSurfTexture: 0 } : values;
-    build(this.compositeScene.children[0], post, { toScreen: true });
+    const [final] = this.compositeScene.children;
+    build(final, post, { toScreen: true });
+    // The change starts with a still of the old look (see dissolve): the final pass once more, into a target.
+    this.warmUp.build(final, { vertexShader: final.material.vertexShader, fragmentShader: final.material.fragmentShader }, { again: true });
+    this.pictureDissolve.prepare(this.warmUp);
   }
 
   /** Pixels per screen pixel for the chosen Resolution, before the limits in effectivePixelRatio. */
@@ -2492,13 +2508,13 @@ export class Visualizer {
   }
 
   /**
-   * Fewer pixels while a lot of weather is on (WEATHER_BUDGET). Goes by where the sliders are heading, so it
+   * Fewer pixels while a lot of weather is on, or an endless zoom with two visuals (WEATHER_BUDGET). Goes by where the sliders are heading, so it
    * changes once and not halfway, and waits a little before going back, or a drifting slider would switch it to and fro.
    */
   updateWeatherBudget(dt, targets) {
     const layered = (targets.uWxDepth ?? 0) > 0.001 || (targets.uWxFly ?? 0) > 0.5;
     const weight = Object.entries(WEATHER_WEIGHT).reduce((sum, [key, each]) => sum + ((targets[key] ?? 0) > 0.001 ? each : 0), 0);
-    const heavy = layered && weight >= 2;
+    const heavy = (layered && weight >= 2) || this.deepPages?.size > 0;
     this.weatherOver = heavy ? 0 : this.weatherOver + dt;
     if (heavy === this.weatherHeavy || (!heavy && this.weatherOver < WEATHER_CALM_SECONDS)) return;
     const before = this.effectivePixelRatio();

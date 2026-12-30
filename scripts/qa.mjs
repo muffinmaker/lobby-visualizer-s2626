@@ -2190,6 +2190,16 @@ try {
     }
     return last;
   };
+  // How much a setting changed the picture. A slider eases in, and a small change can start so slowly that two
+  // pictures in a row match before it has really begun: when it seems too little, look again a little later.
+  const changeFrom = async (before, enough) => {
+    let changed = difference(before, await settled());
+    for (let i = 0; i < 5 && changed < enough; i += 1) {
+      await sleep(1000);
+      changed = difference(before, await grab());
+    }
+    return changed;
+  };
   // The random keys and presets tested above may have left some of these on.
   const defaults = { uSurfShine: 100, uSurfTexture: 0, uSurfBump: 50, uSurfSize: 50, uSurfWear: 50, uFxMirror: 0, uMirSlices: 6, uMirAngle: 50, uMirX: 50, uMirFlip: 0, uFxTile: 1, uFxTileStyle: 0, uFxBorder: 0, uFx3dShape: 0, uFx3dTiltX: 50, uFx3dTiltY: 50, uFx3dRelief: 0, uFx3dGlasses: 0, uFx3dBuild: 0 };
   for (const [key, value] of Object.entries(defaults)) await set(key, value);
@@ -2245,7 +2255,7 @@ try {
   if (difference(plain, snow) < 0.1) weatherProblems.push('no snow');
   for (const [key, [normal, value]] of Object.entries(shared)) {
     await set(key, value);
-    const changed = difference(snow, await settled());
+    const changed = await changeFrom(snow, 0.1);
     if (changed < 0.1) weatherProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
     await set(key, normal);
   }
@@ -2253,10 +2263,10 @@ try {
   await set('uWxFly', 1);
   const towards = await settled();
   await set('uWxLand', 0);
-  if (difference(towards, await settled()) < 0.05) weatherProblems.push('nothing lands on you');
+  if (await changeFrom(towards, 0.05) < 0.05) weatherProblems.push('nothing lands on you');
   await set('uWxLand', 50);
   await set('uWxFly', 2);
-  if (difference(towards, await settled()) < 0.1) weatherProblems.push('away from you looks like towards you');
+  if (await changeFrom(towards, 0.1) < 0.1) weatherProblems.push('away from you looks like towards you');
   await set('uWxFly', 0);
   // My color: the picker waits until the color is on it, and then colors the snow.
   const picker = () => page.evaluate(() => {
@@ -2313,7 +2323,7 @@ try {
     if (difference(plain, before) < 0.02) ownProblems.push(`${effect} shows nothing`);
     for (const [key, [normal, value]] of Object.entries(settings)) {
       await set(key, value);
-      const changed = difference(before, await settled());
+      const changed = await changeFrom(before, 0.03);
       if (changed < 0.03) ownProblems.push(`${key} changed nothing (${changed.toFixed(2)})`);
       await set(key, normal);
     }

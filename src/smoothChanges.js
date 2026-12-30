@@ -147,6 +147,12 @@ export class PictureDissolve {
     return this.left > 0;
   }
 
+  /** Have the shader that draws a still built before the first one is needed (src/warmUp.js). */
+  prepare(warmUp) {
+    const [mesh] = this.scene.children;
+    warmUp.build(mesh, { vertexShader: this.material.vertexShader, fragmentShader: this.material.fragmentShader }, { toScreen: true });
+  }
+
   /** Take at least this long over the still that is there. */
   extend(seconds) {
     if (seconds <= this.left) return;

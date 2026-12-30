@@ -6,7 +6,7 @@ import * as THREE from 'three';
 //
 // It builds a copy: the materials themselves are only touched when their look is really there.
 
-const KEEP = 6; // copies whose programs stay ready; a material that is in use keeps its own
+const KEEP = 10; // copies whose programs stay ready; a material that is in use keeps its own
 
 export class WarmUp {
   constructor(renderer) {
@@ -17,11 +17,15 @@ export class WarmUp {
     this.ready = []; // { key, material }, the newest last
   }
 
-  /** mesh: what it will be drawn with. texts: { vertexShader, fragmentShader } of the look to come. toScreen: the final pass. */
-  build(mesh, texts, { toScreen = false } = {}) {
-    const key = `${mesh.uuid}\n${texts.vertexShader}\n${texts.fragmentShader}`;
+  /**
+   * mesh: what it will be drawn with. texts: { vertexShader, fragmentShader } of the look to come.
+   * toScreen: drawn on the screen and not into a target. again: also when the look on screen has it already,
+   * because it is about to be drawn somewhere else.
+   */
+  build(mesh, texts, { toScreen = false, again = false } = {}) {
+    const key = `${mesh.uuid} ${toScreen}\n${texts.vertexShader}\n${texts.fragmentShader}`;
     const { material } = mesh;
-    if (material.vertexShader === texts.vertexShader && material.fragmentShader === texts.fragmentShader
+    if (!again && material.vertexShader === texts.vertexShader && material.fragmentShader === texts.fragmentShader
       && this.renderer.properties.get(material).currentProgram) return;
     if (this.ready.some((each) => each.key === key)) return;
     const copy = new THREE.ShaderMaterial({

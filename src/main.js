@@ -1429,7 +1429,7 @@ async function start() {
     return performance.shown >= SHOW_PRESETS && nextPerformanceVisual();
   };
 
-  /** Shortly before the show goes to another visual: have that look built already, so it starts without a hitch. */
+  /** Shortly before the show goes to another look: have that look built already, so it starts without a hitch. */
   let warmedFor = null;
   function warmUpNext() {
     const early = Math.min(4, presetManager.cycleInterval / 2);
@@ -1439,11 +1439,15 @@ async function start() {
     const next = followsDay() ? dayPlan.peek(presetManager.activeShader) : null;
     if (next) {
       const preset = presetManager.presets[builtinIndex(next.visual, next.preset)];
-      if (next.first && preset) visualizer.prepareLook(next.visual, dress(presetManager.buildState(preset, false).values, next));
+      if (preset) visualizer.prepareLook(next.visual, dress(presetManager.buildState(preset, false).values, next), { glide: !next.first });
       return;
     }
     const other = performance.shown >= SHOW_PRESETS ? afterThisVisual() : null;
     if (other) visualizer.prepareLook(other.nextId, presetManager.buildState(presetManager.presets[other.index], false).values);
+    if (performance.shown >= SHOW_PRESETS) return;
+    const own = presetManager.getShaderPresetIndices(presetManager.activeShader);
+    const after = own[(own.indexOf(presetManager.currentIndex) + 1) % own.length];
+    if (after !== undefined) visualizer.prepareLook(presetManager.activeShader, presetManager.buildState(presetManager.presets[after], false).values, { glide: true });
   }
 
   presetManager.subscribe((event, detail) => {

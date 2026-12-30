@@ -136,26 +136,28 @@ export default {
         if (kBox > 0.0) { vec2 b = e * e; r = mix(r, sqrt(sqrt(b.x * b.x + b.y * b.y)), kBox); }
         float edge = px * 1.5 + 0.004;
         float inside = smoothstep(1.0 + edge, 1.0 - edge, r) * smoothstep(hem - 0.02, hem + 0.02, q.y);
-        float rim = pow(clamp(r, 0.0, 1.0), 5.0);
-        float across = q.x / (half1 * sqrt(max(1.0 - e.y * e.y, 0.02)));
-        float ribs = pow(abs(sin(asin(clamp(across, -1.0, 1.0)) * 8.0)), 6.0);
         float hemLine = exp(-abs(q.y - hem) * 26.0) * smoothstep(1.02, 0.95, abs(q.x) / half1);
-        col += ink * inside * (0.16 + 0.75 * rim + kRibs * ribs * (1.0 - e.y) + 0.25 * e.y);
         col += ink2 * hemLine * 0.75;
-        // Four rings shine through the dome.
-        for (int k = 0; k < 3; k++) {
-          vec2 c = q - vec2((float(k) - 1.0) * 0.36 * half1, 0.42 + 0.1 * (1.0 - abs(float(k) - 1.0)));
-          c.x *= 1.0 + 0.5 * abs(float(k) - 1.0);
-          col += ink2 * exp(-pow((length(c) - 0.13) * 17.0, 2.0)) * kRings * inside;
-        }
-        if (kYolk > 0.0) {
-          vec2 c = (q - vec2(0.0, 0.3 * tall)) / vec2(half1, 0.62 * tall);
-          col = mix(col, ink2 * (0.75 + 0.5 * c.y) + 0.12, smoothstep(0.62, 0.45, length(c)) * inside * kYolk * 0.85);
-        }
-        col += vec3(0.8, 0.9, 1.0) * inside * exp(-dot(e - vec2(-0.42, 0.62), e - vec2(-0.42, 0.62)) * 26.0) * 0.35;
-        if (uJellyDots > 0.001) {
-          vec2 d = vec2((fract(q.x / half1 * 5.5) - 0.5) / 5.5, q.y - hem - 0.06);
-          col += (ink2 + 0.5) * exp(-dot(d, d) * 1500.0) * uJellyDots * 1.3 * inside;
+        if (inside > 0.0) {
+          float rim = pow(clamp(r, 0.0, 1.0), 5.0);
+          float across = q.x / (half1 * sqrt(max(1.0 - e.y * e.y, 0.02)));
+          float ribs = pow(abs(sin(asin(clamp(across, -1.0, 1.0)) * 8.0)), 6.0);
+          col += ink * inside * (0.16 + 0.75 * rim + kRibs * ribs * (1.0 - e.y) + 0.25 * e.y);
+          // Four rings shine through the dome.
+          if (kRings > 0.001) for (int k = 0; k < 3; k++) {
+            vec2 c = q - vec2((float(k) - 1.0) * 0.36 * half1, 0.42 + 0.1 * (1.0 - abs(float(k) - 1.0)));
+            c.x *= 1.0 + 0.5 * abs(float(k) - 1.0);
+            col += ink2 * exp(-pow((length(c) - 0.13) * 17.0, 2.0)) * kRings * inside;
+          }
+          if (kYolk > 0.0) {
+            vec2 c = (q - vec2(0.0, 0.3 * tall)) / vec2(half1, 0.62 * tall);
+            col = mix(col, ink2 * (0.75 + 0.5 * c.y) + 0.12, smoothstep(0.62, 0.45, length(c)) * inside * kYolk * 0.85);
+          }
+          col += vec3(0.8, 0.9, 1.0) * inside * exp(-dot(e - vec2(-0.42, 0.62), e - vec2(-0.42, 0.62)) * 26.0) * 0.35;
+          if (uJellyDots > 0.001) {
+            vec2 d = vec2((fract(q.x / half1 * 5.5) - 0.5) / 5.5, q.y - hem - 0.06);
+            col += (ink2 + 0.5) * exp(-dot(d, d) * 1500.0) * uJellyDots * 1.3 * inside;
+          }
         }
         solid = inside * 0.62;
       }
@@ -182,13 +184,15 @@ export default {
         }
         // Frilly arms in the middle.
         float frills = uFrills * kFrills;
-        if (frills > 0.001) {
+        // No arm reaches further out than this, or further down than wide = 0.
+        if (frills > 0.001 && len < 0.741 && abs(q.x - sway * 0.8) < 0.34 + (0.05 + 0.12 * frills) * 1.35) {
           for (int k = 0; k < 3; k++) {
             float fk = float(k) - 1.0;
             float mid = fk * 0.24 * (1.0 - len * 0.5) + 0.1 * sin(below * 2.3 - beat * 0.8 + fk * 2.0 + seed) * min(below, 1.0);
             float wide = (0.05 + 0.12 * frills) * (1.0 - len * 1.35) * (1.0 + 0.35 * sin(below * 19.0 + fk * 2.0 - beat));
             float d = abs(q.x - sway * 0.8 - mid);
-            float arm = wide > 0.0 ? smoothstep(wide, wide * 0.35, d) : 0.0;
+            if (d >= wide) continue;
+            float arm = smoothstep(wide, wide * 0.35, d);
             float lace = 0.55 + 0.45 * sin(below * 33.0 + d * 60.0 + fk);
             col += mix(ink, ink2, 0.6) * arm * lace * 0.5 * min(frills, 1.4);
             solid = max(solid, arm * 0.25);
@@ -221,6 +225,8 @@ export default {
         }
       }
       float px = fwidth(p.y);
+      float scared = 0.0; // how far clicks can send one
+      for (int k = 0; k < uTapCount; k++) scared += 0.16 * uTaps[k].w * uTapSize;
       // Far ones first, so near ones swim in front.
       for (int i = 0; i < 9 + ${MAX_PLANTS}; i++) {
         float fi = float(i);
@@ -234,15 +240,22 @@ export default {
           fi = 20.0 + young.w * 50.0;
         }
         float near = young.z > 0.0 ? 0.35 + 0.4 * young.w : (fi + 1.0) / uSwarm;
-        // Life cycle: big ones hatch first. Old ones shrink, go pale and sink.
-        float part = uLifeOn < 0.5 ? 1.0 : young.z > 0.0 ? young.z : lifePart(1.0 - near, 0.2 + 0.8 * hash1(fi + uLifeSeed));
-        if (uLifeOn > 0.5 && young.z <= 0.0 && near > 0.6) part = max(part, 0.05); // eggs wait at the bottom
-        if (part <= 0.001) continue;
         // Rising: where it is on its way up, and how many went before it in this place.
         float way = fract(fi * 0.618034 + 0.31) + uJellyRun;
         float turn = floor(way);
         way -= turn;
         float kindOf = uLifeKind + turn * 7.0;
+        float on = smoothstep(0.0, 0.06, uSwimUp);
+        float x = (fract(fi * 0.754877 + 0.42 + uLifeKind * 0.381) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
+        if (uSwimUp > 0.0) x = mix(x, (fract(fi * 0.754877 + 0.42 + kindOf * 0.381) - 0.5) * min(uAspect, 2.4) * 0.92 + (0.02 + uCurrent * 0.07) * sin(way * 9.0 + fi * 1.9), on);
+        if (young.z > 0.0) x = young.x / max(uZoom, 0.1) - uPanX * 0.05 + 0.05 * sin(T * 0.11 + fi);
+        // Too far to the side, however big this one is and wherever a click sends it: done, before the work starts.
+        float most = uBellSize * mix(0.42, 1.0, near) * mix(1.0, 1.45, uSwarmKinds);
+        if (abs(p.x - x) > most * 3.4 + scared) continue;
+        // Life cycle: big ones hatch first. Old ones shrink, go pale and sink.
+        float part = uLifeOn < 0.5 ? 1.0 : young.z > 0.0 ? young.z : lifePart(1.0 - near, 0.2 + 0.8 * hash1(fi + uLifeSeed));
+        if (uLifeOn > 0.5 && young.z <= 0.0 && near > 0.6) part = max(part, 0.05); // eggs wait at the bottom
+        if (part <= 0.001) continue;
         float r1 = hash1(fi + 1.7 + kindOf), r2 = hash1(fi * 2.3 + 5.1 + kindOf);
         float reach = pickKind(hash1(fi * 3.1 + 9.4 + kindOf), uSwarmKinds);
         gLong = uTentacleLength * reach * mix(0.15, 1.0, part * part) + 0.001;
@@ -251,24 +264,19 @@ export default {
         float beat = T * (0.9 + 0.35 * r2) + fi * 2.1;
         // They rise and sink slowly and never leave the picture. Every push lifts them a little.
         float y = 0.1 + 0.36 * sin(T * 0.035 * (0.8 + 0.5 * r1) + 0.4 + fi * 2.4 + uLifeKind * 1.7) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
-        float x = (fract(fi * 0.754877 + 0.42 + uLifeKind * 0.381) - 0.5) * min(uAspect, 2.4) * 0.92 + uCurrent * 0.07 * sin(T * 0.12 + fi * 1.9);
         float shown = 1.0;
         if (uSwimUp > 0.0) {
           // Some are quick at first and others at the end, so they overtake each other. Young ones are small.
           float f = way + 0.13 * (r1 - 0.5) * sin(way * TAU);
           float low = min(-0.5, -0.5 / max(uZoom, 0.1) - uPanY * 0.05), high = max(0.5, 0.5 / max(uZoom, 0.1) - uPanY * 0.05);
           float rise = mix(low - 1.4 * size * max(kTall, 1.0), high + size * (0.2 + 0.9 * gLong), f);
-          float on = smoothstep(0.0, 0.06, uSwimUp);
           y = mix(y, rise - 0.09 * size * sin(beat + 0.9) * uSwimPulse, on);
-          x = mix(x, (fract(fi * 0.754877 + 0.42 + kindOf * 0.381) - 0.5) * min(uAspect, 2.4) * 0.92 + (0.02 + uCurrent * 0.07) * sin(way * 9.0 + fi * 1.9), on);
           shown = mix(1.0, smoothstep(0.0, 0.03, way) * smoothstep(1.0, 0.97, way), on);
           size *= mix(1.0, mix(0.62, 1.0, smoothstep(0.05, 0.5, f)), on);
         }
         if (uLifeOn > 0.5 && young.z > 0.0) {
           shown = 1.0;
-          vec2 from = young.xy / max(uZoom, 0.1) - vec2(uPanX, uPanY) * 0.05;
-          x = from.x + 0.05 * sin(T * 0.11 + fi);
-          y = from.y + 0.07 * sin(T * 0.07 + fi * 2.0) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
+          y = young.y / max(uZoom, 0.1) - uPanY * 0.05 + 0.07 * sin(T * 0.07 + fi * 2.0) - 0.09 * size * sin(beat + 0.9) * uSwimPulse;
         } else if (uLifeOn > 0.5) {
           y = mix(-0.5, y, smoothstep(0.04, 0.7, part));
         }
@@ -280,7 +288,7 @@ export default {
           float scare = tap.w * (1.0 - exp(-tap.z * 2.2)) * (1.0 - smoothstep(1.5, 6.5, tap.z)) * uTapSize;
           d -= off / (length(off) + 0.05) * 0.16 * scare * exp(-dot(off, off) * 7.0);
         }
-        if (shown <= 0.0 || abs(d.x) > size * 3.4 || d.y > size * 3.4) continue;
+        if (shown <= 0.0 || abs(d.x) > size * 3.4 || d.y > size * 3.4 || -d.y > size * max(3.4, 1.3 * gLong + 1.3)) continue;
         float lean = 0.22 * uCurrent * sin(T * 0.12 + fi * 1.9 + 1.4);
         d = mat2(cos(lean), sin(lean), -sin(lean), cos(lean)) * d;
         float hue = colorLook(r2, d, T * 0.05, r2 * 0.8 + T * 0.006);
