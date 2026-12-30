@@ -1,3 +1,4 @@
+import { turnMatrix } from './turning.js';
 import * as THREE from 'three';
 import { seededRandom } from './seed.js';
 import { BALL, GALAXIES, GALAXY_GLSL, galaxyOf, JETS, middles, PAIR, pitchFrom, TAKING_TURNS, TURNS } from './galaxies.js';
@@ -91,6 +92,7 @@ uniform float uFresh;    // 1: put everything in its place
 uniform float uCoarse;   // 1: the pictures store half precision
 uniform float uTick;     // a new number every step
 uniform vec3 uView;
+uniform mat3 uHandTurn; // turned by hand (src/turning.js), on top of the view
 uniform vec4 uPokes[${POKES}]; // where (xy), how strong, how wide
 uniform vec3 uPointer;   // where (xy), how strong; below 0 pushes away
 ${GRAIN_GLSL}
@@ -224,7 +226,7 @@ void main() {
     v = drift + (v - drift) * exp(-uStep * 1.5 * sqrt(pull));
   }
 
-  mat3 turn = viewStand(uView);
+  mat3 turn = uHandTurn * viewStand(uView);
   vec3 seen = onScreen(turn * p);
   for (int i = 0; i < ${POKES}; i++) {
     vec4 poke = uPokes[i];
@@ -258,6 +260,8 @@ export class ParticleSim {
   constructor(renderer) {
     this.renderer = renderer;
     this.lastStep = -1;
+    this.hand = new THREE.Matrix3();
+    this.spare = [new THREE.Matrix4(), new THREE.Matrix4()];
     this.random = Math.random;
     this.clock = this.random() * 200;
     this.turned = this.random() * 200;
@@ -288,6 +292,7 @@ export class ParticleSim {
       'uGalaxyOld', 'uGalaxyNew', 'uGalaxyShare', 'uParticlesArms', 'uParticlesWind', 'uParticlesClouds', 'uParticlesDust',
     ].map((key) => [key, { value: start[key] ?? (key === 'uWhere' || key === 'uMove' ? null : 0) }]));
     this.uniforms.uView = { value: new THREE.Vector3() };
+    this.uniforms.uHandTurn = { value: this.hand };
     this.uniforms.uMids = { value: this.mids };
     this.uniforms.uPointer = { value: new THREE.Vector3() };
     this.uniforms.uPokes = { value: Array.from({ length: POKES }, () => new THREE.Vector4()) };
@@ -376,6 +381,7 @@ export class ParticleSim {
     const dance = Math.round(u.uDance.value);
     // 1 at the normal Speed; the square root keeps the low end useful and the high end sane.
     const time = dt * Math.min(3, Math.sqrt(Math.max(0, u.uSpeed.value) / 0.06));
+    this.hand.setFromMatrix4(turnMatrix(this.spare[0], this.spare[1], u.uTurnX?.value ?? 0, u.uTurnY?.value ?? 0, -1));
     const force = u.uGrainForce.value;
     this.clock = (this.clock + time) % LAP;
     this.turned = (this.turned + time * force) % LAP;
@@ -480,6 +486,7 @@ export class ParticleSim {
     u.uYaw.value = this.yaw;
     u.uPitch.value = this.pitch ?? 0;
     u.uRoll.value = this.roll;
+    u.uHandTurn.value = this.hand;
     u.uMids.value = this.midsSeen;
     if (!this.galaxy) return;
     const { old, now: kind, share } = this.galaxy;

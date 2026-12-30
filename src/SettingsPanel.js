@@ -54,6 +54,7 @@ import {
   saveLiteMode,
   snapshotLiteRestoreFields,
 } from './liteMode.js';
+import { canRecord } from './clipRecorder.js';
 import { loadPauseWhenInactive, savePauseWhenInactive } from './pauseWhenInactive.js';
 import { loadCalm, saveCalm } from './calmMode.js';
 import { loadAutoQuality, saveAutoQuality } from './autoQuality.js';
@@ -863,7 +864,7 @@ export class SettingsPanel {
         this.musicStatusCtrl?.updateDisplay();
       });
       const sourceCtrl = music
-        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab', ...(this.ownSound ? { 'Its own sound': 'own' } : {}) })
+        .add(this.state, 'musicSource', { Microphone: 'mic', 'Tab / screen audio': 'tab', 'A beat you tap': 'tap', ...(this.ownSound ? { 'Its own sound': 'own' } : {}) })
         .name('Source')
         .onChange(async (src) => {
           mm.source = src;
@@ -908,6 +909,10 @@ export class SettingsPanel {
       });
       bpmCtrl.domElement.dataset.help =
         'Makes its own beat at this speed after about 4 seconds with no music. 0 (the default) turns it off and follows the music only. Music takes over again as soon as a beat is heard.';
+      this.bpmCtrl = bpmCtrl;
+      this.sourceCtrl = sourceCtrl;
+      const tapCtrl = music.add({ tap: () => fire('lobby-tap-tempo') }, 'tap').name('Tap the beat (T)');
+      tapCtrl.domElement.dataset.help = tipFor('tapTempo');
       this.musicLevelCtrl = music.add(this.state, 'musicLevel', 0, 100, 1).name('Level').listen(false);
       this.musicLevelCtrl.disable(true);
       this.musicStatusCtrl = music.add(this.state, 'musicStatus').name('Status');
@@ -1860,6 +1865,32 @@ export class SettingsPanel {
     this.visualizer.setOverlayLayers(layers);
   }
 
+  /** Someone tapped along: from the second tap on the picture follows that beat. */
+  async followTap(bpm) {
+    const mm = this.musicMode;
+    mm.tapBeat(bpm);
+    if (!bpm) return;
+    this.state.musicDriveBpm = Math.round(bpm);
+    this.bpmCtrl.updateDisplay();
+    if (mm.source === 'tap' && mm.enabled) return;
+    this.state.musicSource = 'tap';
+    this.sourceCtrl.updateDisplay();
+    await mm.setSource('tap', () => this.getValues());
+    if (!mm.enabled) this.musicEnabledCtrl.setValue(true);
+  }
+
+  /** What the two buttons for a second screen and a clip say now. */
+  setOutput({ screen, clip }) {
+    if (screen !== undefined) {
+      this.screenCtrl?.name(screen ? 'Close the second screen' : 'Picture on a second screen');
+      this.setControlActive(this.screenCtrl, screen);
+    }
+    if (clip !== undefined) {
+      this.clipCtrl?.name(clip ? `Stop and save the clip (${clip})` : 'Record a clip');
+      this.setControlActive(this.clipCtrl, Boolean(clip));
+    }
+  }
+
   buildDisplaySection() {
     const display = this.gui.addFolder('Display & Quality');
     this.displayFolder = display;
@@ -1937,6 +1968,14 @@ export class SettingsPanel {
       .onChange(() => this.handleValueChange());
     this.trailsNeverDecayCtrl.domElement.dataset.help = tipFor('trailsNeverDecay');
     this.updateTrailsNeverDecayCtrl();
+    if (!document.body.classList.contains('phone-ui')) {
+      this.screenCtrl = display.add({ screen: () => fire('lobby-second-screen') }, 'screen').name('Picture on a second screen');
+      this.screenCtrl.domElement.dataset.help = tipFor('secondScreen');
+    }
+    if (canRecord()) {
+      this.clipCtrl = display.add({ clip: () => fire('lobby-record-clip') }, 'clip').name('Record a clip');
+      this.clipCtrl.domElement.dataset.help = tipFor('recordClip');
+    }
     this.buildClickEffectsFolder(display);
   }
 
@@ -2402,11 +2441,11 @@ export class SettingsPanel {
   fillHelpTips() {
     const named = {
       musicEnabled: 'Turn Music Mode on or off.',
-      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
+      musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. A beat you tap listens to nothing: press T in time with the music. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
       musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
       musicSensitivity: 'How strongly the music moves linked controls.',
       musicResponse: 'How quickly the meters follow the sound.',
-      musicDriveBpm: 'Beat used after about 4 seconds of quiet. 0 is off and follows the music only.',
+      musicDriveBpm: 'Beat used after about 4 seconds of quiet, or all the time with Source on A beat you tap. 0 is off and follows the music only.',
       musicLevel: 'Current loudness. Stays at 0 when the mic is silent.',
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',

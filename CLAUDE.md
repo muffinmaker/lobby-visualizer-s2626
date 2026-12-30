@@ -98,6 +98,12 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.
 - After a change run `node scripts/sound-check.mjs`: it finds what is silent, too loud or distorted.
 
+**Echo** (`src/echo.js`) works on the finished mix, before the final pass. It goes by the clock, not by the frame, is never brighter than the picture that left it (`lighter` in the shader, or colors turn white), and has no targets while it is off.
+
+**Tapped beat** (T, `src/tapTempo.js`) is a source of Music Mode that listens to nothing: `update()` in `src/MusicMode.js` makes the beat. Its own sound keeps playing with it.
+
+**Second screen and clips** (`src/secondScreen.js`, `src/clipRecorder.js`): the window copies the canvas right after each frame and follows `#overlay`, so new things that belong to the picture go in there, not beside it. A clip holds only the canvas. Neither exists in `?background`, and nothing is sent anywhere.
+
 **Pause** freezes the picture; any change to a setting, preset or visual, and starting Performance or Kiosk, plays again.
 
 **Kiosk** shows only the picture: no menu, fps line, help screens or Instrument mode. K, or holding the corner button that appears when the mouse moves or a finger touches (`src/kioskExit.js`), leaves it and puts everything back.
@@ -105,13 +111,13 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 **Background** (`?background`) is the picture behind another website, in an iframe: only the canvas shows, and it takes no keys, clicks or wake lock. Anything new that appears on the page must stay hidden there. Don't rename this address: websites point to it.
 
 **Mouse and fingers** (`src/turning.js`, `src/touchGestures.js`)
-- Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. The right button does nothing.
+- Mouse: click and drag moves the picture, the scroll wheel zooms, and dragging with the scroll wheel pressed (or Shift held) turns it. The same on every visual, and the picture follows the hand. What turns is in `turning(state)` in `src/turning.js`: a thing in 3D (Orb, Spiro Knot, Crystal 3D, Particles), your view in a place (Mirror Room, Block Hall, Crystal Cave, Tunnel), the shape a picture is wrapped onto, or else the flat picture. A new 3D visual gets a line in `TURN_KEYS`; a thing takes `THING_TURNS` and `turnGlsl`. Mouse, finger, gamepad and phone motion all ask there. The right button does nothing.
 - A click or tap (not a drag) goes to `visualizer.tap`: a ripple, and whatever the visual does with it (`src/taps.js` says how to add that). The spot comes from running `cameraUv` on the graphics card, so anything that moves the picture around belongs in there, or clicks land in the wrong place. What a click sets off must be over within 7 seconds, or live on in the visual's simulation or as a plant of its life (below).
 - Phone: one finger sets how fast and which way the picture keeps turning; two fingers move it; pinch zooms.
 - Phone motion (`src/phoneMotion.js`) only adds to the camera on the way to the picture: no slider moves. It is off until someone turns it on (iPhones ask permission, and only right after a tap), and never runs in `?background`.
 
 **Keys**
-- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F G H I K M N P R S V X Y Z. Check `src/main.js` before adding one.
+- Taken: Space, arrows, Enter, Home, End, Esc, `/`, `?`, `[`, `]`, Ctrl/⌘+Z, and the letters B C F G H I K M N P R S T V X Y Z. Check `src/main.js` before adding one.
 - H has three steps: everything hidden, back with the history (`src/hudHistory.js`: what a person changed, never drift, music or shows), history hidden. N shows the menu in columns (`setColumns`) and puts back what was open.
 - While Instrument mode (I) is on, every letter and number plays a preset. I, Esc or its menu button stops it.
 - Keys do nothing while someone types in a text box.

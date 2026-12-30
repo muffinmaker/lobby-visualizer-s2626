@@ -2,6 +2,7 @@ import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, count, pct } from '../../uniformSpecs.js';
 import { GALAXY_ROLE_GLSL } from '../../galaxies.js';
+import { THING_TURNS } from '../../turning.js';
 import { GRAIN_GLSL, MOST, particleCount, SIDE } from '../../particleSim.js';
 
 // Particles: thousands of real particles that remember where they were. src/particleSim.js moves
@@ -21,11 +22,12 @@ export default {
   label: 'Particles',
   simulation: 'particles',
   particles: buildGeometry,
-  fed: ['uWhere', 'uMove', 'uGrainSeed', 'uYaw', 'uPitch', 'uRoll', 'uFit', 'uMids', 'uHeart', 'uJets', 'uDusty'],
+  fed: ['uWhere', 'uMove', 'uGrainSeed', 'uYaw', 'uPitch', 'uRoll', 'uHandTurn', 'uFit', 'uMids', 'uHeart', 'uJets', 'uDusty'],
   frame(u, _step, geometry, lite) {
     geometry.instanceCount = particleCount(u.uGrains.value, lite);
   },
   uniforms: {
+    ...THING_TURNS,
     uParticlesArms: {
       ...count(3, 1, 8), label: 'Arms',
       help: 'Galaxy: how many arms it has. A Barred spiral has 2, 4, 6 or 8; Feathery gets more feathers and Wheel more spokes.',
@@ -87,6 +89,7 @@ export default {
     uniform float uYaw;
     uniform float uPitch;
     uniform float uRoll;
+    uniform mat3 uHandTurn;
     uniform vec4 uMids;
     uniform float uHeart;
     uniform float uJets;
@@ -146,7 +149,7 @@ export default {
         shine = 1.0 - 0.25 * down;
       }
 
-      mat3 turn = viewStand(vec3(uYaw, uPitch, uRoll));
+      mat3 turn = uHandTurn * viewStand(vec3(uYaw, uPitch, uRoll));
       vec3 turned = turn * where.xyz;
       if (turned.z > 2.0 && !distant) return;
       vec3 head = onScreen(turned);
@@ -175,7 +178,7 @@ export default {
         shine = uDusty;
         soft = 0.15;
         // Seen from the side, only the dust in front of the middle is in the way.
-        shine *= mix(1.0, smoothstep(-0.1, 0.04, turned.z), smoothstep(0.88, 0.97, cos(uPitch)));
+        shine *= mix(1.0, smoothstep(-0.1, 0.04, turned.z), smoothstep(0.88, 0.97, length(turn[1].xy)));
       } else if (role > 0.5) { // clouds
         real = (0.012 + 0.022 * r2.z) * head.z;
         shine *= 0.17;

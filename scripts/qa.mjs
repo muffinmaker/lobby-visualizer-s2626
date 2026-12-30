@@ -19,7 +19,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEED_STEPS } from '../src/seed.js';
@@ -922,6 +922,100 @@ try {
     return contrast;
   });
   check('Reaction grows again after Chemical Waves', afterWaves > 120, `contrast ${afterWaves}`);
+
+  // ---------- for someone who plays it live: echo, a tapped beat, a second screen, a clip ----------
+  {
+    const liveContext = await browser.newContext({ viewport: { width: 480, height: 270 }, acceptDownloads: true });
+    const live = await liveContext.newPage();
+    const liveErrors = [];
+    live.on('pageerror', (error) => liveErrors.push(String(error)));
+    await live.goto(page.url());
+    await live.waitForFunction(() => window.__lobbyQA, null, { timeout: 20000 });
+    const echo = await live.evaluate(async () => {
+      const { visualizer } = window.__lobbyQA;
+      const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+      const before = Boolean(visualizer.echo.out);
+      window.__lobbyQA.openVisual('knot');
+      window.__lobbyQA.setValue('uFxEcho', 80);
+      await wait(2500);
+      const during = Boolean(visualizer.echo.out);
+      // How far the light reaches past the knot, with and without its echo.
+      const light = () => {
+        const gl = visualizer.renderer.getContext();
+        visualizer.render();
+        const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+        const px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let lit = 0;
+        let white = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (Math.max(px[i], px[i + 1], px[i + 2]) > 40) lit += 1;
+          if (Math.min(px[i], px[i + 1], px[i + 2]) > 235) white += 1;
+        }
+        return { lit: lit / (w * h), white: white / (w * h) };
+      };
+      const withEcho = light();
+      window.__lobbyQA.setValue('uFxEcho', 0);
+      for (let i = 0; i < 40 && visualizer.echo.out; i += 1) await wait(250); // it fades out
+      return { before, during, after: Boolean(visualizer.echo.out), withEcho, without: light() };
+    });
+    check('Echo lights up more than the picture itself, adds no white, and is gone when it is off',
+      !echo.before && echo.during && !echo.after && echo.withEcho.lit > echo.without.lit * 1.05 && echo.withEcho.white < echo.without.white + 0.03,
+      `lit ${echo.without.lit.toFixed(3)} → ${echo.withEcho.lit.toFixed(3)}, white ${echo.without.white.toFixed(3)} → ${echo.withEcho.white.toFixed(3)}`);
+
+    // The page draws slowly here, so the taps are given a clock of their own.
+    const tapped = await live.evaluate(async () => {
+      const real = performance.now.bind(performance);
+      const at = real();
+      let ms = at;
+      performance.now = () => ms;
+      for (let i = 0; i < 6; i += 1) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }));
+        ms += 500;
+      }
+      performance.now = real;
+      await new Promise((done) => { setTimeout(done, 300); });
+      const mode = window.__lobbyQA.musicMode;
+      const from = mode.beatCount;
+      await new Promise((done) => { setTimeout(done, 3000); });
+      return { on: mode.enabled, source: mode.source, bpm: mode.manualBpm, beats: mode.beatCount - from, mic: Boolean(mode.stream), row: window.__lobbyQA.state.musicDriveBpm };
+    });
+    check('Tapping T in time gives the picture that beat, without a microphone',
+      tapped.on && tapped.source === 'tap' && Math.abs(tapped.bpm - 120) < 1 && tapped.row === 120 && tapped.beats >= 2 && tapped.beats <= 8 && !tapped.mic,
+      JSON.stringify(tapped));
+
+    await live.evaluate(() => {
+      const words = document.getElementById('hero-text');
+      words.classList.remove('is-hidden');
+      words.textContent = 'Second screen';
+    });
+    const [screen] = await Promise.all([
+      liveContext.waitForEvent('page'),
+      live.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-second-screen'))),
+    ]);
+    await sleep(1500);
+    const shown = await screen.evaluate(() => {
+      const inside = document.querySelector('iframe').contentDocument;
+      const { width, height } = inside.querySelector('canvas');
+      const { data } = inside.querySelector('canvas').getContext('2d').getImageData(0, 0, width, height);
+      return { lit: data.some((value, i) => i % 4 !== 3 && value > 40), text: inside.getElementById('hero-text').textContent, menu: Boolean(inside.querySelector('.lil-gui')) };
+    });
+    await screen.close();
+    await sleep(500);
+    const closed = await live.evaluate(() => !window.__lobbyQA.secondScreen.on);
+    check('The second screen shows the picture and the text, without the menu', shown.lit && shown.text === 'Second screen' && !shown.menu && closed, JSON.stringify({ ...shown, closed }));
+
+    const file = live.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+    await live.evaluate(() => document.dispatchEvent(new CustomEvent('lobby-record-clip')));
+    await sleep(2500);
+    const recording = await live.evaluate(() => !document.getElementById('clip-badge').hidden);
+    await live.evaluate(() => document.getElementById('clip-badge').click());
+    const clip = await file;
+    const size = clip ? statSync(await clip.path()).size : 0;
+    check('Record a clip saves a video file', recording && size > 5000 && /\.(mp4|webm)$/.test(clip.suggestedFilename()) && liveErrors.length === 0,
+      `${clip?.suggestedFilename()} ${size} bytes ${liveErrors.slice(0, 2).join(' | ')}`);
+    await liveContext.close();
+  }
 
   // A look saved before Round shapes existed keeps the squeezed shapes; new ones are round.
   const oldContext = await browser.newContext({ viewport: { width: 384, height: 216 } });
@@ -2531,7 +2625,7 @@ try {
     await page.mouse.up({ button });
   };
   const valuesOf = (keys) => page.evaluate((ks) => ks.map((key) => window.__lobbyQA.state[key]), keys);
-  for (const [id, turn, panSign] of [['orb', 'uOrbTurnX', 1], ['illusions', 'uIllusionsTurn', 1], ['kaleido', 'uViewRotate', 1], ['spiro', 'uViewRotate', -1], ['knot', 'uViewRotate', 1], ['lace', 'uViewRotate', 1], ['marble', 'uViewRotate', 1], ['mirrors', 'uViewRotate', -1], ['blocks', 'uViewRotate', -1], ['cave', 'uViewRotate', -1], ['frost', 'uViewRotate', 1], ['gem', 'uViewRotate', 1]]) {
+  for (const [id, turn, panSign] of [['orb', 'uOrbTurnX', 1], ['illusions', 'uIllusionsTurn', 1], ['kaleido', 'uViewRotate', 1], ['spiro', 'uViewRotate', -1], ['knot', 'uTurnX', 1], ['lace', 'uViewRotate', 1], ['marble', 'uViewRotate', 1], ['mirrors', 'uViewRotate', -1], ['blocks', 'uViewRotate', -1], ['cave', 'uViewRotate', -1], ['frost', 'uViewRotate', 1], ['gem', 'uTurnX', 1], ['particles', 'uTurnX', 1]]) {
     const keys = ['uPanX', 'uPanY', turn, 'uZoom'];
     await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
     await page.evaluate((ks) => ks.forEach((key) => window.__lobbyQA.setValue(key, 50)), [...keys, 'uViewRotate']);
@@ -2560,6 +2654,16 @@ try {
     if (!(closer > 50 && after[3] < 50)) turnProblems.push(`${id}: the scroll wheel gave zoom ${closer}, then ${after[3]}`);
     if (after[0] !== moved[0] || after[1] !== moved[1]) turnProblems.push(`${id}: the scroll wheel moved it`);
     await page.evaluate((ks) => ks.forEach((key) => window.__lobbyQA.setValue(key, window.__lobbyQA.defaultValues()[key] ?? 50)), [...keys, 'uViewRotate']);
+  }
+  // Around you, turning goes against the hand, as if you take hold of the wall: the tunnel, and any picture on a shape.
+  for (const [id, shape, turn, way] of [['tunnel', 0, 'uTunnelLookX', -1], ['kaleido', 1, 'uFx3dTurnX', 1], ['kaleido', 8, 'uFx3dTurnX', -1]]) {
+    await page.evaluate((s) => window.__lobbyQA.setShader(s), id);
+    await page.evaluate(([key, value]) => { window.__lobbyQA.setValue(key, 50); window.__lobbyQA.setValue('uFx3dShape', value); }, [turn, shape]);
+    await sleep(200);
+    await dragBy(100, 0, 'middle');
+    const [turned] = await valuesOf([turn]);
+    if (!((turned - 50) * way > 1)) turnProblems.push(`${id} on shape ${shape}: dragging with the wheel pressed gave ${turned}`);
+    await page.evaluate((key) => { window.__lobbyQA.setValue('uFx3dShape', 0); window.__lobbyQA.setValue(key, 50); }, turn);
   }
   // A right click, or a press whose release the page never saw, must not leave the picture stuck to the mouse.
   const stuck = await page.evaluate(() => {
@@ -3338,8 +3442,8 @@ try {
   await phone.tap('.phone-settings-btn');
   const cdp = await phoneContext.newCDPSession(phone);
   const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
-  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1]]) {
+  const look = () => phone.evaluate(() => ({ pan: window.__lobbyQA.state.uPanX, zoom: window.__lobbyQA.state.uZoom, spin: window.__lobbyQA.state[{ orb: 'uOrbSpinX', illusions: 'uIllusionsSpin', knot: 'uTurnSpinX' }[window.__lobbyQA.shader] ?? 'uViewSpin'] }));
+  for (const [id, panSign] of [['kaleido', 1], ['spiro', -1], ['spocks', 1], ['life', -1], ['orb', 1], ['illusions', 1], ['knot', 1]]) {
     await phone.evaluate((s) => {
       window.__lobbyQA.setShader(s);
       window.__lobbyQA.setValue('uZoom', window.__lobbyQA.defaultValues().uZoom);

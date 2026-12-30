@@ -1,7 +1,8 @@
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
-import { choice, pct } from '../../uniformSpecs.js';
+import { center, choice, pct } from '../../uniformSpecs.js';
+import { PLACE_TURNS, turnGlsl } from '../../turning.js';
 
 export default {
   id: 'tunnel',
@@ -10,6 +11,15 @@ export default {
   // Living walls: the same growing pattern as Reaction, wrapped around the tunnel. Runs only while that slider is up.
   simulation: 'reactionDiffusion',
   uniforms: {
+    uTunnelLookX: {
+      ...center(50, -3.1416, 3.1416), label: 'Look left / right',
+      help: 'Turns your head while you fly on: 50 is straight ahead, 25 and 75 are the walls beside you, 0 and 100 look back. With the mouse: press the scroll wheel and drag, or hold Shift and drag.',
+    },
+    uTunnelLookY: {
+      ...center(50, -3.1416, 3.1416), label: 'Look up / down',
+      help: 'Tips your head up or down while you fly on. 50 is straight ahead. With the mouse: press the scroll wheel and drag, or hold Shift and drag.',
+    },
+    ...PLACE_TURNS,
     uTunnelWormhole: {
       ...pct(0, 0, 1), label: 'Wormhole',
       help: 'Turns the walls into a sci-fi wormhole: glossy streams of energy race past you towards a blazing exit. 0 = off.',
@@ -95,6 +105,7 @@ export default {
     ${PALETTE_UNIFORMS}
     ${PALETTE_FN}
     ${LIFE_GLSL}
+    ${turnGlsl('uTunnelLookX', 'uTunnelLookY')}
 
     varying vec2 vUv;
 
@@ -385,7 +396,7 @@ export default {
       uv -= vec2(uPanX, uPanY) * 0.28;
       float zoom = max(uZoom, 0.22);
       vec3 ro = vec3(uv * 0.15, -0.2);
-      vec3 rd = normalize(vec3(uv * (0.85 / zoom), 1.0));
+      vec3 rd = turnedView(normalize(vec3(uv * (0.85 / zoom), 1.0)));
       float t = 0.0;
       float hit = 0.0;
       float alive = max(max(uTunnelLiving, uTunnelWormhole), max(uTunnelShine, uTunnelOrganic));

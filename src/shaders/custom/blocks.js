@@ -2,6 +2,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { PLACE_TURNS } from '../../turning.js';
 
 /**
  * Block Hall: a long hall whose floor, walls and ceiling are built of square blocks that slide in
@@ -13,6 +14,7 @@ export default {
   surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Block Hall',
   uniforms: {
+    ...PLACE_TURNS,
     uBlocksGloss: {
       ...pct(0, 0, 1), label: 'Polished blocks',
       help: 'Makes the blocks shiny like polished stone, so they reflect the other side of the hall. 0 = matte.',

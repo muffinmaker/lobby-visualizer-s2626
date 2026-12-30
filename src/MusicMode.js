@@ -16,6 +16,8 @@ const DRIVE_AFTER_QUIET = 4;
 const QUIET_RMS = 0.03;
 /** A band must move at least this much (0-1) before auto-level spreads it to full range. */
 const MIN_RANGE = 0.08;
+/** The tapped beat before anyone has tapped. */
+const TAP_BPM = 120;
 
 /**
  * Auto-level for one band. Tracks the quietest and loudest recent values and
@@ -63,7 +65,7 @@ function foldGap(gap) {
   return gap;
 }
 
-const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound' };
+const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound', tap: 'Tapped beat' };
 
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
@@ -350,8 +352,20 @@ export class MusicMode {
     });
   }
 
+  /** A beat right now, from someone who taps along (src/tapTempo.js). bpm 0 is the first tap: only the moment counts. */
+  tapBeat(bpm) {
+    if (bpm) this.manualBpm = bpm;
+    this.drivePhase = 1;
+  }
+
   async startCapture() {
     await this.stopCapture();
+    if (this.source === 'tap') {
+      // Nothing to listen to: update() makes the beat.
+      this.resetDetection();
+      this.status = SOURCE_NAMES.tap;
+      return;
+    }
 
     let stream;
     try {
@@ -565,10 +579,12 @@ export class MusicMode {
     const sinceBeat = this.clock - this.lastBeatAt;
     if (raw.beat > 0.5 || raw.rms > QUIET_RMS) this.quietTime = 0;
     else this.quietTime += dt;
-    const drive = this.manualBpm > 0 && this.quietTime >= DRIVE_AFTER_QUIET && sinceBeat >= DRIVE_AFTER_QUIET;
+    const tapped = this.source === 'tap';
+    const tempo = this.manualBpm || (tapped ? TAP_BPM : 0);
+    const drive = tapped || (this.manualBpm > 0 && this.quietTime >= DRIVE_AFTER_QUIET && sinceBeat >= DRIVE_AFTER_QUIET);
     if (drive) {
-      this.bpm = this.manualBpm;
-      this.drivePhase += dt * (this.manualBpm / 60);
+      this.bpm = tempo;
+      this.drivePhase += dt * (tempo / 60);
       let pulse = 0;
       if (this.drivePhase >= 1) {
         this.drivePhase -= Math.floor(this.drivePhase);
@@ -578,7 +594,18 @@ export class MusicMode {
       raw.energy = Math.max(raw.energy, pulse ? 0.85 : 0.12);
       raw.kick = Math.max(raw.kick, pulse ? 1 : 0);
       raw.bass = Math.max(raw.bass, pulse ? 0.7 : 0.08);
-      if (!this.status?.includes('denied') && !this.status?.includes('muted')) {
+      if (tapped) {
+        // A drum and a hi-hat of its own, long enough to see: a hit that lasts one frame hardly moves anything.
+        const hit = pulse ? 1 : Math.max(0, 1 - this.drivePhase * 1.8);
+        raw.kick = hit;
+        raw.bass = 0.15 + 0.7 * hit;
+        raw.energy = 0.3 + 0.5 * hit;
+        raw.mid = 0.35 + 0.25 * hit;
+        raw.high = Math.max(0, 1 - Math.abs(this.drivePhase - 0.5) * 5);
+        raw.hihat = raw.high;
+        raw.treble = raw.high;
+        this.status = `${SOURCE_NAMES.tap} · ${Math.round(tempo)} BPM`;
+      } else if (!this.status?.includes('denied') && !this.status?.includes('muted')) {
         this.status = `Drive ${Math.round(this.manualBpm)} BPM`;
       }
     } else {

@@ -3,6 +3,7 @@ import { LOOK_AHEAD_GLSL } from '../../lookAhead.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { PLACE_TURNS } from '../../turning.js';
 
 /** Crystal Cave: a dark cave with a still lake, hanging stone and glowing crystals that light the rock. */
 export default {
@@ -10,6 +11,7 @@ export default {
   surface: true, // draws Surface & Texture itself, see src/surface.js
   label: 'Crystal Cave',
   uniforms: {
+    ...PLACE_TURNS,
     uCaveVeins: {
       ...pct(0, 0, 1), label: 'Glowing veins',
       help: 'Thin glowing cracks run through the rock. 0 = plain rock.',

@@ -2,6 +2,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_GEMS, MAX_SLABS } from '../../crystalSims.js';
+import { THING_TURNS } from '../../turning.js';
 
 // Crystal 3D: a cluster of growing minerals. GemSim (src/crystalSims.js) works out how far every
 // face has grown; this pass follows light through the stones. A crystal is a set of flat planes,
@@ -14,6 +15,7 @@ export default {
   simulation: 'gem',
   fed: ['uXCenter', 'uXTurn', 'uXNormal', 'uXReach', 'uXCount', 'uXSlabs', 'uXRoot', 'uXOrder'],
   uniforms: {
+    ...THING_TURNS,
     uGemLayers: {
       ...pct(0, 0, 1), label: 'Ghost layers',
       help: 'Shows older, smaller versions of the crystal inside it, like real phantom quartz. 0 = none.',

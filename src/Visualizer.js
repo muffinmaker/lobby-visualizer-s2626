@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { SHADERS, GLOBAL_UNIFORMS, SCENERY } from './shaders/index.js';
 import { blendPaletteStops, CAMERA_UNIFORMS, DEEP_UNIFORMS, DEPTH_UNIFORMS, LIFE_UNIFORMS, MOUSE_UNIFORMS, POST_UNIFORMS, RETRO_UNIFORMS, SURFACE_UNIFORMS, WEATHER_EFFECT_UNIFORMS, WEATHER_OWN_SECTIONS, WEATHER_SHARED_UNIFORMS, WEATHER_UNIFORMS } from './uniformSpecs.js';
 import { AutoMouse, panPerScreen } from './autoMouse.js';
-import { SPIN_OF_TURN, TurnClock } from './turning.js';
+import { LOOK_UP_MOST, PLACES, SPIN_OF_TURN, TILTS_IN_3D, TurnClock, turnMatrix } from './turning.js';
 import { getSpecMap, toShaderValues, uiToShader } from './uniformMap.js';
 import { calmValues } from './calmMode.js';
 import { paletteCurve } from './paletteGlsl.js';
 import { TrailOverlap } from './trailOverlap.js';
 import { LiquidTrails } from './liquidTrails.js';
 import { UniformSmoother } from './UniformSmoother.js';
+import { Echo } from './echo.js';
 import { dissolveSeconds, isChoice, PictureDissolve, SettingGlides } from './smoothChanges.js';
 import { SpectrumBands } from './spectrumBands.js';
 import { ReactionDiffusionSim } from './reactionDiffusion.js';
@@ -315,13 +316,25 @@ mat3 turnXY(float x, float y) {
   return mat3(cy, 0.0, -sy, 0.0, 1.0, 0.0, sy, 0.0, cy) * mat3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
 }
 
+// Turned by hand (src/turning.js). A direction as the shape sees it, or as you see the room around you.
+// z points at the viewer. Without a turn this changes nothing.
+uniform mat3 uShapeTurn;
+uniform float uShapeTurned; // 0 to 1: how far, so the back of a globe comes with it
+
+// Round the shape and back again without a seam. Seen from the front, the picture is spread as it always was;
+// its two ends only meet at the back, so the more it is turned, the more the whole of it goes round once.
+float goRound(float around, float wide) {
+  float full = uAspect / 3.1415927 * max(1.0, floor(1.0 / uAspect + 0.5));
+  return around * mix(wide, full, uShapeTurned);
+}
+
 // The solid shapes: a ray from the eye meets 5 a cube, 6 a donut, 7 a diamond, 8 the inside of a room.
 // The turning ones use whole multiples of uTravel, which starts over after a full turn.
 vec2 solidShape(vec2 p, out float cover, out float light) {
   const vec3 SUN = vec3(-0.42, 0.66, 0.62);
   cover = 1.0;
   if (uFx3dShape > 7.5) {
-    vec3 rd = turnXY(0.16 * sin(uSwing), 2.0 * uTravel) * vec3(p * 1.7, -1.0);
+    vec3 rd = turnXY(0.16 * sin(uSwing), 2.0 * uTravel) * uShapeTurn * vec3(p * 1.7, -1.0);
     vec3 size = vec3(uAspect, 1.0, uAspect);
     vec3 far = size / max(abs(rd), 1e-4);
     float t = min(far.x, min(far.y, far.z));
@@ -346,7 +359,7 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
     return at * 0.5;
   }
   if (uFx3dShape > 5.5 && uFx3dShape < 6.5) {
-    mat3 m = turnXY(0.95 + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
+    mat3 m = transpose(uShapeTurn) * turnXY(0.95 + 0.25 * sin(uSwing), 0.3 * sin(uSwing * 2.0));
     vec3 ro = vec3(0.0, 0.0, 4.0) * m;
     vec3 rd = normalize(vec3(p * 0.82, -1.0)) * m;
     float t = 2.2;
@@ -367,7 +380,7 @@ vec2 solidShape(vec2 p, out float cover, out float light) {
     return vec2(atan(at.y, at.x) / 3.1415927 * uAspect + uTravel, atan(tube.y, tube.x) / 3.1415927);
   }
   bool cube = uFx3dShape < 5.5;
-  mat3 m = turnXY(cube ? 0.5 + 0.2 * sin(uSwing) : 0.18 * sin(uSwing), 3.0 * uTravel);
+  mat3 m = turnXY(cube ? 0.5 + 0.2 * sin(uSwing) : 0.18 * sin(uSwing), 3.0 * uTravel) * uShapeTurn;
   // turnXY turns the eye around the shape; the light stays with the eye.
   vec3 ro = m * vec3(0.0, 0.0, 4.2);
   vec3 rd = m * normalize(vec3(p * 0.97, -1.0));
@@ -423,23 +436,32 @@ vec2 wrapShape(vec2 p) {
     float z = sqrt(max(1.0 - r2, 0.0));
     cover = smoothstep(1.0, 0.975, r2);
     light = 0.12 + 0.88 * z;
-    p = vec2(atan(g.x, max(z, 1e-4)) / 3.1415927 + uTravel, asin(clamp(g.y, -1.0, 1.0)) / 3.1415927);
+    vec3 n = uShapeTurn * vec3(g, max(z, 1e-4));
+    p = vec2(goRound(atan(n.x, n.z), 0.31830989) + uTravel, asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
   } else if (uFx3dShape < 2.5) {
     float x = p.x / 0.5;
     float z = sqrt(max(1.0 - x * x, 0.0));
     cover = smoothstep(1.0, 0.98, abs(x));
     light = 0.12 + 0.88 * z;
-    p = vec2(asin(clamp(x, -1.0, 1.0)) * 0.5 + uTravel, p.y * (1.25 - 0.25 * z));
+    vec3 n = uShapeTurn * vec3(clamp(x, -1.0, 1.0), 0.0, z); // only turned sideways, see updateCamera
+    p = vec2(goRound(atan(n.x, max(abs(n.z), 1e-5) * (n.z < 0.0 ? -1.0 : 1.0)), 0.5) + uTravel, p.y * (1.25 - 0.25 * z));
   } else if (uFx3dShape < 3.5) {
+    vec3 rd = uShapeTurn * vec3(p, -0.25);
+    p = rd.xy;
+    float far = -rd.z;
     float r = max(length(p), 1e-3);
-    cover = smoothstep(0.015, 0.07, r);
-    light = smoothstep(0.0, 0.42, r);
-    p = vec2(atan(p.y, p.x) / 3.1415927 * uAspect, 0.25 / r + uTravel);
+    float open = r * 0.25 / max(abs(far), 0.02);
+    cover = smoothstep(0.015, 0.07, open);
+    light = smoothstep(0.0, 0.42, open);
+    p = vec2(atan(p.y, p.x) / 3.1415927 * uAspect, far / r + uTravel);
   } else {
+    vec3 rd = uShapeTurn * vec3(p, -0.25);
+    p = rd.xy;
     float h = max(abs(p.y), 1e-3);
-    cover = smoothstep(0.01, 0.05, h);
-    light = smoothstep(0.0, 0.35, h);
-    p = vec2(p.x * 0.4 / h, 0.25 / h + uTravel);
+    float open = h * 0.25 / max(length(vec2(rd.x * uShapeTurned, rd.z)), 0.02);
+    cover = smoothstep(0.01, 0.05, open);
+    light = smoothstep(0.0, 0.35, open);
+    p = vec2(p.x * 0.4 / h, -rd.z / h + uTravel);
   }
   gShade *= cover * mix(1.0, light, uFx3dShade);
   return p;
@@ -2168,6 +2190,8 @@ export class Visualizer {
         uCamOffset: { value: new THREE.Vector2(0, 0) },
         uTilt: { value: new THREE.Vector2(0, 0) },
         uTravel: { value: 0 },
+        uShapeTurn: { value: new THREE.Matrix3() },
+        uShapeTurned: { value: 0 },
         uEye: { value: new THREE.Vector2(0, 0) },
         uSwing: { value: 0 },
         uCamZoom: { value: 1 },
@@ -2232,6 +2256,7 @@ export class Visualizer {
     });
     this.mixScene.add(new THREE.Mesh(createFullscreenQuad(), this.mixMaterial));
     this.deep = new EndlessZoom(this.renderer);
+    this.echo = new Echo(this.renderer);
     this.pictureDissolve = new PictureDissolve(this.renderer, this.quadCamera, createFullscreenQuad());
 
     this.meshes = {};
@@ -2960,6 +2985,8 @@ export class Visualizer {
       uniforms.uCamOffset.value.set(cam.offsetX, cam.offsetY);
       uniforms.uTilt.value.set(cam.tiltX, cam.tiltY);
       uniforms.uTravel.value = cam.travel;
+      uniforms.uShapeTurn.value = cam.shapeTurn.matrix;
+      uniforms.uShapeTurned.value = cam.shapeTurn.far;
       // The eye that looks at the raised picture: it wanders a little, and leans along with the tilt.
       uniforms.uEye.value.set(
         0.16 * Math.sin(cam.clock * 0.23) + 0.6 * Math.sin(cam.tiltY),
@@ -3030,8 +3057,8 @@ export class Visualizer {
     if (phone) {
       cam.angle += phone.roll;
       cam.zoom *= phone.zoom;
-      // The Orb turns with the phone instead of sliding (applyTurns).
-      const slide = this.currentShaderId === 'orb' ? 0 : 1;
+      // The Orb and the other 3D visuals turn with the phone instead of sliding (applyTurns).
+      const slide = TILTS_IN_3D.has(this.currentShaderId) ? 0 : 1;
       const c = Math.cos(cam.angle);
       const s = Math.sin(cam.angle);
       const x = -(phone.x * slide + phone.kickX) / Math.max(cam.zoom, 0.05);
@@ -3075,6 +3102,12 @@ export class Visualizer {
     const shape = smoothed.uFx3dShape ?? 0;
     const period = shape > 4.5 && shape !== 6 ? Math.PI * 2
       : shape > 2.5 && shape < 4.5 ? 2 : 2 * this.compositeMaterial.uniforms.uAspect.value;
+    // Turned by hand. The shader needs the way back: from the screen to the shape. A column only turns sideways.
+    const [turnX, turnY] = [smoothed.uFx3dTurnX ?? 0, shape === 2 ? 0 : smoothed.uFx3dTurnY ?? 0];
+    cam.shapeTurn ??= { matrix: new THREE.Matrix3(), spare: [new THREE.Matrix4(), new THREE.Matrix4()], far: 0 };
+    cam.shapeTurn.matrix.setFromMatrix4(turnMatrix(...cam.shapeTurn.spare, turnX, turnY, -1)).transpose();
+    const away = Math.min(1, Math.acos(Math.max(-1, Math.min(1, Math.cos(turnX) * Math.cos(turnY)))) / 1.4);
+    cam.shapeTurn.far = away * away * (3 - 2 * away);
     cam.travel = shape > 0.5 ? (cam.travel + dt * (smoothed.uFx3dTravel ?? 0)) % period : 0;
   }
 
@@ -3142,11 +3175,17 @@ export class Visualizer {
   }
 
   /** The Turn sliders plus how far the visual has turned by itself. */
-  applyTurns(material, values) {
+  applyTurns(material, shaderId, values) {
     for (const turn of Object.keys(SPIN_OF_TURN)) {
       const uniform = material.uniforms[turn];
       if (uniform) uniform.value = (values[turn] ?? 0) + (this.turnClock?.angles[turn] ?? 0) + (this.phoneMotion?.turns[turn] ?? 0);
     }
+    if (!PLACES.has(shaderId)) return;
+    // Inside a place, Pan is the way you look: looking round by itself and a tilted phone come on top.
+    const { uPanX, uPanY } = material.uniforms;
+    const tilt = this.phoneMotion?.turns;
+    uPanX.value += (this.turnClock?.angles.uLook ?? 0) + (tilt?.lookX ?? 0);
+    if (tilt?.lookY) uPanY.value = Math.max(-LOOK_UP_MOST, Math.min(LOOK_UP_MOST, uPanY.value + tilt.lookY));
   }
 
   /** Drag one visual's picture to where the hand is, on top of its own pan sliders. */
@@ -3301,6 +3340,8 @@ export class Visualizer {
   }
 
   present(texture) {
+    if (this.postFx?.uFxEcho > 0.002) texture = this.echo.render(texture, this.postFx, this.lastDt ?? 0);
+    else this.echo.release();
     this.compositeMaterial.uniforms.uMap.value = texture;
     this.compositeMaterial.uniforms.uInvert.value = this.invertColors ? 1 : 0;
     this.compositeMaterial.uniforms.uBlackout.value = this.blackout ? 1 : 0;
@@ -3721,7 +3762,7 @@ export class Visualizer {
     this.fixDefaults(layerMaterial, values);
     this.applySmoothedUniforms(layerMaterial, values);
     this.applyAutoDrag(layerMaterial, layer.shaderId, values);
-    this.applyTurns(layerMaterial, values);
+    this.applyTurns(layerMaterial, layer.shaderId, values);
     this.setDotCount(layer.shaderId, values);
     const { uBelow } = layerMaterial.uniforms;
     if (uBelow) uBelow.value = below;
@@ -3814,7 +3855,7 @@ export class Visualizer {
     this.updateAutoMouse(dt, smoothed);
     this.applyAutoDrag(material, shaderId, smoothed);
     this.updateTurns(dt, smoothed);
-    this.applyTurns(material, smoothed);
+    this.applyTurns(material, shaderId, smoothed);
 
     if (this.life.running) this.setDotCount(shaderId, smoothed);
     if (shaderId === 'flow' && smoothed.uParticleCount !== undefined) {
@@ -3927,6 +3968,7 @@ export class Visualizer {
     this.black.dispose();
     this.pictureDissolve.dispose();
     this.deep.dispose();
+    this.echo.dispose();
     this.compositeMaterial.dispose();
     this.spotFinder.dispose();
     this.renderer.dispose();

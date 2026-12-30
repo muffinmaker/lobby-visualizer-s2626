@@ -85,6 +85,9 @@ import { BACKGROUND_RESOLUTION, isBackgroundMode, prepareBackgroundPage } from '
 import { createKioskExit } from './kioskExit.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
+import { createSecondScreen } from './secondScreen.js';
+import { clipTime, createClipRecorder } from './clipRecorder.js';
+import { createTapTempo } from './tapTempo.js';
 import { createOwnSound } from './sound/ownSound.js';
 import { pictureNow } from './sound/pictureNow.js';
 
@@ -335,7 +338,7 @@ async function start() {
       label: getShaderLabel(settings.state.shader),
       words: textOverlay.getShownText(),
     }),
-    getListening: () => (musicMode.enabled ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
+    getListening: () => (musicMode.enabled && musicMode.source !== 'tap' ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
     onChange: (on) => {
       settings.soundChanged?.();
       transport?.setSoundActive(on);
@@ -1063,6 +1066,49 @@ async function start() {
 
   document.addEventListener('lobby-performance', () => setPerformanceMode(!performance.on));
   document.addEventListener('lobby-fullscreen', () => toggleFullscreen());
+
+  // ---- For someone who plays it live: tap the beat, a second screen, a clip ----
+  const tempo = createTapTempo();
+  function tapTempo() {
+    const bpm = tempo.tap();
+    settings.followTap(bpm);
+    showGamepadToast(bpm ? `Beat: ${Math.round(bpm)} a minute${tempo.count < 4 ? ' · keep tapping' : ''}` : 'Keep tapping in time with the music');
+  }
+  document.addEventListener('lobby-tap-tempo', tapTempo);
+
+  const secondScreen = createSecondScreen({
+    canvas: visualizer.renderer.domElement,
+    overlay: document.getElementById('overlay'),
+    onChange: (on) => {
+      settings.setOutput({ screen: on });
+      updateRunState();
+    },
+  });
+  document.addEventListener('lobby-second-screen', () => {
+    if (!secondScreen.toggle()) showGamepadToast('The browser blocked the window. Allow pop-ups for this page and press again');
+  });
+
+  const clipBadge = document.createElement('button');
+  clipBadge.id = 'clip-badge';
+  clipBadge.type = 'button';
+  clipBadge.hidden = true;
+  clipBadge.title = 'Stop and save the clip';
+  document.body.appendChild(clipBadge);
+  const clipRecorder = createClipRecorder({
+    canvas: visualizer.renderer.domElement,
+    getName: () => `${getShaderLabel(settings.state.shader)} ${new Date().toLocaleString('sv').replaceAll(':', '.')}`,
+    onChange: ({ on, seconds, saved, failed }) => {
+      const time = clipTime(seconds ?? 0);
+      settings.setOutput({ clip: on ? time : null });
+      clipBadge.hidden = !on;
+      clipBadge.textContent = `● ${time}`;
+      if (saved) showGamepadToast(`Clip saved in Downloads: ${saved}`);
+      if (failed) showGamepadToast('This browser could not record the clip');
+    },
+  });
+  const toggleClip = () => clipRecorder.toggle();
+  document.addEventListener('lobby-record-clip', toggleClip);
+  clipBadge.addEventListener('click', toggleClip);
   document.addEventListener('lobby-kiosk', () => setKioskMode(!kiosk.on));
   document.addEventListener('lobby-midi', () => setMidiEnabled(!midi?.enabled));
   document.addEventListener('lobby-midi-layout', () => midi?.refresh());
@@ -1556,7 +1602,7 @@ async function start() {
 
   function shouldRun() {
     if (userPaused || document.hidden) return false;
-    if (settings.state.pauseWhenInactive && !document.hasFocus()) return false;
+    if (settings.state.pauseWhenInactive && !document.hasFocus() && !secondScreen.on) return false;
     return true;
   }
 
@@ -1721,6 +1767,7 @@ async function start() {
     }
 
     gamepad.update();
+    secondScreen.update();
 
     rafId = requestAnimationFrame(tick);
   }
@@ -2128,6 +2175,9 @@ async function start() {
       if (uiHidden) setUiHidden(false);
       settings.openSearch();
     }
+    // T: tap the beat along with the music.
+    if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) tapTempo();
     if (e.code === 'KeyP') setPerformanceMode(!performance.on);
     if (e.code === 'KeyS' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey
       && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) toggleSound();
@@ -2209,6 +2259,8 @@ async function start() {
       history: settings.history,
       ownSound,
       musicMode,
+      secondScreen,
+      clipRecorder,
       logoFx,
       resetAll: () => settings.resetAll(),
       get columnsOn() {
