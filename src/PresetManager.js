@@ -2841,7 +2841,7 @@ const PRESET_LIST = [
   {
     name: 'Silk Rope',
     shader: 'lace',
-    values: { uSpeed: 12, uFx3dShape: 10, uFx3dShade: 85, uFx3dTravel: 56 },
+    values: { uSpeed: 12, uWeavePetals: 5, uThreadWidth: 50, uFxMirror: 2, uMirY: 12, uFx3dShape: 10, uFx3dShade: 85, uFx3dTravel: 56 }, // the mirror keeps the middle of the lace, a black point, off the rope,
   },
   {
     name: 'Mandala Twist',
