@@ -316,11 +316,15 @@ async function start() {
 
   // The sound it makes itself. Behind another website it stays silent.
   const ownSound = isBackgroundMode() ? null : createOwnSound({
-    getWorld: () => pictureNow({
-      state: settings.state,
-      visualizer,
-      label: getShaderLabel(settings.state.shader),
-      words: textOverlay.getShownText(),
+    getWorld: () => ({
+      ...pictureNow({
+        state: settings.state,
+        visualizer,
+        label: getShaderLabel(settings.state.shader),
+        words: textOverlay.getShownText(),
+      }),
+      // A show runs: the mood of the look that is on, and the energy (src/sound/showSound.js).
+      show: performance.on ? { mood: followsVibe() ? vibePlan.item?.mood : null, energy: show.vibe?.energy ?? 'medium' } : null,
     }),
     getListening: () => (musicMode.enabled && musicMode.source !== 'tap' ? (musicMode.source === 'own' ? 'own' : 'music') : 'off'),
     onChange: (on) => {
@@ -721,6 +725,7 @@ async function start() {
     visual: () => settings.state.shader,
     taken: (key) => settings.movesByItself(key) || settings.isPresetFolderLocked(settings.folderForPresetKey(key)),
     warm: (values) => visualizer.prepareLook(settings.state.shader, values, { glide: true }),
+    heard: (about) => ownSound?.joined(about),
   });
   /** options: how many and how fast. When it stops, the sliders go back to where the preset had them. */
   function setFewAtATime(on, options) {

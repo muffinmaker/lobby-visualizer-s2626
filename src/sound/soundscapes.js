@@ -7,6 +7,7 @@
 // - people: every click makes it livelier for a while.
 // - memory: what people play by clicking is remembered, and comes back in the tunes.
 
+import { CUT, FLOW } from './showSound.js';
 import { CALM_SOUND } from '../calmMode.js';
 import { seededRandom } from '../seed.js';
 import { GALAXY_KINDS } from './galaxySounds.js';
@@ -500,8 +501,9 @@ export class Soundscape {
    * kit: where it plays, with outputs of its own that fade. update() gets what the picture does now (STILL_WORLD).
    * seed: 0 makes up a new tune every time; any other number (Seed in Overall Look, or a new life of the
    * visual) has a tune and a row of chords of its own, always the same ones.
+   * way: how it takes over (CUT or FLOW in showSound.js) from `before`, the soundscape that leaves.
    */
-  constructor(kit, visual, memory, now, { seed = 0, galaxy = null } = {}) {
+  constructor(kit, visual, memory, now, { seed = 0, galaxy = null, way = CUT, before = null } = {}) {
     this.kit = kit;
     this.visual = visual;
     this.kind = galaxy?.name;
@@ -517,8 +519,11 @@ export class Soundscape {
     this.road = 0;
     this.home = HOMES[this.recipe.home];
     this.root = this.home;
+    this.way = way;
+    // In a show it starts at once, on the chord that is still in the air.
+    this.first = { soon: way.first, root: way === FLOW ? before?.root : undefined };
     this.nextChordAt = now + 0.1;
-    this.nextTuneAt = now + 5 + kit.random() * 3;
+    this.nextTuneAt = now + way.tune + kit.random() * 3;
     this.nextBeatAt = now + 4;
     this.nextRollAt = now + 3;
     this.rolled = 0;
@@ -528,7 +533,7 @@ export class Soundscape {
     this.wave = kit.random() * 100;
     for (const { gain } of [kit.out, kit.room]) {
       gain.setValueAtTime(0, now);
-      gain.linearRampToValueAtTime(louder(visual, this.kind), now + 1.2);
+      gain.linearRampToValueAtTime(louder(visual, this.kind), now + way.rise);
     }
     this.greet = true;
     this.guests = new Map(); // the visuals that lie on top as layers, and what comes by from them
@@ -569,7 +574,9 @@ export class Soundscape {
     const { kit } = this;
     const { random } = kit;
     for (const { gain } of [kit.out, kit.room]) {
+      const { value } = gain;
       gain.cancelScheduledValues(now);
+      gain.setValueAtTime(value, now);
       gain.setTargetAtTime(louder(this.visual, kind), now, 0.7);
     }
     if (now - this.born < 2) return;
@@ -612,9 +619,9 @@ export class Soundscape {
   }
 
   /** How much is going on, 0 to 1: grows in the first minutes, then comes and goes, and more when people play. */
-  life(now, { full = 0.5, calm = false, grown: size = null } = {}) {
+  life(now, { full = 0.5, calm = false, grown: size = null, from = 0 } = {}) {
     const age = now - this.born;
-    const part = size ?? clamp01(age / FULL_GROWN); // a picture that lives a life sets the pace itself
+    const part = from + (1 - from) * (size ?? clamp01(age / FULL_GROWN)); // a picture that lives a life sets the pace itself
     const grown = 0.22 + 0.45 * smooth(part);
     const tide = part * (0.14 * Math.sin((age + this.wave) / 33) + 0.08 * Math.sin((age + this.wave) / 13.7));
     const life = clamp01((grown + tide + 0.35 * this.memory.touched) * (0.35 + 1.3 * full));
@@ -630,9 +637,9 @@ export class Soundscape {
     const horizon = now + 0.35;
     // A page that was asleep must not play everything it missed at once.
     for (const key of ['nextChordAt', 'nextTuneAt', 'nextBeatAt', 'nextRollAt']) if (this[key] < now) this[key] = now + 0.05;
-    const pace = 0.7 + 0.6 * world.speed; // a faster picture plays faster
+    const pace = (0.7 + 0.6 * world.speed) * (world.pace ?? 1); // a faster picture plays faster
     const light = clamp01(this.recipe.light * (0.5 + world.light) * (1 - 0.6 * soft) * (0.5 + 0.5 * muchOf({ by: this.recipe.lightBy }, scene, this.recipe)));
-    if (this.nextChordAt < horizon) this.playChord(this.nextChordAt, { life, pace, light, choir: world.choir, loose });
+    if (this.nextChordAt < horizon) this.playChord(this.nextChordAt, { life, pace, light, choir: world.choir, loose, carpet: world.carpet });
     if (this.nextTuneAt < horizon) this.playTune(this.nextTuneAt, { life, pace, light, calm: world.calm || soft > 0.4, loose });
     if (this.greet) this.arrive(now, light, world.calm);
     const about = { home: this.home, light, tune: this.recipe.tune, random: this.kit.random, near: world.galaxy?.near };
@@ -643,14 +650,15 @@ export class Soundscape {
         by.at = now + 1.5; // look again soon
         continue;
       }
-      if (!(world.calm && SUDDEN.has(by.what))) SOUNDS_BY[by.what](this.kit, Math.max(by.at, now + 0.05), { ...about, pan: this.kit.random() * 1.6 - 0.8 });
+      if (!((world.calm || world.gentle) && SUDDEN.has(by.what))) SOUNDS_BY[by.what](this.kit, Math.max(by.at, now + 0.05), { ...about, pan: this.kit.random() * 1.6 - 0.8 });
       by.at = now + (between(this.kit.random, by.every) * (1.6 - 0.9 * life)) / (1 + swirl) / (0.4 + 0.6 * much);
     }
-    this.hostGuests(world.layers ?? [], now, horizon, { life, about, calm: world.calm, scenes: world.scenes });
+    this.hostGuests(world.layers ?? [], now, horizon, { life, about, calm: world.calm || world.gentle, scenes: world.scenes });
     this.sinkInto(world.deep, now, { light, calm: world.calm });
     const { beat, roll } = this.recipe;
-    if (beat && !world.calm) {
-      if (life > 0.3) while (this.nextBeatAt < horizon) this.playBeat(beat, this.nextBeatAt, clamp01((life - 0.3) * 3), { light, life, scene });
+    const beats = world.calm ? 0 : world.beat ?? 1;
+    if (beat && beats > 0.05) {
+      if (life > 0.3) while (this.nextBeatAt < horizon) this.playBeat(beat, this.nextBeatAt, clamp01((life - 0.3) * 3) * beats, { light, life, scene });
     } else if (roll) {
       const step = beat ? (roll.step * 15) / beat.bpm : roll.step;
       while (this.nextRollAt < horizon) {
@@ -681,7 +689,7 @@ export class Soundscape {
   arrive(now, light, calm) {
     this.greet = false;
     [0, 2, 4].forEach((up, i) => this.note(this.recipe.tune, {
-      freq: noteToFreq(28 + this.home + up), at: now + 0.12 + i * 0.22, level: 0.05, pan: (i - 1) * 0.4, light, soft: calm,
+      freq: noteToFreq(28 + this.home + up), at: now + 0.12 + i * 0.22, level: 0.05 * this.way.greet, pan: (i - 1) * 0.4, light, soft: calm,
     }));
   }
 
@@ -696,9 +704,9 @@ export class Soundscape {
   }
 
   /** What belongs to this visual comes by a few times in a row: its birds, bubbles, stars or cogs. */
-  gather(times, now, { calm, scenes }) {
+  gather(times, now, { calm, gentle, scenes }) {
     const { random } = this.kit;
-    const list = (this.recipe.now ?? []).filter((by) => !(calm && SUDDEN.has(by.what)) && muchOf(by, scenes?.[this.visual], this.recipe) > 0.04);
+    const list = (this.recipe.now ?? []).filter((by) => !((calm || gentle) && SUDDEN.has(by.what)) && muchOf(by, scenes?.[this.visual], this.recipe) > 0.04);
     if (!list.length) return;
     const about = { home: this.home, light: this.recipe.light, tune: this.recipe.tune, random };
     for (let i = 0; i < times; i += 1) SOUNDS_BY[list[i % list.length].what](this.kit, now + 0.6 + i * (0.9 + 0.8 * random()), { ...about, pan: random() * 1.6 - 0.8 });
@@ -708,7 +716,7 @@ export class Soundscape {
    * Its visual lives (src/lifeCycle.js). Every stage is heard: born again is a new tune, growing opens up
    * slowly, blooming runs up and brings everything that belongs to it, old goes down, and resting is one long low chord.
    */
-  lived(news, now, { calm, light: shine, scenes }) {
+  lived(news, now, { calm, gentle, light: shine, scenes }) {
     if (now - this.born < 6) return; // the arrival is playing already
     const light = clamp01(this.recipe.light * (0.5 + shine));
     const at = now + 0.1;
@@ -721,7 +729,7 @@ export class Soundscape {
     } else if (news === 'growing') {
       const from = 22 + this.home % 3;
       [0, 2, 4].forEach((up, i) => this.kit.glass({ freq: noteToFreq(safeStep(from + up)), at: at + i * 0.9, level: 0.03 + 0.008 * i, length: 3.4, pan: (i - 1) * 0.5, light, echo: 1 }));
-      this.gather(2, now + 1, { calm, scenes });
+      this.gather(2, now + 1, { calm, gentle, scenes });
     } else if (news === 'resting') {
       [0, 4, 7].forEach((up, i) => this.kit.organ({ freq: noteToFreq(21 + this.home + up), at: at + i * 0.6, level: 0.05 - 0.01 * i, length: 7, pan: (i - 1) * 0.4, light: light * 0.4, echo: 0.9 }));
       this.nextTuneAt = Math.max(this.nextTuneAt, now + 6); // it sleeps
@@ -731,7 +739,7 @@ export class Soundscape {
       steps.forEach((index, i) => this.note(this.recipe.tune, {
         freq: noteToFreq(safeStep(index)), at: at + i * (up ? 0.17 : 0.55), level: up ? 0.03 + 0.005 * i : 0.045 - 0.007 * i, pan: (i / steps.length - 0.4) * (up ? 1 : -1), light, soft: calm,
       }));
-      if (up) this.gather(4, now + 0.6, { calm, scenes });
+      if (up) this.gather(4, now + 0.6, { calm, gentle, scenes });
     }
   }
 
@@ -760,23 +768,29 @@ export class Soundscape {
     });
   }
 
-  playChord(at, { life, pace, light, choir, loose = 0 }) {
+  playChord(at, { life, pace, light, choir, loose = 0, carpet = 0 }) {
     const { kit, recipe } = this;
     const { random } = kit;
+    const { first } = this;
+    this.first = null;
     const length = recipe.chord / pace;
     this.nextChordAt = at + length;
     // Mostly along its roads, always coming home again.
-    this.root = HOMES[this.roads[this.road % this.roads.length]];
-    this.road += random() < 0.2 ? 2 : 1;
+    if (first?.root !== undefined) this.root = first.root;
+    else {
+      this.root = HOMES[this.roads[this.road % this.roads.length]];
+      this.road += random() < 0.2 ? 2 : 1;
+    }
     this.voices = nextChord(this.root, this.voices, { count: 4, low: 24 + recipe.high, high: 40 + recipe.high });
-    if (recipe.under) kit.drone({ freq: noteToFreq(14 + this.root - (this.root > 4 ? 7 : 0) + 7), at, length: length * 1.1, level: 0.075 * recipe.under, light });
+    if (recipe.under) kit.drone({ freq: noteToFreq(14 + this.root - (this.root > 4 ? 7 : 0) + 7), at, length: length * 1.1, level: 0.075 * recipe.under, light, soon: first?.soon });
     // The upper voices come in one after the other as the piece grows.
     const count = 1 + Math.round(3 * clamp01(life * 1.9));
     this.voices.slice(0, count).forEach((step, i) => {
       const instrument = recipe.pad === 'sing' && choir < 0.02 ? 'pad' : recipe.pad;
-      const level = recipe.carpet * { pad: 0.065, strings: 0.065, organ: 0.05, glass: 0.055, sing: 0.13 }[instrument] * (0.6 + 0.5 * life);
+      const level = Math.max(recipe.carpet, carpet) * { pad: 0.065, strings: 0.065, organ: 0.05, glass: 0.055, sing: 0.13 }[instrument] * (0.6 + 0.5 * life);
       kit[instrument]({
-        freq: noteToFreq(step), at: at + i * 0.35 + random() * (0.3 + 1.6 * loose), length: length * 0.95, level, light, pan: (i - 1.5) * 0.4, vowel: pick(random, ['ua', 'ou', 'oa']),
+        freq: noteToFreq(step), at: at + (first?.soon ? 0 : i * 0.35 + random() * (0.3 + 1.6 * loose)), length: length * 0.95, level, light, pan: (i - 1.5) * 0.4, vowel: pick(random, ['ua', 'ou', 'oa']),
+        ...(first?.soon && { soon: first.soon, attack: first.soon }),
       });
     });
     // The choir joins when there is enough going on: an octave above, in two parts.
@@ -874,14 +888,14 @@ export class Soundscape {
   }
 
   /** Another visual is here: fade away under it. */
-  leave(now) {
+  leave(now, way = CUT) {
     for (const { gain } of [this.kit.out, this.kit.room]) {
       const { value } = gain;
       gain.cancelScheduledValues(now);
       gain.setValueAtTime(value, now);
-      gain.setTargetAtTime(0, now, 1.4);
+      gain.setTargetAtTime(0, now + way.hold, way.fade);
     }
-    this.goneAt = now + 9;
+    this.goneAt = now + way.gone;
   }
 
   end() {
