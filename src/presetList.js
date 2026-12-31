@@ -1342,6 +1342,11 @@ export const PRESET_LIST = [
     uOrbitCount: 24, uTwist: 34, uPulse: 16, uZoom: 47, uObjectScale: 62, uSpiroMelt: 60, uSpiroShine: 60, uPalette: 34, uLifeAmount: 100,
     uLifeLength: 42, uLifeDiffer: 65,
   } },
+  { name: 'Flower of Pens', shader: 'spiro', values: {
+    uSpeed: 16, uScale: 24, uComplexity: 66, uBrightness: 60, uSaturation: 78, uBloom: 28, uPointSize: 42, uPointShape: 0, uTransparency: 14,
+    uTrailDecay: 73, uTrailGhost: 0, uOrbitCount: 48, uTwist: 20, uPulse: 6, uZoom: 47, uObjectScale: 26, uSpiroMelt: 90, uSpiroShine: 60, uPalette: 32,
+    uSpiroOpen: 100,
+  } },
   { name: 'Tied and Untied', shader: 'knot', values: {
     uSpeed: 16, uBrightness: 50, uSaturation: 72, uLoops: 2, uWinds: 5, uCord: 40, uGloss: 75, uGlow: 40, uZoom: 52, uPalette: 31, uLifeAmount: 100,
     uLifeLength: 42, uLifeDiffer: 65,

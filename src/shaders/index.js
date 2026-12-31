@@ -317,6 +317,11 @@ export const SHADERS = {
 
   spiro: {
     label: 'Spiro Flow',
+    // Which flower the pens are at (whole part), and how far (the rest). At Speed 16 one takes about 90 seconds.
+    fed: ['uSpiroStory'],
+    frame(u, step) {
+      u.uSpiroStory.value = u.uSpiroOpen.value > 0 ? (u.uSpiroStory.value + step / 4.9) % 400 : 0;
+    },
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.spiro,
       uSpiroSpin: { ...center(50, -1, 1), label: 'Spin', help: 'Turns the whole drawing slowly. Left spins one way, right the other. Middle = no spin.' },
@@ -330,6 +335,7 @@ export const SHADERS = {
       uSpiroFlow: { ...pct(0, 0, 1), label: 'Flowing trails', help: 'Trails drift and curl away like ink in water. Needs Motion trails above 0 and When trails overlap on Normal. 0 = trails stay put.' },
       uRoundShapes: roundShapes(),
       uSpiroTint: { ...pct(32, 0, 1), label: 'Tint strength', help: 'How far the Tint color pulls all other colors along. 0 is not at all, 100 leaves almost only that color.' },
+      uSpiroOpen: { ...pct(0, 0, 1), label: 'Opens like a flower', help: 'All pens draw one flower together. It starts as a bud, opens ring by ring, closes again, and the next one has another number of petals: about one in a minute and a half. Looks best with 20 pens or more. 0 = every pen its own path.' },
       uSpiroHollow: { ...toggle(0), label: 'Hollow pens', help: 'On draws each pen shape as an outline only, so the trails look like lace. Off = solid pens.' },
     },
     vertex: /* glsl */ `
@@ -364,6 +370,8 @@ export const SHADERS = {
       uniform float uSpiroColorCycle;
       uniform float uSpiroSparkle;
       uniform float uSpiroHalo;
+      uniform float uSpiroOpen;
+      uniform float uSpiroStory;
       uniform float uPixelScale; // below 1 while Auto quality draws fewer pixels
       uniform float uSpiroMelt;
       uniform vec2 uResolution;
@@ -447,6 +455,21 @@ export const SHADERS = {
           );
         }
 
+        float ring = mod(orbit, 3.0);
+        if (uSpiroOpen > 0.001) {
+          float at = fract(uSpiroStory);
+          float flower = floor(uSpiroStory) + uLifeKind;
+          float petals = 5.0 + mod(flower * 2.0, 5.0); // 5 7 9 6 8: changes while it is a bud
+          float open = smoothstep(0.02 + 0.2 * ring, 0.32 + 0.2 * ring, at) * (1.0 - smoothstep(0.84 - 0.04 * ring, 1.0 - 0.03 * ring, at));
+          float place = floor(orbit / 3.0) * 6.2831853 / max(ceil((orbitCount - ring) / 3.0), 1.0);
+          float along = place + at * (ring < 0.5 || ring > 1.5 ? 18.8495559 : -18.8495559); // whole turns, so the next flower goes on from here
+          float wave = cos(petals * along + ring * 3.14159265);
+          float reach = (0.3 + 0.24 * ring) * mix(0.8, 1.2, orbitScale / 3.2);
+          float rad = mix(0.1 + 0.03 * ring, reach * (0.72 + 0.28 * wave), open);
+          float sway = uSpiroStory * 1.2566371;
+          pos = mix(pos, vec2(cos(along + sway), sin(along + sway)) * rad * uScale * 0.5, uSpiroOpen);
+        }
+
         float pulse = 1.0 + uPulse * 0.08 * sin(t * 1.4 + orbit);
         pos *= pulse;
         if (uSpiroWobble > 0.001) {
@@ -477,6 +500,7 @@ export const SHADERS = {
         vPenAngle = atan(vel.y, vel.x) + uPointRotation;
         vPenAspect = 0.55 + lane * 0.25;
         float laneHue = orbit / max(orbitCount - 1.0, 1.0);
+        if (uSpiroOpen > 0.001) laneHue = mix(laneHue, ring * 0.33 + 0.04 * sin(orbit), uSpiroOpen);
         if (uSpiroColorCycle > 0.001) laneHue += t * uSpiroColorCycle * 0.25;
         vColor = palette(laneHue, radial + sin(t * 0.65 + orbit * 0.35) * 0.12, t);
         float sparkleFlash = 0.0;
