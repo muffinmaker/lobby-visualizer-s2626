@@ -290,8 +290,11 @@ export class VibePlan {
     return answer(MOODS, id).plays.map(([visual, presets]) => ({ visual, presets, saved: false }));
   }
 
-  /** One round: the moods take turns, no look twice, and no visual twice after each other when that can be helped. */
-  playlist(vibe, round = 0) {
+  /**
+   * One round: the moods take turns, no look twice, and no visual twice after each other when that can be helped.
+   * before: the round that just ended. What came in its second half waits for a while.
+   */
+  playlist(vibe, round = 0, before = []) {
     const random = seededRandom(this.seed, round);
     const seen = new Set();
     const decks = vibe.moods.map((id) => shuffled(this.linesOf(id), random).map((line) => ({
@@ -301,11 +304,19 @@ export class VibePlan {
         return !seen.has(key) && this.playable(line.visual, name, line.saved) && seen.add(key);
       }),
     })).filter((line) => line.presets.length));
+    const late = before.slice(Math.ceil(before.length / 2));
+    const justSeen = (line) => out.length < late.length - 1
+      && late.some(({ visual, presets, saved }) => visual === line.visual && saved === line.saved && presets.some((name) => line.presets.includes(name)));
     const out = [];
     for (let turn = 0; decks.some((deck) => deck.length); turn += 1) {
       const deck = decks[turn % decks.length];
       if (!deck.length) continue;
-      const fresh = deck.findIndex((line) => line.visual !== out.at(-1)?.visual);
+      const other = (line) => line.visual !== (out.at(-1) ?? before.at(-1))?.visual;
+      // A visual that half of what is left belongs to can't wait, or it ends up twice after each other.
+      const crowd = deck.find(({ visual }) => deck.filter((line) => line.visual === visual).length * 2 > deck.length)?.visual;
+      const fits = deck.some((line) => other(line) && line.visual === crowd) ? (line) => line.visual === crowd : other;
+      const waited = deck.findIndex((line) => fits(line) && !justSeen(line));
+      const fresh = waited >= 0 ? waited : deck.findIndex(fits);
       out.push({ ...deck.splice(Math.max(0, fresh), 1)[0], place: out.length });
     }
     return out;
@@ -322,9 +333,17 @@ export class VibePlan {
     if (this.at >= this.list.length) {
       this.at = 0;
       this.round += 1;
-      this.list = this.playlist(this.vibe, this.round);
+      this.list = this.playlist(this.vibe, this.round, this.list);
     }
-    if (this.list[this.at]?.visual === showing && this.at + 1 < this.list.length) this.at += 1;
+    if (this.list[this.at]?.visual === showing) {
+      // It is on already: another one goes first, and this one keeps its turn. (A new list, because peek() shares it.)
+      const other = this.list.findIndex((line, i) => i > this.at && line.visual !== showing);
+      if (other > 0) {
+        const list = [...this.list];
+        list.splice(this.at, 0, ...list.splice(other, 1));
+        this.list = list;
+      }
+    }
     this.item = this.list[this.at] ?? null;
     this.look = 0;
     return this.item && this.say(true);
