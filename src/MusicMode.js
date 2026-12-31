@@ -1,4 +1,5 @@
-import { getSpecMap } from './uniformMap.js';
+import { CALM_PLAY } from './calmMode.js';
+import { getSpecMap, uiToShader } from './uniformMap.js';
 import { keep, recallJson } from './store.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -67,6 +68,9 @@ function foldGap(gap) {
 }
 
 const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound', tap: 'Tapped beat' };
+
+/** How far a link moves its slider at full loudness and full Sensitivity: this share of the slider. */
+const LINK_REACH = 0.4;
 
 const CHANNEL_KEY = 'lobby-music-channels';
 const ASSIGN_KEY = 'lobby-music-assigns';
@@ -161,6 +165,8 @@ export class MusicMode {
     this.drivePhase = 0;
     this.channels = this.loadChannels();
     this.assignments = this.loadAssignments();
+    /** Calm: the sounds again, but slow. */
+    this.slow = {};
     this.onDisabled = null;
     /** Gives the visualizer's own sound to listen to: { stream, close } (src/sound/ownSound.js). */
     this.openEar = null;
@@ -199,6 +205,50 @@ export class MusicMode {
     if (channel == null || channel === '' || channel === 'off') delete this.assignments[key];
     else this.assignments[key] = Number(channel);
     keep(ASSIGN_KEY, this.assignments);
+  }
+
+  /** Every channel and link at once, for Reset all and its undo. Without a value: how they start. */
+  setLinks({ channels = [...DEFAULT_CHANNELS], assignments = {} } = {}) {
+    this.channels = channels;
+    this.assignments = assignments;
+    keep(CHANNEL_KEY, channels);
+    keep(ASSIGN_KEY, assignments);
+  }
+
+  /** Did someone change a channel or make a link? */
+  get hasLinks() {
+    return Object.keys(this.assignments).length > 0 || this.channels.some((id, i) => id !== DEFAULT_CHANNELS[i]);
+  }
+
+  /**
+   * "What the music moves": what the links add to the picture at this moment, on top of the menu's values
+   * (visualizer.playOnTop). null: no links here.
+   */
+  linkMoves(values, dt, calm) {
+    const links = Object.entries(this.assignments);
+    if (!links.length) return null;
+    const specs = getSpecMap(this.currentShader);
+    const add = {};
+    for (const [key, channel] of links) {
+      const spec = specs[key];
+      const sound = this.channels[channel];
+      if (!spec || spec.max == null || !sound || sound === 'off') continue;
+      const { min = 0, max } = spec;
+      const now = values[key] ?? spec.value;
+      let level = this.smoothed[sound] ?? 0;
+      let reach = (max - min) * LINK_REACH * (this.sensitivity / 100);
+      if (calm) {
+        level = this.slow[key] = lerp(this.slow[key] ?? 0, level, ease(dt, CALM_PLAY.seconds));
+        reach *= CALM_PLAY.amount;
+      }
+      // Louder is more. A setting that turns two ways gets faster the way it already goes.
+      const back = uiToShader(spec.value, spec) === 0 && uiToShader(now, spec) < 0;
+      // Close to the end of the slider there is no room to go up, so quiet music goes down instead.
+      const room = Math.min(reach, back ? now - min : max - now);
+      const move = level * reach - (reach - room);
+      add[key] = back ? -move : move;
+    }
+    return Object.keys(add).length ? { add, set: {}, specs } : null;
   }
 
   captureBaseline(values) {

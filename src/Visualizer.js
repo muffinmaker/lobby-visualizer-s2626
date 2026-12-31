@@ -2425,7 +2425,7 @@ export class Visualizer {
     this.invertColors = false;
     this.blackout = false;
     this.strobe = false;
-    this.played = null;
+    this.played = {};
     /** Extra turning from a MIDI pitch strip or joystick, radians a second. */
     this.playSpin = 0;
     this.overlay = { enabled: false, shaderId: 'kaleido', mix: 0.5, mode: 0 };
@@ -3104,22 +3104,29 @@ export class Visualizer {
     return shaderValues;
   }
 
-  /** What held MIDI keys add on top of the menu's values (src/midiPlay.js). null: nothing. */
-  playOnTop(played) {
-    if (!played && !this.played) return;
-    const keys = new Set([played, this.played].flatMap((each) => (each ? Object.keys(each.add) : [])));
-    this.played = played;
+  /**
+   * What is added on top of the menu's values, by whom: held MIDI keys (src/midiPlay.js) or the links
+   * between music and settings (linkMoves in src/MusicMode.js). null: nothing.
+   */
+  playOnTop(played, by = 'midi') {
+    const before = this.played[by];
+    if (!played && !before) return;
+    const keys = new Set([played, before].flatMap((each) => (each ? Object.keys(each.add) : [])));
+    this.played[by] = played;
     this.uniformSmoother.follow(keys);
     this.sendValues();
   }
 
   withPlayed(values) {
-    if (!this.played) return values;
-    const { add, set, specs } = this.played;
-    const out = { ...values, ...set };
-    for (const [key, amount] of Object.entries(add)) {
-      const { min = 0, max = 100, value } = specs[key];
-      out[key] = Math.max(min, Math.min(max, (values[key] ?? value) + amount));
+    let out = values;
+    for (const played of [this.played.music, this.played.midi]) {
+      if (!played) continue;
+      const { add, set, specs } = played;
+      out = { ...out, ...set };
+      for (const [key, amount] of Object.entries(add)) {
+        const { min = 0, max = 100, value } = specs[key];
+        out[key] = Math.max(min, Math.min(max, (out[key] ?? value) + amount));
+      }
     }
     return out;
   }

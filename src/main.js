@@ -1748,8 +1748,9 @@ async function start() {
       musicMode.driftManager = driftManager;
       musicMode.getLiveValues = () => settings.getValues();
       musicMode.update(dt);
+      visualizer.playOnTop(musicMode.linkMoves(visualizer.values, dt, visualizer.calm), 'music');
       settings.refreshMusicMeters();
-    }
+    } else if (!musicMode.enabled) visualizer.playOnTop(null, 'music');
     visualizer.updateSpectrum(dt, musicMode.enabled ? musicMode : null);
 
     const driftValues = !presetManager.isTransitioning && driftManager.active

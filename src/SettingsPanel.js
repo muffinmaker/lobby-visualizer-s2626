@@ -561,29 +561,33 @@ export class SettingsPanel {
     const layered = mixers.length > 0 || Boolean(mixers.main && (!mixers.main.on || mixers.main.mix < 100));
     const { on: ranged, ranges } = this.rangeDrift;
     const hasRanges = ranged || Object.keys(ranges).length > 0;
+    const mm = this.musicMode;
+    const links = mm?.hasLinks && !locked(this.audioLinks) ? { channels: mm.channels, assignments: mm.assignments } : null;
     const steps = this.undoStack.length;
     this.quiet = true;
     try {
+      if (links) this.setMusicLinks();
       this.setDriftFor(drifting, false);
       this.setRangeDrift(false);
       this.setDriftRanges({});
       for (const { row, normal } of rows) row.setValue(normal);
       if (layered) this.restoreMixerSnapshot([]);
       const changed = this.resetToDefaults();
-      if (!changed && !rows.length && !drifting.length && !layered && !hasRanges) return false;
+      if (!changed && !rows.length && !drifting.length && !layered && !hasRanges && !links) return false;
     } finally {
       this.quiet = false;
     }
     this.undoStack.length = Math.min(steps, this.undoStack.length); // one step instead of the one Reset made
-    this.undoStack.push({ all: { look, rows, drifting, ranged, ranges, mixers: layered ? mixers : null }, label: 'Reset all' });
+    this.undoStack.push({ all: { look, rows, drifting, ranged, ranges, mixers: layered ? mixers : null, links }, label: 'Reset all' });
     this.undoGestureKeys.clear();
     this.history.addNote('Reset all');
     return true;
   }
 
-  undoResetAll({ look, rows, drifting, ranged, ranges, mixers }) {
+  undoResetAll({ look, rows, drifting, ranged, ranges, mixers, links }) {
     this.quiet = true;
     try {
+      if (links) this.setMusicLinks(links);
       for (const { row, before } of rows) row.setValue(before);
       if (mixers) this.restoreMixerSnapshot(mixers);
       this.applyLookValues(look);
@@ -2212,7 +2216,7 @@ export class SettingsPanel {
       musicEnabled: 'Turn Music Mode on or off.',
       musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. A beat you tap listens to nothing: press T in time with the music. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
       musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
-      musicSensitivity: 'How strongly the music moves linked controls.',
+      musicSensitivity: 'How strongly the music moves the settings under What the music moves, and the bars of Spectrum.',
       musicResponse: 'How quickly the meters follow the sound.',
       musicDriveBpm: 'Beat used after about 4 seconds of quiet, or all the time with Source on A beat you tap. 0 is off and follows the music only.',
       musicLevel: 'Current loudness. Stays at 0 when the mic is silent.',
@@ -3620,6 +3624,15 @@ export class SettingsPanel {
   applyMusicRoute(name) {
     if (!this.musicMode) return;
     this.musicMode.applyRoute(name);
+    this.showMusicLinks();
+  }
+
+  setMusicLinks(links) {
+    this.musicMode.setLinks(links);
+    this.showMusicLinks();
+  }
+
+  showMusicLinks() {
     for (let i = 0; i < 10; i++) {
       this.state[`musicCh${i}`] = this.musicMode.channels[i] || 'off';
     }
