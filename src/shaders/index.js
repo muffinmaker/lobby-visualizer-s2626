@@ -904,6 +904,11 @@ export const SHADERS = {
 
   flow: {
     label: 'Flow Field',
+    // Which figure the swarm is at (whole part), and how far (the rest). At Speed 12 one takes about a minute.
+    fed: ['uFlowStory'],
+    frame(u, step) {
+      u.uFlowStory.value = u.uFlowGather.value > 0 ? (u.uFlowStory.value + step / 2.1) % 400 : 0;
+    },
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.flow,
       uFlowSwirl: { ...pct(0, 0, 1), label: 'Swirl', help: 'Twists the particles around the middle like a whirlpool. 0 = no twist.' },
@@ -912,6 +917,7 @@ export const SHADERS = {
       uFlowTwinkle: { ...pct(0, 0, 1), label: 'Twinkle', help: 'Particles flicker and some flash bright white, like glitter. 0 = steady.' },
       uRoundShapes: { ...roundShapes(), help: 'Keeps the field shape as it should be on a wide screen: at 100 a circle is a circle, at 0 it is squeezed sideways, as in older looks. Rectangle has no use for it.' },
       uFlowRainbow: { ...pct(0, 0, 1), label: 'Rainbow mix', help: 'Gives each particle its own color from the palette. 0 = colors follow the normal flow.' },
+      uFlowGather: { ...pct(0, 0, 1), label: 'Gathers into figures', help: 'The swarm flies about freely, gathers into a figure and lets go again: a fish that swims, a butterfly that flaps its wings, a flower that opens, a spiral. About one a minute. Lower = looser figures. 0 = only the swarm.' },
       uFlowDotShape: { ...choice(0, 'Dot shape', ['Soft dot', 'Ring', 'Sparkle', 'Square']), help: 'The shape drawn for each particle. Soft dot is the normal look.' },
     },
     vertex: /* glsl */ `
@@ -947,6 +953,8 @@ export const SHADERS = {
       uniform float uFlowBreathe;
       uniform float uFlowTwinkle;
       uniform float uFlowRainbow;
+      uniform float uFlowGather;
+      uniform float uFlowStory;
       ${TAPS_GLSL}
       ${PALETTE_UNIFORMS}
       ${PALETTE_FN}
@@ -1084,6 +1092,40 @@ export const SHADERS = {
         return vec2(cos(turns), sin(turns)) * rad;
       }
 
+      // Where this dot belongs in a figure, in picture heights from the middle. open: 0-1, how far the figure has come.
+      vec2 figure(float kind, vec2 seed, float life, float t, float open) { // t: 0-70, about seconds
+        float a = seed.x * 3.14159265;
+        float fill = sqrt(abs(seed.y)); // spread evenly from the middle to the edge
+        if (kind < 0.5) {
+          // A fish. Its body bends more towards the tail.
+          vec2 p = vec2(cos(a) - 0.7071 * sin(a) * sin(a), cos(a) * sin(a)) * vec2(0.36, 0.42) * mix(fill, 1.0, 0.35 * step(0.6, life));
+          p.y += 0.05 * (0.36 - p.x) * sin(t * 2.2 + p.x * 7.0) * 1.6;
+          return p + vec2(0.05 * sin(t * 0.31), 0.035 * sin(t * 0.47));
+        }
+        if (kind < 1.5) {
+          // A butterfly.
+          float r = exp(sin(a)) - 2.0 * cos(4.0 * a) + pow(sin((2.0 * a - 3.14159265) / 24.0), 5.0);
+          vec2 p = vec2(cos(a), sin(a)) * r * 0.115 * mix(fill, 1.0, 0.45 * step(0.5, life));
+          p.x *= 0.95 + 0.25 * cos(t * 1.5);
+          return p + vec2(0.0, 0.02 * sin(t * 1.5) - 0.03);
+        }
+        if (kind < 2.5) {
+          // A flower: a heart, and two rings of petals that open after each other.
+          if (life < 0.14) return vec2(cos(a), sin(a)) * fill * 0.07;
+          float outer = step(0.45, life);
+          float n = 5.0 + 3.0 * outer;
+          float grown = smoothstep(0.3 * outer, 0.55 + 0.45 * outer, open);
+          float petal = pow(abs(cos(a * n * 0.5)), 0.55);
+          float turn = a + t * mix(0.05, -0.035, outer);
+          return vec2(cos(turn), sin(turn)) * mix(0.07, mix(0.24, 0.42, outer) * petal, mix(0.35, 1.0, fill) * grown);
+        }
+        // A spiral with three arms that turns.
+        float r = pow(abs(seed.y), 0.6);
+        float arm = floor(life * 3.0) * 2.0943951;
+        float ang = arm + r * 5.0 - t * 0.14 + seed.x * (0.2 + 0.25 * (1.0 - r));
+        return vec2(cos(ang), sin(ang)) * r * 0.45;
+      }
+
       float heartField(vec2 p) {
         p *= 2.0;
         p.y += 0.25;
@@ -1163,6 +1205,18 @@ export const SHADERS = {
         pos *= uFieldShape < 0.5 ? vec2(1.0 / aspect, 1.0) : mix(vec2(1.0 / aspect, 1.0), vec2(clamp(uAspect * 1.1, 0.5, 1.0)), uRoundShapes);
         float zoom = clamp(pow(max(abs(uZoom), 0.005), 0.55), 0.08, 8.0);
         pos /= zoom;
+        if (uFlowGather > 0.001) {
+          float at = fract(uFlowStory);
+          float turn = 0.45 * fract(life * 29.3); // every dot sets off at its own moment
+          float here = smoothstep(turn, turn + 0.55, (at - 0.12) / 0.3) * (1.0 - smoothstep(turn, turn + 0.55, (at - 0.74) / 0.26));
+          here *= uFlowGather * part * (1.0 - leaving);
+          vec2 to = figure(mod(floor(uFlowStory) + uLifeKind, 4.0), seed, life, at * 70.0, smoothstep(0.22, 0.6, at));
+          to *= 5.2 * clamp(uAspect * 1.1, 0.5, 1.0) / pow(zoom, 0.5);
+          // They come in along a curve, not in a straight line.
+          float bend = (1.0 - here) * here * 2.4;
+          to = mat2(cos(bend), sin(bend), -sin(bend), cos(bend)) * to;
+          pos = mix(pos, to, here);
+        }
         pos -= vec2(uPanX, uPanY);
 
         float colliderActive = step(0.5, uLogoCollider) * step(0.5, uLogoColliderVisible);

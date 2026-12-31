@@ -1363,6 +1363,10 @@ export const PRESET_LIST = [
     uSpeed: 12, uScale: 10, uComplexity: 50, uBrightness: 56, uSaturation: 80, uBloom: 34, uParticleCount: 22, uPointSize: 12, uTrailDecay: 55,
     uFlowTwinkle: 25, uFieldShape: 1, uMotion: 0, uSizeSpread: 60, uZoom: 62, uPalette: 32, uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
   } },
+  { name: 'Swarm of Figures', shader: 'flow', values: {
+    uSpeed: 12, uScale: 11, uComplexity: 40, uBrightness: 82, uSaturation: 90, uBloom: 50, uParticleCount: 85, uPointSize: 3, uFieldShape: 1,
+    uMotion: 0, uFieldScale: 95, uShapeSize: 100, uSizeSpread: 60, uTrailDecay: 0, uZoom: 42, uPalette: 32, uFlowGather: 100,
+  } },
   { name: 'Growing Crystal', shader: 'kaleido', values: {
     uSpeed: 11, uScale: 18, uComplexity: 72, uBrightness: 54, uSaturation: 80, uBloom: 26, uSegments: 6, uRingCount: 8, uWarp: 58, uNoise: 25,
     uCenterShape: 4, uCenterSize: 26, uShapeCount: 3, uShape2: 5, uLineWidth: 5, uPalette: 40, uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
