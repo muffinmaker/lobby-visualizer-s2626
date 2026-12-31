@@ -1743,9 +1743,10 @@ async function start() {
     visualizer.audioBeat = musicMode.enabled ? (musicMode.smoothed.beat || 0) : 0;
     textOverlay.setBeat(visualizer.calm ? 0 : visualizer.audioBeat);
 
-    if (musicMode.enabled && !presetManager.isTransitioning) {
+    // While a preset changes the music rests, but not its links: a linked setting would lag behind and then jump.
+    if (musicMode.enabled && (!presetManager.isTransitioning || musicMode.hasLinks)) {
       musicMode.currentShader = shader;
-      musicMode.driftManager = driftManager;
+      musicMode.driftManager = presetManager.isTransitioning ? null : driftManager;
       musicMode.getLiveValues = () => settings.getValues();
       musicMode.update(dt);
       visualizer.playOnTop(musicMode.linkMoves(visualizer.values, dt, visualizer.calm), 'music');
