@@ -22,9 +22,9 @@ export const MOODS = [
       ['metaballs', ['Lava Lamp']],
       ['lace', ['Aurora Lace', 'Pearl Net']],
       ['water', ['Still Water', 'Moon Glitter']],
-      ['flow', ['Gentle Drift', 'Lumis Stream']],
+      ['flow', ['Gentle Drift', 'Lumis Stream', 'Swarm of Figures']],
       ['layers', ['Underwater Pond']],
-      ['spiro', ['Calm Orbits', 'Slow Ink']],
+      ['spiro', ['Calm Orbits', 'Slow Ink', 'Flower of Pens']],
       ['marble', ['Soap Pearl']],
     ],
   },
@@ -42,6 +42,7 @@ export const MOODS = [
       ['mandala', ['Flower Sun at Sea']],
       ['sunwindow', ['Meadow in Glass']],
       ['skygarden', ['The Old Greenhouse', 'Little Farms']],
+      ['flow', ['Swarm of Figures']],
     ],
   },
   {
@@ -102,6 +103,7 @@ export const MOODS = [
       ['water', ['A Day at the Lake']],
       ['particles', ['Floating Bubbles']],
       ['jelly', ['Lagoon Drift']],
+      ['spiro', ['Flower of Pens']],
     ],
   },
   {
@@ -154,6 +156,7 @@ export const MOODS = [
       ['tunnel', ['Helix Tunnel', 'Neon Tunnel']],
       ['spocks', ['Warp Tunnel']],
       ['metaballs', ['Neon Links', 'Neon Drops']],
+      ['coderain', ['Pictures in the Rain']],
     ],
   },
   {
