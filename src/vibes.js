@@ -283,14 +283,14 @@ export class VibePlan {
     this.list = null;
   }
 
-  /** The lines of one mood: [{ visual, presets, saved }]. */
+  /** The lines of one mood: [{ mood, visual, presets, saved }]. */
   linesOf(id) {
     if (id === EVERYTHING || id === MINE) {
       const saved = id === MINE;
       const visuals = saved ? this.savedVisuals() : SHOW_IDS();
-      return visuals.flatMap((visual) => inRows(this.presetsOf(visual, saved)).map((presets) => ({ visual, presets, saved })));
+      return visuals.flatMap((visual) => inRows(this.presetsOf(visual, saved)).map((presets) => ({ mood: id, visual, presets, saved })));
     }
-    return answer(MOODS, id).plays.map(([visual, presets]) => ({ visual, presets, saved: false }));
+    return answer(MOODS, id).plays.map(([visual, presets]) => ({ mood: id, visual, presets, saved: false }));
   }
 
   /**

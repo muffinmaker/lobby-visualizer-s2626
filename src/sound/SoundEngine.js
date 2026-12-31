@@ -7,6 +7,7 @@ import { Kit, SoundStore } from './instruments.js';
 import { Airs, Memory, Soundscape, airOf, recipeFor } from './soundscapes.js';
 import { playClick } from './clickSounds.js';
 import { Moves, Sky, passing } from './momentSounds.js';
+import { CUT, FLOW, JOIN_GAP, forShow, joinIn } from './showSound.js';
 import { melt, Stairs, swimIn, tower } from './sceneSounds.js';
 
 /** Our ears hear loudness in steps, so a slider's 50 is a quarter of the strength. */
@@ -39,6 +40,12 @@ export const STILL_WORLD = {
   full: 0.5, // the Liveliness slider
   choir: 0.4,
   calm: false,
+  show: null, // { mood, energy } while a show runs (showSound.js)
+  pace: 1, // times the speed of the picture; this and the next three come from the show
+  beat: 1, // how much of the steady patterns
+  gentle: false, // without what would startle somebody
+  from: 0, // how grown a new soundscape is at least
+  carpet: 0, // how much of the long chords there is at least
 };
 
 export class SoundEngine {
@@ -100,6 +107,7 @@ export class SoundEngine {
     own[0].connect(this.parts.moments.dry);
     this.moves = new Moves(new Kit(ctx, this.store, ...own));
     this.lastPass = -9;
+    this.lastJoin = { comes: -99, leaves: -99 };
     this.loud = {}; // how loud each part is on its way to be (a browser does not say so of a part that is silent)
     this.memory = new Memory();
     this.scapes = [];
@@ -129,7 +137,7 @@ export class SoundEngine {
 
   /** Call about ten times a second: it plans what comes in the next moments. */
   update(world = {}) {
-    this.world = { ...STILL_WORLD, ...world };
+    this.world = forShow({ ...STILL_WORLD, ...world });
     const { visual, layers, weather, scenes, deep } = this.world;
     const now = this.ctx.currentTime;
     this.memory.cool(Math.max(0, now - this.lastUpdate));
@@ -140,8 +148,10 @@ export class SoundEngine {
       return !gone;
     });
     if (visual !== this.current?.visual) {
-      this.current?.leave(now);
-      if (visual) this.arrive(visual, now);
+      const before = this.current;
+      const way = this.world.show && before ? FLOW : CUT;
+      before?.leave(now, way);
+      if (visual) this.arrive(visual, now, way, before);
     }
     this.current?.update(now, this.world);
     const place = {};
@@ -175,13 +185,13 @@ export class SoundEngine {
     this.farEcho.gain.setTargetAtTime(echo, now, 0.6);
   }
 
-  arrive(visual, now) {
+  arrive(visual, now, way, before) {
     const { ctx } = this;
     const out = ctx.createGain();
     const echo = ctx.createGain();
     out.connect(this.parts.scape.dry);
     echo.connect(this.parts.scape.echo);
-    this.scapes.push(new Soundscape(new Kit(ctx, this.store, out, echo), visual, this.memory, now, this.world));
+    this.scapes.push(new Soundscape(new Kit(ctx, this.store, out, echo), visual, this.memory, now, { ...this.world, way, before }));
   }
 
   /** A click on the picture. Quick rows of them get a little shorter in between, never a wall of sound. */
@@ -204,7 +214,7 @@ export class SoundEngine {
   changed({ visual = false } = {}) {
     const now = this.ctx.currentTime;
     if (!visual) this.current?.turnPage(now, this.world);
-    if (now - this.lastPass > (visual ? 0.6 : 1.5)) passing(this.passes, { visual, calm: this.world.calm });
+    if (now - this.lastPass > (visual ? 0.6 : 1.5)) passing(this.passes, { visual, calm: this.world.calm, show: Boolean(this.world.show) });
     this.lastPass = now;
   }
 
@@ -215,6 +225,16 @@ export class SoundEngine {
 
   swimIn(about) {
     swimIn(this.passes, about);
+  }
+
+  /** Auto brings in a slider, or takes one back (src/fewAtATime.js). Not all of them, and not while a look comes on. */
+  joined({ comes, family }) {
+    const now = this.ctx.currentTime;
+    const what = comes ? 'comes' : 'leaves';
+    if (!this.current || now - this.lastPass < 4 || now - this.lastJoin[what] < JOIN_GAP[what] * (this.world.calm ? 1.6 : 1)) return;
+    this.lastJoin[what] = now;
+    const { recipe, root } = this.current;
+    joinIn(this.passes, { comes, family, root, light: Math.min(1, recipe.light * (0.5 + this.world.light)), calm: this.world.calm });
   }
 
   /** The 3D shape melts into another one, or (null) stops doing so halfway. */

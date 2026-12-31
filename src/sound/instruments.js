@@ -184,6 +184,9 @@ function swell(param, at, { attack, hold = 0, release, level }) {
   return at + attack + hold + release * 1.8;
 }
 
+/** How a held sound comes up: attack and hold as parts of its length. soon: in this many seconds instead, and it holds longer. */
+const rise = (length, attack, hold, soon = length * attack) => ({ attack: soon, hold: length * (attack + hold) - soon });
+
 /** Loudness of something struck: there at once, then it rings out. */
 const struck = (param, at, level, ring, attack = 0.004) => swell(param, at, { attack, release: ring, level });
 
@@ -263,13 +266,13 @@ export class Kit {
   // ---------- held sounds ----------
 
   /** A warm carpet of slightly different waves that opens and closes slowly. */
-  pad({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.5 }) {
+  pad({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.5, soon }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const low = this.filter('lowpass', 300, 0.5);
     const top = Math.min(6000, 300 + freq * (1.4 + 6 * light));
     low.frequency.setValueAtTime(260, at);
-    low.frequency.linearRampToValueAtTime(top, at + length * 0.5);
+    low.frequency.linearRampToValueAtTime(top, at + (soon ?? length * 0.5));
     low.frequency.linearRampToValueAtTime(260 + freq * 0.8, at + length * 1.3);
     const tones = [['sawtooth', -5, 0.28], ['sawtooth', 6, 0.28], ['triangle', 0, 0.75]].map(([type, cents, loud]) => {
       const osc = this.tone(type, freq, at);
@@ -280,12 +283,12 @@ export class Kit {
       return osc;
     });
     low.connect(input);
-    const end = swell(input.gain, at, { attack: length * 0.3, hold: length * 0.6, release: length * 0.7, level });
+    const end = swell(input.gain, at, { ...rise(length, 0.3, 0.6, soon), release: length * 0.7, level });
     this.run(tones, [...nodes, low], at, end);
   }
 
   /** A few violins and cellos: brighter than the pad, with a bow that never moves quite evenly. */
-  strings({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.6 }) {
+  strings({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.6, soon }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const low = this.filter('lowpass', 900 + 3200 * light, 0.4);
@@ -303,12 +306,12 @@ export class Kit {
       return osc;
     });
     low.connect(thin).connect(input);
-    const end = swell(input.gain, at, { attack: length * 0.35, hold: length * 0.45, release: length * 0.7, level: level * 0.42 });
+    const end = swell(input.gain, at, { ...rise(length, 0.35, 0.45, soon), release: length * 0.7, level: level * 0.42 });
     this.run([...bows, wobble], [...nodes, low, thin, depth], at, end);
   }
 
   /** A small old organ: pipes of one, two, three and four times the note, and a slow tremble. */
-  organ({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.5 }) {
+  organ({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.5, soon }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const shake = this.gain(0.85);
@@ -324,7 +327,7 @@ export class Kit {
       nodes.push(part);
       return osc;
     });
-    const end = swell(input.gain, at, { attack: length * 0.2, hold: length * 0.65, release: length * 0.55, level: level * 0.8 });
+    const end = swell(input.gain, at, { ...rise(length, 0.2, 0.65, soon), release: length * 0.55, level: level * 0.8 });
     this.run([...pipes, tremble], [...nodes, shake, depth], at, end);
   }
 
@@ -378,7 +381,7 @@ export class Kit {
   }
 
   /** Glass rubbed with a wet finger: nearly pure tones that breathe. */
-  glass({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.7 }) {
+  glass({ freq, at, level = 0.1, length = 12, pan = 0, light = 0.5, echo = 0.7, soon }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(pan, echo);
     const tones = [[1, 1], [2.003, 0.22 + 0.2 * light], [3.01, 0.05 + 0.12 * light]].map(([times, loud], i) => {
@@ -391,7 +394,7 @@ export class Kit {
       nodes.push(part, depth);
       return [osc, breath];
     }).flat();
-    const end = swell(input.gain, at, { attack: length * 0.3, hold: length * 0.55, release: length * 0.7, level });
+    const end = swell(input.gain, at, { ...rise(length, 0.3, 0.55, soon), release: length * 0.7, level });
     this.run(tones, nodes, at, end);
   }
 
@@ -441,7 +444,7 @@ export class Kit {
   }
 
   /** The deep note under everything. */
-  drone({ freq, at, level = 0.1, length = 20, light = 0.5 }) {
+  drone({ freq, at, level = 0.1, length = 20, light = 0.5, soon }) {
     if (!this.free) return;
     const { input, nodes } = this.spot(0, 0.15);
     const low = this.filter('lowpass', 120 + 320 * light, 0.6);
@@ -453,7 +456,7 @@ export class Kit {
       return osc;
     });
     low.connect(input);
-    const end = swell(input.gain, at, { attack: length * 0.3, hold: length * 0.65, release: length * 0.7, level });
+    const end = swell(input.gain, at, { ...rise(length, 0.3, 0.65, soon), release: length * 0.7, level });
     this.run(tones, [...nodes, low], at, end);
   }
 

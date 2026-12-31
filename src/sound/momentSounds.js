@@ -191,10 +191,11 @@ export class Moves {
 // ---------- from one look to the next ----------
 
 /** A breath of air: longer and lower when the visual changes, short when only the preset does. */
-export function passing(kit, { visual, calm }) {
+/** show: nobody pressed anything, and it comes by hundreds of times a day: only a breath. */
+export function passing(kit, { visual, calm, show = false }) {
   const at = kit.ctx.currentTime + 0.01;
-  const level = (visual ? 0.12 : 0.11) * (calm ? 0.5 : 1);
-  const length = (visual ? 1.8 : 0.9) * (calm ? 1.6 : 1);
+  const level = (visual ? 0.12 : 0.11) * (calm ? 0.5 : 1) * (show ? 0.4 : 1);
+  const length = (visual ? 1.8 : 0.9) * (calm || show ? 1.6 : 1);
   kit.whoosh({ at, length, from: visual ? 240 : 500, to: visual ? 1300 : 1900, level, pan: -0.5, narrow: 0.9, echo: 0.9, peak: 0.6 });
   kit.whoosh({ at: at + 0.12, length, from: visual ? 1500 : 2300, to: visual ? 320 : 700, level: level * 0.7, pan: 0.5, narrow: 0.9, echo: 0.9, peak: 0.45 });
 }

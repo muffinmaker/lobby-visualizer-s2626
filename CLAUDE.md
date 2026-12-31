@@ -101,6 +101,7 @@ Fullscreen WebGL picture for lobby screens (Three.js, lil-gui, Vite). README.md 
 - The voice talks about what people see at that moment: `IN_BLOOM` for a new visual, `MOMENTS` for the rest (`src/sound/spokenLines.js`).
 - While Music Mode listens to the room, its own sound is silent (`heard()` in `src/sound/ownSound.js`), or the picture would react to itself.
 - Calm: anything sudden is left out or softened (`CALM_SOUND`, `SUDDEN`, `calmly`).
+- In a show (`world.show`, Kiosk and Performance) looks flow into each other instead of making way at once (`FLOW` in `src/sound/showSound.js`), a new look starts with part of its music, and the mood and energy change the music on top of the sliders. A new mood in `src/vibes.js` gets a line in `MOOD_SOUND`. It plays for hours: what comes with every look or every slider of Auto (`joined`) stays very soft, with a pause in between.
 - No sound files and no voices from the internet: words on a lobby screen stay on the device.
 - After a change run `node scripts/sound-check.mjs`: it finds what is silent, too loud or distorted.
 

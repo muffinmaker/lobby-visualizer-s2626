@@ -218,6 +218,7 @@ flowchart TD
 | `src/surface.js` | Surface & Texture: shine, bumps and wear, and how a visual puts a material on its own shapes. |
 | `src/surfaceMaps.js` | Paints the eight materials (stone, wood, bricks…), once, when one is picked. |
 | `src/sound/ownSound.js` | The visualizer's own sound: the switch, the volumes, when it must be silent, and when the voice speaks. |
+| `src/sound/showSound.js` | The sound of a show: what each mood and energy does to the music, how one look flows into the next, and the soft notes when Auto brings something in. |
 | `src/sound/soundscapes.js` | One recipe for each visual (mood, chords, instruments, the sounds of the place), and the composer that plays it. |
 | `src/sound/galaxySounds.js` | What each kind of galaxy changes in that music. |
 | `src/sound/sceneSounds.js`, `src/sound/pictureNow.js` | Sounds for what starts by itself in a picture (towers, jellyfish, the endless zoom), and what the picture shows at this moment. |
@@ -393,6 +394,8 @@ Presets with a 🌱 in front of their name live. Every visual has at least one, 
 - **Energy**: how fast things move and how long each look stays (Slow is about 40 seconds, Lively about 20; Seconds per preset stretches all of them).
 - **Colors**: as the presets are, or warm, cool, soft, bright or gold. Looks that only make sense in their own colors, such as brass gears, keep them.
 - **Sliders play by themselves**: off, a few at a time, or more.
+
+With the sound on (S), the music fits the answers: Calm & dreamy is slow and soft with more singing and no beat, Party is bright and busy, and Slow or Lively change the tempo. One look's music flows into the next, and now and then a few soft notes tell that a slider came in or went back. Your own sound sliders stay where they are.
 
 The line at the bottom says how long the playlist is. After the last look it starts again in another order, with other shapes.
 

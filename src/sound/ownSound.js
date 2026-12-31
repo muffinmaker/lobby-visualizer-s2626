@@ -247,6 +247,11 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     noticeMelting(world);
   }
 
+  /** Auto brings in a slider or takes one back. */
+  const joined = (about) => {
+    if (on && !paused && engine && mayPlay()) engine.joined(about);
+  };
+
   const mayPlay = () => engine.ctx.state === 'running' && heard().scape && settings.soundMood === 'match';
 
   /** Buildings that start to rise or to sink. Not all of them: a big city would be a lot of notes. */
@@ -417,6 +422,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
       // With another mood picked, the clicks still sound like what they do.
       engine.click({ x, y, visual: visual === 'particles' && world.galaxy ? 'galaxy' : visual, size, calm: world.calm, choice: settings.soundClickKind });
     },
+    joined,
     /** The visual on the screen grows, blooms or is born again (src/lifeCycle.js). */
     lived(event) {
       const { visual, shown } = getWorld();

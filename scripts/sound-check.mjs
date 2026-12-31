@@ -170,7 +170,7 @@ const problems = [];
 const jobs = [];
 const measure = (name, job, limits) => jobs.push({ name, job, limits });
 const soundscapes = new Map();
-function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud: perSecond, like, ...got }) {
+function report({ name, job, limits: { quiet, loud, peak = -1, gap } }, { file, loud: perSecond, like, ...got }) {
   if (job.start && !job.clicks && !name.startsWith('scene')) soundscapes.set(name, { like, small: got.small, rms: got.rms });
   if (file) save(name.replace(/\W+/g, '-'), file);
   const wrong = [];
@@ -178,6 +178,8 @@ function report({ name, job, limits: { quiet, loud, peak = -1 } }, { file, loud:
   if (got.small < quiet) wrong.push('too soft');
   if (got.rms > loud) wrong.push('too loud');
   if (got.peak > peak) wrong.push('distorted');
+  // Three seconds in a row that are much softer than the rest: the music fell away between two looks.
+  if (gap) perSecond.forEach((_, i) => i > 4 && i < perSecond.length - 2 && Math.max(...perSecond.slice(i, i + 3)) < got.rms - gap && wrong.push(`a gap at ${i} s`));
   if (wrong.length) problems.push(`${name}: ${wrong.join(', ')}`);
   console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name.padEnd(24)} loudness ${String(got.rms).padStart(6)}  on a small speaker ${String(got.small).padStart(6)}  peak ${String(got.peak).padStart(6)}  sharpest ${String(got.jump).padEnd(5)}  notes ${String(got.most).padStart(2)}  ${job.seconds > 15 ? perSecond.filter((_, i) => i % Math.ceil(job.seconds / 12) === 0).join(' ') : ''} ${wrong.join(', ')}`);
 }
@@ -207,6 +209,24 @@ if (!ONLY.length || ONLY.includes('scenes')) {
   measure('scene jellyfish rising', { ...all('jelly', {}), events: [0.2, 0.6, 1].map((size, i) => ({ at: 3 + i * 8, call: 'swimIn', with: [{ size, pan: 0.4 }] })) }, { quiet: -36, loud: -18 });
   measure('scene shapes that melt', { visual: 'marble', seconds: 40, start: 120, world, events: [{ at: 2, call: 'melt', with: [{ from: 6, to: 9 }] }, { at: 21, call: 'melt', with: [{ from: 9, to: 14 }] }] }, { quiet: -40, loud: -18 });
   for (const [name, pace] of [['', 0.135], [' fast', 0.45], [' out', -0.135]]) measure(`endless zoom${name}`, { visual: null, seconds: 24, world: { ...world, visual: 'mandala', deep: { pace, twist: 0.05, main: 1, page: null } }, start: 0 }, { quiet: -48, loud: -18 });
+}
+if (!ONLY.length || ONLY.includes('show')) {
+  // A Kiosk show: four looks after each other, each young when it comes on, and what Auto brings in.
+  const { MOOD_SOUND } = await page.evaluate(async () => ({ MOOD_SOUND: (await import('/src/sound/showSound.js')).MOOD_SOUND }));
+  problems.push(...await page.evaluate(async () => {
+    const { MOODS, ENERGIES } = await import('/src/vibes.js');
+    const { MOOD_SOUND: moods, ENERGY_SOUND } = await import('/src/sound/showSound.js');
+    return [...MOODS.filter(({ id }) => !moods[id]), ...ENERGIES.filter(({ id }) => !ENERGY_SOUND[id])].map(({ id }) => `${id}: showSound.js says nothing about it`);
+  }));
+  const shows = { dreamy: ['smoke', 'jelly', 'lace', 'flow'], nature: ['landscape', 'aurora', 'water', 'frost'], space: ['orb', 'wormhole', 'aurora', 'tunnel'], cozy: ['smoke', 'mirrors', 'rain', 'frost'], elegant: ['marble', 'gem', 'ribbons', 'gears'], fresh: ['skygarden', 'sunwindow', 'mandala', 'kaleido'], playful: ['gears', 'metaballs', 'illusions', 'knot'], party: ['spectrum', 'kaleido', 'fireworks', 'spiro'], future: ['city', 'coderain', 'life', 'metaballs'], hypnotic: ['illusions', 'fractals', 'cyclic', 'reaction'] };
+  for (const mood of Object.keys(MOOD_SOUND)) {
+    const [visual, ...rest] = shows[mood];
+    const energy = { dreamy: 'slow', space: 'slow', party: 'lively', playful: 'lively' }[mood] ?? 'medium';
+    const worlds = [visual, ...rest].flatMap((each, i) => [0.15, 0.6, 1, 0.5].map((grown, k) => ({ at: i * 20 + k * 5, visual: each, grown })));
+    const events = rest.map((_, i) => ({ at: 20 * (i + 1), call: 'changed', with: [{ visual: true }] })).concat([{ at: 8, call: 'joined', with: [{ comes: true, family: 'guest' }] }, { at: 35, call: 'joined', with: [{ comes: false, family: 'guest' }] }]);
+    measure(`show ${mood}`, { visual, seconds: 80, world: { ...world, show: { mood, energy } }, worlds, events }, { quiet: -40, loud: -17, gap: 11 });
+  }
+  for (const comes of [true, false]) measure(`Auto ${comes ? 'brings in' : 'takes back'}`, { visual: 'marble', seconds: 9, volumes: {}, world, events: [{ at: 4.5, call: 'joined', with: [{ comes, family: 'guest' }] }] }, { quiet: -60, loud: -18, peak: -6 });
 }
 // The voice has something to say about every visual.
 problems.push(...await page.evaluate(async (ids) => {

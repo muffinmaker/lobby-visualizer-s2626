@@ -56,10 +56,11 @@ const GUESTS = [
 export class FewAtATime {
   /**
    * specs(): every setting there is, own(): only those of the visual on screen, visual(): its id.
+   * heard({ key, family, comes }): one comes in, or goes back (its own sound follows along).
    * taken(key): something else moves it, or its section is locked. warm(values): these are about to be drawn.
    */
-  constructor({ specs, own, values, visual, taken = () => false, warm = () => {} }) {
-    Object.assign(this, { specs, own, values, visual, taken, warm });
+  constructor({ specs, own, values, visual, taken = () => false, warm = () => {}, heard = () => {} }) {
+    Object.assign(this, { specs, own, values, visual, taken, warm, heard });
     this.voices = []; // the oldest first: { key, family, base, to, pos, gave, at, way }
     this.recent = [];
     this.on = false;
@@ -191,10 +192,14 @@ export class FewAtATime {
     this.coming = null;
     if (coming && values[coming.key] === coming.base && !this.taken(coming.key)) {
       this.voices.push({ ...coming, at: 0, way: 1, gave: coming.base });
+      this.heard({ key: coming.key, family: coming.family, comes: true });
       this.recent.push(coming.key);
       if (this.recent.length > REMEMBERED_SMALL) this.recent.shift();
     }
     const playing = this.voices.filter((voice) => voice.way > 0);
-    for (const voice of playing.slice(0, Math.max(0, playing.length - room))) voice.way = -1;
+    for (const voice of playing.slice(0, Math.max(0, playing.length - room))) {
+      voice.way = -1;
+      this.heard({ key: voice.key, family: voice.family, comes: false });
+    }
   }
 }
