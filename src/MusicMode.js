@@ -18,6 +18,14 @@ const DRIVE_AFTER_QUIET = 4;
 const QUIET_RMS = 0.03;
 /** A band must move at least this much (0-1) before auto-level spreads it to full range. */
 const MIN_RANGE = 0.08;
+/** Loudness is 0-1 over 84 dB. A rise under the first number is noise, one under the second is not a full hit. */
+const HIT_NOISE = 0.05;
+const HIT_SMALLEST = 0.12;
+/** A band this little above its quietest moment is hiss or silence, and this much above it (0-1 again) is music. */
+const HISS_RANGE = 0.09;
+const MUSIC_RANGE = 0.18;
+/** Hits closer together than this, in seconds, may not make a linked setting go up and down each time. */
+const FLICKER_GAP = 0.36;
 /** The tapped beat before anyone has tapped. */
 const TAP_BPM = 120;
 
@@ -36,11 +44,20 @@ class BandLeveler {
     this.peak = 0;
   }
 
+  /** 0 while there is only hiss or silence, 1 for music. */
+  get music() {
+    return clamp((this.loud - this.hush - HISS_RANGE) / (MUSIC_RANGE - HISS_RANGE), 0, 1);
+  }
+
   level(v, dt) {
     if (this.floor === null) {
+      this.hush = v * 0.85; // it may start in the middle of a song
+      this.loud = v;
       this.floor = v;
       this.peak = v + MIN_RANGE;
     }
+    this.hush = lerp(this.hush, v, ease(dt, v < this.hush ? 0.4 : 60));
+    this.loud = Math.max(v, lerp(this.loud, v, ease(dt, 1)));
     // Floor drops quickly to quiet moments and creeps up slowly.
     this.floor = lerp(this.floor, v, ease(dt, v < this.floor ? 0.4 : 10));
     // Peak jumps up at once and relaxes toward the floor over a few seconds.
@@ -48,6 +65,44 @@ class BandLeveler {
     else this.peak = lerp(this.peak, this.floor, ease(dt, 5));
     const range = Math.max(this.peak - this.floor, MIN_RANGE);
     return clamp((v - this.floor) / range, 0, 1);
+  }
+}
+
+/**
+ * Hits for the links: a drum is a sudden rise, a held bass note or steady hiss is not. Gives 0-1, where 1 is
+ * as strong as the strong hits of the last seconds, so quiet songs move a setting as far as loud ones.
+ */
+class HitFollower {
+  constructor() {
+    this.usual = null;
+    this.strong = HIT_SMALLEST;
+    this.goal = 0;
+    this.out = 0;
+    this.since = 1;
+    this.gap = 1;
+    this.rising = false;
+  }
+
+  update(v, dt, attack, release) {
+    this.usual ??= v;
+    const rise = Math.max(0, v - this.usual - HIT_NOISE);
+    this.usual = lerp(this.usual, v, ease(dt, v < this.usual ? 0.05 : 0.12));
+    this.strong = Math.max(rise, lerp(this.strong, HIT_SMALLEST, ease(dt, 8)));
+    // A click can be over within one frame: it counts a little longer.
+    this.goal = Math.max(clamp(rise / this.strong, 0, 1), this.goal - dt / 0.15);
+    const { goal } = this;
+    this.since += dt;
+    if (goal > this.out && goal > 0.4) {
+      if (!this.rising) {
+        this.gap = this.since;
+        this.since = 0;
+      }
+      this.rising = true;
+    } else if (goal < 0.2) this.rising = false;
+    // Hits that follow each other faster than three a second would flicker: then it stays up in between.
+    const slow = this.gap < FLICKER_GAP && this.since < FLICKER_GAP ? 4 : 1;
+    this.out = lerp(this.out, goal, ease(dt, goal > this.out ? attack : release * slow));
+    return this.out;
   }
 }
 
@@ -167,6 +222,9 @@ export class MusicMode {
     this.assignments = this.loadAssignments();
     /** Calm: the sounds again, but slow. */
     this.slow = {};
+    /** What the links follow, 0-1 (hearForLinks). The looks themselves follow `smoothed`. */
+    this.heard = {};
+    this.hits = {};
     this.onDisabled = null;
     /** Gives the visualizer's own sound to listen to: { stream, close } (src/sound/ownSound.js). */
     this.openEar = null;
@@ -235,7 +293,7 @@ export class MusicMode {
       if (!spec || spec.max == null || !sound || sound === 'off') continue;
       const { min = 0, max } = spec;
       const now = values[key] ?? spec.value;
-      let level = this.smoothed[sound] ?? 0;
+      let level = this.heard[sound] ?? 0;
       let reach = (max - min) * LINK_REACH * (this.sensitivity / 100);
       if (calm) {
         level = this.slow[key] = lerp(this.slow[key] ?? 0, level, ease(dt, CALM_PLAY.seconds));
@@ -443,6 +501,8 @@ export class MusicMode {
   /** Clear auto-level and beat tracking, e.g. after a new source starts. */
   resetDetection() {
     for (const leveler of Object.values(this.levelers)) leveler.reset();
+    this.hits = {};
+    this.heard = {};
     this.prevLow = null;
     this.fluxMean = 0;
     this.fluxVar = 0;
@@ -501,11 +561,13 @@ export class MusicMode {
     for (let i = 0; i < len; i++) total += this.freqData[i];
     const rawEnergy = Math.max(total / len / 255, Math.min(1, rms * 3.2));
 
-    const kick = this.levelBand('kick', band(20, 120), dt);
+    const kickBand = band(20, 120);
+    const hihatBand = band(6000, 16000);
+    const kick = this.levelBand('kick', kickBand, dt);
     const bass = this.levelBand('bass', band(20, 250), dt);
     const mid = this.levelBand('mid', band(250, 2000), dt);
     const high = this.levelBand('high', band(2000, 8000), dt);
-    const hihat = this.levelBand('hihat', band(6000, 16000), dt);
+    const hihat = this.levelBand('hihat', hihatBand, dt);
     const energy = this.levelBand('energy', rawEnergy, dt);
     const treble = high;
 
@@ -541,7 +603,41 @@ export class MusicMode {
     this.fluxMean += diff * k;
     this.fluxVar = (1 - k) * (this.fluxVar + diff * diff * k);
 
-    return { bass, mid, treble, high, energy, beat, kick, hihat, rms };
+    // A melody is a few loud lines in a wide band: its average hardly shows them, its loudest tenth does.
+    const tune = this.hasLinks ? this.levelBand('tune', this.loudestTenth(...binRange(250, 2000)), dt) : mid;
+
+    return { bass, mid, treble, high, energy, beat, kick, hihat, rms, tune, kickBand, hihatBand };
+  }
+
+  loudestTenth(from, to) {
+    const bins = this.freqData.slice(from, to).sort();
+    const count = Math.max(1, Math.round(bins.length / 10));
+    let sum = 0;
+    for (let i = bins.length - count; i < bins.length; i++) sum += bins[i];
+    return sum / count / 255;
+  }
+
+  /**
+   * The sounds as the links hear them. Kick and Hi-hat are the hits only, Beat rises at once and falls slowly,
+   * Mid also hears a single melody, and BPM lets go when the music is over.
+   */
+  hearForLinks(raw, dt, madeUp) {
+    const slack = (100 - this.response) / 100;
+    const attack = 0.02 + slack * 0.08;
+    const release = 0.12 + slack * 0.4;
+    for (const name of ['kick', 'hihat']) {
+      this.hits[name] ??= new HitFollower();
+      this.heard[name] = this.hits[name].update((madeUp ? raw[name] : raw[`${name}Band`]) ?? 0, dt, attack, release);
+    }
+    const { heard } = this;
+    heard.beat = lerp(heard.beat ?? 0, this.beatEnv, ease(dt, this.beatEnv > (heard.beat ?? 0) ? attack : release));
+    const k = ease(dt, 0.05 + slack / 2);
+    for (const [name, band] of [['bass', 'bass'], ['mid', madeUp ? 'mid' : 'tune'], ['high', 'high']]) {
+      const music = madeUp ? 1 : this.levelers[band]?.music ?? 0;
+      heard[name] = lerp(heard[name] ?? 0, (raw[band] ?? 0) * music, k);
+    }
+    const over = !madeUp && this.quietTime > DRIVE_AFTER_QUIET;
+    heard.bpm = lerp(heard.bpm ?? 0, over ? 0 : this.smoothed.bpm, ease(dt, 1.5));
   }
 
   update(dt) {
@@ -605,6 +701,8 @@ export class MusicMode {
       const target = key === 'bpm' ? clamp(this.bpm / 180, 0, 1) : key === 'beat' ? this.beatEnv : raw[key] ?? 0;
       this.smoothed[key] = lerp(this.smoothed[key] ?? 0, target, k);
     }
+
+    if (this.hasLinks) this.hearForLinks(raw, dt, drive);
 
     this.level = Math.round(
       clamp((this.smoothed.energy * 0.5 + this.smoothed.bass * 0.3 + this.smoothed.beat * 0.2) * 100, 0, 100),
