@@ -3,6 +3,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_GEMS, MAX_SLABS } from '../../crystalSims.js';
 import { THING_TURNS } from '../../turning.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Crystal 3D: a cluster of growing minerals. GemSim (src/crystalSims.js) works out how far every
 // face has grown; this pass follows light through the stones. A crystal is a set of flat planes,
@@ -29,23 +30,9 @@ export default {
       help: 'Splits the light into rainbow colors inside the stones, like a cut diamond. 0 = off.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uClear;
     uniform float uGlow;
     uniform float uGemLayers;

@@ -7,6 +7,7 @@
 //
 // These are settings of the menu, not of a look: they live in localStorage only, never in
 // presets, share links, Randomize or drift.
+import { keep, recallJson } from './store.js';
 
 const STORAGE_KEY = 'lobby-click-effects';
 const LAYER_ID = 'click-effects-layer';
@@ -76,12 +77,7 @@ function fromOldNames(stored) {
 
 export function loadClickSettings() {
   const out = { ...CLICK_DEFAULTS };
-  let stored = null;
-  try {
-    stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-  } catch {
-    /* unreadable or blocked storage: use the defaults */
-  }
+  let stored = recallJson(STORAGE_KEY);
   if (!stored || typeof stored !== 'object') return out;
   stored = fromOldNames(stored);
   if (Object.values(CLICK_EFFECTS).includes(stored.clickEffect)) out.clickEffect = stored.clickEffect;
@@ -94,11 +90,7 @@ export function loadClickSettings() {
 }
 
 export function saveClickSettings(settings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    /* private mode: just don't remember it */
-  }
+  keep(STORAGE_KEY, settings);
 }
 
 // ---------- which box was pressed ----------

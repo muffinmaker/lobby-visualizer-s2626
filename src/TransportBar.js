@@ -1,8 +1,6 @@
+import { bindBtn, createBtn, createVisualNav, flashButton } from './barButtons.js';
 import { ICONS } from './menuIcons.js';
 import { showPlayPause } from './playPauseIcon.js';
-import { createVisualPicker } from './visualPicker.js';
-
-const FLASH_MS = 1000;
 
 function refitTransportBar(titleEl) {
   const fitWrap = titleEl?.querySelector('.transport-fit');
@@ -42,82 +40,6 @@ function attachTransportFit(guiElement, titleEl) {
   return fit;
 }
 
-function flashButton(btn) {
-  if (!btn) return;
-  clearTimeout(flashButton._timers?.get(btn));
-  btn.classList.remove('is-flash');
-  void btn.offsetWidth;
-  btn.classList.add('is-flash');
-  const timer = setTimeout(() => btn.classList.remove('is-flash'), FLASH_MS);
-  flashButton._timers ??= new WeakMap();
-  flashButton._timers.set(btn, timer);
-}
-
-function createBtn(label, title, className = 'transport-btn', { html = false } = {}) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = className;
-  btn.setAttribute('aria-label', title);
-  btn.setAttribute('title', title);
-  if (html) btn.innerHTML = label;
-  else btn.textContent = label;
-  btn.addEventListener('click', (e) => e.stopPropagation());
-  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-  return btn;
-}
-
-function bindBtn(btn, handler) {
-  btn.addEventListener('click', () => {
-    flashButton(btn);
-    handler?.();
-  });
-}
-
-function createNavGroup({
-  label,
-  prevTitle,
-  nextTitle,
-  onPrev,
-  onNext,
-  labelElement = null,
-  size = 'secondary',
-  labelPosition = 'before',
-  orientation = 'horizontal',
-}) {
-  const group = document.createElement('div');
-  group.className = `transport-group transport-group--${size}`;
-  if (orientation === 'vertical') {
-    group.classList.add('transport-group--vertical');
-  }
-
-  const groupLabel = labelElement ?? document.createElement('span');
-  if (!labelElement) {
-    groupLabel.className = 'transport-group-label';
-    groupLabel.textContent = label;
-  }
-
-  const btnClass =
-    size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
-  const isVertical = orientation === 'vertical';
-  const prev = createBtn(ICONS.prev, prevTitle, btnClass, { html: true });
-  const next = createBtn(ICONS.next, nextTitle, btnClass, { html: true });
-  bindBtn(prev, onPrev);
-  bindBtn(next, onNext);
-
-  if (isVertical) {
-    const stack = document.createElement('div');
-    stack.className = 'transport-nav-stack';
-    stack.append(prev, next);
-    group.append(groupLabel, stack);
-  } else if (labelPosition === 'between') {
-    group.append(prev, groupLabel, next);
-  } else {
-    group.append(groupLabel, prev, next);
-  }
-
-  return { group, groupLabel, prev, next };
-}
-
 export function mountTransportBar(guiElement, handlers) {
   const titleEl = guiElement.querySelector('.title');
   if (!titleEl) return null;
@@ -131,23 +53,7 @@ export function mountTransportBar(guiElement, handlers) {
   const actions = document.createElement('div');
   actions.className = 'title-actions';
 
-  const visualPicker = createVisualPicker({
-    choices: handlers.getShaderChoices?.(),
-    getId: handlers.getShaderId,
-    onNext: handlers.onShaderNext,
-    onPick: handlers.onShaderPick,
-  });
-  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Visual');
-  const shaderNav = createNavGroup({
-    label: handlers.getShaderLabel?.() ?? 'Visual',
-    prevTitle: 'Previous visual',
-    nextTitle: 'Next visual',
-    onPrev: handlers.onShaderPrev,
-    onNext: handlers.onShaderNext,
-    labelElement: visualPicker.element,
-    size: 'primary',
-    labelPosition: 'between',
-  });
+  const { visualPicker, visualNav, shaderPrev, shaderNext } = createVisualNav(handlers);
   const presetBtn = createBtn(
     handlers.getPresetLabel?.() ?? '—',
     'Cycle preset',
@@ -216,7 +122,7 @@ export function mountTransportBar(guiElement, handlers) {
   // Each sign has its word under it (index.html shows data-word).
   const words = [[undo, 'Undo'], [sound, 'Sound'], [autocycle, 'Slides'], [smoothTransitions, 'Smooth'], [save, 'Save'], [upload, 'Load'], [info, 'Tutorial'], [help, 'Help']];
   for (const [btn, word] of words) btn.dataset.word = word;
-  transport.append(shaderNav.group, presetBtn, playPause, rowBreak, driftAll, reset, undo, sound, autocycle, rowBreak.cloneNode(), smoothTransitions, actions);
+  transport.append(visualNav, presetBtn, playPause, rowBreak, driftAll, reset, undo, sound, autocycle, rowBreak.cloneNode(), smoothTransitions, actions);
   transport.addEventListener('click', (e) => e.stopPropagation());
   transport.addEventListener('pointerdown', (e) => e.stopPropagation());
   actions.addEventListener('click', (e) => e.stopPropagation());
@@ -270,8 +176,8 @@ export function mountTransportBar(guiElement, handlers) {
   }
 
   const controls = {
-    shaderPrev: shaderNav.prev,
-    shaderNext: shaderNav.next,
+    shaderPrev,
+    shaderNext,
     presetNext: presetBtn,
     playPause,
     driftAll,

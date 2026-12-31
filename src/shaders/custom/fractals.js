@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Eight fractals in one visual. Each type turns a point into the same few numbers (a color
 // position, a distance to the pattern's edge, a "thread" distance), and one shared part colors them.
@@ -28,25 +29,11 @@ export default {
       help: 'Soft waves of light travel through the pattern. 0 = off. Calm keeps them gentle.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
+    ${LOOK_UNIFORMS}
     uniform float uScale;
     uniform float uComplexity;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
     uniform float uFractal;
     uniform float uArms;
     uniform float uDive;

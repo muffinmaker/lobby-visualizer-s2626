@@ -2,6 +2,7 @@
 // see only a moving picture and a dense toolbar; this card tells them the three things most
 // of them came to do (run it on a lobby screen, play with it, learn it) and then goes away
 // for good. It never blocks the picture and never shows in Kiosk mode or QA runs.
+import { keep } from './store.js';
 
 const SEEN_KEY = 'lobby-visualizer-welcome-seen';
 const AUTO_HIDE_MS = 30000;
@@ -15,11 +16,7 @@ export function welcomeAlreadySeen() {
 }
 
 function markSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, '1');
-  } catch {
-    /* private mode: it shows again next time, which is fine */
-  }
+  keep(SEEN_KEY, '1');
 }
 
 /**

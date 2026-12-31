@@ -7,6 +7,7 @@
 import { keepsColors } from './ownColors.js';
 import { SHOW_IDS } from './shaders/index.js';
 import { seededRandom } from './seed.js';
+import { keep, recallJson } from './store.js';
 
 const STORAGE_KEY = 'lobby-kiosk-vibe';
 const LOOKS_IN_A_ROW = 3; // of one visual, for moods that take whatever there is
@@ -217,7 +218,7 @@ export function cleanVibe(vibe) {
 /** The answers of last time in this browser, or null when nobody has answered yet. */
 export function loadVibe() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const stored = recallJson(STORAGE_KEY);
     return stored ? cleanVibe(stored) : null;
   } catch {
     return null;
@@ -225,11 +226,7 @@ export function loadVibe() {
 }
 
 export function saveVibe(vibe) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(vibe));
-  } catch {
-    /* private mode: it asks again next time */
-  }
+  keep(STORAGE_KEY, vibe);
 }
 
 /** What the answers make of a preset's values. Looks people saved play as they were saved. */

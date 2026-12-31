@@ -2,6 +2,7 @@ import { turnMatrix } from './turning.js';
 import * as THREE from 'three';
 import { seededRandom } from './seed.js';
 import { rdSupported } from './reactionDiffusion.js';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 /**
  * The growing part of Crystal 2D and Crystal 3D. Each frame the Visualizer calls step(), then
@@ -14,13 +15,6 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const hurry = (speed) => Math.min(3, Math.sqrt(Math.max(0, speed ?? 0) / 0.06));
 
 /* ------------------------------ Crystal 2D ------------------------------ */
-
-const FROST_VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 1.0);
-}`;
 
 /**
  * Kobayashi's model of freezing (1993). Two things live in every spot of the grid:
@@ -142,7 +136,7 @@ export class FrostSim {
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const make = (fragmentShader, uniforms = {}) => new THREE.ShaderMaterial({
-      uniforms, vertexShader: FROST_VERT, fragmentShader, depthTest: false, depthWrite: false,
+      uniforms, vertexShader: FLAT_VERTEX, fragmentShader, depthTest: false, depthWrite: false,
     });
     this.simMaterial = make(FROST_FRAG, {
       uPrev: { value: null },

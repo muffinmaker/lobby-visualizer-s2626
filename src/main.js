@@ -55,29 +55,7 @@ import {
   loadStoredLogoPackVariant,
   saveLogoPackTextVisible,
 } from './logoPacks.js';
-import {
-  createTextOverlayController,
-  loadStoredTextColor,
-  loadStoredTextContent,
-  loadStoredTextEnabled,
-  loadStoredTextAutoFit,
-  loadStoredTextOpacity,
-  loadStoredTextLineHeight,
-  loadStoredTextPosition,
-  loadStoredTextSize,
-  loadStoredTextFont,
-  loadStoredTextEffect,
-  loadStoredTextEffectSpeed,
-  loadStoredTextDrift,
-  loadStoredTextDriftSpeed,
-  loadStoredTextDriftDirection,
-  loadStoredTextTracking,
-  loadStoredTextStroke,
-  loadStoredTextAlign,
-  loadStoredTextEffectAmount,
-  loadStoredTextShadow,
-  loadStoredTextCaps,
-} from './textOverlay.js';
+import { createTextOverlayController, loadTextSettings } from './textOverlay.js';
 import { LITE_MODE_KEY } from './liteMode.js';
 import { createWakeLock } from './wakeLock.js';
 import { AutoQuality } from './autoQuality.js';
@@ -95,6 +73,7 @@ import { clipTime, createClipRecorder } from './clipRecorder.js';
 import { createTapTempo } from './tapTempo.js';
 import { createOwnSound } from './sound/ownSound.js';
 import { pictureNow } from './sound/pictureNow.js';
+import { keep, recall } from './store.js';
 
 const hint = document.getElementById('hint');
 
@@ -374,9 +353,19 @@ async function start() {
     ownSound,
     visualizer,
     logoOptions,
-    initialLogo,
-    initialLogoScale,
-    initialLogoOpacity,
+    initial: {
+      logoOverlay: initialLogo,
+      logoScale: initialLogoScale,
+      logoOpacity: initialLogoOpacity,
+      logoPack: loadStoredLogoPack(),
+      logoPackSymbol: loadStoredLogoPackSymbol(),
+      logoPackVariant: loadStoredLogoPackVariant(),
+      logoPackDrift: loadStoredLogoPackDrift(),
+      logoPackDriftSpeed: loadStoredLogoPackDriftSpeed(),
+      logoPackTextVisible: loadStoredLogoPackTextVisible(),
+      ...logoFx.getOptions(),
+      ...loadTextSettings(),
+    },
     onLogoChange: (value) => {
       saveLogoSelection(value);
       if (logoPack.isActive()) {
@@ -397,12 +386,6 @@ async function start() {
     onAddLogoRequest: () => {
       logoFileInput.click();
     },
-    initialLogoPack: loadStoredLogoPack(),
-    initialLogoPackSymbol: loadStoredLogoPackSymbol(),
-    initialLogoPackVariant: loadStoredLogoPackVariant(),
-    initialLogoPackDrift: loadStoredLogoPackDrift(),
-    initialLogoPackDriftSpeed: loadStoredLogoPackDriftSpeed(),
-    initialLogoPackTextVisible: loadStoredLogoPackTextVisible(),
     onLogoPackChange: (value) => {
       logoPack.setPack(value);
       if (value !== 'none' && settings.state.logoOverlay !== 'none') {
@@ -433,80 +416,11 @@ async function start() {
       saveLogoPackTextVisible(value);
       syncPackTextOverlay();
     },
-    initialLogoOptions: logoFx.getOptions(),
     onLogoOptionChange: (key, value) => {
       logoFx.setOption(key, value);
       if (key.startsWith('logoColor')) logoPack.setColors(logoFx.getOptions().logoColor1, logoFx.getOptions().logoColor2);
     },
-    onLogoPackCycle: (delta) => {
-      cycleLogoPack(delta);
-    },
-    initialTextEnabled: loadStoredTextEnabled(),
-    initialTextSize: loadStoredTextSize(),
-    initialTextOpacity: loadStoredTextOpacity(),
-    initialTextColor: loadStoredTextColor(),
-    initialTextPosition: loadStoredTextPosition(),
-    initialTextAutoFit: loadStoredTextAutoFit(),
-    initialTextLineHeight: loadStoredTextLineHeight(),
-    initialTextFont: loadStoredTextFont(),
-    initialTextEffect: loadStoredTextEffect(),
-    initialTextEffectSpeed: loadStoredTextEffectSpeed(),
-    initialTextDrift: loadStoredTextDrift(),
-    initialTextDriftSpeed: loadStoredTextDriftSpeed(),
-    initialTextDriftDirection: loadStoredTextDriftDirection(),
-    initialTextTracking: loadStoredTextTracking(),
-    initialTextStroke: loadStoredTextStroke(),
-    initialTextAlign: loadStoredTextAlign(),
-    initialTextEffectAmount: loadStoredTextEffectAmount(),
-    initialTextShadow: loadStoredTextShadow(),
-    initialTextCaps: loadStoredTextCaps(),
-    onTextEnabledChange: (value) => {
-      textOverlay.setEnabled(value);
-    },
-    onTextSizeChange: (value) => {
-      textOverlay.setSize(value);
-    },
-    onTextOpacityChange: (value) => {
-      textOverlay.setOpacity(value);
-    },
-    onTextColorChange: (value) => {
-      textOverlay.setColor(value);
-    },
-    onTextPositionChange: (value) => {
-      textOverlay.setPosition(value);
-    },
-    onTextAutoFitChange: (value) => {
-      textOverlay.setAutoFit(value);
-    },
-    onTextLineHeightChange: (value) => {
-      textOverlay.setLineHeight(value);
-    },
-    onTextFontChange: (value) => {
-      textOverlay.setFont(value);
-    },
-    onTextEffectChange: (value) => {
-      textOverlay.setEffect(value);
-    },
-    onTextEffectSpeedChange: (value) => {
-      textOverlay.setEffectSpeed(value);
-    },
-    onTextDriftChange: (value) => {
-      textOverlay.setDrift(value);
-    },
-    onTextDriftSpeedChange: (value) => {
-      textOverlay.setDriftSpeed(value);
-    },
-    onTextDriftDirectionChange: (value) => {
-      textOverlay.setDriftDirection(value);
-    },
-    onTextTrackingChange: (value) => textOverlay.setTracking(value),
-    onTextStrokeChange: (value) => textOverlay.setStroke(value),
-    onTextAlignChange: (value) => textOverlay.setAlign(value),
-    onTextEffectAmountChange: (value) => textOverlay.setEffectAmount(value),
-    onTextShadowChange: (value) => textOverlay.setShadow(value),
-    onTextCapsChange: (value) => textOverlay.setCaps(value),
-    initialTextOptions: textOverlay.getOptions(),
-    onTextOptionChange: (key, value) => textOverlay.setOption(key, value),
+    onTextChange: (key, value) => textOverlay.set(key, value),
     hasText: () => Boolean(textOverlay.getContent()?.trim()),
     onOpenNotepad: () => {
       textOverlay.openNotepad();
@@ -534,7 +448,6 @@ async function start() {
   applyLogoDisplay();
   updateFlowLogoColliderUniforms();
 
-  textOverlay.setContent(loadStoredTextContent());
   syncPackTextOverlay();
 
   presetManager.setLiveValuesGetter(() => settings.getValues());
@@ -1236,7 +1149,8 @@ async function start() {
 
   let phoneBar = null;
 
-  const transport = mountTransportBar(settings.gui.domElement, {
+  /** What the toolbar and the bar on a phone both do. */
+  const barActions = {
     getShaderLabel: () => getShaderLabel(settings.state.shader),
     getShaderChoices,
     getShaderId: () => settings.state.shader,
@@ -1262,11 +1176,15 @@ async function start() {
     onPresetNext,
     onPlayPauseToggle: () => setUserPaused(!userPaused),
     onSoundToggle: toggleSound,
-    onResetDefaults,
     onUndo,
     onSave: onSavePreset,
     onUpload: openPresetFile,
     onInfo: () => toggleTutorial(),
+  };
+
+  const transport = mountTransportBar(settings.gui.domElement, {
+    ...barActions,
+    onResetDefaults,
     onHelpToggle: () => helpMode?.toggle(),
   });
 
@@ -1330,35 +1248,7 @@ async function start() {
 
   phoneBar = mountMobileBar({
     onMotionToggle: phoneMotion ? () => setPhoneMotion(!settings.state.phoneMotion) : null,
-    getShaderLabel: () => getShaderLabel(settings.state.shader),
-    getShaderChoices,
-    getShaderId: () => settings.state.shader,
-    onShaderPick,
-    getPresetLabel: () => {
-      const { current, total } = presetManager.getPresetPosition(settings.state.shader);
-      return total > 0 ? `${current}/${total}` : '—';
-    },
-    getDriftAll: () => settings.isDriftAllEnabled(),
-    onDriftAllToggle: () => {
-      const enabled = settings.toggleDriftAll();
-      transport?.setDriftAllActive?.(enabled);
-      phoneBar?.setDriftAllActive?.(enabled);
-    },
-    getAutoCycle: () => presetManager.autoCycle,
-    onAutoCycleToggle: () => presetManager.setAutoCycle(!presetManager.autoCycle),
-    getSmoothTransitions: () => presetManager.smoothTransitions,
-    onSmoothTransitionsToggle: () =>
-      presetManager.setSmoothTransitions(!presetManager.smoothTransitions),
-    onShaderPrev,
-    onShaderNext,
-    onPresetPrev,
-    onPresetNext,
-    onPlayPauseToggle: () => setUserPaused(!userPaused),
-    onSoundToggle: toggleSound,
-    onUndo,
-    onSave: onSavePreset,
-    onUpload: openPresetFile,
-    onInfo: () => toggleTutorial(),
+    ...barActions,
     onHide: () => setUiHidden(true),
     onShow: () => setUiHidden(false),
     onSettingsToggle: () => {
@@ -1945,15 +1835,10 @@ async function start() {
     document.body.classList.toggle('phone-ui', matches);
     const landscape = window.matchMedia('(orientation: landscape)').matches;
     document.body.classList.toggle('phone-landscape', matches && landscape);
-    try {
-      if (matches && !localStorage.getItem('lobby-phone-perf')) {
-        localStorage.setItem('lobby-phone-perf', '1');
-        if (!settings.state.liteMode && settings.state.performancePreset !== 'balanced') {
-          settings.setPerformancePreset('balanced');
-        }
-      }
-    } catch {
-      /* private mode */
+    // The first time on a phone. Where nothing can be remembered, it stays as it is.
+    if (matches && !recall('lobby-phone-perf') && keep('lobby-phone-perf', '1')
+      && !settings.state.liteMode && settings.state.performancePreset !== 'balanced') {
+      settings.setPerformancePreset('balanced');
     }
     phoneBar.element.hidden = !matches;
     if (matches) {
@@ -2108,16 +1993,7 @@ async function start() {
     }
   }
 
-  function toggleUI() {
-    setUiHidden(!uiHidden);
-  }
-
   let perfHidden = false;
-
-  function togglePerfReadout() {
-    perfHidden = !perfHidden;
-    document.getElementById('perf-readout')?.classList.toggle('is-hidden', perfHidden);
-  }
 
   // The fps line is for whoever is at the controls: it fades after a while without a move, touch or key.
   const PERF_LINE_SECONDS = 6;

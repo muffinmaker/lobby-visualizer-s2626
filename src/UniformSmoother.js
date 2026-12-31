@@ -173,7 +173,4 @@ export class UniformSmoother {
     return this.current;
   }
 
-  getSpeed() {
-    return this.current.uSpeed ?? this.targets.uSpeed ?? 0;
-  }
 }

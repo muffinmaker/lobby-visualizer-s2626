@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Reaction-diffusion (Gray-Scott). Visualizer steps a small simulation grid
 // (see src/reactionDiffusion.js) and passes it in as uState; this pass only colours it.
@@ -47,25 +48,11 @@ export default {
       help: 'Thick parts and thin edges get more different colors. 0 = normal colors.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
+    ${LOOK_UNIFORMS}
     uniform float uRelief;
     uniform float uGlow;
-    uniform float uAspect;
     uniform float uReactionSharp;
     uniform float uReactionHollow;
     uniform float uReactionContours;

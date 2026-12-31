@@ -17,14 +17,6 @@ function flowPointToShader(t) {
   return FLOW_POINT_ANCHOR + u * u * (FLOW_POINT_MAX - FLOW_POINT_ANCHOR);
 }
 
-function flowPointToT(shader) {
-  if (shader <= FLOW_POINT_ANCHOR) {
-    return ((shader - 0.5) / (FLOW_POINT_ANCHOR - 0.5)) * FLOW_POINT_ANCHOR_T;
-  }
-  const u = Math.sqrt((shader - FLOW_POINT_ANCHOR) / (FLOW_POINT_MAX - FLOW_POINT_ANCHOR));
-  return FLOW_POINT_ANCHOR_T + u * (1 - FLOW_POINT_ANCHOR_T);
-}
-
 /**
  * Trails stay for: the part of a mark that fades each frame (at 60 a second). Up to 80 the marks are
  * gone within seconds; from 80 to 99 the time grows to about 5 minutes; 100 never fades.
@@ -39,13 +31,6 @@ function trailFade(t) {
   if (t > TRAIL_LAST_T + 0.005) return 0;
   const u = Math.min(1, (t - TRAIL_LONG_T) / (TRAIL_LAST_T - TRAIL_LONG_T));
   return TRAIL_LONG_FADE * (TRAIL_LAST_FADE / TRAIL_LONG_FADE) ** u;
-}
-
-function trailFadeToT(fade) {
-  if (fade >= TRAIL_LONG_FADE) return 1 - Math.cbrt(fade / 0.62);
-  if (fade < TRAIL_LAST_FADE * 0.5) return 1;
-  const u = Math.log(fade / TRAIL_LONG_FADE) / Math.log(TRAIL_LAST_FADE / TRAIL_LONG_FADE);
-  return TRAIL_LONG_T + Math.min(1, u) * (TRAIL_LAST_T - TRAIL_LONG_T);
 }
 
 /**
@@ -119,12 +104,6 @@ function stretchNegative(t, spec) {
   return Math.max(0.5 - (0.5 - t) * scale, zoomOutFloorT(spec));
 }
 
-function unstretchNegative(t, spec) {
-  const scale = spec.negativeScale;
-  if (!scale || t >= 0.5) return t;
-  return 0.5 - (0.5 - t) / scale;
-}
-
 /** Keep the lower part of the slider near the old range, then open the top end. */
 function applyFar(t, spec) {
   const far = spec.shaderFar;
@@ -137,17 +116,6 @@ function applyFar(t, spec) {
   return atKnee + Math.pow(u, 0.8) * (far - atKnee);
 }
 
-function undoFar(shader, spec) {
-  const far = spec.shaderFar;
-  if (far == null || spec.kind === 'zoom') return null;
-  const knee = 0.62;
-  const span = spec.shaderMax - spec.shaderMin;
-  const atKnee = spec.shaderMin + knee * span;
-  if (shader <= atKnee) return span === 0 ? 0 : (shader - spec.shaderMin) / span;
-  const u = Math.max(0, Math.min(1, (shader - atKnee) / (far - atKnee || 1)));
-  return knee + Math.pow(u, 1 / 0.8) * (1 - knee);
-}
-
 /** closeUp: { from, to }: from this slider value on, grow by the same factor each step, up to `to` at the end. */
 function closeUpStart(spec) {
   return applyFar(uiToT(spec.closeUp.from, spec), spec);
@@ -158,14 +126,6 @@ function applyCloseUp(ui, spec) {
   const start = closeUpStart(spec);
   const f = clamp((ui - spec.closeUp.from) / (spec.max - spec.closeUp.from), 0, 1);
   return start * (spec.closeUp.to / start) ** f;
-}
-
-function undoCloseUp(shader, spec) {
-  if (!spec.closeUp) return null;
-  const start = closeUpStart(spec);
-  if (shader <= start) return null;
-  const f = Math.log(shader / start) / Math.log(spec.closeUp.to / start);
-  return Math.round(spec.closeUp.from + clamp(f, 0, 1) * (spec.max - spec.closeUp.from));
 }
 
 /** The zoom exponent from the plain slider mapping, before any zoomEnds. */
@@ -192,28 +152,6 @@ function zoomExpWithEnds(ui, spec) {
     return from + clamp(f, 0, 1) * (ends.low[1] - from);
   }
   return zoomExp(ui, spec);
-}
-
-function zoomEndsToUi(exp, spec) {
-  const ends = spec.zoomEnds;
-  for (const side of ['high', 'low']) {
-    const end = ends?.[side];
-    if (!end) continue;
-    const from = zoomExp(end[0], spec);
-    const span = end[1] - from;
-    const f = span ? (exp - from) / span : 0;
-    if (f > 0) {
-      const edge = side === 'high' ? spec.max : spec.min;
-      return Math.round(end[0] + clamp(f, 0, 1) * (edge - end[0]));
-    }
-  }
-  return null;
-}
-
-function tToUi(t, spec) {
-  t = clamp(t, 0, 1);
-  if (spec.invert) t = 1 - t;
-  return Math.round(spec.min + t * (spec.max - spec.min));
 }
 
 export function uiToShader(ui, spec) {
@@ -249,48 +187,6 @@ export function uiToShader(ui, spec) {
   }
 
   return ui / 100;
-}
-
-export function shaderToUi(shader, spec) {
-  if (spec.kind === 'rgb') return Math.round(clamp(shader, 0, 1) * 255);
-  if (spec.kind === 'options') return Math.round(clamp(shader, spec.min, spec.max));
-  if (spec.kind === 'toggle') return shader > 0.5 ? 1 : 0;
-  if (spec.kind === 'count' || spec.kind === 'palette' || spec.kind === 'shape' || spec.kind === 'trailShape' || spec.kind === 'stampShape' || spec.kind === 'pointShape' || spec.kind === 'symmetry' || spec.kind === 'spacingMode' || spec.kind === 'patternType' || spec.kind === 'fieldShape' || spec.kind === 'flowMotion' || spec.kind === 'starMotion' || spec.kind === 'spiroMotion' || spec.kind === 'spectrumLayout' || spec.kind === 'rdPattern' || spec.kind === 'ribbonShape' || spec.kind === 'ribbonSpin' || spec.kind === 'colorMode' || spec.kind === 'seed') {
-    return Math.round(clamp(shader, spec.min, spec.max));
-  }
-  if (spec.kind === 'particles') {
-    const t = (shader - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
-    return Math.round(spec.min + clamp(t, 0, 1) * (spec.max - spec.min));
-  }
-  if (spec.kind === 'speed') {
-    const span = (spec.shaderMax ?? 1) - (spec.shaderMin ?? 0) || 1;
-    const eased = Math.max(0, (shader - (spec.shaderMin ?? 0)) / span);
-    const t = Math.pow(eased, 1 / 1.75);
-    return tToUi(t, spec);
-  }
-  if (spec.kind === 'zoom') {
-    const exp = Math.log2(Math.max(shader, 1e-6));
-    const end = zoomEndsToUi(exp, spec);
-    if (end != null) return end;
-    const t = (exp - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
-    return tToUi(unstretchNegative(t, spec), spec);
-  }
-  if (spec.kind === 'flowPoint') {
-    return tToUi(flowPointToT(shader), spec);
-  }
-  if (spec.kind === 'trailDecay') {
-    return tToUi(trailFadeToT(Math.max(0, 1 - shader)), spec);
-  }
-
-  if (spec.shaderMin !== undefined && spec.shaderMax !== undefined) {
-    const close = undoCloseUp(shader, spec);
-    if (close != null) return close;
-    const undone = undoFar(shader, spec);
-    const t = undone ?? (shader - spec.shaderMin) / (spec.shaderMax - spec.shaderMin || 1);
-    return tToUi(unstretchNegative(t, spec), spec);
-  }
-
-  return Math.round(clamp(shader, 0, 1) * 100);
 }
 
 // getSpecMap runs many times a frame (drift, music, smoothing), so each visual's merged
@@ -349,17 +245,4 @@ export function toShaderValues(uiValues, shaderId) {
 export function roundUiValue(value, spec) {
   if (spec.step >= 1) return Math.round(value);
   return Math.round(value);
-}
-
-export function normalizeUiValues(values, shaderId) {
-  const specs = getSpecMap(shaderId);
-  const out = { ...values };
-
-  for (const [key, spec] of Object.entries(specs)) {
-    if (key in out) {
-      out[key] = roundUiValue(clamp(out[key], spec.min, spec.max), spec);
-    }
-  }
-
-  return out;
 }

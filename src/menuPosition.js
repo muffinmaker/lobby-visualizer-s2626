@@ -1,3 +1,5 @@
+import { keep, recallChoice } from './store.js';
+
 export const MENU_POSITION_KEY = 'lobby-visualizer-menu-position';
 
 export const MENU_POSITIONS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
@@ -11,22 +13,10 @@ export const MENU_POSITION_LABELS = {
 
 const DEFAULT_POSITION = 'top-right';
 
-export function loadMenuPosition() {
-  try {
-    const stored = localStorage.getItem(MENU_POSITION_KEY);
-    if (stored && MENU_POSITIONS.includes(stored)) return stored;
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_POSITION;
-}
+export const loadMenuPosition = () => recallChoice(MENU_POSITION_KEY, MENU_POSITIONS, DEFAULT_POSITION);
 
 export function saveMenuPosition(position) {
-  try {
-    localStorage.setItem(MENU_POSITION_KEY, position);
-  } catch {
-    /* ignore */
-  }
+  keep(MENU_POSITION_KEY, position);
 }
 
 export function applyMenuPosition(element, position = DEFAULT_POSITION) {

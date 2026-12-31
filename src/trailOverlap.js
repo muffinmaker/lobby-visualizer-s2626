@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 // "When trails overlap": what happens where a new mark crosses an older one (uTrailBlend).
 //
@@ -13,13 +14,6 @@ import * as THREE from 'three';
 
 /** Seconds for a finished visit to run out, so a spot can't count overlaps many times a second. */
 const FREE_SECONDS = 0.5;
-
-const VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
 
 const COMMON = `
 varying vec2 vUv;
@@ -185,7 +179,7 @@ export class TrailOverlap {
       uBackground: { value: new THREE.Color(0) },
     };
     const material = (fragmentShader) => new THREE.ShaderMaterial({
-      uniforms: this.uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false,
+      uniforms: this.uniforms, vertexShader: FLAT_VERTEX, fragmentShader, depthTest: false, depthWrite: false,
     });
     this.underMaterial = material(UNDER_FRAG);
     this.pictureMaterial = material(PICTURE_FRAG);

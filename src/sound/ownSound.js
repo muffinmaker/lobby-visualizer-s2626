@@ -13,6 +13,7 @@ import { CLICK_SOUNDS } from './clickSounds.js';
 import { SoundEngine } from './SoundEngine.js';
 import { createSpeaker } from './speaker.js';
 import { greeting, invitationFor, momentLine, timeLine } from './spokenLines.js';
+import { keep, recallJson } from '../store.js';
 
 const STORAGE_KEY = 'lobby-own-sound';
 const UPDATE_MS = 110;
@@ -59,12 +60,7 @@ const CHOICES = { soundMood: MOOD_CHOICES, soundClickKind: CLICK_SOUNDS, soundWi
 
 export function loadSoundSettings() {
   const out = { ...SOUND_DEFAULTS };
-  let stored = null;
-  try {
-    stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-  } catch {
-    /* unreadable or blocked storage: use the defaults */
-  }
+  const stored = recallJson(STORAGE_KEY);
   if (!stored || typeof stored !== 'object') return out;
   for (const [key, normal] of Object.entries(SOUND_DEFAULTS)) {
     const value = stored[key];
@@ -450,11 +446,7 @@ export function createOwnSound({ getWorld, getListening = () => 'off', onChange 
     moods: () => Object.keys(SOUNDSCAPES),
     /** Call after changing `settings`. */
     save() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      } catch {
-        /* private mode: just don't remember it */
-      }
+      keep(STORAGE_KEY, settings);
       if (on) setVolumes(0.1);
       if (settings.speakWhat === 'off') speaker.stop();
     },

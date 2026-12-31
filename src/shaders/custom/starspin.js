@@ -2,6 +2,7 @@ import { KEEP_COLOR, PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct, roundShapes, toggle } from '../../uniformSpecs.js';
 import { POINT_SHAPE_OPTIONS } from '../../shapeOptions.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { STAR_GLSL } from '../common.js';
 
 export default {
   id: 'starspin',
@@ -167,17 +168,7 @@ export default {
     varying vec3 vColor;
     varying float vPenAngle;
 
-    float sdStar(vec2 p, float r) {
-      // Five points: every 72 degrees the same half point, mirrored.
-      const float an = 0.6283185;
-      const vec2 acs = vec2(0.8090170, 0.5877853);
-      const vec2 ecs = vec2(0.5, 0.8660254);
-      float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
-      p = length(p) * vec2(cos(bn), abs(sin(bn)));
-      p -= r * acs;
-      p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
-      return length(p) * sign(p.x);
-    }
+    ${STAR_GLSL}
 
     float shapeD(vec2 uv, float id) {
       if (id > 9.5) { // Splash

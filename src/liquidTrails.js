@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rdSupported } from './reactionDiffusion.js';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 // "Melt together" and "Wet shine" for Spiro Flow (uSpiroMelt, uSpiroShine).
 //
@@ -11,13 +12,6 @@ import { rdSupported } from './reactionDiffusion.js';
 
 const ROWS = 360;
 const WIDE_ROWS = 90;
-
-const VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
 
 const BLUR_FRAG = `
 varying vec2 vUv;
@@ -138,7 +132,7 @@ export class LiquidTrails {
     this.wide = null;
     this.out = null;
     const material = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
-      uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false,
+      uniforms, vertexShader: FLAT_VERTEX, fragmentShader, depthTest: false, depthWrite: false,
     });
     this.blur = material(BLUR_FRAG, {
       uMap: { value: null },

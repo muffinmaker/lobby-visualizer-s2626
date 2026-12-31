@@ -1,18 +1,12 @@
 import * as THREE from 'three';
 import { seededRandom } from './seed.js';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 /**
  * Gray-Scott reaction-diffusion on a small ping-pong pair of render targets.
  * The grid is far smaller than the screen (about 300 rows, 180 in Lite) and the
  * display shader upscales it with filtering, so it stays cheap on lobby PCs.
  */
-
-const SIM_VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 1.0);
-}`;
 
 const SIM_FRAG = `
 precision highp float;
@@ -118,14 +112,14 @@ export class ReactionDiffusionSim {
         uSeedRadius: { value: 0.03 },
         uAspect: { value: 1 },
       },
-      vertexShader: SIM_VERT,
+      vertexShader: FLAT_VERTEX,
       fragmentShader: SIM_FRAG,
       depthTest: false,
       depthWrite: false,
     });
     this.initMaterial = new THREE.ShaderMaterial({
       uniforms: { uSeed: { value: 0 }, uAspect: { value: 1 } },
-      vertexShader: SIM_VERT,
+      vertexShader: FLAT_VERTEX,
       fragmentShader: INIT_FRAG,
       depthTest: false,
       depthWrite: false,

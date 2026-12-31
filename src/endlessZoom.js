@@ -9,6 +9,7 @@
 // when the page on top is swapped for the next one. To keep it light, no more than two visuals are drawn a
 // frame: with three or more, the next window appears only once the last one fills the screen.
 import * as THREE from 'three';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 export const ZOOM_MAIN = 'main';
 const INWARD = 1;
@@ -17,13 +18,6 @@ export const TOGETHER = 1;
 const MAX_DEPTH = 6; // the loop in the shader
 const START_SECONDS = 1.2; // it starts, stops and turns around gently
 const SHAPES = { round: 0, frame: 1, diamond: 2, flower: 3, cloud: 4, melt: 5 };
-
-const VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
 
 const COPY_FRAG = `
 uniform sampler2D uMap;
@@ -146,7 +140,7 @@ export class EndlessZoom {
     this.small = [];
     this.camera = new THREE.Camera();
     this.scene = new THREE.Scene();
-    const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false });
+    const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: FLAT_VERTEX, fragmentShader, depthTest: false, depthWrite: false });
     this.copy = pass({ uMap: { value: null } }, COPY_FRAG);
     this.material = pass({
       uPageA: { value: null },

@@ -1,6 +1,7 @@
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct, toggle } from '../../uniformSpecs.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Audio spectrum bars. Visualizer fills uBands / uPeaks (64 log-spaced bands)
 // from Music Mode, or with a gentle idle spectrum when no audio is live.
@@ -38,22 +39,9 @@ export default {
       help: 'Hangs the bars from the top of the screen instead of standing them on the floor. Bars and Wave layouts only.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
+    ${LOOK_UNIFORMS}
     uniform float uLayout;
     uniform float uBarCount;
     uniform float uGap;
@@ -61,7 +49,6 @@ export default {
     uniform float uGlow;
     uniform float uRound;
     uniform float uCaps;
-    uniform float uAspect;
     uniform float uSpectrumStyle;
     uniform float uSpectrumWave;
     uniform float uSpectrumHeightColor;

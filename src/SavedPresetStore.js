@@ -1,6 +1,7 @@
 import projectPresetFile from '../presets/saved-presets.json';
 import { upgradeSavedLook } from './uniformMap.js';
 import { cleanScene } from './presetLayers.js';
+import { keep, recallJson } from './store.js';
 
 // Saved presets live in two places:
 // 1. presets/saved-presets.json, a project file kept in git (and on GitHub). It is
@@ -17,14 +18,8 @@ const SAVE_URL = '/__save-presets';
 export const CAN_SAVE_TO_PROJECT = Boolean(import.meta.env?.DEV);
 
 function readJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
+  const stored = recallJson(key);
+  return Array.isArray(stored) ? stored : fallback;
 }
 
 function filePresets() {
@@ -62,14 +57,9 @@ export function projectFileIsBehind(presets) {
  * Resolves to true when the project file was written.
  */
 export function writeSavedPresets(presets) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
-    const names = new Set(presets.map((p) => p.name));
-    const hidden = filePresets().map((p) => p.name).filter((name) => !names.has(name));
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
-  } catch {
-    // Storage full or blocked: the project file below still works.
-  }
+  const names = new Set(presets.map((p) => p.name));
+  keep(STORAGE_KEY, presets);
+  keep(HIDDEN_KEY, filePresets().map((p) => p.name).filter((name) => !names.has(name)));
   if (!CAN_SAVE_TO_PROJECT) return Promise.resolve(false);
   return fetch(SAVE_URL, {
     method: 'POST',

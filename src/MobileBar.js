@@ -1,84 +1,6 @@
+import { bindBtn, createBtn, createVisualNav, flashButton } from './barButtons.js';
 import { ICONS } from './menuIcons.js';
 import { showPlayPause } from './playPauseIcon.js';
-import { createVisualPicker } from './visualPicker.js';
-
-const FLASH_MS = 1000;
-
-function flashButton(btn) {
-  if (!btn) return;
-  clearTimeout(flashButton._timers?.get(btn));
-  btn.classList.remove('is-flash');
-  void btn.offsetWidth;
-  btn.classList.add('is-flash');
-  const timer = setTimeout(() => btn.classList.remove('is-flash'), FLASH_MS);
-  flashButton._timers ??= new WeakMap();
-  flashButton._timers.set(btn, timer);
-}
-
-function createBtn(label, title, className, { html = false } = {}) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = className;
-  if (html) btn.innerHTML = label;
-  else btn.textContent = label;
-  btn.setAttribute('aria-label', title);
-  btn.title = title;
-  btn.addEventListener('click', (event) => event.stopPropagation());
-  btn.addEventListener('pointerdown', (event) => event.stopPropagation());
-  return btn;
-}
-
-function bindBtn(btn, handler) {
-  btn.addEventListener('click', () => {
-    flashButton(btn);
-    handler?.();
-  });
-}
-
-function createNavGroup({
-  label,
-  prevTitle,
-  nextTitle,
-  onPrev,
-  onNext,
-  labelElement = null,
-  size = 'secondary',
-  labelPosition = 'before',
-  orientation = 'horizontal',
-}) {
-  const group = document.createElement('div');
-  group.className = `transport-group transport-group--${size}`;
-  if (orientation === 'vertical') {
-    group.classList.add('transport-group--vertical');
-  }
-
-  const groupLabel = labelElement ?? document.createElement('span');
-  if (!labelElement) {
-    groupLabel.className = 'transport-group-label';
-    groupLabel.textContent = label;
-  }
-
-  const btnClass =
-    size === 'primary' ? 'transport-btn transport-btn--primary' : 'transport-btn transport-btn--secondary';
-  const isVertical = orientation === 'vertical';
-  const prev = createBtn(ICONS.prev, prevTitle, btnClass, { html: true });
-  const next = createBtn(ICONS.next, nextTitle, btnClass, { html: true });
-  bindBtn(prev, onPrev);
-  bindBtn(next, onNext);
-
-  if (isVertical) {
-    const stack = document.createElement('div');
-    stack.className = 'transport-nav-stack';
-    stack.append(prev, next);
-    group.append(groupLabel, stack);
-  } else if (labelPosition === 'between') {
-    group.append(prev, groupLabel, next);
-  } else {
-    group.append(groupLabel, prev, next);
-  }
-
-  return { group, groupLabel, prev, next };
-}
 
 export function mountMobileBar(handlers) {
   const bar = document.createElement('nav');
@@ -92,23 +14,7 @@ export function mountMobileBar(handlers) {
   const transport = document.createElement('div');
   transport.className = 'transport-cluster';
 
-  const visualPicker = createVisualPicker({
-    choices: handlers.getShaderChoices?.(),
-    getId: handlers.getShaderId,
-    onNext: handlers.onShaderNext,
-    onPick: handlers.onShaderPick,
-  });
-  visualPicker.setLabel(handlers.getShaderLabel?.() ?? 'Visual');
-  const shaderNav = createNavGroup({
-    label: handlers.getShaderLabel?.() ?? 'Visual',
-    prevTitle: 'Previous visual',
-    nextTitle: 'Next visual',
-    onPrev: handlers.onShaderPrev,
-    onNext: handlers.onShaderNext,
-    labelElement: visualPicker.element,
-    size: 'primary',
-    labelPosition: 'between',
-  });
+  const { visualPicker, visualNav, shaderPrev, shaderNext } = createVisualNav(handlers);
 
   const presetBtn = createBtn(
     handlers.getPresetLabel?.() ?? '—',
@@ -188,7 +94,7 @@ export function mountMobileBar(handlers) {
   const rowBreak = document.createElement('span');
   rowBreak.className = 'phone-row-break';
   rowBreak.setAttribute('aria-hidden', 'true');
-  transport.append(shaderNav.group, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, sound, ...(motion ? [motion] : []), actions);
+  transport.append(visualNav, presetBtn, settingsBtn, rowBreak, driftAll, smooth, autocycle, sound, ...(motion ? [motion] : []), actions);
   transport.addEventListener('click', (event) => event.stopPropagation());
   transport.addEventListener('pointerdown', (event) => event.stopPropagation());
 
@@ -215,8 +121,8 @@ export function mountMobileBar(handlers) {
   if (motion) setPressed(motion, false);
 
   const controls = {
-    shaderPrev: shaderNav.prev,
-    shaderNext: shaderNav.next,
+    shaderPrev,
+    shaderNext,
     presetNext: presetBtn,
     playPause,
     driftAll,

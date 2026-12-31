@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
 import { FALLING_GLSL, LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Layered, mirrored rings of petals that turn in alternating directions.
 export default {
@@ -32,22 +33,9 @@ export default {
       help: 'A scalloped lace border around the outside. 0 = no border.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
+    ${LOOK_UNIFORMS}
     uniform float uPetals;
     uniform float uRings;
     uniform float uSpin;
@@ -55,7 +43,6 @@ export default {
     uniform float uGlow;
     uniform float uWarp;
     uniform float uLineWidth;
-    uniform float uAspect;
     uniform float uMandalaShape;
     uniform float uMandalaFlower;
     uniform float uMandalaDots;

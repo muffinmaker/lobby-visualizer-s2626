@@ -8,6 +8,7 @@
 // - Pro is at most two clicks deep: a colored section, then a section in it. A section inside that one can't
 //   fold: makeHeading() turns it into a plain heading. paintFolderHeaders in src/SettingsPanel.js does that
 //   by itself for every section that is made deeper.
+import { keep, recallChoice } from './store.js';
 
 const MODE_KEY = 'lobby-menu-mode';
 export const SIMPLE_COUNT = 10;
@@ -64,19 +65,11 @@ const SIMPLE_OWN = {
 /** Someone who never chose gets Simple. The quality check (?qa) presses its way through the whole menu. */
 export function loadMenuMode() {
   if (new URLSearchParams(window.location.search).has('qa')) return 'pro';
-  try {
-    return localStorage.getItem(MODE_KEY) === 'pro' ? 'pro' : 'simple';
-  } catch {
-    return 'simple';
-  }
+  return recallChoice(MODE_KEY, ['pro'], 'simple');
 }
 
 export function saveMenuMode(mode) {
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    /* private mode: Simple again next time */
-  }
+  keep(MODE_KEY, mode);
 }
 
 /**

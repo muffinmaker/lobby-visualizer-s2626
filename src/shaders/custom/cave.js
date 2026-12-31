@@ -4,6 +4,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PLACE_TURNS } from '../../turning.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 /** Crystal Cave: a dark cave with a still lake, hanging stone and glowing crystals that light the rock. */
 export default {
@@ -33,23 +34,11 @@ export default {
       help: 'Drops fall from the roof and send rings over the lake. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uScale;
     uniform float uComplexity;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uCrystals;
     uniform float uCrystalSize;
     uniform float uStone;
@@ -58,8 +47,6 @@ export default {
     uniform float uSpin;
     uniform float uGlow;
     uniform float uFog;
-    uniform float uPalette;
-    uniform float uAspect;
     uniform float uCaveVeins;
     uniform float uCaveShafts;
     uniform float uCaveFireflies;

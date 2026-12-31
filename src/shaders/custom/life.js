@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, pct } from '../../uniformSpecs.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Game of Life. Visualizer steps a small grid of cells (see src/cellSims.js) and
 // passes it in as uState: R = alive, G = glow trail, B = age. This pass draws each
@@ -45,25 +46,11 @@ export default {
       help: 'Older cells shift further through the colors, so long-lived groups stand out. 0 = normal colors.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
+    ${LOOK_UNIFORMS}
     uniform float uRound;
     uniform float uGlow;
-    uniform float uAspect;
     uniform vec2 uResolution;
     uniform float uLifeShape;
     uniform float uLifeGap;

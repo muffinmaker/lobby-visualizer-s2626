@@ -10,6 +10,7 @@
  * is not the one it gave, waits a moment, and goes on from there.
  */
 import { CALM_SWEEP_SECONDS } from './calmMode.js';
+import { keep, recallJson } from './store.js';
 
 const STORAGE_KEY = 'lobby-drift-ranges';
 /** After someone else moved the slider: this long until it goes on. */
@@ -27,7 +28,7 @@ const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 
 function load() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+    const stored = recallJson(STORAGE_KEY, {});
     const ranges = Object.entries(stored.ranges ?? {})
       .filter(([, r]) => Number.isFinite(r?.from) && Number.isFinite(r?.to) && r.from <= r.to)
       .map(([key, { from, to, on }]) => [key, { from, to, on: on !== false }]);
@@ -48,11 +49,7 @@ export class RangeDrift {
   }
 
   save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ranges: this.ranges, speed: this.speed }));
-    } catch {
-      /* ignore */
-    }
+    keep(STORAGE_KEY, { ranges: this.ranges, speed: this.speed });
   }
 
   setOn(on) {

@@ -3,6 +3,7 @@ import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL, MAX_PLANTS, PLANTS_GLSL } from '../../lifeCycle.js';
 import { SOLARPUNK_GLSL } from '../solarpunk.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Solarpunk: islands that float over the clouds, with woods, waterfalls, greenhouses and windmills.
 
@@ -31,23 +32,9 @@ export default {
       help: 'Little lights that drift on the wind like dandelion seeds. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uIslands;
     uniform float uIslandSize;

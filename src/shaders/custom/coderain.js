@@ -2,6 +2,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Columns of made-up letters that light up from the top down, like the computer screens in old films.
 export default {
@@ -25,23 +26,9 @@ export default {
       help: 'Gives every column its own color from the palette. 0 = all the same color.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uLetterSize;
     uniform float uStreamLength;

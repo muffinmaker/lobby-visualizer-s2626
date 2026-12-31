@@ -3,6 +3,7 @@ import { choice, pct } from '../../uniformSpecs.js';
 import { CITY_PLOTS, CityGrowth, PLOTS_EACH } from '../../cityGrowth.js';
 import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX } from '../common.js';
 
 // A skyline to lie on top of another visual as a mixer layer: plain houses, or the towers of a city of the
 // future (Buildings). With Grow with music they rise and sink with what is heard (src/cityGrowth.js).
@@ -47,13 +48,7 @@ export default {
       help: 'A slow red light on top of the tallest buildings. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
     uniform float uTime;
     uniform float uZoom;

@@ -4,27 +4,7 @@ import { chance, makePiece, pieceMove } from './pieceMoves.js';
 import { LETTER_SHAPES, TEXT_SHAPES, shapeText } from './textShapes.js';
 import { paintHalo } from './textHalo.js';
 import { MOVING_LOOKS, PAINTED_LOOKS, TEXT_LOOKS, TEXT_STYLE_CHOICES } from './textLooks.js';
-
-const ENABLED_KEY = 'lobby-viz-text-enabled';
-const CONTENT_KEY = 'lobby-viz-text-content';
-const SIZE_KEY = 'lobby-viz-text-size';
-const OPACITY_KEY = 'lobby-viz-text-opacity';
-const COLOR_KEY = 'lobby-viz-text-color';
-const POSITION_KEY = 'lobby-viz-text-position';
-const AUTOFIT_KEY = 'lobby-viz-text-autofit';
-const LINE_HEIGHT_KEY = 'lobby-viz-text-line-height';
-const FONT_KEY = 'lobby-viz-text-font';
-const EFFECT_KEY = 'lobby-viz-text-effect';
-const EFFECT_SPEED_KEY = 'lobby-viz-text-effect-speed';
-const DRIFT_KEY = 'lobby-viz-text-drift';
-const DRIFT_SPEED_KEY = 'lobby-viz-text-drift-speed';
-const DRIFT_DIRECTION_KEY = 'lobby-viz-text-drift-direction';
-const TRACKING_KEY = 'lobby-viz-text-tracking';
-const STROKE_KEY = 'lobby-viz-text-stroke';
-const ALIGN_KEY = 'lobby-viz-text-align';
-const EFFECT_AMOUNT_KEY = 'lobby-viz-text-effect-amount';
-const SHADOW_KEY = 'lobby-viz-text-shadow';
-const CAPS_KEY = 'lobby-viz-text-caps';
+import { keep, recall, recallChoice, recallJson, recallNumber, recallSwitch } from './store.js';
 
 export const TEXT_SIZE_MIN = 40;
 export const TEXT_SIZE_MAX = 1200;
@@ -181,319 +161,51 @@ function cleanOption(key, value) {
   return Number.isFinite(n) ? Math.max(spec.min, Math.min(spec.max, n)) : spec.value;
 }
 
-const OPTIONS_KEY = 'lobby-viz-text-options';
+const STORED = 'lobby-viz-text-';
+const OPTIONS_KEY = `${STORED}options`;
 
 function loadOptions() {
-  let stored = {};
-  try {
-    stored = JSON.parse(localStorage.getItem(OPTIONS_KEY)) || {};
-  } catch {
-    /* ignore */
-  }
+  const stored = recallJson(OPTIONS_KEY, {});
   return Object.fromEntries(
     Object.entries(TEXT_OPTIONS).map(([key, spec]) => [key, key in stored ? cleanOption(key, stored[key]) : spec.value]),
   );
 }
 
-function saveOptions(options) {
-  try {
-    localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
-  } catch {
-    /* ignore */
-  }
-}
+const among = (choices, normal) => (name) => recallChoice(STORED + name, Object.values(choices), normal);
+const between = (normal, min, max) => (name) => recallNumber(STORED + name, normal, min, max);
+const onOff = (normal) => (name) => recallSwitch(STORED + name, normal);
 
-export function loadStoredTextEnabled() {
-  try {
-    return localStorage.getItem(ENABLED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+/** The older text settings, each stored under a name of its own: [name, how it is read back]. */
+const OLDER = {
+  textEnabled: ['enabled', onOff(false)],
+  textSize: ['size', between(100, TEXT_SIZE_MIN, TEXT_SIZE_MAX)],
+  textOpacity: ['opacity', between(100)],
+  textColor: ['color', among(TEXT_COLORS, 'white')],
+  textPosition: ['position', among(TEXT_POSITIONS, 'center')],
+  textAutoFit: ['autofit', onOff(true)],
+  textLineHeight: ['line-height', between(135, 90, 220)],
+  textFont: ['font', (name) => recallChoice(STORED + name, Object.keys(TEXT_FONTS), 'System')],
+  textEffect: ['effect', among(TEXT_EFFECTS, 'none')],
+  textEffectSpeed: ['effect-speed', between(45)],
+  textEffectAmount: ['effect-amount', between(70)],
+  textDrift: ['drift', onOff(false)],
+  textDriftSpeed: ['drift-speed', between(30)],
+  textDriftDirection: ['drift-direction', among(TEXT_DRIFT_DIRECTIONS, 'right')],
+  textTracking: ['tracking', between(40)],
+  textStroke: ['stroke', between(0)],
+  textAlign: ['align', among(TEXT_ALIGNS, 'center')],
+  textShadow: ['shadow', between(0)],
+  textCaps: ['caps', onOff(false)],
+};
 
-export function saveTextEnabled(enabled) {
-  try {
-    localStorage.setItem(ENABLED_KEY, enabled ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
+/** Every text setting as this browser remembers it, by its name in the menu. */
+export const loadTextSettings = () => ({
+  ...loadOptions(),
+  ...Object.fromEntries(Object.entries(OLDER).map(([key, [name, read]]) => [key, read(name)])),
+});
 
-export function loadStoredTextContent() {
-  try {
-    return localStorage.getItem(CONTENT_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveTextContent(text) {
-  try {
-    localStorage.setItem(CONTENT_KEY, text);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextSize() {
-  try {
-    const raw = localStorage.getItem(SIZE_KEY);
-    if (raw == null) return 100;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, n)) : 100;
-  } catch {
-    return 100;
-  }
-}
-
-export function saveTextSize(size) {
-  try {
-    localStorage.setItem(SIZE_KEY, String(size));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextOpacity() {
-  try {
-    const raw = localStorage.getItem(OPACITY_KEY);
-    if (raw == null) return 100;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100;
-  } catch {
-    return 100;
-  }
-}
-
-export function saveTextOpacity(opacity) {
-  try {
-    localStorage.setItem(OPACITY_KEY, String(opacity));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextColor() {
-  return loadEnum(COLOR_KEY, Object.values(TEXT_COLORS), 'white');
-}
-
-export function saveTextColor(color) {
-  try {
-    localStorage.setItem(COLOR_KEY, color);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextPosition() {
-  try {
-    const v = localStorage.getItem(POSITION_KEY);
-    return v === 'top' || v === 'bottom' ? v : 'center';
-  } catch {
-    return 'center';
-  }
-}
-
-export function saveTextPosition(position) {
-  try {
-    localStorage.setItem(POSITION_KEY, position);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextAutoFit() {
-  try {
-    return localStorage.getItem(AUTOFIT_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-export function saveTextAutoFit(enabled) {
-  try {
-    localStorage.setItem(AUTOFIT_KEY, enabled ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextFont() {
-  try {
-    const stored = localStorage.getItem(FONT_KEY);
-    return stored && TEXT_FONTS[stored] ? stored : 'System';
-  } catch {
-    return 'System';
-  }
-}
-
-export function saveTextFont(font) {
-  try {
-    localStorage.setItem(FONT_KEY, TEXT_FONTS[font] ? font : 'System');
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadEnum(key, allowed, fallback) {
-  try {
-    const value = localStorage.getItem(key);
-    return allowed.includes(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function loadStoredTextEffect() {
-  return loadEnum(EFFECT_KEY, Object.values(TEXT_EFFECTS), 'none');
-}
-
-export function saveTextEffect(effect) {
-  const next = Object.values(TEXT_EFFECTS).includes(effect) ? effect : 'none';
-  try {
-    localStorage.setItem(EFFECT_KEY, next);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextEffectSpeed() {
-  return loadPercent(EFFECT_SPEED_KEY, 45);
-}
-
-export function saveTextEffectSpeed(speed) {
-  try {
-    localStorage.setItem(EFFECT_SPEED_KEY, String(speed));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextDrift() {
-  try {
-    return localStorage.getItem(DRIFT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function saveTextDrift(enabled) {
-  try {
-    localStorage.setItem(DRIFT_KEY, enabled ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextDriftSpeed() {
-  return loadPercent(DRIFT_SPEED_KEY, 30);
-}
-
-export function saveTextDriftSpeed(speed) {
-  try {
-    localStorage.setItem(DRIFT_SPEED_KEY, String(speed));
-  } catch {
-    /* ignore */
-  }
-}
-
-function loadPercent(key, fallback, min = 0, max = 100) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw == null) return fallback;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function loadStoredTextTracking() {
-  return loadPercent(TRACKING_KEY, 40);
-}
-
-export function saveTextTracking(value) {
-  try { localStorage.setItem(TRACKING_KEY, String(value)); } catch { /* ignore */ }
-}
-
-export function loadStoredTextStroke() {
-  return loadPercent(STROKE_KEY, 0);
-}
-
-export function saveTextStroke(value) {
-  try { localStorage.setItem(STROKE_KEY, String(value)); } catch { /* ignore */ }
-}
-
-export function loadStoredTextAlign() {
-  try {
-    const raw = localStorage.getItem(ALIGN_KEY);
-    return raw === 'left' || raw === 'right' ? raw : 'center';
-  } catch {
-    return 'center';
-  }
-}
-
-export function saveTextAlign(value) {
-  try { localStorage.setItem(ALIGN_KEY, value); } catch { /* ignore */ }
-}
-
-export function loadStoredTextShadow() {
-  return loadPercent(SHADOW_KEY, 0);
-}
-
-export function saveTextShadow(value) {
-  try { localStorage.setItem(SHADOW_KEY, String(value)); } catch { /* ignore */ }
-}
-
-export function loadStoredTextCaps() {
-  try {
-    return localStorage.getItem(CAPS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function saveTextCaps(enabled) {
-  try { localStorage.setItem(CAPS_KEY, enabled ? '1' : '0'); } catch { /* ignore */ }
-}
-
-export function loadStoredTextEffectAmount() {
-  return loadPercent(EFFECT_AMOUNT_KEY, 70);
-}
-
-export function saveTextEffectAmount(value) {
-  try { localStorage.setItem(EFFECT_AMOUNT_KEY, String(value)); } catch { /* ignore */ }
-}
-
-export function loadStoredTextDriftDirection() {
-  return loadEnum(DRIFT_DIRECTION_KEY, Object.values(TEXT_DRIFT_DIRECTIONS), 'right');
-}
-
-export function saveTextDriftDirection(direction) {
-  try {
-    localStorage.setItem(DRIFT_DIRECTION_KEY, direction);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadStoredTextLineHeight() {
-  try {
-    const raw = localStorage.getItem(LINE_HEIGHT_KEY);
-    if (raw == null) return 135;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(90, Math.min(220, Math.round(n))) : 135;
-  } catch {
-    return 135;
-  }
-}
-
-export function saveTextLineHeight(lineHeight) {
-  try {
-    localStorage.setItem(LINE_HEIGHT_KEY, String(lineHeight));
-  } catch {
-    /* ignore */
-  }
+function save(key, value) {
+  keep(STORED + OLDER[key][0], typeof value === 'boolean' ? String(Number(value)) : value);
 }
 
 export function createTextOverlayController() {
@@ -502,27 +214,28 @@ export function createTextOverlayController() {
   const textarea = document.getElementById('notepad-input');
   const closeBtn = document.getElementById('notepad-close');
 
-  let enabled = loadStoredTextEnabled();
-  let content = loadStoredTextContent();
-  let size = loadStoredTextSize();
-  let opacity = loadStoredTextOpacity();
-  let color = loadStoredTextColor();
-  let position = loadStoredTextPosition();
-  let autoFit = loadStoredTextAutoFit();
-  let lineHeight = loadStoredTextLineHeight();
-  let font = loadStoredTextFont();
-  let chosenEffect = loadStoredTextEffect();
+  const start = loadTextSettings();
+  let enabled = start.textEnabled;
+  let content = recall(`${STORED}content`, '');
+  let size = start.textSize;
+  let opacity = start.textOpacity;
+  let color = start.textColor;
+  let position = start.textPosition;
+  let autoFit = start.textAutoFit;
+  let lineHeight = start.textLineHeight;
+  let font = start.textFont;
+  let chosenEffect = start.textEffect;
   let effect = chosenEffect; // what plays: Calm swaps the wild ones for gentle ones
-  let effectSpeed = loadStoredTextEffectSpeed();
-  let drift = loadStoredTextDrift();
-  let driftSpeed = loadStoredTextDriftSpeed();
-  let driftDirection = loadStoredTextDriftDirection();
-  let tracking = loadStoredTextTracking();
-  let stroke = loadStoredTextStroke();
-  let align = loadStoredTextAlign();
-  let effectAmount = loadStoredTextEffectAmount();
-  let shadow = loadStoredTextShadow();
-  let caps = loadStoredTextCaps();
+  let effectSpeed = start.textEffectSpeed;
+  let drift = start.textDrift;
+  let driftSpeed = start.textDriftSpeed;
+  let driftDirection = start.textDriftDirection;
+  let tracking = start.textTracking;
+  let stroke = start.textStroke;
+  let align = start.textAlign;
+  let effectAmount = start.textEffectAmount;
+  let shadow = start.textShadow;
+  let caps = start.textCaps;
   const options = loadOptions();
   let driftX = 0;
   let driftY = 0;
@@ -1277,7 +990,7 @@ export function createTextOverlayController() {
       messageIndex = 0;
       messageAge = 0;
     }
-    saveOptions(options);
+    keep(OPTIONS_KEY, options);
     applyStyles();
   }
 
@@ -1303,66 +1016,66 @@ export function createTextOverlayController() {
 
   function setEnabled(next) {
     enabled = Boolean(next);
-    saveTextEnabled(enabled);
+    save('textEnabled', enabled);
     applyStyles();
   }
 
   function setContent(next) {
     content = next ?? '';
-    saveTextContent(content);
+    keep(`${STORED}content`, content);
     applyStyles();
   }
 
   function setSize(percent) {
     size = Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, percent));
-    saveTextSize(size);
+    save('textSize', size);
     applyStyles();
   }
 
   function setOpacity(percent) {
     opacity = Math.max(0, Math.min(100, percent));
-    saveTextOpacity(opacity);
+    save('textOpacity', opacity);
     applyStyles();
   }
 
   function setColor(next) {
     color = Object.values(TEXT_COLORS).includes(next) ? next : 'white';
-    saveTextColor(color);
+    save('textColor', color);
     applyStyles();
   }
 
   function setPosition(next) {
     position = next === 'top' || next === 'bottom' ? next : 'center';
-    saveTextPosition(position);
+    save('textPosition', position);
     applyStyles();
   }
 
   function setAutoFit(next) {
     autoFit = Boolean(next);
-    saveTextAutoFit(autoFit);
+    save('textAutoFit', autoFit);
     applyStyles();
   }
 
   function setFont(next) {
     font = TEXT_FONTS[next] ? next : 'System';
-    saveTextFont(font);
+    save('textFont', font);
     applyStyles();
   }
 
   function setEffect(next) {
     chosenEffect = Object.values(TEXT_EFFECTS).includes(next) ? next : 'none';
-    saveTextEffect(chosenEffect);
+    save('textEffect', chosenEffect);
     playEffect();
   }
 
   function setEffectSpeed(percent) {
     effectSpeed = Math.max(0, Math.min(100, percent));
-    saveTextEffectSpeed(effectSpeed);
+    save('textEffectSpeed', effectSpeed);
   }
 
   function setDrift(next) {
     drift = Boolean(next);
-    saveTextDrift(drift);
+    save('textDrift', drift);
     if (!drift) {
       driftX = 0;
       driftY = 0;
@@ -1372,54 +1085,54 @@ export function createTextOverlayController() {
 
   function setDriftSpeed(percent) {
     driftSpeed = Math.max(0, Math.min(100, percent));
-    saveTextDriftSpeed(driftSpeed);
+    save('textDriftSpeed', driftSpeed);
   }
 
   function setDriftDirection(next) {
     driftDirection = Object.values(TEXT_DRIFT_DIRECTIONS).includes(next) ? next : 'right';
-    saveTextDriftDirection(driftDirection);
+    save('textDriftDirection', driftDirection);
     driftX = 0;
     driftY = 0;
   }
 
   function setTracking(percent) {
     tracking = Math.max(0, Math.min(100, percent));
-    saveTextTracking(tracking);
+    save('textTracking', tracking);
     applyStyles();
   }
 
   function setStroke(percent) {
     stroke = Math.max(0, Math.min(100, percent));
-    saveTextStroke(stroke);
+    save('textStroke', stroke);
     applyStyles();
   }
 
   function setAlign(next) {
     align = next === 'left' || next === 'right' ? next : 'center';
-    saveTextAlign(align);
+    save('textAlign', align);
     applyStyles();
   }
 
   function setEffectAmount(percent) {
     effectAmount = Math.max(0, Math.min(100, percent));
-    saveTextEffectAmount(effectAmount);
+    save('textEffectAmount', effectAmount);
   }
 
   function setShadow(percent) {
     shadow = Math.max(0, Math.min(100, percent));
-    saveTextShadow(shadow);
+    save('textShadow', shadow);
     applyStyles();
   }
 
   function setCaps(next) {
     caps = Boolean(next);
-    saveTextCaps(caps);
+    save('textCaps', caps);
     applyStyles();
   }
 
   function setLineHeight(percent) {
     lineHeight = Math.max(90, Math.min(220, percent));
-    saveTextLineHeight(lineHeight);
+    save('textLineHeight', lineHeight);
     applyStyles();
   }
 
@@ -1457,31 +1170,35 @@ export function createTextOverlayController() {
 
   applyStyles();
 
+  const setters = {
+    textEnabled: setEnabled,
+    textSize: setSize,
+    textOpacity: setOpacity,
+    textColor: setColor,
+    textPosition: setPosition,
+    textAutoFit: setAutoFit,
+    textLineHeight: setLineHeight,
+    textFont: setFont,
+    textEffect: setEffect,
+    textEffectSpeed: setEffectSpeed,
+    textDrift: setDrift,
+    textDriftSpeed: setDriftSpeed,
+    textDriftDirection: setDriftDirection,
+    textTracking: setTracking,
+    textStroke: setStroke,
+    textAlign: setAlign,
+    textEffectAmount: setEffectAmount,
+    textShadow: setShadow,
+    textCaps: setCaps,
+  };
+
   return {
+    /** Change one setting, by its name in the menu. */
+    set: (key, value) => (setters[key] ? setters[key](value) : setOption(key, value)),
     setEnabled,
     setContent,
-    setSize,
-    setOpacity,
-    setColor,
-    setPosition,
-    setAutoFit,
-    setLineHeight,
-    setFont,
-    setEffect,
-    setEffectSpeed,
-    setDrift,
-    setDriftSpeed,
-    setDriftDirection,
-    setTracking,
-    setStroke,
-    setAlign,
-    setEffectAmount,
-    setShadow,
-    setCaps,
-    setOption,
     setBeat,
     setMusic,
-    getOptions: () => ({ ...options }),
     openNotepad,
     closeNotepad,
     getEnabled: () => enabled,
@@ -1490,12 +1207,5 @@ export function createTextOverlayController() {
     setOnMove: (fn) => { onMove = fn; },
     /** The words on the screen now: one message, with the time filled in. Empty when the text is off. */
     getShownText: () => (enabled ? shownText() : ''),
-    getSize: () => size,
-    getOpacity: () => opacity,
-    getColor: () => color,
-    getPosition: () => position,
-    getAutoFit: () => autoFit,
-    getLineHeight: () => lineHeight,
-    getFont: () => font,
   };
 }

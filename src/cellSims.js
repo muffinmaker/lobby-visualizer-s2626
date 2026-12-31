@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from './seed.js';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 /**
  * Cellular-automaton simulations (Game of Life and Cyclic) on a small ping-pong
@@ -9,13 +10,6 @@ import { seededRandom } from './seed.js';
  * Every sim takes a "population" from 0 to 1. 0.5 is the normal rule; lower thins
  * the cells out until the picture dies back, higher crowds it.
  */
-
-const SIM_VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 1.0);
-}`;
 
 const HASH = `
 float hash(vec2 p) {
@@ -313,14 +307,14 @@ class CellSim {
     };
     this.simMaterial = new THREE.ShaderMaterial({
       uniforms: { ...common, ...simUniforms },
-      vertexShader: SIM_VERT,
+      vertexShader: FLAT_VERTEX,
       fragmentShader: simFrag,
       depthTest: false,
       depthWrite: false,
     });
     this.initMaterial = new THREE.ShaderMaterial({
       uniforms: { uSeed: { value: 0 }, ...initUniforms },
-      vertexShader: SIM_VERT,
+      vertexShader: FLAT_VERTEX,
       fragmentShader: initFrag,
       depthTest: false,
       depthWrite: false,

@@ -3639,16 +3639,6 @@ export class Visualizer {
     return false;
   }
 
-  setOverlay({ enabled, shaderId, mix, mode } = {}) {
-    if (enabled !== undefined) this.overlay.enabled = Boolean(enabled);
-    if (shaderId) this.overlay.shaderId = shaderId;
-    if (mix !== undefined) this.overlay.mix = Math.max(0, Math.min(1, mix));
-    if (mode !== undefined) this.overlay.mode = mode;
-    this.overlayLayers = this.overlay.enabled
-      ? [{ enabled: true, shaderId: this.overlay.shaderId, mix: this.overlay.mix, mode: this.overlay.mode }]
-      : [];
-  }
-
   setOverlayLayers(layers = []) {
     const before = this.overlayLayers ?? [];
     const next = layers.slice(0, 4).map((layer, index) => {

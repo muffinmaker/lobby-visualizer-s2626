@@ -9,6 +9,7 @@
 // Nothing is removed: search, MIDI knobs and the menu in columns (N) unfold what they need.
 
 import { markIdle } from './idleRows.js';
+import { keep, recallSwitch } from './store.js';
 
 const SHOW_KEY = 'lobby-waiting-rows';
 
@@ -31,7 +32,7 @@ const HINTS = {
 };
 
 export function createMenuFolding({ groups, isInUse, getState, showsAll }) {
-  let shown = localStorage.getItem(SHOW_KEY) === 'true';
+  let shown = recallSwitch(SHOW_KEY);
   let due = false;
   const buttons = new Map(); // section → its "Show … more" row
   const sections = () => groups().flatMap((group) => group.folders);
@@ -121,7 +122,7 @@ export function createMenuFolding({ groups, isInUse, getState, showsAll }) {
 
   function show(on, { remember = true } = {}) {
     shown = on;
-    if (remember) localStorage.setItem(SHOW_KEY, String(on));
+    if (remember) keep(SHOW_KEY, on);
     refresh();
   }
 

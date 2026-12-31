@@ -5,6 +5,7 @@
 import { CALM_OVERLAY } from './calmMode.js';
 import { chance, makePiece, pieceMove } from './pieceMoves.js';
 import { REACT_CHOICES, Rhythm } from './rhythm.js';
+import { keep, recallJson } from './store.js';
 
 const OPTIONS_KEY = 'lobby-viz-logo-options';
 
@@ -71,12 +72,7 @@ function clean(key, value) {
 }
 
 export function loadLogoOptions() {
-  let stored = {};
-  try {
-    stored = JSON.parse(localStorage.getItem(OPTIONS_KEY)) || {};
-  } catch {
-    /* ignore */
-  }
+  const stored = recallJson(OPTIONS_KEY, {});
   return Object.fromEntries(Object.keys(LOGO_OPTIONS).map((key) => [key, key in stored ? clean(key, stored[key]) : LOGO_OPTIONS[key].value]));
 }
 
@@ -111,11 +107,7 @@ export function createLogoFx({ img, getLook }) {
   function setOption(key, value) {
     if (!LOGO_OPTIONS[key]) return;
     options[key] = clean(key, value);
-    try {
-      localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
-    } catch {
-      /* ignore */
-    }
+    keep(OPTIONS_KEY, options);
   }
 
   function picture(url) {

@@ -2,6 +2,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PLACE_TURNS } from '../../turning.js';
+import { LOOK_UNIFORMS } from '../common.js';
 
 const LAMPS = 9;
 const ROOM = [1.3, 0.95, 1.3]; // half the room
@@ -92,15 +93,9 @@ export default {
     }
   `,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uScale;
     uniform float uComplexity;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uLampShape;
     uniform float uLampCount;
     uniform float uLampSize;
@@ -109,8 +104,6 @@ export default {
     uniform float uGlow;
     uniform float uFog;
     uniform float uFrames;
-    uniform float uPalette;
-    uniform float uAspect;
     uniform float uMirrorsWater;
     uniform float uMirrorsWavy;
     uniform float uMirrorsStrings;

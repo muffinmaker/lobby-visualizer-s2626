@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 export default {
   id: 'ribbons',
@@ -43,21 +44,12 @@ export default {
       help: 'Adds a faint copy of each ribbon that follows a moment behind it. 0 = off. Uses a little more power.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uSpeed;
     uniform float uScale;
     uniform float uComplexity;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uRibbonCount;
     uniform float uThickness;
     uniform float uTwistAmount;
@@ -68,11 +60,6 @@ export default {
     uniform float uRibbonShape;
     uniform float uSpinPattern;
     uniform float uNoise;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uAspect;
-    uniform float uPalette;
     uniform float uShapeWaves;
     uniform float uShapeCurl;
     uniform float uShapeTaper;

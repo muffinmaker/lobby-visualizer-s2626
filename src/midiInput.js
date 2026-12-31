@@ -2,6 +2,8 @@
  * Web MIDI for a DDJ-FLX4, a Launchkey Mini and a minilogue xd, plus any similar controller. `layouts` are
  * the ready-made ones: each gets a message first, and what none of them uses goes to the lists.
  */
+import { keep, recallJson } from './store.js';
+
 export function createMidiInput({ onNote, onCc, onStatus, layouts = [] }) {
   let access = null;
   let enabled = false;
@@ -141,21 +143,12 @@ export function defaultMidiMap() {
 }
 
 export function loadMidiMap() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(MIDI_MAP_KEY) || '');
-    if (parsed?.cc && parsed?.notes) return parsed;
-  } catch {
-    /* ignore */
-  }
-  return defaultMidiMap();
+  const stored = recallJson(MIDI_MAP_KEY);
+  return stored?.cc && stored?.notes ? stored : defaultMidiMap();
 }
 
 export function saveMidiMap(map) {
-  try {
-    localStorage.setItem(MIDI_MAP_KEY, JSON.stringify(map));
-  } catch {
-    /* ignore */
-  }
+  keep(MIDI_MAP_KEY, map);
 }
 
 export function midiCcTarget(map, cc) {

@@ -2,6 +2,7 @@ import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Colored smoke: noise that is bent by more noise, so it folds and curls like a slow fluid.
 export default {
@@ -25,23 +26,9 @@ export default {
       help: 'Lights up the thin folds, so the smoke looks like silk. 0 = soft smoke only.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uSmokeKind;
     uniform float uPuffSize;

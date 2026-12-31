@@ -1,5 +1,6 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { choice, pct } from '../../uniformSpecs.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Cyclic cellular automaton: every cell takes on the next colour in a loop once
 // enough neighbours already have it, which grows spirals and waves. Visualizer
@@ -56,24 +57,10 @@ export default {
       help: 'Gives each cell a raised, shiny edge like a tile. 0 = flat cells.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
-    uniform float uAspect;
     uniform float uCyclicNew;
     uniform float uCyclicSmoother;
     uniform float uCyclicShape;

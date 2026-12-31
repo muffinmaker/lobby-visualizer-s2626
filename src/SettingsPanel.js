@@ -15,7 +15,7 @@ import {
   groupVisualList,
   getShaderLabel,
 } from './shaders/index.js';
-import { getSpecMap, mergeShaderDefaults, normalizeUiValues, roundUiValue, upgradeSavedLook } from './uniformMap.js';
+import { getSpecMap, mergeShaderDefaults, roundUiValue, upgradeSavedLook } from './uniformMap.js';
 import {
   MIDI_LAYER_LABEL,
   MIDI_LAYER_TARGET,
@@ -89,6 +89,7 @@ import { createMenuFolding } from './menuFolding.js';
 import { addColorRows } from './colorRows.js';
 import { createHudHistory, watchControls } from './hudHistory.js';
 import { loadCycleOnBeat, saveCycleOnBeat } from './beatWait.js';
+import { keep, recallJson, recallSwitch } from './store.js';
 
 const LIVES = '🌱'; // in front of presets with a life cycle
 const TRAIL_SHADERS = new Set(['spocks', 'spiro', 'flow', 'starspin']);
@@ -178,23 +179,7 @@ const PRESET_OVERRIDE_KEY = 'lobby-preset-folder-overrides';
 
 const DISPLAY_PRESET_KEYS = new Set(['motionTrails', 'trailsNeverDecay', 'resolutionScale']);
 
-function loadPresetOverrides() {
-  try {
-    const raw = localStorage.getItem(PRESET_OVERRIDE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
 
-function savePresetOverrides(overrides) {
-  try {
-    localStorage.setItem(PRESET_OVERRIDE_KEY, JSON.stringify(overrides));
-  } catch {
-    /* ignore */
-  }
-}
 
 const OVERLAY_KEY = 'lobby-overlay';
 
@@ -213,7 +198,8 @@ function layerSpecs(shaderId) {
     && !(key in GLOBAL_UNIFORMS) && !isColorKey(key) && spec.kind !== 'palette' && !NOT_A_LAYER_SETTING.has(key));
 }
 
-const LAYER_CHOICES = {
+/** What to choose from, for settings whose kind is a choice. */
+const CHOICES_OF_KIND = {
   shape: SHAPE_OPTIONS, trailShape: TRAIL_SHAPE_OPTIONS, patternType: PATTERN_OPTIONS, spacingMode: SPACING_OPTIONS,
   symmetry: SYMMETRY_OPTIONS, fieldShape: FIELD_SHAPE_OPTIONS, colorMode: COLOR_ALONG_OPTIONS, starMotion: STAR_MOTION_OPTIONS,
   spiroMotion: SPIRO_MOTION_OPTIONS, ribbonShape: RIBBON_SHAPE_OPTIONS, ribbonSpin: RIBBON_SPIN_OPTIONS,
@@ -231,7 +217,7 @@ function loadOverlayPrefs() {
     mixers: [],
   };
   try {
-    const raw = JSON.parse(localStorage.getItem(OVERLAY_KEY) || 'null');
+    const raw = recallJson(OVERLAY_KEY);
     const base = raw ? { ...fallback, ...raw, overlayOn: false } : fallback;
     // A layer may remember a visual that has been removed since.
     const known = (id) => (SHADERS[id] ? id : fallback.overlayShader);
@@ -263,26 +249,17 @@ function loadPerformancePrefs() {
     performanceGrow: true,
     performanceDay: false,
   };
-  try {
-    const raw = localStorage.getItem(PERFORMANCE_KEY);
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
-  } catch {
-    return fallback;
-  }
+  return { ...fallback, ...recallJson(PERFORMANCE_KEY) };
 }
 
 function savePerformancePrefs(state) {
-  try {
-    localStorage.setItem(PERFORMANCE_KEY, JSON.stringify({
+  keep(PERFORMANCE_KEY, {
       performanceInterval: state.performanceInterval,
       performanceIncludeOverlay: state.performanceIncludeOverlay,
       performanceSkipHeavy: state.performanceSkipHeavy,
       performanceGrow: state.performanceGrow,
       performanceDay: state.performanceDay,
-    }));
-  } catch {
-    /* ignore */
-  }
+    });
 }
 
 function saveOverlayPrefs(state) {
@@ -290,14 +267,14 @@ function saveOverlayPrefs(state) {
     // The layers of a preset come with the preset: only your own are remembered.
     const mixers = state.ownMixers ?? state.mixers;
     const first = mixers?.[0];
-    localStorage.setItem(OVERLAY_KEY, JSON.stringify({
+    keep(OVERLAY_KEY, {
       overlayOn: first ? first.on : state.overlayOn,
       overlayShader: first ? first.shader : state.overlayShader,
       overlayMix: first ? first.mix : state.overlayMix,
       overlayBlend: first ? first.blend : state.overlayBlend,
       overlayAudio: first ? first.audio : state.overlayAudio,
       mixers,
-    }));
+    });
   } catch {
     /* ignore */
   }
@@ -346,122 +323,15 @@ function showAsText(controller) {
 const SECTION_HUES = [325, 2, 28, 50, 130, 185, 218, 270];
 
 export class SettingsPanel {
-  constructor({
-    presetManager,
-    visualizer,
-    driftManager,
-    musicMode,
-    ownSound,
-    onChange,
-    logoOptions = [{ label: 'None', value: 'none' }],
-    initialLogo = 'none',
-    initialLogoScale = 100,
-    initialLogoOpacity = 100,
-    onLogoChange,
-    onLogoScaleChange,
-    onLogoOpacityChange,
-    onAddLogoRequest,
-    initialLogoPack = 'none',
-    initialLogoPackSymbol = 'rainbow',
-    initialLogoPackVariant = 'white',
-    initialLogoPackDrift = false,
-    initialLogoPackDriftSpeed = 50,
-    initialLogoPackTextVisible = false,
-    onLogoPackChange,
-    onLogoPackSymbolChange,
-    onLogoPackVariantChange,
-    onLogoPackDriftChange,
-    onLogoPackDriftSpeedChange,
-    onLogoPackTextVisibleChange,
-    onLogoPackCycle,
-    initialLogoOptions = {},
-    onLogoOptionChange,
-    initialTextEnabled = false,
-    initialTextSize = 100,
-    initialTextOpacity = 100,
-    initialTextColor = 'white',
-    initialTextPosition = 'center',
-    initialTextAutoFit = true,
-    initialTextLineHeight = 135,
-    initialTextFont = 'System',
-    initialTextEffect = 'none',
-    initialTextEffectSpeed = 45,
-    initialTextDrift = false,
-    initialTextDriftSpeed = 30,
-    initialTextDriftDirection = 'right',
-    initialTextTracking = 40,
-    initialTextStroke = 0,
-    initialTextAlign = 'center',
-    initialTextEffectAmount = 70,
-    initialTextShadow = 0,
-    initialTextCaps = false,
-    initialTextOptions = {},
-    onTextOptionChange,
-    onTextEnabledChange,
-    onTextSizeChange,
-    onTextOpacityChange,
-    onTextColorChange,
-    onTextPositionChange,
-    onTextAutoFitChange,
-    onTextLineHeightChange,
-    onTextFontChange,
-    onTextEffectChange,
-    onTextEffectSpeedChange,
-    onTextDriftChange,
-    onTextDriftSpeedChange,
-    onTextDriftDirectionChange,
-    onTextTrackingChange,
-    onTextStrokeChange,
-    onTextAlignChange,
-    onTextEffectAmountChange,
-    onTextShadowChange,
-    onTextCapsChange,
-    onOpenNotepad,
-    hasText,
-  }) {
-    this.presetManager = presetManager;
-    this.spareShown = localStorage.getItem(MORE_LOOKS_KEY) === 'true';
+  /**
+   * parts: the visualizer, preset manager and so on, and the on…Change functions the menu calls. They become
+   * this.visualizer, this.onLogoChange…; initial: the logo and text settings to start with.
+   */
+  constructor({ initial, ...parts }) {
+    const { presetManager, visualizer, driftManager } = parts;
+    Object.assign(this, parts);
+    this.spareShown = recallSwitch(MORE_LOOKS_KEY);
     this.leftPresets = new Map(); // visual -> the preset it was on when someone switched away
-    this.visualizer = visualizer;
-    this.driftManager = driftManager;
-    this.musicMode = musicMode;
-    this.ownSound = ownSound;
-    this.onChange = onChange;
-    this.logoOptions = logoOptions;
-    this.onLogoChange = onLogoChange;
-    this.onLogoScaleChange = onLogoScaleChange;
-    this.onLogoOpacityChange = onLogoOpacityChange;
-    this.onAddLogoRequest = onAddLogoRequest;
-    this.onLogoPackChange = onLogoPackChange;
-    this.onLogoPackSymbolChange = onLogoPackSymbolChange;
-    this.onLogoPackVariantChange = onLogoPackVariantChange;
-    this.onLogoPackDriftChange = onLogoPackDriftChange;
-    this.onLogoPackDriftSpeedChange = onLogoPackDriftSpeedChange;
-    this.onLogoPackTextVisibleChange = onLogoPackTextVisibleChange;
-    this.onLogoPackCycle = onLogoPackCycle;
-    this.onLogoOptionChange = onLogoOptionChange;
-    this.onTextOptionChange = onTextOptionChange;
-    this.onTextEnabledChange = onTextEnabledChange;
-    this.onTextSizeChange = onTextSizeChange;
-    this.onTextOpacityChange = onTextOpacityChange;
-    this.onTextColorChange = onTextColorChange;
-    this.onTextPositionChange = onTextPositionChange;
-    this.onTextAutoFitChange = onTextAutoFitChange;
-    this.onTextLineHeightChange = onTextLineHeightChange;
-    this.onTextFontChange = onTextFontChange;
-    this.onTextEffectChange = onTextEffectChange;
-    this.onTextDriftChange = onTextDriftChange;
-    this.onTextEffectSpeedChange = onTextEffectSpeedChange;
-    this.onTextDriftSpeedChange = onTextDriftSpeedChange;
-    this.onTextDriftDirectionChange = onTextDriftDirectionChange;
-    this.onTextTrackingChange = onTextTrackingChange;
-    this.onTextStrokeChange = onTextStrokeChange;
-    this.onTextAlignChange = onTextAlignChange;
-    this.onTextEffectAmountChange = onTextEffectAmountChange;
-    this.onTextShadowChange = onTextShadowChange;
-    this.onTextCapsChange = onTextCapsChange;
-    this.onOpenNotepad = onOpenNotepad;
-    this.hasText = hasText;
     this.visible = true;
     this.gamepadMenuActive = false;
     this.navigableItems = [];
@@ -479,37 +349,8 @@ export class SettingsPanel {
     this.state = {
       shader: presetManager.currentPreset.shader,
       preset: presetManager.currentPreset.name,
-      logoOverlay: initialLogo,
-      logoScale: initialLogoScale,
-      logoOpacity: initialLogoOpacity,
-      logoPack: initialLogoPack,
-      logoPackSymbol: initialLogoPackSymbol,
-      logoPackVariant: initialLogoPackVariant,
-      logoPackDrift: initialLogoPackDrift,
-      logoPackDriftSpeed: initialLogoPackDriftSpeed,
-      logoPackTextVisible: initialLogoPackTextVisible,
       ...LOGO_FX_DEFAULTS,
-      ...initialLogoOptions,
-      ...initialTextOptions,
-      textEnabled: initialTextEnabled,
-      textSize: initialTextSize,
-      textOpacity: initialTextOpacity,
-      textColor: initialTextColor,
-      textPosition: initialTextPosition,
-      textAutoFit: initialTextAutoFit,
-      textLineHeight: initialTextLineHeight,
-      textFont: initialTextFont,
-      textEffect: initialTextEffect,
-      textEffectSpeed: initialTextEffectSpeed,
-      textDrift: initialTextDrift,
-      textDriftSpeed: initialTextDriftSpeed,
-      textDriftDirection: initialTextDriftDirection,
-      textTracking: initialTextTracking,
-      textStroke: initialTextStroke,
-      textAlign: initialTextAlign,
-      textEffectAmount: initialTextEffectAmount,
-      textShadow: initialTextShadow,
-      textCaps: initialTextCaps,
+      ...initial,
       autoCycle: presetManager.autoCycle,
       cycleInterval: presetManager.cycleInterval,
       cycleOnBeat: loadCycleOnBeat(),
@@ -575,23 +416,10 @@ export class SettingsPanel {
       if (event === 'activeShaderChanged') {
         this.refreshPresetDropdown();
       }
-      if (event === 'presetsChanged') {
-        this.refreshPresetDropdown();
-        if (detail?.preset?.name) {
-          this.state.preset = detail.preset.name;
-          this.presetController?.updateDisplay();
-        }
-      }
-      if (event === 'presetSaved' && detail?.preset?.name) {
-        this.state.preset = detail.preset.name;
-        this.presetController?.updateDisplay();
-      }
-      if (event === 'preset' && detail?.preset?.name) {
-        this.state.preset = detail.preset.name;
-        this.presetController?.updateDisplay();
-      }
-      if (event === 'transitionStart' && detail?.to?.name) {
-        this.state.preset = detail.to.name;
+      if (event === 'presetsChanged') this.refreshPresetDropdown();
+      const shown = event === 'transitionStart' ? detail?.to : detail?.preset;
+      if (shown?.name && ['presetsChanged', 'presetSaved', 'preset', 'transitionStart'].includes(event)) {
+        this.state.preset = shown.name;
         this.presetController?.updateDisplay();
       }
       if (event === 'autoCycleChanged') {
@@ -602,14 +430,7 @@ export class SettingsPanel {
         this.state.smoothTransitions = detail.enabled;
         this.smoothTransitionsCtrl?.updateDisplay();
       }
-      if (
-        event === 'preset' ||
-        event === 'presetsChanged' ||
-        event === 'presetSaved' ||
-        event === 'transitionStart' ||
-        event === 'transitionEnd' ||
-        event === 'activeShaderChanged'
-      ) {
+      if (['preset', 'presetsChanged', 'presetSaved', 'transitionStart', 'transitionEnd', 'activeShaderChanged'].includes(event)) {
         this.refreshResetPresetButton();
       }
     });
@@ -814,7 +635,7 @@ export class SettingsPanel {
   }
 
   build() {
-    this.presetOverrides = loadPresetOverrides();
+    this.presetOverrides = recallJson(PRESET_OVERRIDE_KEY, {});
     mergeShaderDefaults(this.state, this.state.shader);
     this.driftManager.setShader(this.state.shader);
 
@@ -1103,7 +924,7 @@ export class SettingsPanel {
     label.addEventListener('click', stop);
     input.addEventListener('change', () => {
       this.presetOverrides[id] = input.checked;
-      savePresetOverrides(this.presetOverrides);
+      keep(PRESET_OVERRIDE_KEY, this.presetOverrides);
     });
     label.append(input);
     title.append(label);
@@ -1151,88 +972,33 @@ export class SettingsPanel {
       }
     }
 
-    this.logoController = logo
-      .add(this.state, 'logoOverlay', this.buildLogoChoices())
-      .name('Image')
-      .onChange((value) => {
-        this.onLogoChange?.(value);
-      });
-
-    const logoActions = {
-      addLogo: () => this.onAddLogoRequest?.(),
-      prevPackLogo: () => this.onLogoPackCycle?.(-1),
-      nextPackLogo: () => this.onLogoPackCycle?.(1),
+    /** A row that tells main.js about every change: onLogoScaleChange for logoScale. */
+    const add = (key, label, ...range) => {
+      const handler = `on${key[0].toUpperCase()}${key.slice(1)}Change`;
+      return logo.add(this.state, key, ...range).name(label).onChange((value) => this[handler](value));
     };
-    logo.add(logoActions, 'addLogo').name('Add image');
-
-    this.logoPackController = logo
-      .add(this.state, 'logoPack', LOGO_PACK_CHOICES)
-      .name('Pack')
-      .onChange((value) => {
-        this.refreshLogoPackSymbolDropdown();
-        this.updateLogoPackSymbolCtrl();
-        this.onLogoPackChange?.(value);
-      });
-
-    logo
-      .add(this.state, 'logoScale', 10, 200, 1)
-      .name('Scale %')
-      .onChange((value) => {
-        this.onLogoScaleChange?.(value);
-      });
-
-    logo
-      .add(this.state, 'logoOpacity', 0, 100, 1)
-      .name('Opacity %')
-      .onChange((value) => {
-        this.onLogoOpacityChange?.(value);
-      });
-
-    this.logoPackSymbolController = logo
-      .add(this.state, 'logoPackSymbol', getPackSymbolChoices(this.state.logoPack))
-      .name('Pack symbol')
-      .onChange((value) => {
-        this.onLogoPackSymbolChange?.(value);
-      });
+    this.logoController = logo.add(this.state, 'logoOverlay', this.buildLogoChoices()).name('Image').onChange((value) => this.onLogoChange(value));
+    logo.add({ addLogo: () => this.onAddLogoRequest() }, 'addLogo').name('Add image');
+    add('logoPack', 'Pack', LOGO_PACK_CHOICES).onChange((value) => {
+      this.refreshLogoPackSymbolDropdown();
+      this.updateLogoPackSymbolCtrl();
+      this.onLogoPackChange(value);
+    });
+    add('logoScale', 'Scale %', 10, 200, 1);
+    add('logoOpacity', 'Opacity %', 0, 100, 1);
+    this.logoPackSymbolController = add('logoPackSymbol', 'Pack symbol', getPackSymbolChoices(this.state.logoPack));
     this.stepIfDropdown(logo, this.logoPackSymbolController, 'pack symbol');
+    this.logoPackVariantController = add('logoPackVariant', 'Pack variant', LOGO_VARIANTS);
+    this.logoPackDriftController = add('logoPackDrift', 'Pack drift (auto)').onChange((value) => {
+      this.updateLogoPackSymbolCtrl();
+      this.onLogoPackDriftChange(value);
+    });
+    this.logoPackDriftSpeedCtrl = add('logoPackDriftSpeed', 'Pack drift speed', 1, 100, 1);
+    this.logoPackTextVisibleCtrl = add('logoPackTextVisible', 'Show pack text');
 
-    this.logoPackVariantController = logo
-      .add(this.state, 'logoPackVariant', LOGO_VARIANTS)
-      .name('Pack variant')
-      .onChange((value) => {
-        this.onLogoPackVariantChange?.(value);
-      });
-
-    this.logoPackDriftController = logo
-      .add(this.state, 'logoPackDrift')
-      .name('Pack drift (auto)')
-      .onChange((value) => {
-        this.updateLogoPackSymbolCtrl();
-        this.onLogoPackDriftChange?.(value);
-      });
-
-    this.logoPackDriftSpeedCtrl = logo
-      .add(this.state, 'logoPackDriftSpeed', 1, 100, 1)
-      .name('Pack drift speed')
-      .onChange((value) => {
-        this.onLogoPackDriftSpeedChange?.(value);
-      });
-
-    this.logoPackTextVisibleCtrl = logo
-      .add(this.state, 'logoPackTextVisible')
-      .name('Show pack text')
-      .onChange((value) => {
-        this.onLogoPackTextVisibleChange?.(value);
-      });
-
-    this.logoColliderCtrl = logo
-      .add(this.state, 'uLogoCollider', 0, 1, 1)
-      .name('Logo Collider')
-      .onChange(() => this.handleValueChange());
-    logo
-      .add(this.state, 'uLogoColliderBounce', flowSpecs.uLogoColliderBounce?.min ?? 0.2, flowSpecs.uLogoColliderBounce?.max ?? 2.6, flowSpecs.uLogoColliderBounce?.step ?? 1)
-      .name('Logo Bounce')
-      .onChange(() => this.handleValueChange());
+    const bounce = flowSpecs.uLogoColliderBounce;
+    logo.add(this.state, 'uLogoCollider', 0, 1, 1).name('Logo Collider').onChange(() => this.handleValueChange());
+    logo.add(this.state, 'uLogoColliderBounce', bounce?.min ?? 0.2, bounce?.max ?? 2.6, bounce?.step ?? 1).name('Logo Bounce').onChange(() => this.handleValueChange());
 
     const motion = logo.addFolder('Movement & Music');
     for (const [key, spec] of Object.entries(LOGO_OPTIONS)) this.addOverlayOption(motion, key, spec, 'onLogoOptionChange');
@@ -1303,11 +1069,10 @@ export class SettingsPanel {
   buildTextOverlaySection() {
     const text = this.wordsFolder.addFolder('Text Overlay');
     this.textFolder = text;
-    this.textOverlayFolder = text;
 
-    this.textEnabledCtrl = text.add(this.state, 'textEnabled').name('Show the text').onChange((value) => {
-      this.onTextEnabledChange?.(value);
-    });
+    const add = (folder, key, label, ...range) =>
+      folder.add(this.state, key, ...range).name(label).onChange((value) => this.onTextChange(key, value));
+    this.textEnabledCtrl = add(text, 'textEnabled', 'Show the text');
     // Without any words nothing would appear: a person who switches the text on gets the place to type them.
     this.textEnabledCtrl.domElement.addEventListener('change', () => {
       if (this.state.textEnabled && !this.hasText?.()) this.onOpenNotepad?.();
@@ -1315,15 +1080,13 @@ export class SettingsPanel {
     text.add({ openNotepad: () => this.onOpenNotepad?.() }, 'openNotepad').name('Open notepad (type here)');
 
     const groups = { main: text, top: text };
-    const add = (folder, key, label, handler, ...range) =>
-      folder.add(this.state, key, ...range).name(label).onChange((value) => this[handler]?.(value));
     const addOptions = (group) => {
       for (const [key, spec] of Object.entries(TEXT_OPTIONS)) {
         if (spec.group !== group) continue;
-        const ctrl = this.addOverlayOption(groups[group], key, spec, 'onTextOptionChange');
+        const ctrl = this.addOverlayOption(groups[group], key, spec, 'onTextChange');
         if (key === 'textStyle') {
           ctrl.onChange((value) => {
-            this.onTextOptionChange?.(key, value);
+            this.onTextChange(key, value);
             this.applyTextStyle(value);
           });
         }
@@ -1332,10 +1095,10 @@ export class SettingsPanel {
 
     addOptions('top');
     const fonts = Object.fromEntries(Object.keys(TEXT_FONTS).map((name) => [name, name]));
-    add(text, 'textFont', 'Font', 'onTextFontChange', fonts);
-    add(text, 'textSize', 'Text size %', 'onTextSizeChange', TEXT_SIZE_MIN, TEXT_SIZE_MAX, 1);
-    add(text, 'textOpacity', 'Text opacity %', 'onTextOpacityChange', 0, 100, 1);
-    add(text, 'textColor', 'Text color', 'onTextColorChange', TEXT_COLORS);
+    add(text, 'textFont', 'Font', fonts);
+    add(text, 'textSize', 'Text size %', TEXT_SIZE_MIN, TEXT_SIZE_MAX, 1);
+    add(text, 'textOpacity', 'Text opacity %', 0, 100, 1);
+    add(text, 'textColor', 'Text color', TEXT_COLORS);
     addOptions('main');
 
     // The everyday settings stay in the main list; the rest is grouped one level down.
@@ -1348,25 +1111,25 @@ export class SettingsPanel {
     Object.assign(groups, { letters, style, place, motion, music, messages });
 
     addOptions('letters');
-    add(letters, 'textCaps', 'All caps', 'onTextCapsChange');
-    add(letters, 'textTracking', 'Letter spacing', 'onTextTrackingChange', 0, 100, 1);
-    add(letters, 'textLineHeight', 'Line spacing %', 'onTextLineHeightChange', 90, 220, 1);
+    add(letters, 'textCaps', 'All caps');
+    add(letters, 'textTracking', 'Letter spacing', 0, 100, 1);
+    add(letters, 'textLineHeight', 'Line spacing %', 90, 220, 1);
 
-    add(style, 'textStroke', 'Outline', 'onTextStrokeChange', 0, 100, 1);
+    add(style, 'textStroke', 'Outline', 0, 100, 1);
     addOptions('style');
-    add(style, 'textShadow', 'Shadow', 'onTextShadowChange', 0, 100, 1);
+    add(style, 'textShadow', 'Shadow', 0, 100, 1);
 
-    add(place, 'textPosition', 'Position', 'onTextPositionChange', TEXT_POSITIONS);
-    add(place, 'textAlign', 'Align', 'onTextAlignChange', TEXT_ALIGNS);
-    add(place, 'textAutoFit', 'Auto-fit text', 'onTextAutoFitChange');
+    add(place, 'textPosition', 'Position', TEXT_POSITIONS);
+    add(place, 'textAlign', 'Align', TEXT_ALIGNS);
+    add(place, 'textAutoFit', 'Auto-fit text');
     addOptions('place');
 
-    add(motion, 'textEffect', 'Animation', 'onTextEffectChange', TEXT_EFFECTS);
-    add(motion, 'textEffectAmount', 'Animation amount', 'onTextEffectAmountChange', 0, 100, 1);
-    add(motion, 'textEffectSpeed', 'Animation speed', 'onTextEffectSpeedChange', 0, 100, 1);
-    add(motion, 'textDrift', 'Drift', 'onTextDriftChange');
-    add(motion, 'textDriftSpeed', 'Drift speed', 'onTextDriftSpeedChange', 0, 100, 1);
-    add(motion, 'textDriftDirection', 'Drift direction', 'onTextDriftDirectionChange', TEXT_DRIFT_DIRECTIONS);
+    add(motion, 'textEffect', 'Animation', TEXT_EFFECTS);
+    add(motion, 'textEffectAmount', 'Animation amount', 0, 100, 1);
+    add(motion, 'textEffectSpeed', 'Animation speed', 0, 100, 1);
+    add(motion, 'textDrift', 'Drift');
+    add(motion, 'textDriftSpeed', 'Drift speed', 0, 100, 1);
+    add(motion, 'textDriftDirection', 'Drift direction', TEXT_DRIFT_DIRECTIONS);
     addOptions('music');
 
     addOptions('messages');
@@ -1482,7 +1245,6 @@ export class SettingsPanel {
     this.kioskCtrl.domElement.dataset.help = tipFor('kiosk');
     // Fine-tuning for Performance and Kiosk lives one level down, so the main list stays short.
     const showOptions = menu.addFolder('Performance & kiosk options');
-    this.showOptionsFolder = showOptions;
     showOptions.add(this.state, 'performanceInterval', 8, 60, 1).name('Seconds per preset').onChange((value) => {
       savePerformancePrefs(this.state);
       if (this.performanceLive) {
@@ -1595,7 +1357,7 @@ export class SettingsPanel {
     this.fillLayerValues(slot);
     const start = this.layerStartValues(slot.shader);
     folder.ownRows = layerSpecs(slot.shader).map(([key, spec]) => {
-      const choices = spec.kind === 'options' ? spec.options : LAYER_CHOICES[spec.kind];
+      const choices = spec.kind === 'options' ? spec.options : CHOICES_OF_KIND[spec.kind];
       const label = this.labelFor(key, spec);
       const controller = (choices
         ? folder.add(slot.values, key, { ...choices })
@@ -2682,10 +2444,6 @@ export class SettingsPanel {
     mark.style.left = `${Math.max(0, Math.min(1, t)) * 100}%`;
   }
 
-  refreshPresetMarks() {
-    this.gui.controllersRecursive().forEach((controller) => this.attachPresetMark(controller));
-  }
-
   jumpToPresetDefault(controller) {
     const key = controller?.property;
     const spec = controller?._layerSpec ?? this.getSpecForKey(key);
@@ -3141,7 +2899,7 @@ export class SettingsPanel {
 
   setSpareRows(shown, { remember = true } = {}) {
     this.spareShown = shown;
-    if (remember) localStorage.setItem(MORE_LOOKS_KEY, String(shown));
+    if (remember) keep(MORE_LOOKS_KEY, shown);
     const spare = new Set(this.spareKeys);
     for (const [key] of this.spareSpecs ?? []) {
       const row = this.uniformControllers.get(key)?.domElement;
@@ -3216,177 +2974,18 @@ export class SettingsPanel {
     }
     this.driftManager.register(key, spec, this.state[key]);
 
-    let controller;
-    if (spec.kind === 'options' || spec.kind === 'toggle') {
-      // On/off switches are a two-entry choice, so they click through like every other choice.
-      const options = spec.kind === 'toggle' ? { Off: 0, On: 1 } : { ...spec.options };
-      controller = folder
-        .add(this.state, key, options)
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'palette') {
-      const paletteOptions = spec.paletteOptions === 'spiro'
-        ? SPIRO_PALETTE_OPTIONS
-        : BASE_PALETTE_OPTIONS;
-      controller = folder
-        .add(this.state, key, { ...paletteOptions })
-        .name(spec.label || 'Colors (palette)')
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'shape') {
-      controller = folder
-        .add(this.state, key, { ...SHAPE_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'trailShape') {
-      controller = folder
-        .add(this.state, key, { ...TRAIL_SHAPE_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'patternType') {
-      controller = folder
-        .add(this.state, key, { ...PATTERN_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'spacingMode') {
-      controller = folder
-        .add(this.state, key, { ...SPACING_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'symmetry') {
-      controller = folder
-        .add(this.state, key, { ...SYMMETRY_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'fieldShape') {
-      controller = folder
-        .add(this.state, key, { ...FIELD_SHAPE_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'colorMode') {
-      controller = folder
-        .add(this.state, key, { ...COLOR_ALONG_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'starMotion') {
-      controller = folder
-        .add(this.state, key, { ...STAR_MOTION_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'spiroMotion') {
-      controller = folder
-        .add(this.state, key, { ...SPIRO_MOTION_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'ribbonShape') {
-      controller = folder
-        .add(this.state, key, { ...RIBBON_SHAPE_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'ribbonSpin') {
-      controller = folder
-        .add(this.state, key, { ...RIBBON_SPIN_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'spectrumLayout') {
-      controller = folder
-        .add(this.state, key, { ...SPECTRUM_LAYOUT_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'rdPattern') {
-      controller = folder
-        .add(this.state, key, { ...RD_PATTERN_OPTIONS })
-        .name(label)
-        .onChange(() => this.handleValueChange());
-    } else if (spec.kind === 'flowMotion') {
-      controller = folder
-        .add(this.state, key, { ...FLOW_MOTION_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'pointShape') {
-      controller = folder
-        .add(this.state, key, { ...POINT_SHAPE_OPTIONS })
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.kind === 'stampShape') {
-      controller = folder
-        .add(this.state, key, { ...STAMP_SHAPE_OPTIONS })
-        .name('Stamp shape')
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
-    } else if (spec.rebuild) {
-      controller = folder
-        .add(this.state, key, spec.min, spec.max, spec.step)
-        .name(label)
-        .onFinishChange(() => this.handleValueChange(true));
-    } else {
-      controller = folder
-        .add(this.state, key, spec.min, spec.max, spec.step)
-        .name(label)
-        .onChange(() => {
-          if (this.driftManager.isEnabled(key)) {
-            this.driftManager.resetFrom(key, this.state[key]);
-          }
-          this.handleValueChange();
-        });
+    const choices = spec.kind === 'palette'
+      ? (spec.paletteOptions === 'spiro' ? SPIRO_PALETTE_OPTIONS : BASE_PALETTE_OPTIONS)
+      : spec.options ?? CHOICES_OF_KIND[spec.kind];
+    const range = choices ? [{ ...choices }] : [spec.min, spec.max, spec.step];
+    const name = spec.kind === 'palette' ? spec.label || 'Colors (palette)' : spec.kind === 'stampShape' ? 'Stamp shape' : label;
+    const controller = folder.add(this.state, key, ...range).name(name);
+    if (spec.rebuild && !choices) controller.onFinishChange(() => this.handleValueChange(true));
+    else {
+      controller.onChange(() => {
+        if (this.driftManager.isEnabled(key)) this.driftManager.resetFrom(key, this.state[key]);
+        this.handleValueChange();
+      });
     }
 
     this.uniformControllers.set(key, controller);
@@ -4932,30 +4531,9 @@ export class SettingsPanel {
     if (scroll) item.controller.domElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  openGuiForGamepadMenu() {
-    this.gui.open();
-  }
-
-  enterGamepadMenu() {
-    this.setVisible(true);
-    this.openGuiForGamepadMenu();
-    this.gamepadMenuActive = true;
-    this.refreshNavigableItems();
-    this.setGamepadFocusIndex(0);
-  }
-
   exitGamepadMenu() {
     this.clearGamepadFocusItem(this.navigableItems[this.gamepadFocusIndex]);
     this.gamepadMenuActive = false;
-  }
-
-  toggleGamepadMenu() {
-    if (this.gamepadMenuActive) {
-      this.exitGamepadMenu();
-      return false;
-    }
-    this.enterGamepadMenu();
-    return true;
   }
 
   gamepadNavigate(delta) {

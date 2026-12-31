@@ -3,6 +3,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PLACE_TURNS } from '../../turning.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 /**
  * Block Hall: a long hall whose floor, walls and ceiling are built of square blocks that slide in
@@ -36,23 +37,11 @@ export default {
       help: 'Gives every block its own color from the palette. 0 = colors follow the movement.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uScale;
     uniform float uComplexity;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uBlockMove;
     uniform float uBlockSize;
     uniform float uBlockPush;
@@ -60,8 +49,6 @@ export default {
     uniform float uSpin;
     uniform float uGlow;
     uniform float uFog;
-    uniform float uPalette;
-    uniform float uAspect;
     uniform float uBlocksGloss;
     uniform float uBlocksEdges;
     uniform float uBlocksLit;

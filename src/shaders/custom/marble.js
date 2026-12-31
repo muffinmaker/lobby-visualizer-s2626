@@ -3,6 +3,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Spiro Flow's pens as sticks that stir wet paint: they run on spirograph loops through a
 // full screen of glossy color and drag it into swirls, like marbled paper.
@@ -36,23 +37,9 @@ export default {
       help: 'Makes the edges of the paint uneven, like real ink on water. 0 = smooth edges.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uPaint;
     uniform float uStirrers;
     uniform float uStir;

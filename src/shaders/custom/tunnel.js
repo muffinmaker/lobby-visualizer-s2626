@@ -3,6 +3,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, pct } from '../../uniformSpecs.js';
 import { PLACE_TURNS, turnGlsl } from '../../turning.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 export default {
   id: 'tunnel',
@@ -65,29 +66,15 @@ export default {
       help: 'Paints the walls in stripes of different colors that swirl with the twist. 0 = off.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uSpeed;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uTwist;
     uniform float uDetail;
     uniform float uGlow;
     uniform float uFog;
     uniform float uWarp;
-    uniform float uPalette;
-    uniform float uAspect;
     uniform float uTunnelShape;
     uniform float uTunnelLights;
     uniform float uTunnelGrid;

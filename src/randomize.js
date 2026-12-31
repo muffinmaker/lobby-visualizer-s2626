@@ -1,4 +1,3 @@
-import { SHADERS, GLOBAL_UNIFORMS } from './shaders/index.js';
 
 export function randomBetween(min, max) {
   return min + Math.random() * (max - min);
@@ -60,11 +59,3 @@ export function randomizeSpecs(specs, target = {}, keys = null, { allowRebuild =
   return result;
 }
 
-export function getSpecsForScope(scope, shaderId) {
-  if (scope === 'global') return { ...GLOBAL_UNIFORMS };
-  if (scope === 'shader') return { ...(SHADERS[shaderId]?.uniforms ?? {}) };
-  return {
-    ...GLOBAL_UNIFORMS,
-    ...(SHADERS[shaderId]?.uniforms ?? {}),
-  };
-}

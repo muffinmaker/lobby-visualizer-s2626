@@ -2,6 +2,7 @@
 // browser's deviceorientation (gyroscope) and devicemotion (accelerometer) events, turns them into
 // a few small numbers, and Visualizer.updateCamera adds those to the camera. No slider ever moves,
 // so presets, share links and undo know nothing about it; the settings are remembered in this browser.
+import { keep, recallJson } from './store.js';
 
 const STORAGE_KEY = 'lobby-visualizer-phone-motion';
 const RAD = Math.PI / 180;
@@ -30,25 +31,16 @@ const CALM_FOLLOW_SECONDS = 0.6;
 
 export function loadPhoneMotion() {
   const settings = { ...PHONE_MOTION_DEFAULTS };
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-    for (const [key, normal] of Object.entries(PHONE_MOTION_DEFAULTS)) {
-      if (typeof stored?.[key] === typeof normal) settings[key] = stored[key];
-    }
-  } catch {
-    /* nothing stored, or not readable: the normal values */
+  const stored = recallJson(STORAGE_KEY, {});
+  for (const [key, normal] of Object.entries(PHONE_MOTION_DEFAULTS)) {
+    if (typeof stored[key] === typeof normal) settings[key] = stored[key];
   }
   if (!Object.values(SHAKE_CHOICES).includes(settings.phoneShake)) settings.phoneShake = PHONE_MOTION_DEFAULTS.phoneShake;
   return settings;
 }
 
 export function savePhoneMotion(settings) {
-  try {
-    const kept = Object.fromEntries(Object.keys(PHONE_MOTION_DEFAULTS).map((key) => [key, settings[key]]));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    /* private mode: just don't remember it */
-  }
+  keep(STORAGE_KEY, Object.fromEntries(Object.keys(PHONE_MOTION_DEFAULTS).map((key) => [key, settings[key]])));
 }
 
 /** Phones and tablets. Laptops know these events too, but have no sensors to send any. */

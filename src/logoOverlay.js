@@ -1,3 +1,5 @@
+import { keep, recall, recallJson, recallNumber } from './store.js';
+
 const CUSTOM_LOGO_KEY = 'lobby-viz-custom-logo';
 const LOGO_SCALE_KEY = 'lobby-viz-logo-scale';
 const LOGO_OPACITY_KEY = 'lobby-viz-logo-opacity';
@@ -8,16 +10,9 @@ const MAX_CUSTOM_LOGO_BYTES = 4 * 1024 * 1024;
 export { CUSTOM_LOGO_VALUE };
 
 export function loadStoredCustomLogo() {
-  try {
-    const raw = localStorage.getItem(CUSTOM_LOGO_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.dataUrl) return null;
-    const label = parsed.filename?.trim() || 'Custom';
-    return { label, value: CUSTOM_LOGO_VALUE, dataUrl: parsed.dataUrl };
-  } catch {
-    return null;
-  }
+  const stored = recallJson(CUSTOM_LOGO_KEY);
+  if (!stored?.dataUrl) return null;
+  return { label: stored.filename?.trim() || 'Custom', value: CUSTOM_LOGO_VALUE, dataUrl: stored.dataUrl };
 }
 
 export function saveCustomLogoToStorage(filename, dataUrl) {
@@ -28,72 +23,20 @@ export function saveCustomLogoToStorage(filename, dataUrl) {
       message: `Image is too large to save (${Math.round(approxBytes / 1024)} KB). Use a file under ~3 MB.`,
     };
   }
-  try {
-    localStorage.setItem(
-      CUSTOM_LOGO_KEY,
-      JSON.stringify({ filename: filename || 'Custom', dataUrl }),
-    );
-    return { ok: true };
-  } catch {
-    return {
-      error: 'storage_failed',
-      message: 'Could not save logo — browser storage may be full.',
-    };
-  }
+  if (keep(CUSTOM_LOGO_KEY, { filename: filename || 'Custom', dataUrl })) return { ok: true };
+  return { error: 'storage_failed', message: 'Could not save logo — browser storage may be full.' };
 }
 
-export function loadStoredLogoScale() {
-  try {
-    const raw = localStorage.getItem(LOGO_SCALE_KEY);
-    if (raw == null) return 100;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(10, Math.min(200, n)) : 100;
-  } catch {
-    return 100;
-  }
-}
+export const loadStoredLogoScale = () => recallNumber(LOGO_SCALE_KEY, 100, 10, 200);
 
-export function saveLogoScale(scale) {
-  try {
-    localStorage.setItem(LOGO_SCALE_KEY, String(scale));
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoOpacity() {
-  try {
-    const raw = localStorage.getItem(LOGO_OPACITY_KEY);
-    if (raw == null) return 100;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100;
-  } catch {
-    return 100;
-  }
-}
+export const loadStoredLogoOpacity = () => recallNumber(LOGO_OPACITY_KEY, 100);
 
-export function saveLogoOpacity(opacity) {
-  try {
-    localStorage.setItem(LOGO_OPACITY_KEY, String(opacity));
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoSelection() {
-  try {
-    return localStorage.getItem(LOGO_SELECTION_KEY) || 'none';
-  } catch {
-    return 'none';
-  }
-}
+export const loadStoredLogoSelection = () => recall(LOGO_SELECTION_KEY) || 'none';
 
 export function saveLogoSelection(value) {
-  try {
-    localStorage.setItem(LOGO_SELECTION_KEY, value);
-  } catch {
-    /* ignore */
-  }
+  keep(LOGO_SELECTION_KEY, value);
 }
 
 export function readImageFile(file) {
@@ -161,13 +104,13 @@ export function createLogoOverlayController() {
   function setScale(percent) {
     scale = Math.max(10, Math.min(200, percent));
     applyScale();
-    saveLogoScale(scale);
+    keep(LOGO_SCALE_KEY, scale);
   }
 
   function setOpacity(percent) {
     opacity = Math.max(0, Math.min(100, percent));
     applyOpacity();
-    saveLogoOpacity(opacity);
+    keep(LOGO_OPACITY_KEY, opacity);
   }
 
   function setCustomLogo({ filename, dataUrl }) {

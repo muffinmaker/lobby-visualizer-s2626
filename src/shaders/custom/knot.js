@@ -3,6 +3,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { THING_TURNS, turnGlsl } from '../../turning.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Spiro Flow's loops as one glossy cord in 3D: a torus knot that turns slowly.
 export default {
@@ -37,23 +38,9 @@ export default {
       help: 'Small stars drift in the dark behind the knot. Higher = more and bigger. 0 = empty background.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uLoops;
     uniform float uWinds;
     uniform float uCord;

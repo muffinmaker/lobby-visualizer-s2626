@@ -1,3 +1,5 @@
+import { keep, recall, recallSwitch } from './store.js';
+
 export const MENU_SCALE_KEY = 'lobby-visualizer-menu-scale';
 const LEGACY_BIG_MODE_KEY = 'lobby-visualizer-menu-big-mode';
 
@@ -12,22 +14,13 @@ function clampScale(value) {
 
 /** 100 is the normal menu. 300 matches the old big-menu size. */
 export function loadMenuScale() {
-  try {
-    const raw = localStorage.getItem(MENU_SCALE_KEY);
-    if (raw != null && raw !== '') return clampScale(raw);
-    if (localStorage.getItem(LEGACY_BIG_MODE_KEY) === 'true') return MENU_SCALE_MAX;
-  } catch {
-    /* ignore */
-  }
-  return MENU_SCALE_MIN;
+  const stored = recall(MENU_SCALE_KEY);
+  if (stored) return clampScale(stored);
+  return recallSwitch(LEGACY_BIG_MODE_KEY) ? MENU_SCALE_MAX : MENU_SCALE_MIN;
 }
 
 export function saveMenuScale(scale) {
-  try {
-    localStorage.setItem(MENU_SCALE_KEY, String(clampScale(scale)));
-  } catch {
-    /* ignore */
-  }
+  keep(MENU_SCALE_KEY, clampScale(scale));
 }
 
 export function applyMenuScale(element, scale = MENU_SCALE_MIN) {

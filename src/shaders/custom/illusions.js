@@ -1,6 +1,7 @@
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Classic optical illusions. Each one works out a brightness from 0 (dark) to 1 (light) for
 // every pixel, and shades() turns that into colors: the tricks depend on light and dark, so
@@ -39,23 +40,9 @@ export default {
       help: 'Keeps the pattern slowly turning. 50 is still, right is clockwise, left is the other way. On a phone, swipe with one finger.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uIllusion;
     uniform float uTrick;
     uniform float uDensity;

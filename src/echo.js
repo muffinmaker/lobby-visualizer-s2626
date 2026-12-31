@@ -5,6 +5,7 @@
 // of old and new shows, so an echo is never brighter than the picture that left it. Everything goes by the
 // clock and not by the frame, so it looks the same on a slow and a fast screen.
 import * as THREE from 'three';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 const SHORTEST = 0.12; // seconds until a copy is about gone, at the lowest and the highest setting
 const LONGEST = 3.5;
@@ -12,13 +13,6 @@ const GROWS = 0.9; // doublings a second at the ends of In or out
 const TURNS = 1.2; // radians a second at the ends of Turn
 const LIGHT = 0.75; // the copies are a little darker, so the picture itself stays in front
 const HUES = 2.2; // radians round the color wheel a second
-
-const VERT = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}`;
 
 // As bright as the brighter one, in a color between the two. (The most red, green and blue of both would turn to
 // white, and a plain mix would make every copy darker each frame.)
@@ -75,7 +69,7 @@ export class Echo {
     this.scene = new THREE.Scene();
     const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
       uniforms: { uNow: { value: null }, uOld: { value: null }, ...uniforms },
-      vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false,
+      vertexShader: FLAT_VERTEX, fragmentShader, depthTest: false, depthWrite: false,
     });
     this.copies = pass(COPIES_FRAG, {
       uMove: { value: [1, 0, 0, 1] }, uHue: { value: new THREE.Matrix3() }, uAspect: { value: 1 }, uKeep: { value: 0 },

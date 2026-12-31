@@ -1,6 +1,7 @@
 // Auto quality: keeps the picture smooth on slower computers, phones and tablets by drawing fewer
 // pixels when the device can't keep up, and more again when it can. The Resolution slider is never
 // moved: it is the most this may use. The rest of the look stays as it is.
+import { keep, recallSwitch } from './store.js';
 
 const STORAGE_KEY = 'lobby-visualizer-auto-quality';
 
@@ -14,20 +15,10 @@ const TRY_AGAIN_SECONDS = 15; // smooth for this long: try one step sharper
 const LONGEST_WAIT = 3600;
 const HICCUP_SECONDS = 0.4; // a single longer frame is the browser being busy, not a slow picture
 
-export function loadAutoQuality() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
+export const loadAutoQuality = () => recallSwitch(STORAGE_KEY, true);
 
 export function saveAutoQuality(on) {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(Boolean(on)));
-  } catch {
-    /* private mode: just don't remember it */
-  }
+  keep(STORAGE_KEY, Boolean(on));
 }
 
 export class AutoQuality {

@@ -3,6 +3,7 @@ import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { SOLARPUNK_GLSL } from '../solarpunk.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Solarpunk: a garden town seen from the air. Every plot has a job: beds, orchards, corn, ponds, sun panels
 // and round homes with green roofs. Lights travel along the paths between them.
@@ -28,23 +29,9 @@ export default {
       help: 'Hot-air balloons that float over the roofs, seen from above. 0 = none, higher = bigger.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uTownPlan;
     uniform float uPlotSize;

@@ -2,6 +2,7 @@ import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Looking out of a wet window at night: blurred city lights, and drops that bend them.
 export default {
@@ -25,23 +26,9 @@ export default {
       help: 'Covers the glass in hundreds of tiny beads. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uDropCount;
     uniform float uDropSize;

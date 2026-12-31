@@ -1,4 +1,5 @@
 import { NEW_PACK_ART } from './logoPackArt.js';
+import { keep, recall, recallChoice, recallNumber, recallSwitch } from './store.js';
 
 const PACK_KEY = 'lobby-viz-logo-pack';
 const PACK_SYMBOL_KEY = 'lobby-viz-logo-pack-symbol';
@@ -123,104 +124,25 @@ export function getSymbolUrl(packId, symbolId, variant = 'white', colors = ['#ff
   return symbolUrl(symbol, variant, colors);
 }
 
-export function loadStoredLogoPack() {
-  try {
-    return localStorage.getItem(PACK_KEY) || 'none';
-  } catch {
-    return 'none';
-  }
-}
+export const loadStoredLogoPack = () => recall(PACK_KEY) || 'none';
 
-export function saveLogoPack(value) {
-  try {
-    localStorage.setItem(PACK_KEY, value);
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoPackSymbol() {
-  try {
-    return localStorage.getItem(PACK_SYMBOL_KEY) || PRIDE_SYMBOLS[0].id;
-  } catch {
-    return PRIDE_SYMBOLS[0].id;
-  }
-}
+export const loadStoredLogoPackSymbol = () => recall(PACK_SYMBOL_KEY) || PRIDE_SYMBOLS[0].id;
 
-export function saveLogoPackSymbol(value) {
-  try {
-    localStorage.setItem(PACK_SYMBOL_KEY, value);
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoPackVariant() {
-  try {
-    const v = localStorage.getItem(PACK_VARIANT_KEY);
-    return Object.values(LOGO_VARIANTS).includes(v) ? v : 'white';
-  } catch {
-    return 'white';
-  }
-}
+export const loadStoredLogoPackVariant = () => recallChoice(PACK_VARIANT_KEY, Object.values(LOGO_VARIANTS), 'white');
 
-export function saveLogoPackVariant(value) {
-  try {
-    localStorage.setItem(PACK_VARIANT_KEY, value);
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoPackDrift() {
-  try {
-    return localStorage.getItem(PACK_DRIFT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const loadStoredLogoPackDrift = () => recallSwitch(PACK_DRIFT_KEY);
 
-export function saveLogoPackDrift(enabled) {
-  try {
-    localStorage.setItem(PACK_DRIFT_KEY, enabled ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoPackDriftSpeed() {
-  try {
-    const raw = localStorage.getItem(PACK_DRIFT_SPEED_KEY);
-    if (raw == null) return 50;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(1, Math.min(100, Math.round(n))) : 50;
-  } catch {
-    return 50;
-  }
-}
+export const loadStoredLogoPackDriftSpeed = () => Math.round(recallNumber(PACK_DRIFT_SPEED_KEY, 50, 1));
 
-export function saveLogoPackDriftSpeed(speed) {
-  try {
-    localStorage.setItem(PACK_DRIFT_SPEED_KEY, String(speed));
-  } catch {
-    /* ignore */
-  }
-}
 
-export function loadStoredLogoPackTextVisible() {
-  try {
-    return localStorage.getItem(PACK_TEXT_VISIBLE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const loadStoredLogoPackTextVisible = () => recallSwitch(PACK_TEXT_VISIBLE_KEY);
 
 export function saveLogoPackTextVisible(enabled) {
-  try {
-    localStorage.setItem(PACK_TEXT_VISIBLE_KEY, enabled ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
+  keep(PACK_TEXT_VISIBLE_KEY, enabled ? '1' : '0');
 }
 
 function driftSpeedToInterval(speed) {
@@ -252,7 +174,7 @@ export function createLogoPackController() {
     if (!list.length) return symbolId;
     if (!list.some((s) => s.id === symbolId)) {
       symbolId = list[0].id;
-      saveLogoPackSymbol(symbolId);
+      keep(PACK_SYMBOL_KEY, symbolId);
     }
     return symbolId;
   }
@@ -307,7 +229,7 @@ export function createLogoPackController() {
 
   function setPack(nextPackId) {
     packId = nextPackId in LOGO_PACKS ? nextPackId : 'none';
-    saveLogoPack(packId);
+    keep(PACK_KEY, packId);
     driftIndex = 0;
     elapsed = 0;
     normalizeSymbolId();
@@ -316,7 +238,7 @@ export function createLogoPackController() {
 
   function setSymbol(nextSymbolId) {
     symbolId = nextSymbolId;
-    saveLogoPackSymbol(symbolId);
+    keep(PACK_SYMBOL_KEY, symbolId);
     const list = symbols();
     const idx = list.findIndex((s) => s.id === symbolId);
     if (idx >= 0) driftIndex = idx;
@@ -325,13 +247,13 @@ export function createLogoPackController() {
 
   function setVariant(nextVariant) {
     variant = Object.values(LOGO_VARIANTS).includes(nextVariant) ? nextVariant : 'white';
-    saveLogoPackVariant(variant);
+    keep(PACK_VARIANT_KEY, variant);
     emit();
   }
 
   function setDrift(enabled) {
     driftEnabled = Boolean(enabled);
-    saveLogoPackDrift(driftEnabled);
+    keep(PACK_DRIFT_KEY, driftEnabled ? '1' : '0');
     elapsed = 0;
     if (driftEnabled) {
       const list = symbols();
@@ -343,7 +265,7 @@ export function createLogoPackController() {
 
   function setDriftSpeed(speed) {
     driftSpeed = Math.max(1, Math.min(100, Math.round(speed)));
-    saveLogoPackDriftSpeed(driftSpeed);
+    keep(PACK_DRIFT_SPEED_KEY, driftSpeed);
     elapsed = 0;
   }
 
@@ -358,12 +280,12 @@ export function createLogoPackController() {
 
     symbolId = list[idx].id;
     driftIndex = idx;
-    saveLogoPackSymbol(symbolId);
+    keep(PACK_SYMBOL_KEY, symbolId);
     elapsed = 0;
 
     if (driftEnabled) {
       driftEnabled = false;
-      saveLogoPackDrift(false);
+      keep(PACK_DRIFT_KEY, '0');
     }
 
     emit();

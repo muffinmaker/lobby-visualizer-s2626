@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLAT_VERTEX } from './shaders/common.js';
 
 /**
  * The materials of "Surface & Texture" (src/surface.js), painted by the graphics card into one square
@@ -10,13 +11,6 @@ import * as THREE from 'three';
  */
 
 const TILE = 16;
-
-const VERT = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 1.0);
-}`;
 
 const TOOLS = /* glsl */ `
 precision highp float;
@@ -324,7 +318,7 @@ export class SurfaceMaps {
     });
     const before = renderer.getRenderTarget();
     const draw = (fragmentShader, target, uniforms = {}) => {
-      const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+      const material = new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
       const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
       quad.frustumCulled = false;
       this.scene.add(quad);

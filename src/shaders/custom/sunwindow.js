@@ -3,6 +3,7 @@ import { pct } from '../../uniformSpecs.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { SOLARPUNK_GLSL } from '../solarpunk.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Solarpunk: a stained-glass window. A sunflower made of sun panels, vines on both sides, hills below,
 // and daylight that wanders behind the glass.
@@ -28,23 +29,9 @@ export default {
       help: 'A border of small square panes around the window. 0 = none, higher = wider.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uGlow;
     uniform float uSunPetals;
     uniform float uSunSize;

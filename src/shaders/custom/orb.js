@@ -2,6 +2,7 @@ import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, choice, count, pct } from '../../uniformSpecs.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 export default {
   id: 'orb',
@@ -52,30 +53,16 @@ export default {
       help: 'Keeps the orb rolling up or down. 50 is still, further from 50 is faster. On a phone, swipe up or down with one finger.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
-    uniform float uTime;
+    ${LOOK_UNIFORMS}
     uniform float uSpeed;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
     uniform float uSpin;
     uniform float uDetail;
     uniform float uGlow;
     uniform float uWarp;
     uniform float uNoise;
-    uniform float uPalette;
     uniform vec2 uResolution;
-    uniform float uAspect;
     uniform float uOrbRings;
     uniform float uOrbMoons;
     uniform float uOrbPattern;

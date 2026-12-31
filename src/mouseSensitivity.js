@@ -3,29 +3,17 @@
 // part of presets, share links, Randomize or drift.
 import { panPerScreen } from './autoMouse.js';
 import { getSpecMap, uiToShader } from './uniformMap.js';
+import { keep, recallNumber } from './store.js';
 
 const STORAGE_KEY = 'lobby-visualizer-mouse-sensitivity';
 
 /** 50 = the picture moves exactly as far as the mouse does. */
 export const MOUSE_SENSITIVITY_DEFAULT = 50;
 
-export function loadMouseSensitivity() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const value = Number(stored);
-    if (stored !== null && value >= 0 && value <= 100) return value;
-  } catch {
-    /* ignore */
-  }
-  return MOUSE_SENSITIVITY_DEFAULT;
-}
+export const loadMouseSensitivity = () => recallNumber(STORAGE_KEY, MOUSE_SENSITIVITY_DEFAULT);
 
 export function saveMouseSensitivity(value) {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(value));
-  } catch {
-    /* ignore */
-  }
+  keep(STORAGE_KEY, value);
 }
 
 /** Slider (0-100) to speed: 0 is an eighth of the mouse's own speed, 50 the same, 100 eight times. */

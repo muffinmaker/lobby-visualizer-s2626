@@ -1,4 +1,5 @@
 import { getSpecMap } from './uniformMap.js';
+import { keep, recallSwitch } from './store.js';
 
 export const LITE_MODE_KEY = 'lobby-visualizer-lite-mode';
 
@@ -14,20 +15,10 @@ export const LITE_LIMITS = {
   complexityMax: 40,
 };
 
-export function loadLiteMode() {
-  try {
-    return localStorage.getItem(LITE_MODE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
+export const loadLiteMode = () => recallSwitch(LITE_MODE_KEY);
 
 export function saveLiteMode(enabled) {
-  try {
-    localStorage.setItem(LITE_MODE_KEY, String(Boolean(enabled)));
-  } catch {
-    /* ignore */
-  }
+  keep(LITE_MODE_KEY, Boolean(enabled));
 }
 
 const clamp = (value, max, min = 0) => Math.max(min, Math.min(max, Math.round(value)));

@@ -1,4 +1,5 @@
-import { getSpecMap, uiToShader } from './uniformMap.js';
+import { getSpecMap } from './uniformMap.js';
+import { keep, recallJson } from './store.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -82,50 +83,6 @@ export const AUDIO_FEATURES = {
 };
 
 const DEFAULT_CHANNELS = ['kick', 'hihat', 'bass', 'mid', 'high', 'beat', 'bpm', 'off', 'off', 'off'];
-const SIGNED_SPIN_KEYS = new Set(['uRotate', 'uTwistAmount']);
-
-const SHADER_MODS = {
-  spiro: ['uPulse', 'uTwist', 'uZoom'],
-  starspin: ['uSpin', 'uWobble', 'uNoise', 'uPulse', 'uZoom'],
-  flow: ['uFieldScale', 'uNoiseScale', 'uPointSize'],
-  spocks: ['uRotate', 'uMyTime', 'uZoom'],
-  kaleido: ['uWarp', 'uLineWidth', 'uShapeMorph', 'uCenterStrength'],
-  metaballs: ['uEdgeGlow', 'uSoftness', 'uDrift', 'uWarp', 'uNoise'],
-  wormhole: ['uTunnelDepth', 'uSwirl', 'uNoise', 'uHorizonGlow', 'uColorSpeed'],
-  ribbons: ['uTwistAmount', 'uThickness', 'uWave', 'uGlow', 'uNoise', 'uAngle'],
-  layers: ['uMix', 'uSpeedOffset', 'uLayerScale', 'uNoise'],
-  orb: ['uSpin', 'uWarp', 'uGlow', 'uNoise', 'uZoom'],
-  tunnel: ['uTwist', 'uWarp', 'uGlow', 'uZoom'],
-  mirrors: ['uSwing', 'uGlow', 'uFrames', 'uZoom'],
-  blocks: ['uBlockPush', 'uGlow', 'uZoom'],
-  cave: ['uGlow', 'uShimmer', 'uRipple', 'uZoom'],
-  aurora: ['uGlow', 'uCurtainHeight', 'uSkyDance'],
-  fireworks: ['uGlow', 'uBurstSize', 'uSparkTail'],
-  particles: ['uGlow', 'uGrainSwirl', 'uGrainSize'],
-  skygarden: ['uGlow', 'uWindPower', 'uIslandDrift'],
-  sunwindow: ['uDaylight', 'uGlow'],
-  gardentown: ['uGlow', 'uPathLights'],
-  landscape: ['uRidgeSky', 'uRidgeMist'],
-  city: ['uSkylineHaze', 'uSkylineWindows'],
-  water: ['uShoreWaves', 'uShoreTint'],
-  rain: ['uGlow', 'uLightSize'],
-  jelly: ['uGlow', 'uSwimPulse', 'uBellSize'],
-  gears: ['uGlow', 'uGearShine'],
-  coderain: ['uGlow', 'uHeadLight', 'uStreams'],
-  smoke: ['uGlow', 'uThickness', 'uCurl'],
-  spectrum: ['uGlow', 'uZoom'],
-  mandala: ['uSpin', 'uWarp', 'uGlow', 'uZoom'],
-  knot: ['uWarp', 'uGlow', 'uGloss', 'uZoom'],
-  lace: ['uWarp', 'uGlow', 'uThreadWidth', 'uZoom'],
-  marble: ['uStir', 'uStirSize', 'uGloss', 'uZoom'],
-  fractals: ['uGlow', 'uBands', 'uZoom'],
-  illusions: ['uTrick', 'uSway', 'uZoom'],
-  reaction: ['uMorph', 'uGlow', 'uZoom'],
-  frost: ['uGlow', 'uIceRelief', 'uZoom'],
-  gem: ['uGlow', 'uZoom'],
-  life: ['uGlow', 'uTrail', 'uZoom'],
-  cyclic: ['uGlow', 'uTrail', 'uZoom'],
-};
 
 const OFF = ['off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off'];
 
@@ -213,33 +170,20 @@ export class MusicMode {
   }
 
   loadChannels() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(CHANNEL_KEY) || '');
-      if (Array.isArray(parsed) && parsed.length === 10) return parsed.map((v) => v || 'off');
-    } catch {
-      /* ignore */
-    }
+    const stored = recallJson(CHANNEL_KEY);
+    if (Array.isArray(stored) && stored.length === 10) return stored.map((v) => v || 'off');
     return [...DEFAULT_CHANNELS];
   }
 
   loadAssignments() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(ASSIGN_KEY) || '');
-      if (parsed && typeof parsed === 'object') return parsed;
-    } catch {
-      /* ignore */
-    }
-    return {};
+    const stored = recallJson(ASSIGN_KEY);
+    return typeof stored === 'object' && stored ? stored : {};
   }
 
   setChannelFeature(index, feature) {
     const next = Object.values(AUDIO_FEATURES).includes(feature) ? feature : 'off';
     this.channels[index] = next;
-    try {
-      localStorage.setItem(CHANNEL_KEY, JSON.stringify(this.channels));
-    } catch {
-      /* ignore */
-    }
+    keep(CHANNEL_KEY, this.channels);
   }
 
   applyRoute(name) {
@@ -247,35 +191,14 @@ export class MusicMode {
     if (!route) return;
     this.channels = route.channels.map((v) => v || 'off');
     this.assignments = { ...route.assigns };
-    try {
-      localStorage.setItem(CHANNEL_KEY, JSON.stringify(this.channels));
-      localStorage.setItem(ASSIGN_KEY, JSON.stringify(this.assignments));
-    } catch {
-      /* ignore */
-    }
+    keep(CHANNEL_KEY, this.channels);
+    keep(ASSIGN_KEY, this.assignments);
   }
 
   setAssignment(key, channel) {
     if (channel == null || channel === '' || channel === 'off') delete this.assignments[key];
     else this.assignments[key] = Number(channel);
-    try {
-      localStorage.setItem(ASSIGN_KEY, JSON.stringify(this.assignments));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  featureLevel(name) {
-    if (!name || name === 'off') return 0;
-    if (name === 'bpm') return clamp(this.bpm / 180, 0, 1);
-    return this.smoothed[name] ?? 0;
-  }
-
-  spinSign(key, ui, spec) {
-    if (!SIGNED_SPIN_KEYS.has(key) || !spec) return 1;
-    const shader = uiToShader(ui ?? spec.value, spec);
-    if (!Number.isFinite(shader) || Math.abs(shader) < 0.04) return 1;
-    return Math.sign(shader);
+    keep(ASSIGN_KEY, this.assignments);
   }
 
   captureBaseline(values) {
@@ -699,70 +622,6 @@ export class MusicMode {
     drift.speedAuto = true;
     drift.interval = 90;
     drift.duration = 55;
-  }
-
-  getModulatedValues() {
-    if (!this.enabled || !this.baseValues) return null;
-
-    const b = this.baseValues;
-    const specs = getSpecMap(this.currentShader);
-    const { bass, mid, treble, energy, beat } = this.smoothed;
-    const s = this.sensitivity / 100;
-    const sway = 0.5 + 0.5 * Math.sin(this.phase * Math.PI * 2);
-    const out = { ...b };
-    const signed = (key, amount) => amount * this.spinSign(key, b[key], specs[key]);
-
-    out.uSpeed = clamp(Math.round(b.uSpeed + energy * 8 * s + beat * 6 * s + sway * 7 * s), 0, 100);
-    out.uScale = clamp(Math.round(b.uScale + bass * 7 * s - treble * 2 * s), 0, 100);
-    const complexityMin = 0;
-    const complexityMax = 100;
-    out.uComplexity = clamp(
-      Math.round(b.uComplexity + mid * 32 * s + treble * 10 * s),
-      complexityMin,
-      complexityMax,
-    );
-    out.uBrightness = clamp(Math.round(b.uBrightness + treble * 30 * s + energy * 12 * s), 0, 100);
-    out.uSaturation = clamp(Math.round(b.uSaturation + mid * 22 * s + beat * 8 * s), 0, 100);
-    out.uBloom = clamp(Math.round(b.uBloom + treble * 35 * s + beat * 28 * s), 0, 100);
-
-    const shaderKeys = SHADER_MODS[this.currentShader] ?? [];
-    for (const key of shaderKeys) {
-      if (!(key in b)) continue;
-      if (key.includes('Pulse') || key.includes('Edge') || key.includes('Warp')) {
-        out[key] = clamp(Math.round(b[key] + bass * 30 * s + beat * 20 * s), 0, 100);
-      } else if (key.includes('Twist') || key.includes('Rotate') || key.includes('Noise')) {
-        const push = Math.abs(mid * 28 * s + energy * 10 * s);
-        const spec = specs[key];
-        out[key] = clamp(
-          Math.round(b[key] + signed(key, push)),
-          spec?.min ?? 0,
-          spec?.max ?? 100,
-        );
-      } else if (key.includes('Zoom') || key.includes('Field') || key.includes('Scale')) {
-        out[key] = clamp(Math.round(b[key] + bass * 6 * s - mid * 2 * s), 0, 100);
-      } else if (key.includes('Trail') || key.includes('Alpha') || key.includes('Line')) {
-        out[key] = clamp(Math.round(b[key] + treble * 8 * s + energy * 4 * s), 0, 100);
-      } else {
-        out[key] = clamp(Math.round(b[key] + energy * 20 * s), 0, 100);
-      }
-    }
-
-    for (const [key, channel] of Object.entries(this.assignments)) {
-      const spec = specs[key];
-      if (!spec || !(key in b) || channel == null || channel < 0) continue;
-      const feature = this.channels[channel];
-      if (!feature || feature === 'off') continue;
-      const level = this.featureLevel(feature);
-      const span = (spec.max - spec.min) * 0.4;
-      const moving = level * 0.82 + sway * 0.18;
-      out[key] = clamp(
-        Math.round(b[key] + signed(key, moving * span * s)),
-        spec.min,
-        spec.max,
-      );
-    }
-
-    return out;
   }
 
   set currentShader(id) {

@@ -18,7 +18,7 @@ export const MOST = SIDE * SIDE;
 const MOST_LITE = 16384;
 
 /** What they do, in the order of the choice uDance in uniformSpecs.js. */
-export const CURRENTS = 0, GALAXY = 1, FOUNTAIN = 2, TORNADO = 3, SHAPES = 4, SEA = 5;
+export const GALAXY = 1; // 0 currents, 2 fountain, 3 tornado, 4 shapes, 5 sea
 /** How far the view looks down on each, and whether it turns all the way round or only sways. fit: smaller on an upright phone, so its sides stay in the picture. */
 const VIEW = [
   { pitch: 0, sway: 0.2 }, { fit: true } /* the galaxies have their own */, { pitch: 0.14 }, { pitch: 0.16, fit: true },

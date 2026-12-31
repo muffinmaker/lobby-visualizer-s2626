@@ -191,7 +191,12 @@ flowchart TD
 | `src/uniformMap.js` | Turns those slider numbers into the values the shaders use. |
 | `src/paletteGlsl.js` | Shared color palettes, including whiteness and blackness. Three-color palettes such as Sunrise are listed in `BLEND_PALETTES` in `src/uniformSpecs.js`. |
 | `src/SettingsPanel.js` | The menu. Display is first. Colors has its own folder. Folders start closed. |
-| `src/PresetManager.js` | Built-in presets and smooth changes between them. |
+| `src/PresetManager.js` | Loading presets, and smooth changes between them. |
+| `src/presetList.js` | Every built-in preset. A new one goes here. |
+| `src/store.js` | What the browser remembers: reading and saving a setting. |
+| `src/shaders/common.js` | Shader pieces that several visuals share. |
+| `src/barButtons.js` | The buttons that the toolbar and the phone bar share. |
+| `slimBuild.js` | Makes the built app smaller: shaders and styles without comments and spaces, and only the used parts of three.js. |
 | `src/rangeDrift.js`, `src/rangeDriftRows.js` | The Drift button: sliders that move between their two handles, and those handles in the menu. |
 | `src/turning.js` | What the mouse, a finger or a tilted phone turns in each visual, in 3D or flat. |
 | `src/echo.js` | Echo: copies of the picture that grow, turn and fade. |
@@ -204,7 +209,6 @@ flowchart TD
 | `src/visualPicker.js` | The visual's name in the toolbar and phone bar: click for the next one, ↕ for the list. |
 | `src/helpMode.js` | After you click ?, hovering a control shows what it does. |
 | `src/MobileBar.js` and `src/touchGestures.js` | Phone bar and touch controls. |
-| `src/textOverlay.js` | On-screen text and the notepad. |
 | `src/autoMouse.js` | The invisible hand that moves the picture in patterns. |
 | `src/keyboardHelp.js` and `src/instrumentMode.js` | The list of every key and button (/), and playing presets from the keyboard (I). |
 | `src/backgroundMode.js` | `?background`: only the picture, for behind another website. |

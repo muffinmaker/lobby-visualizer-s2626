@@ -1,8 +1,9 @@
 import { BACKGROUND_UNIFORMS, CAMERA_UNIFORMS, DEPTH_UNIFORMS, FILTER_UNIFORMS, GLOBAL_UNIFORMS, MIRROR_UNIFORMS, POST_UNIFORMS, SHADER_UNIFORM_TEMPLATES } from '../uniformSpecs.js';
-import { center, choice, count, pct, roundShapes, tagModeExtras, toggle } from '../uniformSpecs.js';
+import { center, choice, pct, roundShapes, tagModeExtras, toggle } from '../uniformSpecs.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../paletteGlsl.js';
 import { TAPS_GLSL } from '../taps.js';
 import { LIFE_GLSL, PLANTS_GLSL } from '../lifeCycle.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS, STAR_GLSL } from './common.js';
 
 export const SHADERS = {
   spocks: {
@@ -17,13 +18,7 @@ export const SHADERS = {
       uSpocksSparkle: { ...pct(0, 0, 1), label: 'Sparkle', help: 'Little twinkling lights that run along the lines. 0 = no sparkles.' },
       uSpocksFade: { ...pct(0, 0, 1), label: 'Fade outer layers', help: 'Dims the later, outer layers so the first ones stand out. 0 = all layers equally bright.' },
     },
-    vertex: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position, 1.0);
-      }
-    `,
+    vertex: FLAT_VERTEX,
     fragment: /* glsl */ `
       uniform float uTime;
       uniform float uSpeed;
@@ -112,17 +107,7 @@ export const SHADERS = {
         return length(p) * sign(p.y);
       }
 
-      float sdStar(vec2 p, float r) {
-        // Five points: every 72 degrees the same half point, mirrored.
-        const float an = 0.6283185;
-        const vec2 acs = vec2(0.8090170, 0.5877853);
-        const vec2 ecs = vec2(0.5, 0.8660254);
-        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
-        p = length(p) * vec2(cos(bn), abs(sin(bn)));
-        p -= r * acs;
-        p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
-        return length(p) * sign(p.x);
-      }
+      ${STAR_GLSL}
 
       float sdPolygon(vec2 p, float r, float n) {
         float sides = max(n, 3.0);
@@ -547,17 +532,7 @@ export const SHADERS = {
         return length(p) * sign(p.y);
       }
 
-      float sdStar(vec2 p, float r) {
-        // Five points: every 72 degrees the same half point, mirrored.
-        const float an = 0.6283185;
-        const vec2 acs = vec2(0.8090170, 0.5877853);
-        const vec2 ecs = vec2(0.5, 0.8660254);
-        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
-        p = length(p) * vec2(cos(bn), abs(sin(bn)));
-        p -= r * acs;
-        p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
-        return length(p) * sign(p.x);
-      }
+      ${STAR_GLSL}
 
       float shapeField(vec2 p, float shapeId) {
         float id = floor(shapeId + 0.5);
@@ -664,13 +639,10 @@ export const SHADERS = {
       }
     `,
     fragment: /* glsl */ `
-      uniform float uTime;
+      ${LOOK_UNIFORMS}
       uniform float uSpeed;
       uniform float uScale;
       uniform float uComplexity;
-      uniform float uBrightness;
-      uniform float uSaturation;
-      uniform float uBloom;
       uniform float uSegments;
       uniform float uRingCount;
       uniform float uLineSpacing;
@@ -688,13 +660,8 @@ export const SHADERS = {
       uniform float uShape3;
       uniform float uShape4;
       uniform float uShapeMorph;
-      uniform float uZoom;
-      uniform float uPanX;
-      uniform float uPanY;
       uniform vec2 uResolution;
-      uniform float uAspect;
       uniform float uObjectScale;
-      uniform float uPalette;
       uniform float uKaleidoSpin;
       uniform float uKaleidoTwist;
       uniform float uKaleidoBreath;
@@ -768,17 +735,7 @@ export const SHADERS = {
         return length(p) * sign(p.y);
       }
 
-      float sdStar(vec2 p, float r) {
-        // Five points: every 72 degrees the same half point, mirrored.
-        const float an = 0.6283185;
-        const vec2 acs = vec2(0.8090170, 0.5877853);
-        const vec2 ecs = vec2(0.5, 0.8660254);
-        float bn = mod(atan(p.x, p.y), 2.0 * an) - an;
-        p = length(p) * vec2(cos(bn), abs(sin(bn)));
-        p -= r * acs;
-        p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
-        return length(p) * sign(p.x);
-      }
+      ${STAR_GLSL}
 
       float shapeDistance(vec2 p, float shapeId, float size) {
         if (shapeId < 0.5) return 1e3;
@@ -1327,34 +1284,20 @@ export const SHADERS = {
       uMetaballsStripes: { ...center(50, 0.2, 1.8), label: 'Stripe amount', help: 'Fewer or more color stripes inside the blobs. Middle = normal.' },
       uMetaballsFine: { ...toggle(0), label: 'Fine stripes', extra: true, help: 'On crowds the stripes together towards the middle of each blob, until they turn into a fine grain. Off = clean rings. Older looks have it on.' },
     },
-    vertex: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position, 1.0);
-      }
-    `,
+    vertex: FLAT_VERTEX,
     fragment: /* glsl */ `
-      uniform float uTime;
+      ${LOOK_UNIFORMS}
       uniform float uSpeed;
       uniform float uScale;
       uniform float uComplexity;
-      uniform float uBrightness;
-      uniform float uSaturation;
-      uniform float uBloom;
       uniform float uBallCount;
       uniform float uSoftness;
       uniform float uEdgeGlow;
       uniform float uDrift;
       uniform float uWarp;
       uniform float uNoise;
-      uniform float uZoom;
-      uniform float uPanX;
-      uniform float uPanY;
       uniform vec2 uResolution;
-      uniform float uAspect;
       uniform float uObjectScale;
-      uniform float uPalette;
       uniform float uMetaballsSize;
       uniform float uMetaballsWobble;
       uniform float uMetaballsCores;
@@ -1509,21 +1452,12 @@ export const SHADERS = {
       uWormholeHole: { ...pct(0, 0, 1), label: 'Black hole', help: 'Puts a dark hole at the far end of the tunnel. 0 = no hole.' },
       uWormholeRainbow: { ...pct(0, 0, 1), label: 'Rainbow walls', help: 'Spreads more palette colors around the tunnel walls. 0 = normal colors.' },
     },
-    vertex: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position, 1.0);
-      }
-    `,
+    vertex: FLAT_VERTEX,
     fragment: /* glsl */ `
-      uniform float uTime;
+      ${LOOK_UNIFORMS}
       uniform float uSpeed;
       uniform float uScale;
       uniform float uComplexity;
-      uniform float uBrightness;
-      uniform float uSaturation;
-      uniform float uBloom;
       uniform float uChevrons;
       uniform float uRingSize;
       uniform float uRingWidth;
@@ -1534,10 +1468,6 @@ export const SHADERS = {
       uniform float uChevronGlow;
       uniform float uLineThickness;
       uniform float uTrailShape;
-      uniform float uZoom;
-      uniform float uPanX;
-      uniform float uPanY;
-      uniform float uPalette;
       uniform float uHueShift;
       uniform float uColorSpeed;
       uniform float uColorSpread;
@@ -1553,7 +1483,6 @@ export const SHADERS = {
       uniform float uWormholeRainbow;
       uniform float uObjectScale;
       uniform vec2 uResolution;
-      uniform float uAspect;
 
       varying vec2 vUv;
 
@@ -1627,11 +1556,6 @@ export const SHADERS = {
 
       float sdDiamond(vec2 p, float r) {
         return sdBox(rot(0.785398) * p, vec2(r * 0.82));
-      }
-
-      float sdCross(vec2 p, float r) {
-        p = abs(p);
-        return min(sdBox(p, vec2(r * 0.18, r * 0.82)), sdBox(p, vec2(r * 0.82, r * 0.18)));
       }
 
       float sdStar(vec2 p, float r) {
@@ -1896,21 +1820,12 @@ export const SHADERS = {
       uLayersBulge: { ...center(50, -1, 1), label: 'Bulge', help: 'Left pinches the middle in, right puffs it out like a fishbowl. Middle = flat.' },
       uLayersColorCycle: { ...pct(0, 0, 1), label: 'Color cycle', help: 'Rolls the colors through the palette over time. 0 = normal colors.' },
     },
-    vertex: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position, 1.0);
-      }
-    `,
+    vertex: FLAT_VERTEX,
     fragment: /* glsl */ `
-      uniform float uTime;
+      ${LOOK_UNIFORMS}
       uniform float uSpeed;
       uniform float uScale;
       uniform float uComplexity;
-      uniform float uBrightness;
-      uniform float uSaturation;
-      uniform float uBloom;
       uniform float uPatternA;
       uniform float uPatternB;
       uniform float uPatternC;
@@ -1919,12 +1834,7 @@ export const SHADERS = {
       uniform float uLayerScale;
       uniform float uSpeedOffset;
       uniform float uNoise;
-      uniform float uZoom;
-      uniform float uPanX;
-      uniform float uPanY;
-      uniform float uAspect;
       uniform float uObjectScale;
-      uniform float uPalette;
       uniform float uLayersSpin;
       uniform float uLayersDrift;
       uniform float uLayersSharp;

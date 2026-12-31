@@ -1,5 +1,6 @@
 // "Change on the beat" in Slideshow: when the time for a preset is up while music plays,
 // the change waits for the start of the next group of 8 beats. Without a rhythm it doesn't wait.
+import { keep, recallSwitch } from './store.js';
 
 const STORAGE_KEY = 'lobby-cycle-on-beat';
 /** Beats per group: two bars of ordinary dance or pop music. */
@@ -9,20 +10,10 @@ const LOST_BEAT = 2;
 /** Never wait longer than this, in seconds. */
 const LONGEST_WAIT = 8;
 
-export function loadCycleOnBeat() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const loadCycleOnBeat = () => recallSwitch(STORAGE_KEY);
 
 export function saveCycleOnBeat(on) {
-  try {
-    localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
-  } catch {
-    /* private mode: just don't remember it */
-  }
+  keep(STORAGE_KEY, on ? '1' : '0');
 }
 
 /**

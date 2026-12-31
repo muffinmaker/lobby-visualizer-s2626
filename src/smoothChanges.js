@@ -3,6 +3,7 @@
 // so it is remembered in this browser and is not part of presets, share links, Randomize or drift.
 // It is on in every section until someone turns it off.
 import * as THREE from 'three';
+import { keep, recallJson } from './store.js';
 
 // The -2: everything starts smooth once, also where the old normal setting (off) was stored.
 const STORAGE_KEY = 'lobby-smooth-changes-2';
@@ -38,7 +39,7 @@ export function changesInSteps(spec) {
 /** { [section]: { on, speed } } */
 export function loadSmoothSections() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+    const stored = recallJson(STORAGE_KEY, {});
     return Object.fromEntries(Object.entries(stored).map(([id, { on, speed }]) => [id, {
       on: on !== false,
       speed: speed >= 0 && speed <= 100 ? Number(speed) : SMOOTH_SPEED_DEFAULT,
@@ -49,11 +50,7 @@ export function loadSmoothSections() {
 }
 
 export function saveSmoothSections(sections) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sections));
-  } catch {
-    /* ignore */
-  }
+  keep(STORAGE_KEY, sections);
 }
 
 /** Slider values on their way to where the menu already is. Works in slider steps. */

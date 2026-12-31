@@ -3,6 +3,7 @@ import { pct } from '../../uniformSpecs.js';
 import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
 import { TAPS_GLSL } from '../../taps.js';
 import { LIFE_GLSL, PLANTS_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX } from '../common.js';
 
 // Still water along the bottom that mirrors the picture above it. Made for the mixer: uBelow is
 // everything under this layer (black when Water is the main visual, so then only its own shine shows).
@@ -17,13 +18,7 @@ export default {
       help: 'Small glints of light on the waves. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
     uniform sampler2D uBelow;
     uniform float uTime;

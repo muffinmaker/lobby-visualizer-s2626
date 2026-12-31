@@ -2,6 +2,7 @@ import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { OWN_SKY_GLSL, OWN_SKY_UNIFORMS } from '../ownSky.js';
 import { LIFE_GLSL } from '../../lifeCycle.js';
+import { FLAT_VERTEX } from '../common.js';
 
 // Quiet ridges in flat, dark tones, made to lie on top of another visual as a mixer layer.
 export default {
@@ -23,13 +24,7 @@ export default {
       help: 'A few small warm windows on the nearest ridge. 0 = nobody is home.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
     uniform float uTime;
     uniform float uZoom;

@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from '../../surface.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
+import { FLAT_VERTEX, LOOK_UNIFORMS } from '../common.js';
 
 // Crystal 2D: ice that really freezes, cell by cell, on a small grid (FrostSim in
 // src/crystalSims.js). This pass only lights and colors what has grown.
@@ -33,24 +34,10 @@ export default {
       help: 'Small glints twinkle on the ice, like snow in the sun. 0 = none.',
     },
   },
-  vertex: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
+  vertex: FLAT_VERTEX,
   fragment: /* glsl */ `
     precision highp sampler2D;
-    uniform float uTime;
-    uniform float uZoom;
-    uniform float uPanX;
-    uniform float uPanY;
-    uniform float uBrightness;
-    uniform float uSaturation;
-    uniform float uBloom;
-    uniform float uPalette;
-    uniform float uAspect;
+    ${LOOK_UNIFORMS}
     uniform float uIceRelief;
     uniform float uGlow;
     uniform float uFrostRings;

@@ -3,6 +3,7 @@
 // they are; Calm only changes what reaches the picture, so turning it off brings everything back.
 
 import { TRAIL_OVERLAP_NAMES } from './uniformSpecs.js';
+import { keep, recallSwitch } from './store.js';
 
 const STORAGE_KEY = 'lobby-visualizer-calm';
 
@@ -134,18 +135,8 @@ export function calmValues(values, visual) {
   return out;
 }
 
-export function loadCalm() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const loadCalm = () => recallSwitch(STORAGE_KEY);
 
 export function saveCalm(on) {
-  try {
-    localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
-  } catch {
-    /* private mode: just don't remember it */
-  }
+  keep(STORAGE_KEY, on ? '1' : '0');
 }
