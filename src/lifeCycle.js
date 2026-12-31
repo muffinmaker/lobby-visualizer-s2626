@@ -1,3 +1,6 @@
+import { Vector4 } from 'three';
+
+
 // "Life cycle": a visual grows, blooms, gets old, rests and starts again as a new one, instead of
 // moving the same way for ever. Off at its normal value, so every look stays as it was saved.
 //
@@ -477,10 +480,10 @@ export function gene(seed, key) {
 }
 
 export class LifeCycle {
-  constructor(THREE, random = Math.random) {
+  constructor(random = Math.random) {
     this.random = random;
     this.uniforms = {
-      uLifePlants: { value: Array.from({ length: MAX_PLANTS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      uLifePlants: { value: Array.from({ length: MAX_PLANTS }, () => new Vector4(0, 0, 0, 0)) },
       uLifePlantCount: { value: 0 },
     };
     this.listeners = new Set();

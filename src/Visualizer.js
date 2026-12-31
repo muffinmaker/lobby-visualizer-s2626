@@ -2323,7 +2323,7 @@ export class Visualizer {
     this.spectrum = new SpectrumBands();
     this.sims = {};
     /** Growing, blooming, getting old and starting again (src/lifeCycle.js). life.on(fn) hears what happens. */
-    this.life = new LifeCycle(THREE);
+    this.life = new LifeCycle();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -2419,7 +2419,7 @@ export class Visualizer {
     this.fixDefaults(this.compositeMaterial, {});
     this.compositeScene.add(new THREE.Mesh(createFullscreenQuad(), this.compositeMaterial));
     this.compositeMaterial.userData.fixing.lifeKeys = new Set(this.life.moves(null));
-    this.spotFinder = new SpotFinder(THREE, this.renderer, POST_GLSL, this.compositeMaterial.uniforms);
+    this.spotFinder = new SpotFinder(this.renderer, POST_GLSL, this.compositeMaterial.uniforms);
     this.presentTarget = null;
     this.overlayTarget = null;
     this.invertColors = false;
@@ -2463,7 +2463,7 @@ export class Visualizer {
     };
     this.geometries.spiro.setDrawRange(0, 6);
 
-    this.taps = new Taps(THREE);
+    this.taps = new Taps();
     /** { minutes }: a show lets every visual live one life, also when the look itself doesn't ask for it. */
     this.lifeShow = null;
     /** What the Seed slider says (src/seed.js). */
@@ -2590,7 +2590,7 @@ export class Visualizer {
     const mesh = this.meshes[id];
     if (!particles || !mesh) return;
     mesh.geometry.dispose();
-    mesh.geometry = particles(THREE);
+    mesh.geometry = particles();
     mesh.frustumCulled = false;
     const { material } = mesh;
     // Color that is already multiplied by its alpha: with alpha 0 it only adds light.

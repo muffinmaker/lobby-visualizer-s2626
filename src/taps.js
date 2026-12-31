@@ -1,3 +1,6 @@
+import { Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, Camera } from 'three';
+
+
 // Clicks and taps that set something off in the visual itself: Fireworks shoots a rocket to the spot,
 // Life drops a seed bomb, Rainy Window gets a big drop. (The ripple that also runs over the finished
 // picture is separate: addRipple in Visualizer.js.)
@@ -53,10 +56,10 @@ export const usesTaps = (shader) => [shader.vertex, shader.fragment].some((sourc
 
 /** The taps that are still going on, in the uniforms that every visual shares. */
 export class Taps {
-  constructor(THREE) {
+  constructor() {
     this.list = [];
     this.uniforms = {
-      uTaps: { value: Array.from({ length: MAX_TAPS }, () => new THREE.Vector4(0, 0, 99, 0)) },
+      uTaps: { value: Array.from({ length: MAX_TAPS }, () => new Vector4(0, 0, 99, 0)) },
       uTapCount: { value: 0 },
       uTapSize: { value: 1 },
     };
@@ -125,22 +128,22 @@ void main() {
  * move the picture around, and they are worked out on the graphics card, so this asks there.
  */
 export class SpotFinder {
-  constructor(THREE, renderer, postGlsl, postUniforms) {
+  constructor(renderer, postGlsl, postUniforms) {
     this.renderer = renderer;
-    this.at = new THREE.Vector2();
-    this.material = new THREE.ShaderMaterial({
+    this.at = new Vector2();
+    this.material = new ShaderMaterial({
       uniforms: { ...postUniforms, uAt: { value: this.at } }, // the same objects, so always up to date
       vertexShader: FINDER_VERT,
       fragmentShader: `#include <common>\n${finderFrag(postGlsl)}`,
       depthTest: false,
       depthWrite: false,
     });
-    this.target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-    this.scene = new THREE.Scene();
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
+    this.target = new WebGLRenderTarget(1, 1, { depthBuffer: false });
+    this.scene = new Scene();
+    this.quad = new Mesh(new PlaneGeometry(2, 2), this.material);
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
-    this.camera = new THREE.Camera();
+    this.camera = new Camera();
     this.bytes = new Uint8Array(4);
   }
 

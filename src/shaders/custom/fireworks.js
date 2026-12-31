@@ -1,3 +1,4 @@
+import { Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { pct } from '../../uniformSpecs.js';
 import { MAX_TAPS, TAPS_GLSL } from '../../taps.js';
@@ -22,7 +23,7 @@ const STEPS = 11; // pieces in one trail
 const TAP_LIFE = 3; // seconds from a click until its last spark is gone
 
 /** One trail (a strip) and one soft dot. position.z tells them apart: 0 trail, 1 dot. */
-function buildGeometry(THREE) {
+function buildGeometry() {
   const corners = [];
   const index = [];
   for (let i = 0; i <= STEPS; i += 1) {
@@ -32,11 +33,11 @@ function buildGeometry(THREE) {
   const dot = (STEPS + 1) * 2;
   corners.push(-1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1, 1);
   index.push(dot, dot + 1, dot + 2, dot + 1, dot + 3, dot + 2);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(corners, 3));
   geometry.setIndex(index);
   const ids = new Float32Array(MAX_SLOTS * (MAX_ROCKETS + MAX_TAPS)).map((_, i) => i);
-  geometry.setAttribute('aId', new THREE.InstancedBufferAttribute(ids, 1));
+  geometry.setAttribute('aId', new InstancedBufferAttribute(ids, 1));
   geometry.instanceCount = 0;
   return geometry;
 }

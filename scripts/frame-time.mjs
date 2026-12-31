@@ -125,6 +125,13 @@ for (const { url } of servers) {
       viz.applyValues(all, { syncSmooth: true });
       viz.clearTrailBuffers();
       viz.camera = null;
+      // The dots' places are picked while the page loads, when the builds may have used other random numbers.
+      for (const mesh of Object.values(viz.meshes)) {
+        const seeds = mesh.geometry.attributes.aSeed;
+        if (!seeds) continue;
+        for (let i = 0; i < seeds.array.length; i += 1) seeds.array[i] = i % 3 === 2 ? Math.random() : Math.random() * 2 - 1;
+        seeds.needsUpdate = true;
+      }
       viz.turnClock = undefined;
       viz.autoMouse = undefined;
       viz.trailFadeDue = 0;

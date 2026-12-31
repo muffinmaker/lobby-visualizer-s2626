@@ -1,3 +1,4 @@
+import { Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
 import { LIFE_GLSL } from '../../lifeCycle.js';
 import { PALETTE_FN, PALETTE_UNIFORMS } from '../../paletteGlsl.js';
 import { center, count, pct } from '../../uniformSpecs.js';
@@ -8,11 +9,11 @@ import { GRAIN_GLSL, MOST, particleCount, SIDE } from '../../particleSim.js';
 // Particles: thousands of real particles that remember where they were. src/particleSim.js moves
 // them; this draws each one as a small square, stretched along the way it flies.
 
-function buildGeometry(THREE) {
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
+function buildGeometry() {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
   geometry.setIndex([0, 1, 2, 1, 3, 2]);
-  geometry.setAttribute('aId', new THREE.InstancedBufferAttribute(new Float32Array(MOST).map((_, i) => i), 1));
+  geometry.setAttribute('aId', new InstancedBufferAttribute(new Float32Array(MOST).map((_, i) => i), 1));
   geometry.instanceCount = 0;
   return geometry;
 }

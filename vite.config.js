@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { slimShaders, slimStyles, slimThree } from './slimBuild.js';
 
 const PRESETS_FILE = fileURLToPath(new URL('./presets/saved-presets.json', import.meta.url));
 
@@ -48,7 +49,7 @@ function savePresetsToProject() {
 }
 
 export default defineConfig({
-  plugins: [savePresetsToProject()],
+  plugins: [savePresetsToProject(), slimShaders(), slimThree(), slimStyles()],
   server: {
     host: true,
     port: 5173,
