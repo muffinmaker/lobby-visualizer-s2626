@@ -107,6 +107,11 @@ on a real one (marked "speed: to be measured").
 - **Tunnel and Star Spin raced** on the way from one look to the next. They blend over.
 - Memory levels off, no errors, and every look gets its full time.
 
+### Which visuals hardly change? 34 older ones, four minutes each
+
+- **Code Rain, Flow Field and Spiro Flow** looked the same after four minutes, also while they lived a life. Each has a slow story of its own now, as a setting that is off in older looks, and a preset that shows it: Pictures in the Rain, Swarm of Figures, Flower of Pens.
+- Next in line, if more is wanted: Spirograph (squares), Rain on Glass and Jellyfish.
+
 ## Looks broken, but isn't
 
 - Fireworks with 1 or 2 rockets has an empty sky now and then: that is what 1 rocket means.

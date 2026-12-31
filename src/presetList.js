@@ -1342,6 +1342,11 @@ export const PRESET_LIST = [
     uOrbitCount: 24, uTwist: 34, uPulse: 16, uZoom: 47, uObjectScale: 62, uSpiroMelt: 60, uSpiroShine: 60, uPalette: 34, uLifeAmount: 100,
     uLifeLength: 42, uLifeDiffer: 65,
   } },
+  { name: 'Flower of Pens', shader: 'spiro', values: {
+    uSpeed: 16, uScale: 24, uComplexity: 66, uBrightness: 60, uSaturation: 78, uBloom: 28, uPointSize: 42, uPointShape: 0, uTransparency: 14,
+    uTrailDecay: 73, uTrailGhost: 0, uOrbitCount: 48, uTwist: 20, uPulse: 6, uZoom: 47, uObjectScale: 26, uSpiroMelt: 90, uSpiroShine: 60, uPalette: 32,
+    uSpiroOpen: 100,
+  } },
   { name: 'Tied and Untied', shader: 'knot', values: {
     uSpeed: 16, uBrightness: 50, uSaturation: 72, uLoops: 2, uWinds: 5, uCord: 40, uGloss: 75, uGlow: 40, uZoom: 52, uPalette: 31, uLifeAmount: 100,
     uLifeLength: 42, uLifeDiffer: 65,
@@ -1363,6 +1368,10 @@ export const PRESET_LIST = [
     uSpeed: 12, uScale: 10, uComplexity: 50, uBrightness: 56, uSaturation: 80, uBloom: 34, uParticleCount: 22, uPointSize: 12, uTrailDecay: 55,
     uFlowTwinkle: 25, uFieldShape: 1, uMotion: 0, uSizeSpread: 60, uZoom: 62, uPalette: 32, uLifeAmount: 100, uLifeLength: 40, uLifeDiffer: 65,
   } },
+  { name: 'Swarm of Figures', shader: 'flow', values: {
+    uSpeed: 12, uScale: 11, uComplexity: 40, uBrightness: 82, uSaturation: 90, uBloom: 50, uParticleCount: 85, uPointSize: 3, uFieldShape: 1,
+    uMotion: 0, uFieldScale: 95, uShapeSize: 100, uSizeSpread: 60, uTrailDecay: 0, uZoom: 42, uPalette: 32, uFlowGather: 100,
+  } },
   { name: 'Growing Crystal', shader: 'kaleido', values: {
     uSpeed: 11, uScale: 18, uComplexity: 72, uBrightness: 54, uSaturation: 80, uBloom: 26, uSegments: 6, uRingCount: 8, uWarp: 58, uNoise: 25,
     uCenterShape: 4, uCenterSize: 26, uShapeCount: 3, uShape2: 5, uLineWidth: 5, uPalette: 40, uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
@@ -1382,6 +1391,10 @@ export const PRESET_LIST = [
   { name: 'Machine Wakes Up', shader: 'coderain', values: {
     uSpeed: 18, uBrightness: 54, uSaturation: 74, uBloom: 34, uLetterSize: 46, uStreams: 72, uStreamLength: 55, uRainLayers: 3, uHeadLight: 65,
     uGlow: 50, uPalette: 49, uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
+  } },
+  { name: 'Pictures in the Rain', shader: 'coderain', values: {
+    uSpeed: 20, uBrightness: 54, uSaturation: 76, uBloom: 30, uLetterSize: 12, uStreams: 62, uStreamLength: 45, uStreamMix: 60, uLetterChange: 22,
+    uRainLayers: 2, uHeadLight: 45, uGlow: 45, uPalette: 29, uCoderainDream: 100,
   } },
   { name: 'A Star Opens', shader: 'wormhole', values: {
     uSpeed: 13, uScale: 12, uBrightness: 56, uSaturation: 80, uBloom: 48, uChevrons: 7, uRingSize: 55, uRingWidth: 36, uTunnelDepth: 60, uSwirl: 52,
