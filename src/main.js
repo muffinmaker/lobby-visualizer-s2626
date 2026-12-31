@@ -65,7 +65,7 @@ import { createKioskExit } from './kioskExit.js';
 import { createKioskSetup } from './kioskSetup.js';
 import { getSpecMap } from './uniformMap.js';
 import { FewAtATime } from './fewAtATime.js';
-import { AUTOS, BY_DAY, ENERGIES, MOODS, VibePlan, answer, dressVibe, loadVibe } from './vibes.js';
+import { AUTOS, BLENDS_OVER, BY_DAY, ENERGIES, MOODS, VibePlan, answer, dressVibe, loadVibe } from './vibes.js';
 import { createIdleCursor } from './idleCursor.js';
 import { showWelcomeOnce } from './welcome.js';
 import { createSecondScreen } from './secondScreen.js';
@@ -820,7 +820,9 @@ async function start() {
     if (next.visual !== presetManager.activeShader) presetManager.setActiveShader(next.visual);
     presetManager.dress = (values) => dressVibe(values, next);
     try {
-      presetManager.goTo(presetIndex(next.visual, next.preset, next.saved), { immediate: next.first, randomize: false });
+      presetManager.goTo(presetIndex(next.visual, next.preset, next.saved), {
+        immediate: next.first, randomize: false, blend: BLENDS_OVER.has(next.visual),
+      });
     } finally {
       presetManager.dress = null;
     }
@@ -1428,7 +1430,7 @@ async function start() {
     if (followsVibe()) {
       const coming = vibePlan.peek(presetManager.activeShader);
       const preset = coming && presetManager.presets[presetIndex(coming.visual, coming.preset, coming.saved)];
-      if (preset) visualizer.prepareLook(coming.visual, dressVibe(presetManager.buildState(preset, false).values, coming), { glide: !coming.first });
+      if (preset) visualizer.prepareLook(coming.visual, dressVibe(presetManager.buildState(preset, false).values, coming), { glide: !coming.first && !BLENDS_OVER.has(coming.visual) });
       return;
     }
     const next = followsDay() ? dayPlan.peek(presetManager.activeShader) : null;

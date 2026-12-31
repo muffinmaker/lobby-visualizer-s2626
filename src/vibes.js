@@ -231,6 +231,9 @@ export function saveVibe(vibe) {
   keep(STORAGE_KEY, vibe);
 }
 
+/** Between two looks of these the sliders don't glide: on the way the picture would race. They blend over instead. */
+export const BLENDS_OVER = new Set(['tunnel', 'starspin']);
+
 /** What the answers make of a preset's values. Looks people saved play as they were saved. */
 export function dressVibe(values, { vibe, item, preset, look, round }) {
   if (item.saved) return values;
