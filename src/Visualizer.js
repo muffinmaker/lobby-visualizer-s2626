@@ -3883,6 +3883,10 @@ export class Visualizer {
       // Wrapped once around the tunnel, so there it is square whatever the screen.
       aspect: shaderId === 'tunnel' ? 1 : u.uAspect.value,
     }, this.frameId);
+    if (sim.startedOver) {
+      sim.startedOver = false;
+      this.dissolve(1.5);
+    }
     if (sim.apply) {
       sim.apply(u);
       return;
