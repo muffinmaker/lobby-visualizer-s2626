@@ -20,6 +20,8 @@ on a real one (marked "speed: to be measured").
 |---|---|---|
 | 5 | In Mirror Room, Block Hall and Crystal Cave, Shift and drag tips the whole room over; looking round is a plain drag. | Let both look round, and leave tipping to the slider. |
 
+- **Leaving Kiosk stays on the last look of the show**, as Performance does. Someone who was working on a look may expect it back.
+
 ## Done in this round
 
 - **Plain Gears, CAD Assembly and Gear Blueprint** each have their own gears; they were the same ones, drawn differently.
@@ -94,6 +96,16 @@ on a real one (marked "speed: to be measured").
 - The welcome card says that Undo takes a change back; it pointed to a sign that Simple doesn't have. Messages no longer cover the fps line.
 - **A phone held sideways** has its bar on one line, so the menu shows more rows and more of the picture is left. Smooth, Save, Load and Tutorial are in the menu there, and on narrower phones Auto and Slides too.
 - **Endless zoom** drew a gray ring around the opening on bright pictures. The shadow is a deeper shade of the picture's own color now.
+
+### Kiosk with a mood, and Auto, a few at a time: a show of over two hours, sped up
+
+- **Looks that didn't fit their mood** are out (cartoon stars in Space, a blue lump in Cozy, harsh rainbows in Elegant and Fresh), and better ones are in.
+- **A look came back after four others** when a new round started. Now the last half of a round waits, no look is skipped, and no visual comes twice after each other.
+- **Seconds of black before a change:** some visuals were gone before the next one came. The next one comes while the old one is fading.
+- **Game of Life flashed** when the cell size changed. A fresh board blends in.
+- **Auto mostly changed brightness and color** (about half of what came in). Now four of five are a shape or a guest.
+- **Tunnel and Star Spin raced** on the way from one look to the next. They blend over.
+- Memory levels off, no errors, and every look gets its full time.
 
 ## Looks broken, but isn't
 

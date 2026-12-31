@@ -347,6 +347,8 @@ class CellSim {
     const h = Math.max(16, Math.round(rows));
     const w = Math.max(16, Math.round(h * a));
     if (w === this.width && h === this.height && this.targets.length === this.grids) return;
+    // Another cell size is a fresh board, all noise at first: the Visualizer blends it in.
+    if (this.targets.length && h !== this.height) this.startedOver = true;
     this.width = w;
     this.height = h;
     this.targets.forEach((rt) => rt.dispose());

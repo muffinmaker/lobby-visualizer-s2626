@@ -573,11 +573,12 @@ export class PresetManager {
     return true;
   }
 
-  goTo(index, { immediate = false, randomize = this.randomizeOnCycle } = {}) {
+  goTo(index, { immediate = false, randomize = this.randomizeOnCycle, blend = false } = {}) {
     immediate = this.resolveImmediate(immediate);
     // Calm: gliding from one look to the next sends sizes and patterns racing past. There the new look
     // is there from the start, under a still of the old one that fades out over the whole change.
-    const fade = !immediate && this.isCalm?.() ? this.transitionDuration : undefined;
+    // blend asks for the same without Calm.
+    const fade = !immediate && (blend || this.isCalm?.()) ? this.transitionDuration : undefined;
     const nextIndex = ((index % this.presets.length) + this.presets.length) % this.presets.length;
     if (nextIndex === this.currentIndex && !immediate && !randomize) return false;
 
