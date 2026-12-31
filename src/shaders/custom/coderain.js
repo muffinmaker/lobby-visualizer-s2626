@@ -13,7 +13,8 @@ export default {
   // Which picture the letters are at (whole part), and how far (the rest). At Speed 20 one takes about a minute.
   fed: ['uCoderainStory'],
   frame(u, step) {
-    u.uCoderainStory.value = u.uCoderainDream.value > 0 ? (u.uCoderainStory.value + step / 4.8) % (PICTURES * 100) : 0;
+    // The first one lights up soon: a look in a show lasts only half a minute.
+    u.uCoderainStory.value = u.uCoderainDream.value > 0 ? ((u.uCoderainStory.value || 0.08) + step / 4.8) % (PICTURES * 100) : 0;
   },
   uniforms: {
     uCoderainDream: {

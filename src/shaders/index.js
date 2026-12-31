@@ -320,7 +320,8 @@ export const SHADERS = {
     // Which flower the pens are at (whole part), and how far (the rest). At Speed 16 one takes about 90 seconds.
     fed: ['uSpiroStory'],
     frame(u, step) {
-      u.uSpiroStory.value = u.uSpiroOpen.value > 0 ? (u.uSpiroStory.value + step / 4.9) % 400 : 0;
+      // The first one starts with its heart open: a look in a show lasts only half a minute.
+      u.uSpiroStory.value = u.uSpiroOpen.value > 0 ? ((u.uSpiroStory.value || 0.3) + step / 4.9) % 400 : 0;
     },
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.spiro,
@@ -931,7 +932,8 @@ export const SHADERS = {
     // Which figure the swarm is at (whole part), and how far (the rest). At Speed 12 one takes about a minute.
     fed: ['uFlowStory'],
     frame(u, step) {
-      u.uFlowStory.value = u.uFlowGather.value > 0 ? (u.uFlowStory.value + step / 2.1) % 400 : 0;
+      // The first one starts to gather soon: a look in a show lasts only half a minute.
+      u.uFlowStory.value = u.uFlowGather.value > 0 ? ((u.uFlowStory.value || 0.28) + step / 2.1) % 400 : 0;
     },
     uniforms: {
       ...SHADER_UNIFORM_TEMPLATES.flow,
