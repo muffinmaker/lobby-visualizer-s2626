@@ -20,6 +20,10 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 /** How many may play at each step of the piece, as a part of the most there may be: it builds up, and breathes. */
 const PIECE = [0.5, 1, 1, 1, 1, 0.5];
 const REMEMBERED = 6; // this many others play before the same one comes back
+const REMEMBERED_SMALL = 14; // and before the same light, color or movement does: every visual has those
+/** How often each family is chosen. A shape or a guest is something new to see, the others only tint what is there. */
+const CHANCE = { shape: 4, guest: 3, light: 1, color: 1, move: 1 };
+const isSmall = (family) => family === 'light' || family === 'color' || family === 'move';
 const CALM_SLOWER = 1.6;
 
 /** How far a slider goes from its preset's value, as a part of its whole length. */
@@ -29,9 +33,9 @@ const LIGHT = new Set(['uBloom', 'uGlow', 'uEdgeGlow', 'uHorizonGlow', 'uChevron
 const COLOR = new Set(['uSaturation', 'uColorSpread', 'uHueShift', 'uColorPhase']);
 const MOVE = new Set(['uSpeed', 'uViewZoom']);
 
-/** Never: too bright or too dark, out of the picture, or a plan of its own (an hour of the day). */
+/** Never: too bright or too dark, out of the picture, a plan of its own (an hour of the day), or a board that starts over. */
 const NOT_THESE = new Set(['uBrightness', 'uWhiteness', 'uBlackness', 'uPanX', 'uPanY', 'uVariant', 'uObjectScale', 'uZoom', 'uTrailDecay',
-  'uDayHour', 'uOwnSkyHour', 'uLogoColliderBounce', 'uTransparency']);
+  'uDayHour', 'uOwnSkyHour', 'uLogoColliderBounce', 'uTransparency', 'uCellSize']);
 
 /**
  * Never: the shader multiplies these by its clock, so after an hour one step swings the whole picture round.
@@ -103,7 +107,7 @@ export class FewAtATime {
     const visual = this.visual();
     const own = this.own();
     const out = {};
-    const busy = (key) => this.voices.some((voice) => voice.key === key) || this.recent.includes(key)
+    const busy = (key) => this.voices.some((voice) => voice.key === key) || this.recent.slice(isSmall(this.familyOf(key)) ? 0 : -REMEMBERED).includes(key)
       || SWINGS.has(key) || SWINGS_IN[visual]?.includes(key) || this.taken(key);
     const works = (key) => worksNow(key, { ...values, shader: visual });
     const add = (family, key, to) => {
@@ -140,14 +144,14 @@ export class FewAtATime {
     return out;
   }
 
-  /** Another family than the ones that play now, so that what comes in is really something new. */
+  /** Mostly something new to see: shapes and guests. Of light, color and movement only one plays at a time. */
   choose() {
     const choices = this.choices();
     const families = Object.keys(choices);
     if (!families.length) return null;
-    const fresh = families.filter((family) => !this.voices.some((voice) => voice.family === family && voice.way > 0));
-    // Shapes and guests change a picture the most.
-    const from = (fresh.length ? fresh : families).flatMap((family) => (family === 'shape' || family === 'guest' ? [family, family] : [family]));
+    const tinted = this.voices.some((voice) => isSmall(voice.family) && voice.way > 0);
+    const fresh = families.filter((family) => !tinted || !isSmall(family));
+    const from = (fresh.length ? fresh : families).flatMap((family) => Array(CHANCE[family]).fill(family));
     return pick(choices[pick(from)]);
   }
 
@@ -188,7 +192,7 @@ export class FewAtATime {
     if (coming && values[coming.key] === coming.base && !this.taken(coming.key)) {
       this.voices.push({ ...coming, at: 0, way: 1, gave: coming.base });
       this.recent.push(coming.key);
-      if (this.recent.length > REMEMBERED) this.recent.shift();
+      if (this.recent.length > REMEMBERED_SMALL) this.recent.shift();
     }
     const playing = this.voices.filter((voice) => voice.way > 0);
     for (const voice of playing.slice(0, Math.max(0, playing.length - room))) voice.way = -1;
