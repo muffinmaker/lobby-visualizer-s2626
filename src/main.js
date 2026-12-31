@@ -771,6 +771,8 @@ async function start() {
     if (performance.on) applyPerformanceOverlay(Boolean(settings.state.performanceIncludeOverlay));
   });
 
+  // A life is a bit longer than its turn: in its last sixth some visuals are a black screen already.
+  const LIFE_LEFT = 1.35;
   /**
    * In a show every visual lives one life (src/lifeCycle.js) while its three presets are on: it grows,
    * blooms, and is fading when the next visual comes. Looks people saved stay as they were saved.
@@ -783,7 +785,7 @@ async function start() {
     const looks = item && !dayPlan.preview ? item.presets.length : SHOW_PRESETS;
     const seconds = looks * presetManager.cycleInterval; // a fade counts in this time
     const day = dayPlan.preview ? { whole: true, from: 0.36, minutes: 0.6 } : { whole: Boolean(item) };
-    visualizer.lifeShow = grows ? { minutes: (seconds * 1.2) / 60, ...day } : null;
+    visualizer.lifeShow = grows ? { minutes: (seconds * LIFE_LEFT) / 60, ...day } : null;
   }
   document.addEventListener('lobby-performance-grow', updateLifeShow);
 
