@@ -1383,6 +1383,10 @@ export const PRESET_LIST = [
     uSpeed: 18, uBrightness: 54, uSaturation: 74, uBloom: 34, uLetterSize: 46, uStreams: 72, uStreamLength: 55, uRainLayers: 3, uHeadLight: 65,
     uGlow: 50, uPalette: 49, uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
   } },
+  { name: 'Pictures in the Rain', shader: 'coderain', values: {
+    uSpeed: 20, uBrightness: 54, uSaturation: 76, uBloom: 30, uLetterSize: 12, uStreams: 62, uStreamLength: 45, uStreamMix: 60, uLetterChange: 22,
+    uRainLayers: 2, uHeadLight: 45, uGlow: 45, uPalette: 29, uCoderainDream: 100,
+  } },
   { name: 'A Star Opens', shader: 'wormhole', values: {
     uSpeed: 13, uScale: 12, uBrightness: 56, uSaturation: 80, uBloom: 48, uChevrons: 7, uRingSize: 55, uRingWidth: 36, uTunnelDepth: 60, uSwirl: 52,
     uHorizonGlow: 60, uChevronGlow: 55, uTrailShape: 1, uZoom: 13, uPalette: 35, uLifeAmount: 100, uLifeLength: 42, uLifeDiffer: 65,
