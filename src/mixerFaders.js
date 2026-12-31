@@ -54,7 +54,7 @@ const CSS = `
   position: relative;
   width: 100%;
   max-width: calc(64px * var(--menu-scale, 1));
-  height: calc(120px * var(--menu-scale, 1));
+  height: calc(var(--fader-height, 72px) * var(--menu-scale, 1));
   cursor: ns-resize;
   touch-action: none;
   outline: none;

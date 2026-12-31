@@ -35,7 +35,8 @@ import { CLICK_SOUNDS } from './sound/clickSounds.js';
 import { MOOD_CHOICES } from './sound/soundscapes.js';
 import { SOUND_DEFAULTS, SPEAK_CHOICES, WITH_MUSIC } from './sound/ownSound.js';
 import { deviceVoices } from './sound/speaker.js';
-import { AUDIO_FEATURES, MUSIC_ROUTES } from './MusicMode.js';
+import { MUSIC_ROUTES } from './MusicMode.js';
+import { createSoundPaint } from './soundPaint.js';
 import { randomBetween, randomizeUniform } from './randomize.js';
 import { canDrift, inDriftAll } from './driftUtils.js';
 import { FADE_LENGTH } from './PresetManager.js';
@@ -388,15 +389,7 @@ export class SettingsPanel {
       musicSensitivity: 65,
       musicResponse: 55,
       musicDriveBpm: 0,
-      musicLevel: 0,
       musicStatus: 'Off',
-      musicKick: 0,
-      musicHihat: 0,
-      musicBass: 0,
-      musicMid: 0,
-      musicHigh: 0,
-      musicBeat: 0,
-      musicBpm: 0,
       ...this.flattenValues(presetManager.currentPreset),
     };
     mergeShaderDefaults(this.state, this.state.shader);
@@ -477,6 +470,10 @@ export class SettingsPanel {
       const step = this.undoStack.pop();
       if (step.look) {
         this.restoreLook(step);
+        return step.label;
+      }
+      if (step.links) {
+        this.setMusicLinks(step.links);
         return step.label;
       }
       if (step.ranges) {
@@ -562,7 +559,7 @@ export class SettingsPanel {
     const { on: ranged, ranges } = this.rangeDrift;
     const hasRanges = ranged || Object.keys(ranges).length > 0;
     const mm = this.musicMode;
-    const links = mm?.hasLinks && !locked(this.audioLinks) ? { channels: mm.channels, assignments: mm.assignments } : null;
+    const links = mm?.hasLinks && !locked(this.musicFolder) ? { ...mm.assignments } : null;
     const steps = this.undoStack.length;
     this.quiet = true;
     try {
@@ -739,44 +736,17 @@ export class SettingsPanel {
       this.sourceCtrl = sourceCtrl;
       const tapCtrl = music.add({ tap: () => fire('lobby-tap-tempo') }, 'tap').name('Tap the beat (T)');
       tapCtrl.domElement.dataset.help = tipFor('tapTempo');
-      this.musicLevelCtrl = music.add(this.state, 'musicLevel', 0, 100, 1).name('Level').listen(false);
-      this.musicLevelCtrl.disable(true);
       this.musicStatusCtrl = music.add(this.state, 'musicStatus').name('Status');
       this.musicStatusCtrl.disable(true);
-
-      const bands = music.addFolder('Live levels');
-      this.musicMeters = {};
-      for (const [key, label, max] of [
-        ['musicKick', 'Kick', 100],
-        ['musicHihat', 'Hi-hat', 100],
-        ['musicBass', 'Bass', 100],
-        ['musicMid', 'Mid', 100],
-        ['musicHigh', 'High', 100],
-        ['musicBeat', 'Beat', 100],
-        ['musicBpm', 'BPM', 200],
-      ]) {
-        const ctrl = bands.add(this.state, key, 0, max, 1).name(label);
-        ctrl.disable(true);
-        this.musicMeters[key] = ctrl;
-      }
 
       const routes = music.addFolder('Quick setups');
       for (const name of Object.keys(MUSIC_ROUTES)) {
         routes.add({ load: () => this.applyMusicRoute(name) }, 'load').name(name);
       }
 
-      const channels = music.addFolder('Sound channels');
-      for (let i = 0; i < 10; i++) {
-        this.state[`musicCh${i}`] = mm.channels[i] || 'off';
-        const channelCtrl = channels
-          .add(this.state, `musicCh${i}`, AUDIO_FEATURES)
-          .name(`Channel ${i}`)
-          .onChange((value) => mm.setChannelFeature(i, value));
-        this.stepIfDropdown(channels, channelCtrl, `channel ${i}`);
-      }
-
-      this.audioLinks = music.addFolder('What the music moves');
-      this.rebuildAudioLinks();
+      const wipe = routes.add({ wipe: () => this.changeMusicLinks('Wipe all paint', () => mm.setLinks()) }, 'wipe').name('Wipe all paint');
+      wipe.domElement.dataset.help = 'Takes the paint off every setting, on every visual: the music no longer moves any of them. Undo brings it back.';
+      this.buildSoundPaint(mm);
     }
 
     const cycle = this.menuFolder.addFolder('Slideshow');
@@ -836,6 +806,7 @@ export class SettingsPanel {
     });
     this.gui.onOpenClose((changed) => {
       if (changed !== this.gui) return;
+      if (changed._closed) this.soundPaint?.putDown();
       if (changed._closed) this.setColumns(false, { menuToo: false });
       else this.refreshAllDisplays();
     });
@@ -1185,7 +1156,7 @@ export class SettingsPanel {
     this.menuModeCtrl.domElement.dataset.help = tipFor('menuMode');
     this.collapseCtrl = this.gui
       .add({ collapseAll: () => this.closeAllFolders() }, 'collapseAll')
-      .name('Close all sections');
+      .name('Close all');
     this.collapseCtrl.domElement.classList.add('collapse-all');
     this.resetAllCtrl = this.gui
       .add({ resetAll: () => document.dispatchEvent(new CustomEvent('lobby-reset-all')) }, 'resetAll')
@@ -2216,10 +2187,9 @@ export class SettingsPanel {
       musicEnabled: 'Turn Music Mode on or off.',
       musicSource: 'Microphone hears the room. Tab audio uses a shared browser tab. A beat you tap listens to nothing: press T in time with the music. Its own sound lets the picture move to the soundscape and clicks it plays itself: no microphone needed, and it turns Sound on.',
       musicFeel: 'Chill moves things gently and slowly, Aggressive hits hard and fast. Sets Sensitivity and Response for you.',
-      musicSensitivity: 'How strongly the music moves the settings under What the music moves, and the bars of Spectrum.',
+      musicSensitivity: 'How strongly the music moves the settings you painted with a sound, and the bars of Spectrum.',
       musicResponse: 'How quickly the meters follow the sound.',
       musicDriveBpm: 'Beat used after about 4 seconds of quiet, or all the time with Source on A beat you tap. 0 is off and follows the music only.',
-      musicLevel: 'Current loudness. Stays at 0 when the mic is silent.',
       musicStatus: 'Music Mode status.',
       autoCycle: 'Automatically advance presets.',
       cycleInterval: 'Seconds between automatic preset changes.',
@@ -2789,7 +2759,7 @@ export class SettingsPanel {
     this.rebuildShaderFolder(shaderId);
     this.applyLiteIfEnabled();
     this.refreshPresetDropdown();
-    this.rebuildAudioLinks();
+    this.showMusicLinks();
     pm.syncCurrentIndexForShader(this.state.preset);
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
     if (this.musicMode?.enabled) {
@@ -3622,9 +3592,21 @@ export class SettingsPanel {
   }
 
   applyMusicRoute(name) {
-    if (!this.musicMode) return;
-    this.musicMode.applyRoute(name);
+    this.changeMusicLinks(name, () => this.musicMode.applyRoute(name));
+  }
+
+  /** Someone changes many links at once: one undo step. */
+  changeMusicLinks(label, change) {
+    const before = { ...this.musicMode.assignments };
+    change();
     this.showMusicLinks();
+    this.rememberMusicLinks(before, label);
+    this.history.addNote(label);
+  }
+
+  rememberMusicLinks(links, label) {
+    this.undoStack.push({ links, label });
+    if (this.undoStack.length > 30) this.undoStack.shift();
   }
 
   setMusicLinks(links) {
@@ -3633,11 +3615,44 @@ export class SettingsPanel {
   }
 
   showMusicLinks() {
-    for (let i = 0; i < 10; i++) {
-      this.state[`musicCh${i}`] = this.musicMode.channels[i] || 'off';
-    }
-    this.rebuildAudioLinks();
-    this.gui.controllersRecursive().forEach((controller) => controller.updateDisplay());
+    this.soundPaint?.refresh(this.uniformControllers.keys());
+  }
+
+  /** The colors at the bottom of the menu: each is a sound, and paints the settings it should move. */
+  buildSoundPaint(mm) {
+    const colorRows = () => this.gui.controllersRecursive().filter((row) => row.colorKeys);
+    const paintable = (key) => {
+      const spec = getSpecMap(this.state.shader)[key] ?? SHADERS[this.state.shader].uniforms[key];
+      return canDrift(spec) && spec.max != null;
+    };
+    this.soundPaint = createSoundPaint({
+      menu: this.gui.domElement,
+      music: mm,
+      keysOf: (el) => {
+        if (el.classList.contains('color-row')) {
+          const row = colorRows().find((each) => each.domElement === el);
+          return row ? { keys: row.colorKeys, name: row._name } : null;
+        }
+        for (const [key, row] of this.uniformControllers) {
+          if (row.domElement === el) return paintable(key) ? { keys: [key], name: row._name } : { name: row._name };
+        }
+        return null;
+      },
+      rowsOf: (key) => {
+        const row = this.uniformControllers.get(key);
+        if (!row) return [];
+        // A color of three settings shows the paint of its first one.
+        const color = row.domElement.classList.contains('color-part') && colorRows().find((each) => each.colorKeys[0] === key);
+        return color ? [row.domElement, color.domElement] : [row.domElement];
+      },
+      nameOf: (key) => this.uniformControllers.get(key)?._name,
+      onPaint: (before, name, sound) => {
+        this.rememberMusicLinks(before, `${name}, paint`);
+        this.history.addNote(name, sound ? `→ ${sound}` : 'paint off');
+      },
+      onListen: () => this.musicEnabledCtrl.setValue(!this.state.musicEnabled),
+    });
+    this.gui.domElement.append(this.soundPaint.el);
   }
 
   stepIfDropdown(folder, controller, label) {
@@ -4098,64 +4113,14 @@ export class SettingsPanel {
     showGamepadToast(this.describeMidi(row.kind, number));
   }
 
-  /** "What the music moves": one row for every link there is, and a list to add another. */
-  rebuildAudioLinks() {
-    const folder = this.audioLinks;
-    const mm = this.musicMode;
-    if (!folder || !mm) return;
-    [...folder.controllers].forEach((controller) => controller.destroy());
-    const sounds = Object.fromEntries(Object.entries(AUDIO_FEATURES).map(([name, id]) => [id, name]));
-    const choices = { Off: 'off' };
-    mm.channels.forEach((id, i) => { choices[id && id !== 'off' ? `${sounds[id]} (${i})` : `Channel ${i}`] = String(i); });
-
-    const free = { 'Pick a setting…': '' };
-    // The visual's own settings come first in the list.
-    const all = { ...SHADERS[this.state.shader].uniforms, ...getSpecMap(this.state.shader) };
-    for (const [key, spec] of Object.entries(all)) {
-      if (!canDrift(spec) || spec.max == null) continue;
-      const label = this.labelFor(key, spec);
-      const stored = mm.assignments[key];
-      if (stored == null) {
-        free[label in free ? `${label} (${this.folderForPresetKey(key) ?? key})` : label] = key;
-        continue;
-      }
-      this.state[`audioLink_${key}`] = String(stored);
-      const link = folder.add(this.state, `audioLink_${key}`, choices).name(label).onChange((value) => {
-        mm.setAssignment(key, value);
-        // Off takes the row away, once this click is done with it.
-        if (value === 'off') queueMicrotask(() => this.rebuildAudioLinks());
-      });
-      link.domElement.dataset.help = `Which sound moves ${label}. Off removes this link.`;
-      this.stepIfDropdown(folder, link, label);
-    }
-
-    this.state.audioLinkNew = '';
-    const add = folder.add(this.state, 'audioLinkNew', free).name('Add a link').onChange((key) => {
-      if (!key) return;
-      const bass = Math.max(0, mm.channels.indexOf('bass'));
-      mm.setAssignment(key, String(bass));
-      queueMicrotask(() => this.rebuildAudioLinks());
-    });
-    add.domElement.dataset.help = 'Pick a setting that should move with the music. It starts on the bass; its new row above chooses another sound.';
-  }
-
+  /** What Music Mode hears, in the row of colors. */
   refreshMusicMeters() {
     if (!this.musicMode) return;
-    const mm = this.musicMode;
-    this.state.musicLevel = mm.level;
-    this.state.musicStatus = mm.status;
-    this.state.musicKick = Math.round((mm.smoothed.kick || 0) * 100);
-    this.state.musicHihat = Math.round((mm.smoothed.hihat || 0) * 100);
-    this.state.musicBass = Math.round((mm.smoothed.bass || 0) * 100);
-    this.state.musicMid = Math.round((mm.smoothed.mid || 0) * 100);
-    this.state.musicHigh = Math.round((mm.smoothed.high || mm.smoothed.treble || 0) * 100);
-    this.state.musicBeat = Math.round((mm.smoothed.beat || 0) * 100);
-    this.state.musicBpm = Math.round(mm.bpm || 0);
-    // The meters only need redrawing when someone can see them, and ~15 times a second is plenty.
+    this.state.musicStatus = this.musicMode.status;
+    // They only need redrawing when someone can see them, and ~15 times a second is plenty.
     if (!this.guiRefreshDue('music')) return;
-    this.musicLevelCtrl?.updateDisplay();
     this.musicStatusCtrl?.updateDisplay();
-    Object.values(this.musicMeters || {}).forEach((ctrl) => ctrl.updateDisplay());
+    this.soundPaint?.showLevels();
   }
 
   /**
@@ -4172,6 +4137,7 @@ export class SettingsPanel {
   }
 
   setVisible(visible) {
+    if (!visible) this.soundPaint?.putDown();
     this.visible = visible;
     this.gui.domElement.style.display = visible ? '' : 'none';
     if (visible) this.refreshAllDisplays();
@@ -4222,7 +4188,7 @@ export class SettingsPanel {
   showMenuMode() {
     const simple = this.menuMode === 'simple';
     this.gui.domElement.classList.toggle('menu-simple', this.showsSimple);
-    this.menuModeCtrl.name(simple ? 'Pro menu: show everything ▸' : '◂ Simple menu');
+    this.menuModeCtrl.name(simple ? 'Pro menu: show everything ▸' : '◂ Simple');
   }
 
   /** Which rows Simple shows, and in what order. Again after the visual, and its rows, changed. */
@@ -4330,6 +4296,11 @@ export class SettingsPanel {
    */
   handleMenuKey(event) {
     if (!this.isGamepadMenuActive()) return false;
+    if (event.key === 'Escape' && this.soundPaint?.held) {
+      this.soundPaint.putDown();
+      event.preventDefault();
+      return true;
+    }
     const target = event.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
       if (target.type !== 'checkbox' && event.key !== 'Escape') return false;
@@ -4408,6 +4379,7 @@ export class SettingsPanel {
       this.toggleGamepadFolder(item.folder);
       return;
     }
+    if (item.controller && this.soundPaint?.paint(item.controller.domElement)) return;
     if (item.kind === 'fader') {
       item.fader.toggle();
       return;

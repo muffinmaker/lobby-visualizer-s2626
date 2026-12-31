@@ -127,41 +127,30 @@ const SOURCE_NAMES = { mic: 'Microphone', tab: 'Tab audio', own: 'Its own sound'
 /** How far a link moves its slider at full loudness and full Sensitivity: this share of the slider. */
 const LINK_REACH = 0.4;
 
-const CHANNEL_KEY = 'lobby-music-channels';
-const ASSIGN_KEY = 'lobby-music-assigns';
+/** Which sound moves which setting: { uZoom: 'bass' }. */
+const LINK_KEY = 'lobby-music-links';
+/** Until 2026-12-31 a link went to one of ten channels, and each channel had a sound. */
+const OLD_CHANNEL_KEY = 'lobby-music-channels';
+const OLD_ASSIGN_KEY = 'lobby-music-assigns';
+const OLD_CHANNELS = ['kick', 'hihat', 'bass', 'mid', 'high', 'beat', 'bpm', 'off', 'off', 'off'];
 
-export const AUDIO_FEATURES = {
-  Off: 'off',
-  Kick: 'kick',
-  'Hi-hat': 'hihat',
-  Bass: 'bass',
-  Mid: 'mid',
-  High: 'high',
-  Beat: 'beat',
-  BPM: 'bpm',
-};
+/** The sounds a setting can follow, each with its own color in the menu (src/soundPaint.js). */
+export const SOUNDS = [
+  { id: 'kick', name: 'Kick', color: '#ffd23f', what: 'each hit of the big drum' },
+  { id: 'hihat', name: 'Hi-hat', color: '#ff4a4a', what: 'the short, sharp ticks' },
+  { id: 'bass', name: 'Bass', color: '#a874ff', what: 'the low, deep notes' },
+  { id: 'mid', name: 'Mid', color: '#43dc7f', what: 'voices and melodies' },
+  { id: 'high', name: 'High', color: '#3fd0ff', what: 'the bright, high sounds' },
+  { id: 'beat', name: 'Beat', color: '#ff7ad9', what: 'every beat of the song' },
+  { id: 'bpm', name: 'BPM', color: '#e6e6ee', what: 'how fast the song is' },
+];
 
-const DEFAULT_CHANNELS = ['kick', 'hihat', 'bass', 'mid', 'high', 'beat', 'bpm', 'off', 'off', 'off'];
-
-const OFF = ['off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off', 'off'];
-
+/** Ready-made links: one click in Quick setups. */
 export const MUSIC_ROUTES = {
-  'Full band': {
-    channels: [...DEFAULT_CHANNELS],
-    assigns: { uZoom: 0, uScale: 2, uBloom: 5, uSpeed: 6, uBrightness: 4 },
-  },
-  'Kick and hat': {
-    channels: ['kick', 'hihat', ...OFF.slice(2)],
-    assigns: { uBloom: 0, uSpeed: 0, uScale: 1 },
-  },
-  'Bass zoom': {
-    channels: ['bass', 'mid', 'high', 'beat', ...OFF.slice(4)],
-    assigns: { uZoom: 0, uScale: 1, uSaturation: 2, uBloom: 3 },
-  },
-  'Beat pulse': {
-    channels: ['beat', 'bpm', 'kick', ...OFF.slice(3)],
-    assigns: { uSpeed: 0, uBloom: 1, uBrightness: 2 },
-  },
+  'Full band': { uZoom: 'kick', uScale: 'bass', uBloom: 'beat', uSpeed: 'bpm', uBrightness: 'high' },
+  'Kick and hat': { uBloom: 'kick', uSpeed: 'kick', uScale: 'hihat' },
+  'Bass zoom': { uZoom: 'bass', uScale: 'mid', uSaturation: 'high', uBloom: 'beat' },
+  'Beat pulse': { uSpeed: 'beat', uBloom: 'bpm', uBrightness: 'kick' },
 };
 
 function statusFromError(err, source) {
@@ -218,7 +207,6 @@ export class MusicMode {
     /** 0 = follow the mic only. Above 0 drives a beat after a few seconds of quiet. */
     this.manualBpm = 0;
     this.drivePhase = 0;
-    this.channels = this.loadChannels();
     this.assignments = this.loadAssignments();
     /** Calm: the sounds again, but slow. */
     this.slow = {};
@@ -233,53 +221,42 @@ export class MusicMode {
     this.driftArmed = new Set();
   }
 
-  loadChannels() {
-    const stored = recallJson(CHANNEL_KEY);
-    if (Array.isArray(stored) && stored.length === 10) return stored.map((v) => v || 'off');
-    return [...DEFAULT_CHANNELS];
-  }
-
   loadAssignments() {
-    const stored = recallJson(ASSIGN_KEY);
-    return typeof stored === 'object' && stored ? stored : {};
-  }
-
-  setChannelFeature(index, feature) {
-    const next = Object.values(AUDIO_FEATURES).includes(feature) ? feature : 'off';
-    this.channels[index] = next;
-    keep(CHANNEL_KEY, this.channels);
+    const links = recallJson(LINK_KEY);
+    if (links && typeof links === 'object') return links;
+    // Links made with the old channels go on working.
+    const old = recallJson(OLD_ASSIGN_KEY);
+    if (!old || typeof old !== 'object') return {};
+    const stored = recallJson(OLD_CHANNEL_KEY);
+    const channels = Array.isArray(stored) && stored.length === 10 ? stored : OLD_CHANNELS;
+    return Object.fromEntries(Object.entries(old)
+      .map(([key, channel]) => [key, channels[channel]])
+      .filter(([, sound]) => SOUNDS.some(({ id }) => id === sound)));
   }
 
   applyRoute(name) {
-    const route = MUSIC_ROUTES[name];
-    if (!route) return;
-    this.channels = route.channels.map((v) => v || 'off');
-    this.assignments = { ...route.assigns };
-    keep(CHANNEL_KEY, this.channels);
-    keep(ASSIGN_KEY, this.assignments);
+    if (MUSIC_ROUTES[name]) this.setLinks(MUSIC_ROUTES[name]);
   }
 
-  setAssignment(key, channel) {
-    if (channel == null || channel === '' || channel === 'off') delete this.assignments[key];
-    else this.assignments[key] = Number(channel);
-    keep(ASSIGN_KEY, this.assignments);
+  /** sound: the id of one of SOUNDS, or null for none. */
+  setAssignment(key, sound) {
+    if (sound) this.assignments[key] = sound;
+    else delete this.assignments[key];
+    keep(LINK_KEY, this.assignments);
   }
 
-  /** Every channel and link at once, for Reset all and its undo. Without a value: how they start. */
-  setLinks({ channels = [...DEFAULT_CHANNELS], assignments = {} } = {}) {
-    this.channels = channels;
-    this.assignments = assignments;
-    keep(CHANNEL_KEY, channels);
-    keep(ASSIGN_KEY, assignments);
+  /** Every link at once, for a quick setup, Reset all and undo. Without a value: none, which is how it starts. */
+  setLinks(links = {}) {
+    this.assignments = { ...links };
+    keep(LINK_KEY, this.assignments);
   }
 
-  /** Did someone change a channel or make a link? */
   get hasLinks() {
-    return Object.keys(this.assignments).length > 0 || this.channels.some((id, i) => id !== DEFAULT_CHANNELS[i]);
+    return Object.keys(this.assignments).length > 0;
   }
 
   /**
-   * "What the music moves": what the links add to the picture at this moment, on top of the menu's values
+   * Painted settings (src/soundPaint.js): what the links add to the picture at this moment, on top of the menu's values
    * (visualizer.playOnTop). null: no links here.
    */
   linkMoves(values, dt, calm) {
@@ -287,10 +264,9 @@ export class MusicMode {
     if (!links.length) return null;
     const specs = getSpecMap(this.currentShader);
     const add = {};
-    for (const [key, channel] of links) {
+    for (const [key, sound] of links) {
       const spec = specs[key];
-      const sound = this.channels[channel];
-      if (!spec || spec.max == null || !sound || sound === 'off') continue;
+      if (!spec || spec.max == null) continue;
       const { min = 0, max } = spec;
       const now = values[key] ?? spec.value;
       let level = this.heard[sound] ?? 0;

@@ -36,6 +36,7 @@ export function addColorRows({ folder, state, sliders, onPick }) {
     const row = folder.addColor(picked, 'color').name(name);
     row.domElement.dataset.help = `${help} Click the color to choose one. ▸ shows its red, green and blue.`;
     row.domElement.classList.add('color-row');
+    row.colorKeys = keys;
     row.idleKey = keys[0]; // it waits for what its colors wait for (src/idleRows.js)
 
     const unfold = document.createElement('button');

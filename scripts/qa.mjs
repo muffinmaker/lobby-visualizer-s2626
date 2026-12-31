@@ -866,7 +866,7 @@ try {
   }
   await qa(() => window.__lobbyQA.openMenu());
   await qa(() => window.__lobbyQA.openAllFolders());
-  await buttonCheck('Close all sections', () => window.__lobbyQA.openFolderCount, (a, b) => b < a);
+  await buttonCheck('Close all', () => window.__lobbyQA.openFolderCount, (a, b) => b < a);
   // Pause / Play in the menu bar: frames stop, then start again; a new preset also starts it.
   const frames = () => qa(() => window.__lobbyQA.framesDrawn);
   const drawing = async () => {
@@ -904,7 +904,7 @@ try {
   // Every slider, switch and dropdown: move it, put it back.
   await qa(() => window.__lobbyQA.openAllFolders());
   const sweep = await page.evaluate(async () => {
-    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode', 'audioLinkNew']);
+    const skip = new Set(['shader', 'preset', 'musicEnabled', 'musicSource', 'pauseWhenInactive', 'liteMode']);
     const wait = () => new Promise((r) => setTimeout(r, 30));
     let moved = 0;
     for (const c of window.__lobbyQA.controllers()) {
@@ -1195,17 +1195,21 @@ try {
     const shownWas = s.spareShown;
     const hidden = (key) => s.uniformControllers.get(key).domElement.classList.contains('is-hidden');
     const linksWas = { ...s.musicMode.assignments };
-    for (const key of Object.keys(linksWas)) s.musicMode.setAssignment(key, 'off');
+    s.setMusicLinks();
     q.openVisual('orb');
-    if (s.audioLinks.controllers.length !== 1) problems.push(`${s.audioLinks.controllers.length} music rows without a link`);
-    s.audioLinks.controllers.at(-1).setValue('uRim' in s.state ? 'uRim' : s.audioLinks.controllers.at(-1)._values[1]);
+    const [rimKey, rim] = [...s.uniformControllers].find(([, row]) => row.parent === s.shaderFolder && row.domElement.classList.contains('param-row'));
+    const rimWas = rim.getValue();
+    const pot = [...document.querySelectorAll('.paint-pot')].find((el) => el.textContent === 'Hi-hat');
+    pot.click();
+    rim.domElement.querySelector('.slider').click();
     await wait();
-    if (s.audioLinks.controllers.length !== 2 || Object.keys(s.musicMode.assignments).length !== 1) problems.push('adding a music link did nothing');
-    s.audioLinks.controllers[0].setValue('off');
-    await wait();
-    if (s.audioLinks.controllers.length !== 1 || Object.keys(s.musicMode.assignments).length) problems.push('Off did not remove the music link');
-    for (const [key, channel] of Object.entries(linksWas)) s.musicMode.setAssignment(key, channel);
-    s.rebuildAudioLinks();
+    if (s.musicMode.assignments[rimKey] !== 'hihat' || !rim.domElement.classList.contains('is-painted')) problems.push('painting a setting did nothing');
+    if (rim.getValue() !== rimWas) problems.push('painting moved the slider');
+    rim.domElement.querySelector('.slider').click();
+    if (Object.keys(s.musicMode.assignments).length || rim.domElement.classList.contains('is-painted')) problems.push('the same color again did not clean it');
+    pot.click();
+    if (s.soundPaint.held) problems.push('the brush was not put down');
+    s.setMusicLinks(linksWas);
     const visibleWas = s.visible !== false;
     s.setVisible(true);
     s.setSpareRows(false, { remember: false });

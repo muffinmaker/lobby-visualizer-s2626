@@ -22,6 +22,9 @@ export const ICONS = {
   // A loudspeaker: with waves when it plays, crossed out when it is silent.
   sound: line('<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'),
   soundOff: line('<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/>'),
+  // An ear, for listening to music: not the loudspeaker, which plays.
+  listen: line('<path d="M7 9.5a5 5 0 0 1 10 0c0 3.5-3.4 4.3-3.4 7.2a2.8 2.8 0 0 1-5.2 1.4M10 9.8a2 2 0 0 1 4 0c0 1.3-1.6 1.6-1.6 3"/>'),
+  eraser: line('<path d="M8.5 19 3.8 14.3a1.4 1.4 0 0 1 0-2L12 4.1a1.4 1.4 0 0 1 2 0l5.4 5.4a1.4 1.4 0 0 1 0 2L12 19zM8 8.2l7.3 7.3M8.5 19.5H20"/>'),
   // A phone leaning over, with a small arc on each side.
   tilt: line('<rect x="8" y="4" width="8" height="16" rx="1.8" transform="rotate(18 12 12)"/><path d="M3.2 9.5a10 10 0 0 0 0 5M20.8 9.5a10 10 0 0 1 0 5"/>'),
 };

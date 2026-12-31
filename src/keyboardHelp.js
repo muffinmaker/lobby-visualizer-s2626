@@ -52,7 +52,7 @@ const POINTER = [
 ];
 
 const MENU_BUTTONS = [
-  ['Pro menu / Simple menu', 'Every setting, or only the ten that change the most. Remembered in this browser'],
+  ['Pro menu / Simple', 'Every setting, or only the ten that change the most. Remembered in this browser'],
   ['Reset all', 'Everything back to how the visualizer starts, except locked sections, your saved presets, your words and MIDI. Ctrl+Z (⌘Z) brings it back'],
   ['Find a setting…', 'Type part of a name to jump to a setting, visual or preset (G puts the cursor here)'],
   ['Visual / Preset', 'Pick the style of picture, then a ready-made look for it'],

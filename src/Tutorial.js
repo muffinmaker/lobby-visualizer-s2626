@@ -10,7 +10,7 @@ const SECTIONS = [
   {
     title: 'The menu, section by section',
     body: `
-      <p>The menu starts as <strong>Simple</strong>: ten controls that change the most. <strong>Pro menu: show everything</strong> at the top opens all the colored sections below, and <strong>Simple menu</strong> goes back. In Pro, every setting is at most two clicks away.</p>
+      <p>The menu starts as <strong>Simple</strong>: ten controls that change the most. <strong>Pro menu: show everything</strong> at the top opens all the colored sections below, and <strong>Simple</strong> goes back. In Pro, every setting is at most two clicks away.</p>
       <ul class="tutorial-keys">
         <li><strong>Visual &amp; Presets</strong> Choose the visual and preset, save your own, start Performance (hands-free) or Kiosk (lobby screen: pick a mood and it makes a playlist), MIDI. <strong>Auto, a few at a time</strong> lets sliders take turns, like instruments. In <em>Performance &amp; kiosk options</em>, <strong>Follow the time of day</strong> lets a show go from dawn to a night full of galaxies. <em>Slideshow</em> changes presets on a timer.</li>
         <li><strong>Display &amp; Quality</strong> Quality, resolution, trails, menu size and position, a second screen, and recording a clip. <strong>Click effects</strong> at the bottom picks the little animation on whatever you press.</li>
@@ -156,6 +156,7 @@ const SECTIONS = [
     title: 'Listen to music',
     body: `
       <p><strong>Listen to music</strong> in Music &amp; Sound (Music Mode) listens to audio and drives Speed, Brightness, Bloom, Scale, and other sliders in real time.</p>
+      <p><strong>Paint with sounds:</strong> the colors at the bottom of the menu are sounds, such as red for the hi-hats. Click a color, then click the settings that sound should move. The same color again, or <strong>Erase</strong>, takes the paint off. <kbd>Esc</kbd> puts the brush down.</p>
       <p><strong>Microphone</strong> (default) — picks up room / PA sound. Allow mic access when prompted.</p>
       <p><strong>Tab / screen audio</strong> — share a browser tab playing music and enable <em>Share tab audio</em> in the picker.</p>
       <p><strong>Its own sound</strong>: the picture moves to the music it makes itself. Needs no microphone.</p>
